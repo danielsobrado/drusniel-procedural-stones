@@ -3,30 +3,41 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 
+const CONFIGURATIONS = [
+  { source: 'config/lab.yaml', output: 'src/config/lab.generated.json' },
+  { source: 'config/fractured-rocks.yaml', output: 'src/config/fractured-rocks.generated.json' },
+  { source: 'config/rock-textures.yaml', output: 'src/config/rock-textures.generated.json' }
+];
+
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, '..');
-const sourcePath = resolve(repositoryRoot, 'config/lab.yaml');
-const outputPath = resolve(repositoryRoot, 'src/config/lab.generated.json');
 const checkOnly = process.argv.includes('--check');
 
-const source = await readFile(sourcePath, 'utf8');
-const config = parse(source);
-
-if (typeof config !== 'object' || config === null) {
-  throw new Error('config/lab.yaml must contain an object.');
+async function render(source) {
+  const config = parse(await readFile(resolve(repositoryRoot, source), 'utf8'));
+  if (typeof config !== 'object' || config === null) {
+    throw new Error(`${source} must contain an object.`);
+  }
+  return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-const expected = `${JSON.stringify(config, null, 2)}\n`;
-if (checkOnly) {
+async function check(output, expected) {
   let actual;
   try {
-    actual = await readFile(outputPath, 'utf8');
+    actual = await readFile(resolve(repositoryRoot, output), 'utf8');
   } catch {
-    throw new Error('Generated Lab configuration is missing. Run npm run generate:config.');
+    throw new Error(`${output} is missing. Run npm run generate:config.`);
   }
   if (actual !== expected) {
-    throw new Error('Generated Lab configuration is stale. Run npm run generate:config and commit the result.');
+    throw new Error(`${output} is stale. Run npm run generate:config and commit the result.`);
   }
-} else {
-  await writeFile(outputPath, expected, 'utf8');
+}
+
+for (const { source, output } of CONFIGURATIONS) {
+  const expected = await render(source);
+  if (checkOnly) {
+    await check(output, expected);
+  } else {
+    await writeFile(resolve(repositoryRoot, output), expected, 'utf8');
+  }
 }

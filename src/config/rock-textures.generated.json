@@ -1,0 +1,50 @@
+{
+  "directory": "./textures/rocks",
+  "anisotropy": 8,
+  "surfaces": {
+    "basalt": {
+      "label": "Basalt",
+      "color": "basalt-color.webp",
+      "normal": "basalt-normal.webp",
+      "meanLinear": [
+        0.0351,
+        0.0283,
+        0.021
+      ],
+      "contrast": 0.65
+    },
+    "caveRock": {
+      "label": "Veined slate",
+      "color": "cave-rock-color.webp",
+      "normal": "cave-rock-normal.webp",
+      "meanLinear": [
+        0.0073,
+        0.0134,
+        0.0156
+      ],
+      "contrast": 0.45
+    },
+    "crag": {
+      "label": "Crag",
+      "color": "crag-color.webp",
+      "normal": "crag-normal.webp",
+      "meanLinear": [
+        0.1747,
+        0.111,
+        0.0647
+      ],
+      "contrast": 0.9
+    },
+    "dryBoulder": {
+      "label": "Dry boulder",
+      "color": "dry-boulder-color.webp",
+      "normal": "dry-boulder-normal.webp",
+      "meanLinear": [
+        0.6354,
+        0.6353,
+        0.6354
+      ],
+      "contrast": 1.4
+    }
+  }
+}

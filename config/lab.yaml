@@ -35,6 +35,11 @@ stages:
     depthScale: { min: 0.2, max: 3, step: 0.01, default: 1 }
   fracture-relief:
     strength: { min: 0, max: 2.5, step: 0.01, default: 1 }
+  texture:
+    strength: { min: 0, max: 1.5, step: 0.01, default: 0.85 }
+    tint: { min: 0, max: 1, step: 0.01, default: 0.35 }
+    normalStrength: { min: 0, max: 2, step: 0.01, default: 1 }
+    size: { min: 0.5, max: 8, step: 0.05, default: 2.4 }
   weathering:
     strength: { min: 0, max: 2, step: 0.01, default: 1 }
     edgeWearScale: { min: 0, max: 2.5, step: 0.01, default: 1 }

@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import {
-  generateLabStoneMesh,
-  resolveLabRecipe,
+  generateStoneFormMesh,
   type StoneBuildSettings
 } from './StoneGeneration';
 import { buildStoneSurfaceData } from './StoneSurface';
@@ -11,10 +10,12 @@ export {
   applyStagesToRecipe,
   findStage,
   generateLabStoneMesh,
+  generateStoneFormMesh,
+  isClippedStone,
   resolveLabRecipe,
   resolveStageMeshOptions
 } from './StoneGeneration';
-export type { StoneBuildSettings } from './StoneGeneration';
+export type { ClippedStoneSettings, StoneBuildSettings } from './StoneGeneration';
 
 export interface BuiltStone {
   readonly geometry: THREE.BufferGeometry;
@@ -47,8 +48,7 @@ export function buildStoneGeometry(
   return geometry;
 }
 
-export function buildStone(settings: StoneBuildSettings): BuiltStone {
-  const recipe = resolveLabRecipe(settings);
-  const meshData = generateLabStoneMesh(recipe, settings);
+export function buildStone(settings: StoneBuildSettings, detail?: number): BuiltStone {
+  const meshData = generateStoneFormMesh(settings, detail);
   return { geometry: buildStoneGeometry(meshData, settings), meshData };
 }

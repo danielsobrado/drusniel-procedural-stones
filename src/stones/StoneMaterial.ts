@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
+import type { RockTextureKey } from '../config/rockTextureConfig';
 import { applyStoneSurfaceShader } from '../world/stones/StoneGrowthShader';
 import { stageParam, type StoneStage } from './StoneStages';
 import { findStage } from './StonePipeline';
+import { resolveSurfaceTexture } from './RockTextures';
 
-/** Grain/growth uniforms are baked at compile time, so this keys rebuilds. */
-export function stoneMaterialSignature(stages: readonly StoneStage[]): string {
+/** Surface uniforms are baked at compile time, so this keys rebuilds. */
+export function stoneMaterialSignature(
+  stages: readonly StoneStage[],
+  textureKey: RockTextureKey
+): string {
   const grain = findStage(stages, 'grain');
   const enabled = grain?.enabled ?? false;
+  const texture = findStage(stages, 'texture');
   return [
+    texture?.enabled ? `${textureKey}:${JSON.stringify(texture.params)}` : 0,
     enabled ? 1 : 0,
     enabled ? stageParam(grain, 'strength', 'grain') : 0,
     enabled ? stageParam(grain, 'normalStrength', 'grain') : 0,
@@ -53,7 +60,8 @@ export function labGrainTexture(): THREE.Texture {
 }
 
 export function createStoneMaterial(
-  stages: readonly StoneStage[]
+  stages: readonly StoneStage[],
+  textureKey: RockTextureKey
 ): THREE.MeshLambertMaterial {
   const config = stoneShaderConfig(stages);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -61,6 +69,11 @@ export function createStoneMaterial(
   material.dithering = true;
   const needsGrain =
     config.stoneGrainStrength > 0 || config.stoneGrainNormalStrength > 0;
-  applyStoneSurfaceShader(material, config, needsGrain ? labGrainTexture() : undefined);
+  applyStoneSurfaceShader(
+    material,
+    config,
+    needsGrain ? labGrainTexture() : undefined,
+    resolveSurfaceTexture(stages, textureKey)
+  );
   return material;
 }

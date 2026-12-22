@@ -8,9 +8,11 @@ import {
 } from '../stones/StoneStages';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
-  STONE_ARCHETYPE_IDS,
-  type StoneArchetypeId
-} from '../world/stones/StoneRecipe';
+  DEFAULT_ROCK_TEXTURE_KEY,
+  isRockTextureKey,
+  type RockTextureKey
+} from '../config/rockTextureConfig';
+import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
 
 export const STONE_ASSET_RECIPE_VERSION = 1 as const;
 
@@ -26,11 +28,13 @@ export class UnsupportedStoneAssetRecipeVersionError extends Error {
 
 export interface StoneAssetRecipeV1 {
   readonly version: 1;
-  readonly archetype: StoneArchetypeId;
+  readonly archetype: StoneFormId;
   readonly seed: number;
   readonly quality: boolean;
   readonly paletteKey: StonePaletteKey;
   readonly valueScale: number;
+  /** Scan the Texture stage projects while it is enabled. */
+  readonly textureKey: RockTextureKey;
   readonly stages: readonly StoneStage[];
 }
 
@@ -92,6 +96,7 @@ export function createDefaultStoneAssetRecipe(): StoneAssetRecipeV1 {
     quality: true,
     paletteKey: 'meadowSage',
     valueScale: LAB_CONFIG.stone.valueScale.default,
+    textureKey: DEFAULT_ROCK_TEXTURE_KEY,
     stages: createDefaultStages()
   };
 }
@@ -106,11 +111,8 @@ export function normalizeStoneAssetRecipe(raw: unknown): StoneAssetRecipeV1 {
     throw new UnsupportedStoneAssetRecipeVersionError(raw.version);
   }
 
-  const archetype =
-    typeof raw.archetype === 'string' &&
-    (STONE_ARCHETYPE_IDS as readonly string[]).includes(raw.archetype)
-      ? (raw.archetype as StoneArchetypeId)
-      : fallback.archetype;
+  const archetype = isStoneFormId(raw.archetype) ? raw.archetype : fallback.archetype;
+  const textureKey = isRockTextureKey(raw.textureKey) ? raw.textureKey : fallback.textureKey;
   const paletteKey =
     typeof raw.paletteKey === 'string' &&
     Object.prototype.hasOwnProperty.call(STONE_PALETTES, raw.paletteKey)
@@ -133,6 +135,7 @@ export function normalizeStoneAssetRecipe(raw: unknown): StoneAssetRecipeV1 {
     quality: typeof raw.quality === 'boolean' ? raw.quality : fallback.quality,
     paletteKey,
     valueScale,
+    textureKey,
     stages: normalizeStages(raw.stages)
   };
 }

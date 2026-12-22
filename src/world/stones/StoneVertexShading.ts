@@ -35,6 +35,12 @@ const STONE_MINERAL_ZONE_SEED_XOR = 0x5a6f6e65;
 const STONE_MINERAL_ZONE_DETAIL_SEED_XOR = 0x5265676e;
 const STONE_WEATHERING_SEED_XOR = 0x57656174;
 
+/** Body size and seed that scale the geological colour fields. */
+export type StoneBodyExtent = Pick<
+  StoneRecipe,
+  "seed" | "width" | "height" | "depth"
+>;
+
 /** Baked per-corner surface signals used by the static render batches. */
 export interface StoneVertexStreams {
   readonly positions: Float32Array;
@@ -252,7 +258,7 @@ export function resolveCornerMineral(
   x: number,
   y: number,
   z: number,
-  recipe: StoneRecipe,
+  recipe: StoneBodyExtent,
 ): number {
   const extent = Math.max(recipe.width, recipe.height, recipe.depth, 1e-4);
   const primaryScale = Math.max(
@@ -289,7 +295,7 @@ export function resolveCornerWeathering(
   z: number,
   normalY: number,
   heightMetres: number,
-  recipe: StoneRecipe,
+  recipe: StoneBodyExtent,
   broken = false,
 ): number {
   const extent = Math.max(recipe.width, recipe.height, recipe.depth, 1e-4);

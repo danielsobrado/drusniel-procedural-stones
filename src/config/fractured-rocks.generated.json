@@ -1,0 +1,904 @@
+{
+  "mesh": {
+    "nearDetail": 11,
+    "debrisDetail": 6,
+    "maxDetail": 48,
+    "embed": 0.12
+  },
+  "variation": {
+    "planeNormal": 0.12,
+    "planeDistance": 0.04,
+    "size": 0.1,
+    "lobe": 0.05,
+    "strataTilt": 0.06,
+    "crackOffset": 0.1
+  },
+  "surface": {
+    "creaseStart": 0.03,
+    "creaseEnd": 0.34,
+    "ridgeStart": 0.04,
+    "ridgeEnd": 0.4,
+    "edgeWear": 0.6,
+    "mossPatchSize": 0.45
+  },
+  "families": {
+    "alpineGranite": {
+      "label": "Alpine granite",
+      "glyph": "▲",
+      "paletteKey": "alpineSlate",
+      "textureKey": "basalt",
+      "beddingSeam": 0.1,
+      "strataBanding": 0.25
+    },
+    "sedimentarySandstone": {
+      "label": "Sandstone",
+      "glyph": "≣",
+      "paletteKey": "sandstone",
+      "textureKey": "crag",
+      "beddingSeam": 0.3,
+      "strataBanding": 0.7
+    },
+    "weatheredLimestone": {
+      "label": "Limestone",
+      "glyph": "◠",
+      "paletteKey": "limestone",
+      "textureKey": "dryBoulder",
+      "beddingSeam": 0.16,
+      "strataBanding": 0.4
+    },
+    "mossyBasalt": {
+      "label": "Basalt",
+      "glyph": "⬣",
+      "paletteKey": "basalt",
+      "textureKey": "caveRock",
+      "beddingSeam": 0.04,
+      "strataBanding": 0.15
+    }
+  },
+  "tor": {
+    "maxKeystones": 3,
+    "keystoneReach": 0.35,
+    "keystoneScale": [
+      4.5,
+      8.5
+    ],
+    "stoneReach": [
+      0.25,
+      1
+    ],
+    "stoneScale": [
+      1.8,
+      5
+    ],
+    "stoneScaleJitter": [
+      0.75,
+      1.25
+    ],
+    "screeCount": [
+      5,
+      10
+    ],
+    "screeReach": [
+      0.48,
+      1.16
+    ],
+    "screeScale": [
+      0.42,
+      1.35
+    ]
+  },
+  "rocks": {
+    "alpine-granite-block": {
+      "label": "Granite block",
+      "family": "alpineGranite",
+      "seed": 211,
+      "scale": 1.05,
+      "size": [
+        1.14,
+        0.82,
+        0.88
+      ],
+      "shatter": 0.44,
+      "strataFreq": 4.5,
+      "strataDepth": 0.09,
+      "strataTilt": [
+        0.18,
+        -0.1
+      ],
+      "baseFlare": 0.28,
+      "cleaveSmooth": 0.13,
+      "chipDepth": 0.05,
+      "lobeShift": [
+        0.15,
+        0.05,
+        -0.11
+      ],
+      "planes": [
+        [
+          0.74,
+          0.54,
+          0.4,
+          0.84
+        ],
+        [
+          -0.7,
+          0.46,
+          0.55,
+          0.86
+        ],
+        [
+          0.2,
+          0.9,
+          -0.39,
+          0.82
+        ],
+        [
+          -0.36,
+          0.3,
+          -0.88,
+          0.84
+        ],
+        [
+          0.86,
+          0.2,
+          -0.47,
+          0.88
+        ]
+      ],
+      "cracks": [
+        [
+          0.82,
+          0.44,
+          -0.36,
+          0.06,
+          0.065,
+          0.095
+        ],
+        [
+          -0.22,
+          0.94,
+          0.26,
+          -0.1,
+          0.055,
+          0.075
+        ]
+      ]
+    },
+    "alpine-slate-crag": {
+      "label": "Slate crag",
+      "family": "alpineGranite",
+      "seed": 313,
+      "scale": 1.02,
+      "size": [
+        0.92,
+        1.08,
+        0.78
+      ],
+      "shatter": 0.5,
+      "strataFreq": 5.8,
+      "strataDepth": 0.085,
+      "strataTilt": [
+        -0.26,
+        0.16
+      ],
+      "baseFlare": 0.32,
+      "cleaveSmooth": 0.11,
+      "chipDepth": 0.058,
+      "lobeShift": [
+        -0.13,
+        0.1,
+        0.09
+      ],
+      "planes": [
+        [
+          0.84,
+          0.4,
+          0.37,
+          0.82
+        ],
+        [
+          -0.78,
+          0.44,
+          -0.44,
+          0.83
+        ],
+        [
+          0.16,
+          0.78,
+          -0.6,
+          0.86
+        ],
+        [
+          -0.34,
+          0.66,
+          0.67,
+          0.84
+        ],
+        [
+          0.4,
+          0.86,
+          0.31,
+          0.88
+        ]
+      ],
+      "cracks": [
+        [
+          0.28,
+          0.24,
+          0.93,
+          0.05,
+          0.06,
+          0.105
+        ],
+        [
+          -0.78,
+          0.56,
+          -0.27,
+          0.16,
+          0.05,
+          0.075
+        ]
+      ]
+    },
+    "alpine-erratic-slab": {
+      "label": "Erratic slab",
+      "family": "alpineGranite",
+      "seed": 419,
+      "scale": 1.12,
+      "size": [
+        1.26,
+        0.62,
+        0.94
+      ],
+      "shatter": 0.38,
+      "strataFreq": 4,
+      "strataDepth": 0.1,
+      "strataTilt": [
+        0.22,
+        0.18
+      ],
+      "baseFlare": 0.24,
+      "cleaveSmooth": 0.14,
+      "chipDepth": 0.045,
+      "lobeShift": [
+        0.11,
+        -0.05,
+        0.13
+      ],
+      "planes": [
+        [
+          0.26,
+          0.93,
+          0.25,
+          0.76
+        ],
+        [
+          -0.74,
+          0.54,
+          0.4,
+          0.86
+        ],
+        [
+          0.76,
+          0.42,
+          -0.49,
+          0.86
+        ],
+        [
+          -0.2,
+          0.62,
+          -0.76,
+          0.84
+        ]
+      ],
+      "cracks": [
+        [
+          0.9,
+          0.34,
+          0.28,
+          -0.08,
+          0.06,
+          0.085
+        ],
+        [
+          -0.36,
+          0.89,
+          -0.27,
+          0.12,
+          0.05,
+          0.07
+        ]
+      ]
+    },
+    "alpine-scree-block": {
+      "label": "Scree block",
+      "family": "alpineGranite",
+      "seed": 521,
+      "scale": 0.86,
+      "size": [
+        1.04,
+        0.7,
+        0.8
+      ],
+      "shatter": 0.56,
+      "strataFreq": 5,
+      "strataDepth": 0.075,
+      "strataTilt": [
+        -0.14,
+        -0.24
+      ],
+      "baseFlare": 0.26,
+      "cleaveSmooth": 0.1,
+      "chipDepth": 0.06,
+      "lobeShift": [
+        -0.1,
+        0.04,
+        -0.14
+      ],
+      "planes": [
+        [
+          0.78,
+          0.5,
+          -0.37,
+          0.83
+        ],
+        [
+          -0.66,
+          0.62,
+          0.42,
+          0.82
+        ],
+        [
+          0.32,
+          0.48,
+          0.82,
+          0.84
+        ],
+        [
+          -0.46,
+          0.38,
+          -0.8,
+          0.84
+        ],
+        [
+          0.1,
+          0.97,
+          -0.22,
+          0.8
+        ]
+      ],
+      "cracks": [
+        [
+          0.54,
+          0.72,
+          0.44,
+          -0.04,
+          0.055,
+          0.095
+        ]
+      ]
+    },
+    "sandstone-strata-block": {
+      "label": "Sandstone ledge",
+      "family": "sedimentarySandstone",
+      "seed": 631,
+      "scale": 1.08,
+      "size": [
+        1.28,
+        0.68,
+        0.96
+      ],
+      "shatter": 0.28,
+      "strataFreq": 7.2,
+      "strataDepth": 0.12,
+      "strataTilt": [
+        0.05,
+        -0.04
+      ],
+      "baseFlare": 0.24,
+      "cleaveSmooth": 0.15,
+      "chipDepth": 0.036,
+      "lobeShift": [
+        0.12,
+        -0.02,
+        -0.08
+      ],
+      "planes": [
+        [
+          0.08,
+          0.99,
+          -0.06,
+          0.74
+        ],
+        [
+          0.86,
+          0.32,
+          0.39,
+          0.86
+        ],
+        [
+          -0.84,
+          0.28,
+          0.46,
+          0.86
+        ],
+        [
+          0.24,
+          0.36,
+          -0.9,
+          0.85
+        ],
+        [
+          -0.28,
+          0.34,
+          0.9,
+          0.86
+        ]
+      ],
+      "cracks": [
+        [
+          0.12,
+          0.98,
+          0.14,
+          0.08,
+          0.05,
+          0.08
+        ],
+        [
+          0.88,
+          0.28,
+          -0.38,
+          -0.06,
+          0.055,
+          0.07
+        ]
+      ]
+    },
+    "limestone-kopje-block": {
+      "label": "Limestone kopje",
+      "family": "weatheredLimestone",
+      "seed": 743,
+      "scale": 1.04,
+      "size": [
+        1.18,
+        0.76,
+        0.92
+      ],
+      "shatter": 0.34,
+      "strataFreq": 3.8,
+      "strataDepth": 0.075,
+      "strataTilt": [
+        0.1,
+        0.08
+      ],
+      "baseFlare": 0.22,
+      "cleaveSmooth": 0.2,
+      "chipDepth": 0.032,
+      "lobeShift": [
+        -0.08,
+        0.03,
+        0.1
+      ],
+      "planes": [
+        [
+          0.18,
+          0.94,
+          0.28,
+          0.79
+        ],
+        [
+          0.78,
+          0.46,
+          -0.42,
+          0.87
+        ],
+        [
+          -0.76,
+          0.5,
+          0.41,
+          0.87
+        ],
+        [
+          -0.22,
+          0.42,
+          -0.88,
+          0.86
+        ]
+      ],
+      "cracks": [
+        [
+          0.64,
+          0.68,
+          -0.35,
+          0.04,
+          0.06,
+          0.075
+        ]
+      ]
+    },
+    "crag-stratified": {
+      "label": "Stratified crag",
+      "family": "alpineGranite",
+      "seed": 19,
+      "scale": 1,
+      "size": [
+        1.08,
+        0.78,
+        0.82
+      ],
+      "shatter": 0.44,
+      "strataFreq": 4.6,
+      "strataDepth": 0.09,
+      "strataTilt": [
+        0.16,
+        -0.11
+      ],
+      "baseFlare": 0.26,
+      "cleaveSmooth": 0.14,
+      "chipDepth": 0.045,
+      "lobeShift": [
+        0.14,
+        0.06,
+        -0.1
+      ],
+      "planes": [
+        [
+          0.72,
+          0.56,
+          0.41,
+          0.85
+        ],
+        [
+          -0.68,
+          0.48,
+          0.55,
+          0.87
+        ],
+        [
+          0.24,
+          0.88,
+          -0.41,
+          0.83
+        ],
+        [
+          -0.35,
+          0.32,
+          -0.88,
+          0.85
+        ],
+        [
+          0.86,
+          0.22,
+          -0.46,
+          0.88
+        ],
+        [
+          -0.22,
+          0.94,
+          0.26,
+          0.86
+        ]
+      ],
+      "cracks": [
+        [
+          0.84,
+          0.42,
+          -0.34,
+          0.08,
+          0.065,
+          0.09
+        ],
+        [
+          -0.25,
+          0.92,
+          0.3,
+          -0.12,
+          0.055,
+          0.075
+        ]
+      ]
+    },
+    "crag-cleft": {
+      "label": "Cleft crag",
+      "family": "alpineGranite",
+      "seed": 61,
+      "scale": 1,
+      "size": [
+        0.84,
+        1.06,
+        0.72
+      ],
+      "shatter": 0.5,
+      "strataFreq": 5.5,
+      "strataDepth": 0.075,
+      "strataTilt": [
+        -0.28,
+        0.14
+      ],
+      "baseFlare": 0.3,
+      "cleaveSmooth": 0.12,
+      "chipDepth": 0.055,
+      "lobeShift": [
+        -0.12,
+        0.1,
+        0.08
+      ],
+      "planes": [
+        [
+          0.82,
+          0.42,
+          0.39,
+          0.83
+        ],
+        [
+          -0.78,
+          0.46,
+          -0.42,
+          0.83
+        ],
+        [
+          0.18,
+          0.76,
+          -0.62,
+          0.87
+        ],
+        [
+          -0.32,
+          0.68,
+          0.66,
+          0.85
+        ],
+        [
+          0.44,
+          0.84,
+          0.32,
+          0.9
+        ],
+        [
+          -0.88,
+          0.18,
+          0.44,
+          0.88
+        ]
+      ],
+      "cracks": [
+        [
+          0.32,
+          0.22,
+          0.92,
+          0.04,
+          0.06,
+          0.105
+        ],
+        [
+          -0.76,
+          0.58,
+          -0.29,
+          0.18,
+          0.05,
+          0.07
+        ]
+      ]
+    },
+    "crag-slab": {
+      "label": "Tilted slab",
+      "family": "alpineGranite",
+      "seed": 101,
+      "scale": 1,
+      "size": [
+        1.22,
+        0.58,
+        0.88
+      ],
+      "shatter": 0.38,
+      "strataFreq": 4.2,
+      "strataDepth": 0.1,
+      "strataTilt": [
+        0.22,
+        0.18
+      ],
+      "baseFlare": 0.22,
+      "cleaveSmooth": 0.15,
+      "chipDepth": 0.042,
+      "lobeShift": [
+        0.1,
+        -0.04,
+        0.14
+      ],
+      "planes": [
+        [
+          0.28,
+          0.92,
+          0.26,
+          0.77
+        ],
+        [
+          -0.74,
+          0.54,
+          0.4,
+          0.86
+        ],
+        [
+          0.76,
+          0.44,
+          -0.48,
+          0.86
+        ],
+        [
+          -0.22,
+          0.62,
+          -0.75,
+          0.85
+        ],
+        [
+          0.15,
+          0.95,
+          -0.27,
+          0.82
+        ]
+      ],
+      "cracks": [
+        [
+          0.9,
+          0.34,
+          0.28,
+          -0.1,
+          0.06,
+          0.085
+        ],
+        [
+          -0.38,
+          0.88,
+          -0.28,
+          0.14,
+          0.05,
+          0.07
+        ]
+      ]
+    },
+    "crag-massif": {
+      "label": "Frost massif",
+      "family": "alpineGranite",
+      "seed": 149,
+      "scale": 1,
+      "size": [
+        0.96,
+        0.88,
+        0.92
+      ],
+      "shatter": 0.54,
+      "strataFreq": 5.2,
+      "strataDepth": 0.08,
+      "strataTilt": [
+        -0.15,
+        -0.22
+      ],
+      "baseFlare": 0.28,
+      "cleaveSmooth": 0.12,
+      "chipDepth": 0.052,
+      "lobeShift": [
+        -0.08,
+        0.05,
+        -0.12
+      ],
+      "planes": [
+        [
+          0.78,
+          0.52,
+          -0.35,
+          0.84
+        ],
+        [
+          -0.66,
+          0.64,
+          0.39,
+          0.83
+        ],
+        [
+          0.34,
+          0.46,
+          0.82,
+          0.85
+        ],
+        [
+          -0.45,
+          0.38,
+          -0.81,
+          0.85
+        ],
+        [
+          0.12,
+          0.96,
+          -0.25,
+          0.81
+        ],
+        [
+          0.88,
+          -0.14,
+          0.45,
+          0.9
+        ]
+      ],
+      "cracks": [
+        [
+          0.54,
+          0.72,
+          0.44,
+          -0.05,
+          0.06,
+          0.1
+        ],
+        [
+          -0.86,
+          0.3,
+          0.41,
+          0.12,
+          0.05,
+          0.08
+        ]
+      ]
+    },
+    "basalt-river-boulder": {
+      "label": "Basalt boulder",
+      "family": "mossyBasalt",
+      "seed": 857,
+      "scale": 1,
+      "size": [
+        1.1,
+        0.84,
+        0.96
+      ],
+      "shatter": 0.36,
+      "strataFreq": 3.4,
+      "strataDepth": 0.05,
+      "strataTilt": [
+        0.2,
+        -0.14
+      ],
+      "baseFlare": 0.2,
+      "cleaveSmooth": 0.18,
+      "chipDepth": 0.04,
+      "lobeShift": [
+        0.1,
+        0.04,
+        -0.09
+      ],
+      "planes": [
+        [
+          0.7,
+          0.6,
+          0.38,
+          0.86
+        ],
+        [
+          -0.72,
+          0.42,
+          0.55,
+          0.87
+        ],
+        [
+          0.14,
+          0.92,
+          -0.36,
+          0.81
+        ],
+        [
+          -0.3,
+          0.36,
+          -0.88,
+          0.86
+        ]
+      ],
+      "cracks": [
+        [
+          0.62,
+          0.3,
+          -0.72,
+          0.05,
+          0.055,
+          0.085
+        ]
+      ]
+    }
+  }
+}

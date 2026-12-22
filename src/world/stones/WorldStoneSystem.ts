@@ -10,6 +10,7 @@ import {
   applyStoneCoarseSurfaceShader,
   applyStoneSurfaceShader,
 } from "./StoneGrowthShader";
+import type { StoneSurfaceTexture } from "./StoneTextureShader";
 import {
   StoneRenderBatchBuilder,
   type StoneRenderBatchBuildJob,
@@ -89,10 +90,11 @@ export class WorldStoneSystem {
     private readonly config: WorldConfig,
     private readonly compact: boolean,
     private readonly receiveShadows: boolean,
+    surfaceTexture?: StoneSurfaceTexture,
   ) {
     this.enabled = config.stonesEnabled >= 1;
     this.coarseShaderMinimumDistance = Math.max(
-      config.stoneGrowthDetailStrength > 0
+      config.stoneGrowthDetailStrength > 0 || surfaceTexture !== undefined
         ? config.stoneGrowthDetailFadeDistance
         : 0,
       stoneGrainEnabled(config) ? config.stoneGrainFadeDistance : 0,
@@ -118,6 +120,7 @@ export class WorldStoneSystem {
       config,
       this.mossExposureDirection,
       this.enabled,
+      surfaceTexture,
     );
     this.detailMaterial = resources.detailMaterial;
     this.coarseMaterial = resources.coarseMaterial;
@@ -427,6 +430,7 @@ function createStoneRuntimeResources(
   config: WorldConfig,
   mossExposureDirection: THREE.Vector3,
   enabled: boolean,
+  surfaceTexture: StoneSurfaceTexture | undefined,
 ): StoneRuntimeResources {
   let detailMaterial: THREE.MeshLambertMaterial | undefined;
   let coarseMaterial: THREE.MeshLambertMaterial | undefined;
@@ -449,7 +453,12 @@ function createStoneRuntimeResources(
       grainTexture = createGrainTexture();
     }
     if (enabled) {
-      applyStoneSurfaceShader(detailMaterial, config, grainTexture);
+      applyStoneSurfaceShader(
+        detailMaterial,
+        config,
+        grainTexture,
+        surfaceTexture,
+      );
       applyStoneCoarseSurfaceShader(coarseMaterial);
     }
 

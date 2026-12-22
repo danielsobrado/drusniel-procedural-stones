@@ -72,6 +72,7 @@ export function createStoneRecipeFromPreset(
     quality: true,
     paletteKey: preset.paletteKey,
     valueScale: preset.valueScale ?? 1,
+    textureKey: preset.textureKey,
     stages,
     ...overrides
   });

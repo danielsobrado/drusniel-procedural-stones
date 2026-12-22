@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,14 +41,10 @@ try {
   await mkdir(packDirectory, { recursive: true });
   await mkdir(consumerDirectory, { recursive: true });
 
-  const packed = await runNpm(
-    ['pack', '--json', '--pack-destination', packDirectory],
-    repositoryRoot
-  );
-  const packResult = JSON.parse(packed.stdout);
-  const filename = packResult?.[0]?.filename;
-  if (typeof filename !== 'string') {
-    throw new Error('npm pack did not return a package filename.');
+  await runNpm(['pack', '--pack-destination', packDirectory], repositoryRoot);
+  const filename = (await readdir(packDirectory)).find((name) => name.endsWith('.tgz'));
+  if (filename === undefined) {
+    throw new Error('npm pack did not produce a package tarball.');
   }
 
   const tarball = join(packDirectory, filename);
@@ -98,6 +94,8 @@ const asset = generateStoneFromAssetRecipe(createDefaultStoneAssetRecipe());
 if (asset.surface.colors.length !== asset.mesh.metrics.vertexCount * 3) {
   throw new Error('Asset surface data is incomplete.');
 }
+const fractured = generateStone({ archetype: 'sandstone-strata-block', seed: 0, detail: 3 });
+if (fractured.mesh.metrics.triangleCount !== 320) throw new Error('Fractured rock generation failed.');
 const coreGeometry = createStoneGeometry(generated.mesh);
 const assetGeometry = createStoneAssetGeometry(asset);
 if (!assetGeometry.getAttribute('color')) throw new Error('Three asset geometry is missing color.');

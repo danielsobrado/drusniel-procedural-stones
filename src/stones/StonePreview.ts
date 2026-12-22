@@ -12,11 +12,15 @@ import { StoneClusterComposition } from '../world/stones/StoneClusterComposition
 import type { StoneClusterDescriptor } from '../world/stones/StoneClusterField';
 import { clusterLocalToWorld } from '../world/stones/StoneClusterTuning';
 import { hashStoneCell } from '../world/stones/StoneRandom';
+import { FRACTURED_ROCK_CONFIG, isFracturedRockId, type FracturedRockId } from '../config/fracturedRockConfig';
+import { composeTor } from './TorComposition';
 import {
   buildStone,
   buildStoneGeometry,
   generateLabStoneMesh,
+  isClippedStone,
   resolveLabRecipe,
+  type ClippedStoneSettings,
   type StoneBuildSettings
 } from './StonePipeline';
 import { createStoneMaterial, stoneShaderConfig } from './StoneMaterial';
@@ -142,11 +146,12 @@ export function buildSinglePreview(
   material: THREE.MeshLambertMaterial
 ): StonePreviewResult {
   const settings = settingsFromProject(state);
-  const parent = resolveLabRecipe(settings);
   const scale = state.scale;
-  const config = createLabWorldConfig();
+  const parent =
+    state.formationPair && isClippedStone(settings) ? resolveLabRecipe(settings) : undefined;
 
-  if (state.formationPair && stoneFormationSplits(parent)) {
+  if (parent !== undefined && stoneFormationSplits(parent)) {
+    const config = createLabWorldConfig();
     const formed = formationMeshes(settings, parent, material, 0, 0, 0, scale, 0.35, config);
     return {
       meshes: formed.meshes,
@@ -217,10 +222,43 @@ function labClusterDescriptor(
   };
 }
 
+function buildTorPreview(
+  state: ProjectState,
+  rock: FracturedRockId,
+  material: THREE.MeshLambertMaterial
+): StonePreviewResult {
+  const { nearDetail, debrisDetail } = FRACTURED_ROCK_CONFIG.mesh;
+  const settings = settingsFromProject(state);
+  const meshes: THREE.Mesh[] = [];
+  let radius = state.cluster.radius;
+  let height = 1;
+  for (const stone of composeTor(rock, state.cluster)) {
+    const { geometry, meshData } = buildStone(
+      { ...settings, archetype: stone.rock, seed: stone.seed },
+      stone.debris ? debrisDetail : nearDetail
+    );
+    const { metrics } = meshData;
+    meshes.push(
+      placeMesh(
+        geometry, material, stone.x, stone.z, stone.yaw, stone.scale, metrics.height, metrics.embed
+      )
+    );
+    radius = Math.max(
+      radius,
+      Math.hypot(stone.x, stone.z) + metrics.footprintRadius * stone.scale
+    );
+    height = Math.max(height, metrics.height * stone.scale);
+  }
+  return { meshes, bounds: { radius, height } };
+}
+
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.MeshLambertMaterial
 ): StonePreviewResult {
+  if (isFracturedRockId(state.archetype)) {
+    return buildTorPreview(state, state.archetype, material);
+  }
   const descriptor = labClusterDescriptor(state.cluster, state.paletteKey);
   const config = createLabWorldConfig({
     stoneFormationChance: state.cluster.formationChance,
@@ -234,7 +272,7 @@ export function buildClusterPreview(
 
   for (const spec of members) {
     const seed = hashStoneCell(descriptor.seed, spec.index, spec.variantIndex) >>> 0;
-    const settings: StoneBuildSettings = {
+    const settings: ClippedStoneSettings = {
       archetype: spec.archetype,
       seed,
       quality: state.quality,

@@ -17,6 +17,7 @@ import type { EnvironmentPreset } from '../app/ProjectState';
 import { TerrainField } from '../world/TerrainField';
 import { StoneField } from '../world/stones/StoneField';
 import { WorldStoneSystem } from '../world/stones/WorldStoneSystem';
+import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import type { WorldConfig } from '../world/WorldConfig';
 
 export interface RendererStats {
@@ -212,7 +213,11 @@ export class LabRenderer {
   }
 
   /** Stream real world stones over a lab terrain. */
-  public enterWorldMode(config: WorldConfig, rollingHeight: number): WorldModeResources {
+  public enterWorldMode(
+    config: WorldConfig,
+    rollingHeight: number,
+    surfaceTexture?: StoneSurfaceTexture
+  ): WorldModeResources {
     this.exitWorldMode();
     this.stoneGroup.visible = false;
     this.ground.visible = false;
@@ -224,7 +229,7 @@ export class LabRenderer {
       waterLevel: null
     });
     const stoneField = new StoneField(terrain, config);
-    const system = new WorldStoneSystem(this.scene, stoneField, config, false, true);
+    const system = new WorldStoneSystem(this.scene, stoneField, config, false, true, surfaceTexture);
     const groundMesh = this.buildTerrainMesh(terrain, config);
     this.scene.add(groundMesh);
 

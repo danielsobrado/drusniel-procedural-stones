@@ -1,18 +1,14 @@
-import {
-  generateLabStoneMesh,
-  resolveLabRecipe
-} from '../stones/StoneGeneration';
+import { isFracturedRockId } from '../config/fracturedRockConfig';
+import { isStoneFormId, STONE_FORM_IDS, type StoneFormId } from '../stones/StoneForm';
+import { generateStoneFormMesh } from '../stones/StoneGeneration';
+import { generateFracturedRockMesh } from '../world/stones/fractured/FracturedRockMesh';
 import { buildStoneSurfaceData, type StoneSurfaceData } from '../stones/StoneSurface';
 import {
   generateStoneMesh,
   type StoneMeshData
 } from '../world/stones/StoneGeometry';
 import { resolveQualityStoneRecipe } from '../world/stones/StoneShapeQuality';
-import {
-  resolveStoneRecipe,
-  STONE_ARCHETYPE_IDS,
-  type StoneArchetypeId
-} from '../world/stones/StoneRecipe';
+import { resolveStoneRecipe } from '../world/stones/StoneRecipe';
 import {
   normalizeStoneAssetRecipe,
   type StoneAssetRecipeV1
@@ -21,11 +17,14 @@ import {
 export const DEFAULT_STONE_QUALITY = true as const;
 
 export interface GenerateStoneOptions {
-  readonly archetype: StoneArchetypeId;
+  readonly archetype: StoneFormId;
   readonly seed: number;
-  /** Pick the best silhouette among several deterministic candidate seeds. Defaults to true. */
+  /** Clipped archetypes only. Pick the best silhouette among several deterministic candidate seeds. Defaults to true. */
   readonly quality?: boolean;
+  /** Clipped archetypes only. */
   readonly includeChips?: boolean;
+  /** Fractured rocks only: edge subdivisions of the source sphere, for levels of detail. */
+  readonly detail?: number;
 }
 
 export interface GeneratedStone {
@@ -39,13 +38,13 @@ export interface GeneratedStoneAsset extends GeneratedStone {
 
 /**
  * Reject an archetype this version does not know. JavaScript callers are not held to
- * `StoneArchetypeId`, and an unknown id used to surface deep inside recipe resolution as
+ * `StoneFormId`, and an unknown id used to surface deep inside recipe resolution as
  * "Cannot read properties of undefined (reading 'heightRatio')".
  */
-function assertKnownArchetype(archetype: unknown): asserts archetype is StoneArchetypeId {
-  if (!(STONE_ARCHETYPE_IDS as readonly unknown[]).includes(archetype)) {
+function assertKnownArchetype(archetype: unknown): asserts archetype is StoneFormId {
+  if (!isStoneFormId(archetype)) {
     throw new RangeError(
-      `Unknown stone archetype ${JSON.stringify(archetype)}. Expected one of: ${STONE_ARCHETYPE_IDS.join(', ')}.`
+      `Unknown stone archetype ${JSON.stringify(archetype)}. Expected one of: ${STONE_FORM_IDS.join(', ')}.`
     );
   }
 }
@@ -54,6 +53,11 @@ function assertKnownArchetype(archetype: unknown): asserts archetype is StoneArc
 export function generateStone(options: GenerateStoneOptions): GeneratedStone {
   assertKnownArchetype(options.archetype);
   const seed = Number.isFinite(options.seed) ? Math.trunc(options.seed) : 0;
+  if (isFracturedRockId(options.archetype)) {
+    return {
+      mesh: generateFracturedRockMesh(options.archetype, seed, { detail: options.detail })
+    };
+  }
   const quality = options.quality ?? DEFAULT_STONE_QUALITY;
   const recipe = quality
     ? resolveQualityStoneRecipe(options.archetype, seed)
@@ -74,8 +78,7 @@ export function generateStoneFromAssetRecipe(raw: unknown): GeneratedStoneAsset 
     paletteKey: assetRecipe.paletteKey,
     valueScale: assetRecipe.valueScale
   };
-  const resolvedRecipe = resolveLabRecipe(settings);
-  const mesh = generateLabStoneMesh(resolvedRecipe, settings);
+  const mesh = generateStoneFormMesh(settings);
   return {
     assetRecipe,
     mesh,

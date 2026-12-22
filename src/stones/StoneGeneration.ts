@@ -13,6 +13,10 @@ import {
 import { StoneRandom } from '../world/stones/StoneRandom';
 import type { StoneProfileRing } from '../world/stones/StoneProfile';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
+import { isFracturedRockId, type FracturedRockId } from '../config/fracturedRockConfig';
+import { generateFracturedRockMesh } from '../world/stones/fractured/FracturedRockMesh';
+import type { FracturedRockControls } from '../world/stones/fractured/FracturedRockShape';
+import type { StoneFormId } from './StoneForm';
 import {
   stageParam,
   type StoneStage,
@@ -22,13 +26,19 @@ import {
 const GOLDEN_ANGLE = 2.399963229728653;
 
 export interface StoneBuildSettings {
-  readonly archetype: StoneArchetypeId;
+  readonly archetype: StoneFormId;
   readonly seed: number;
   /** Pick the best silhouette among several candidate seeds. */
   readonly quality: boolean;
   readonly stages: readonly StoneStage[];
   readonly paletteKey: StonePaletteKey;
   readonly valueScale: number;
+}
+
+export type ClippedStoneSettings = StoneBuildSettings & { readonly archetype: StoneArchetypeId };
+
+export function isClippedStone(settings: StoneBuildSettings): settings is ClippedStoneSettings {
+  return !isFracturedRockId(settings.archetype);
 }
 
 export function findStage(
@@ -211,7 +221,7 @@ export function resolveStageMeshOptions(
   };
 }
 
-export function resolveLabRecipe(settings: StoneBuildSettings): StoneRecipe {
+export function resolveLabRecipe(settings: ClippedStoneSettings): StoneRecipe {
   const base = settings.quality
     ? resolveQualityStoneRecipe(settings.archetype, settings.seed)
     : resolveStoneRecipe(settings.archetype, settings.seed);
@@ -224,4 +234,41 @@ export function generateLabStoneMesh(
 ): StoneMeshData {
   const includeChips = stageOn(settings.stages, 'chips');
   return generateStoneMesh(recipe, includeChips, resolveStageMeshOptions(settings.stages));
+}
+
+/** Map the shape stages onto the fractured rock kernel's own terms. */
+export function resolveFracturedRockControls(
+  stages: readonly StoneStage[]
+): FracturedRockControls {
+  const param = (kind: StoneStageKind, key: string, disabled: number): number =>
+    stageOn(stages, kind) ? stageParam(findStage(stages, kind), key, kind) : disabled;
+  const shape = (key: string): number => stageParam(findStage(stages, 'shape'), key, 'shape');
+  return {
+    heightScale: shape('heightScale'),
+    depthScale: shape('depthScale'),
+    taperScale: shape('taperScale'),
+    topScale: shape('topScale'),
+    topTiltScale: shape('topTiltScale'),
+    leanScale: shape('leanScale'),
+    embedScale: shape('embedScale'),
+    extraPlanes: Math.round(param('cuts', 'extraCuts', -Infinity)),
+    planeDepthScale: param('cuts', 'depthScale', 1),
+    extraChips: Math.round(param('chips', 'extraChips', 0)),
+    chipDepthScale: param('chips', 'depthScale', 0),
+    crackChance: param('indentation', 'chance', 0),
+    crackDepthScale: param('indentation', 'depthScale', 0),
+    reliefScale: param('fracture-relief', 'strength', 0),
+    edgeWearScale: param('weathering', 'edgeWearScale', 0)
+  };
+}
+
+/** Generate the mesh of any stone form with the enabled stages applied. */
+export function generateStoneFormMesh(settings: StoneBuildSettings, detail?: number): StoneMeshData {
+  if (isClippedStone(settings)) {
+    return generateLabStoneMesh(resolveLabRecipe(settings), settings);
+  }
+  return generateFracturedRockMesh(settings.archetype as FracturedRockId, settings.seed, {
+    detail,
+    controls: resolveFracturedRockControls(settings.stages)
+  });
 }

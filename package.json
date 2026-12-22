@@ -1,6 +1,6 @@
 {
   "name": "@drusniel/procedural-stone",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Deterministic procedural stone generation with a renderer-neutral core and Three.js adapter.",
   "license": "MIT",
   "type": "module",

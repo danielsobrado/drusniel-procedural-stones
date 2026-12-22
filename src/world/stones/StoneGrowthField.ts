@@ -23,6 +23,10 @@ const LICHEN_ENVIRONMENT: Record<StonePaletteKey, number> = {
   steppeTan: 0.72,
   graniteGrey: 0.86,
   mossy: 0.16,
+  alpineSlate: 0.8,
+  sandstone: 0.5,
+  limestone: 0.7,
+  basalt: 0.3,
 };
 
 function clamp01(value: number): number {

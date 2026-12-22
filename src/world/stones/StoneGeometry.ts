@@ -346,7 +346,7 @@ function resolveMeshCounts(faces: readonly WorkingStoneFace[]): {
   return { vertexCount, triangleCount };
 }
 
-function fingerprintMesh(positions: Float32Array, tones: Float32Array): number {
+export function fingerprintMesh(positions: Float32Array, tones: Float32Array): number {
   let hash = 0x811c9dc5;
   const mix = (value: number): void => {
     hash = Math.imul(hash ^ (value & 0xffff), 0x01000193) >>> 0;

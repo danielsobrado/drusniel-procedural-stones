@@ -18,9 +18,12 @@ import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
 import { StageStrip } from '../ui/StageStrip';
 import { downloadJson, readFileAsText } from '../utils/download';
+import { createTexturedExport } from '../export/TexturedStoneExport';
 import { exportGlb, exportPngDataUrl } from '../export/exporters';
 import type { ClusterSettings, FieldSettings, LabMode, ProjectState } from './ProjectState';
-import type { StoneArchetypeId } from '../world/stones/StoneRecipe';
+import { fracturedRockFamily, isFracturedRockId } from '../config/fracturedRockConfig';
+import { resolveSurfaceTexture } from '../stones/RockTextures';
+import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
 import * as THREE from 'three';
 
 function isTextEditingTarget(target: EventTarget | null): boolean {
@@ -32,16 +35,15 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
   );
 }
 
-function capitalise(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
 function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
   draft.archetype = preset.archetype;
   draft.paletteKey = preset.paletteKey;
   draft.seed = preset.seed;
   if (preset.valueScale !== undefined) {
     draft.valueScale = preset.valueScale;
+  }
+  if (preset.textureKey !== undefined) {
+    draft.textureKey = preset.textureKey;
   }
   draft.stages = createDefaultStages();
   if (preset.stages === undefined) {
@@ -91,8 +93,11 @@ export class App {
     this.renderer = new LabRenderer(this.shell.elements.viewport);
     this.renderer.onStats((stats) => this.shell.setPerformanceStats(stats));
 
-    this.materialSignature = stoneMaterialSignature(this.state.state.stages);
-    this.material = createStoneMaterial(this.state.state.stages);
+    this.materialSignature = stoneMaterialSignature(
+      this.state.state.stages,
+      this.state.state.textureKey
+    );
+    this.material = createStoneMaterial(this.state.state.stages, this.state.state.textureKey);
 
     this.library = new LibraryPanel(this.shell.elements.library, {
       onArchetype: (archetype) => this.setArchetype(archetype),
@@ -120,6 +125,11 @@ export class App {
       onPalette: (key) => {
         this.state.update('stone', (draft) => {
           draft.paletteKey = key;
+        });
+      },
+      onTexture: (key) => {
+        this.state.update('stages', (draft) => {
+          draft.textureKey = key;
         });
       },
       onStageParam: (kind, key, value, commit) => {
@@ -229,7 +239,7 @@ export class App {
     if (refreshLabel) {
       const label =
         state.mode === 'single'
-          ? capitalise(state.archetype)
+          ? stoneFormLabel(state.archetype)
           : state.mode === 'cluster'
             ? 'Cluster'
             : 'Stone field';
@@ -237,7 +247,7 @@ export class App {
     }
     this.shell.setStatus(
       state.mode === 'single'
-        ? `${capitalise(state.archetype)} · seed ${state.seed}`
+        ? `${stoneFormLabel(state.archetype)} · seed ${state.seed}`
         : state.mode === 'cluster'
           ? `Cluster · ${Math.round(state.cluster.budget)} stones`
           : `Field · seed ${Math.trunc(state.field.seed)}`
@@ -258,10 +268,10 @@ export class App {
     this.renderer.setEnvironment(state.environment);
     this.renderer.setTurntable(state.turntable);
 
-    const signature = stoneMaterialSignature(state.stages);
+    const signature = stoneMaterialSignature(state.stages, state.textureKey);
     if (signature !== this.materialSignature) {
       this.material.dispose();
-      this.material = createStoneMaterial(state.stages);
+      this.material = createStoneMaterial(state.stages, state.textureKey);
       this.materialSignature = signature;
     }
 
@@ -320,7 +330,11 @@ export class App {
 
   private enterField(state: ProjectState, forceFrame: boolean): void {
     const config = fieldWorldConfig(state);
-    this.renderer.enterWorldMode(config, state.field.rollingHeight);
+    this.renderer.enterWorldMode(
+      config,
+      state.field.rollingHeight,
+      resolveSurfaceTexture(state.stages, state.textureKey)
+    );
     this.renderer.setEnvironment(state.environment);
     this.renderer.setWireframe(state.wireframe);
     const viewRadius = Math.min(28, config.chunkSize * 0.42);
@@ -331,9 +345,19 @@ export class App {
     this.lastMode = 'field';
   }
 
-  private setArchetype(archetype: StoneArchetypeId): void {
-    this.state.update('stone', (draft) => {
+  private setArchetype(archetype: StoneFormId): void {
+    this.state.update('project', (draft) => {
       draft.archetype = archetype;
+      if (!isFracturedRockId(archetype)) {
+        return;
+      }
+      const family = fracturedRockFamily(archetype);
+      draft.paletteKey = family.paletteKey;
+      draft.textureKey = family.textureKey;
+      const texture = draft.stages.find((stage) => stage.kind === 'texture');
+      if (texture !== undefined) {
+        texture.enabled = true;
+      }
     });
   }
 
@@ -478,13 +502,14 @@ export class App {
         format: 'psl-preset',
         version: 1,
         id: `custom-${state.archetype}-${state.seed}`,
-        name: `${capitalise(state.archetype)} ${state.seed}`,
+        name: `${stoneFormLabel(state.archetype)} ${state.seed}`,
         description: 'User stone preset.',
         tags: [state.archetype, state.paletteKey],
         archetype: state.archetype,
         paletteKey: state.paletteKey,
         seed: state.seed,
         valueScale: state.valueScale,
+        textureKey: state.textureKey,
         stages: Object.fromEntries(
           state.stages.map((stage) => [stage.kind, { enabled: stage.enabled, params: stage.params }])
         ),
@@ -499,8 +524,20 @@ export class App {
 
   private async exportCurrentGlb(): Promise<void> {
     try {
+      const { mode, stages, textureKey } = this.state.state;
       const meshes = this.renderer.collectExportMeshes();
-      await exportGlb(meshes, `stone-lab-${this.state.state.mode}.glb`);
+      const filename = `stone-lab-${mode}.glb`;
+      const surface = resolveSurfaceTexture(stages, textureKey);
+      if (surface === undefined) {
+        await exportGlb(meshes, filename);
+      } else {
+        const textured = createTexturedExport(meshes, surface);
+        try {
+          await exportGlb(textured.meshes, filename);
+        } finally {
+          textured.dispose();
+        }
+      }
       this.shell.toast('GLB exported. Growth shading is baked as vertex colour.');
     } catch (error) {
       this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');

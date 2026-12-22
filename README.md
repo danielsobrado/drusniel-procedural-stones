@@ -40,6 +40,15 @@ const stone = generateStone({
 console.log(stone.mesh.metrics.fingerprint);
 ```
 
+Besides the six clipped archetypes, `archetype` accepts the fractured rocks listed in `FRACTURED_ROCK_IDS`. Seed `0` is the authored rock; any other seed is a sibling of it. `detail` sets the edge subdivisions, for levels of detail:
+
+```ts
+const near = generateStone({ archetype: 'alpine-granite-block', seed: 0 });
+const far = generateStone({ archetype: 'alpine-granite-block', seed: 0, detail: 3 });
+```
+
+They return the same typed arrays as every other stone. `STONE_ARCHETYPE_IDS` still lists only the clipped archetypes; `STONE_FORM_IDS` lists both.
+
 Recipes exported by the Lab are versioned and normalized defensively before generation. Explicit unknown recipe versions are rejected instead of being silently interpreted as V1:
 
 ```ts
@@ -88,11 +97,14 @@ Use `npm run build:app` for the Lab, `npm run build:lib` for `package-dist/`, an
 
 ## What you can do
 
-- **Stone** mode: one body with a fixed-order pipeline (Shape → Cuts → Chips → Indent → Relief → Weathering → Moss → Wetness → Grain). Toggle stages in the bottom dock; inspect parameters on the right.
+- **Stone** mode: one body with a fixed-order pipeline (Shape → Cuts → Chips → Indent → Relief → Texture → Weathering → Moss → Wetness → Grain). Toggle stages in the bottom dock; inspect parameters on the right.
 - **Cluster** mode: an anchor / secondary / debris family composed with the world cluster grammar.
+- **Cluster** mode with a fractured rock selected composes a tor of that rock's family: keystones, crowding stones and scree.
 - **Field** mode: streamed chunk batches over rolling ground, with the same LOD split the world uses.
 
-Library presets cover meadow boulders, river moss, granite shards, desert slabs, and quarry blocks. Open / Save writes `procedural-stone-lab.json`. Export GLB keeps vertex colours; the GLSL moss/grain shading is a Lambert approximation in the file. PNG snapshots the viewport.
+The **Texture** stage projects a scanned rock surface over the palette, so the palette keeps the colour and the scan adds the detail and relief. Files saved before this stage existed open with it off.
+
+Library presets cover alpine granite, sandstone, limestone, basalt, meadow boulders, river moss, granite shards, desert slabs, and quarry blocks. Open / Save writes `procedural-stone-lab.json`. Export GLB keeps vertex colours and, while the Texture stage is on, embeds the scan as a colour and normal map with box-projected UVs; the GLSL moss/grain shading is a Lambert approximation in the file. PNG snapshots the viewport.
 
 Autosave lives in `localStorage` under `procedural-stone-lab.project.v1`. Undo / redo coalesces slider drags. `R` rerolls the seed; `W` toggles wireframe.
 
@@ -102,6 +114,7 @@ Autosave lives in `localStorage` under `procedural-stone-lab.project.v1`. Undo /
 - Public npm boundary: `src/library/*` (core, recipes, presets, Three adapter)
 - Lab mapping: `src/stones/StoneStages.ts`, `StoneGeneration.ts`, `StoneSurface.ts`, `StonePipeline.ts`, `StonePreview.ts`
 - Generation / shading: `src/world/stones/*` (ported from FluffyGrass)
-- Controls: `config/lab.yaml`
+- Fractured rocks: `src/world/stones/fractured/*` (ported from drusniel-world-builder)
+- Controls: `config/lab.yaml`; rock families, shapes and tors: `config/fractured-rocks.yaml`; scans: `config/rock-textures.yaml`
 
-License: MIT. See `LICENSE`.
+License: MIT. See `LICENSE`. The rock scans are CC0; see `THIRD_PARTY_NOTICES.md`.

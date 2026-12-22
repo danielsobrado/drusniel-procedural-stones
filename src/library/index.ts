@@ -22,6 +22,9 @@ export {
   type StonePresetStageOverride
 } from './presets';
 export { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';
+export { STONE_FORM_IDS, type StoneFormId } from '../stones/StoneForm';
+export { FRACTURED_ROCK_IDS, type FracturedRockId } from '../config/fracturedRockConfig';
+export type { RockTextureKey } from '../config/rockTextureConfig';
 export type { StoneMeshData, StoneMeshMetrics } from '../world/stones/StoneGeometry';
 export type { StonePaletteKey } from '../world/stones/StonePalette';
 export type { StoneStage, StoneStageKind } from '../stones/StoneStages';

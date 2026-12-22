@@ -75,3 +75,20 @@
   overflow: auto;
   padding: 14px 14px 18px;
 }
+
+.section-heading.rock-heading {
+  margin-top: 20px;
+}
+
+.rock-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.rock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

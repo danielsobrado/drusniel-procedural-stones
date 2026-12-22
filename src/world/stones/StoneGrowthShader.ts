@@ -1,5 +1,14 @@
 import * as THREE from "three";
 import type { WorldConfig } from "../WorldConfig";
+import {
+  STONE_TEXTURE_COLOR,
+  STONE_TEXTURE_FRAGMENT_COMMON,
+  STONE_TEXTURE_NORMAL,
+  STONE_TEXTURE_VERTEX,
+  STONE_TEXTURE_VERTEX_COMMON,
+  stoneTextureUniforms,
+  type StoneSurfaceTexture,
+} from "./StoneTextureShader";
 
 const VERTEX_COMMON = `
 attribute float stoneWet;
@@ -574,6 +583,7 @@ export function applyStoneSurfaceShader(
   material: THREE.MeshLambertMaterial,
   config: WorldConfig,
   grainTexture?: THREE.Texture,
+  surfaceTexture?: StoneSurfaceTexture,
 ): void {
   const growthFadeEnd = config.stoneGrowthDetailFadeDistance;
   const growthFadeStart = growthFadeEnd * 0.55;
@@ -611,6 +621,16 @@ export function applyStoneSurfaceShader(
     let colorFragment = GROWTH_COLOR;
     let normalFragment = "";
     colorFragment += WET_COLOR;
+    let vertexCommon = VERTEX_COMMON;
+    let vertexPosition = VERTEX_POSITION;
+    if (surfaceTexture) {
+      Object.assign(shader.uniforms, stoneTextureUniforms(surfaceTexture));
+      vertexCommon += STONE_TEXTURE_VERTEX_COMMON;
+      vertexPosition += STONE_TEXTURE_VERTEX;
+      fragmentCommon += STONE_TEXTURE_FRAGMENT_COMMON;
+      colorFragment = STONE_TEXTURE_COLOR + colorFragment;
+      normalFragment += STONE_TEXTURE_NORMAL;
+    }
     if (grainTexture) {
       shader.uniforms.uStoneGrain = { value: grainTexture };
       shader.uniforms.uStoneGrainStrength = {
@@ -632,10 +652,10 @@ export function applyStoneSurfaceShader(
     }
 
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>${VERTEX_COMMON}`)
+      .replace("#include <common>", `#include <common>${vertexCommon}`)
       .replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>${VERTEX_POSITION}`,
+        `#include <begin_vertex>${vertexPosition}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>${fragmentCommon}`)
@@ -654,7 +674,7 @@ export function applyStoneSurfaceShader(
   };
 
   material.customProgramCacheKey = () =>
-    `world-stone-surface-v19-side-fill:${grainTexture ? "grain" : "growth"}`;
+    `world-stone-surface-v19-side-fill:${grainTexture ? "grain" : "growth"}:${surfaceTexture ? "scan" : "plain"}`;
   material.needsUpdate = true;
 }
 

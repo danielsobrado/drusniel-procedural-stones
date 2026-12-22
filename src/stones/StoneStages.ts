@@ -13,6 +13,7 @@ export type StoneStageKind =
   | 'chips'
   | 'indentation'
   | 'fracture-relief'
+  | 'texture'
   | 'weathering'
   | 'moss-lichen'
   | 'wetness'
@@ -24,6 +25,7 @@ export const STONE_STAGE_ORDER: readonly StoneStageKind[] = [
   'chips',
   'indentation',
   'fracture-relief',
+  'texture',
   'weathering',
   'moss-lichen',
   'wetness',
@@ -101,6 +103,19 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
     description: 'Wavy rims along cut and fracture edges.',
     defaultEnabled: true,
     params: [{ key: 'strength', label: 'Strength' }]
+  },
+  texture: {
+    kind: 'texture',
+    label: 'Texture',
+    icon: '▩',
+    description: 'Scanned rock projected over the palette, with its own relief.',
+    defaultEnabled: false,
+    params: [
+      { key: 'strength', label: 'Detail' },
+      { key: 'tint', label: 'Scan colour' },
+      { key: 'normalStrength', label: 'Relief' },
+      { key: 'size', label: 'Repeat (m)' }
+    ]
   },
   weathering: {
     kind: 'weathering',

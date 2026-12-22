@@ -1,5 +1,10 @@
 import { LAB_CONFIG } from '../config/labConfig';
-import type { StoneArchetypeId } from '../world/stones/StoneRecipe';
+import {
+  DEFAULT_ROCK_TEXTURE_KEY,
+  isRockTextureKey,
+  type RockTextureKey
+} from '../config/rockTextureConfig';
+import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
   createDefaultStages,
@@ -10,7 +15,6 @@ import {
   type StoneStage,
   type StoneStageKind
 } from '../stones/StoneStages';
-import { STONE_ARCHETYPE_IDS } from '../world/stones/StoneRecipe';
 
 export type LabMode = 'single' | 'cluster' | 'field';
 
@@ -39,12 +43,13 @@ export interface FieldSettings {
 export interface ProjectState {
   version: 1;
   mode: LabMode;
-  archetype: StoneArchetypeId;
+  archetype: StoneFormId;
   seed: number;
   quality: boolean;
   scale: number;
   paletteKey: StonePaletteKey;
   valueScale: number;
+  textureKey: RockTextureKey;
   /** Show the mated formation pair instead of the whole body, when it splits. */
   formationPair: boolean;
   stages: StoneStage[];
@@ -74,8 +79,11 @@ export function createDefaultProject(): ProjectState {
     scale: rangeDefault('stone', 'scale'),
     paletteKey: 'meadowSage',
     valueScale: rangeDefault('stone', 'valueScale'),
+    textureKey: DEFAULT_ROCK_TEXTURE_KEY,
     formationPair: false,
-    stages: createDefaultStages(),
+    stages: createDefaultStages().map((stage) =>
+      stage.kind === 'texture' ? { ...stage, enabled: true } : stage
+    ),
     selectedStageKind: 'shape',
     environment: 'meadow',
     wireframe: false,
@@ -137,12 +145,11 @@ export function normalizeProject(raw: unknown): ProjectState {
     return base;
   }
 
-  const archetype = raw.archetype;
-  if (
-    typeof archetype === 'string' &&
-    (STONE_ARCHETYPE_IDS as readonly string[]).includes(archetype)
-  ) {
-    base.archetype = archetype as StoneArchetypeId;
+  if (isStoneFormId(raw.archetype)) {
+    base.archetype = raw.archetype;
+  }
+  if (isRockTextureKey(raw.textureKey)) {
+    base.textureKey = raw.textureKey;
   }
   const paletteKey = raw.paletteKey;
   if (

@@ -1,10 +1,17 @@
 import type { ProjectState } from '../app/ProjectState';
 import { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';
+import {
+  FRACTURED_ROCK_CONFIG,
+  FRACTURED_ROCK_IDS,
+  fracturedRockFamily,
+  isFracturedRockId
+} from '../config/fracturedRockConfig';
+import type { StoneFormId } from '../stones/StoneForm';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { escapeHtml } from '../utils/html';
 
 export interface LibraryCallbacks {
-  onArchetype(archetype: StoneArchetypeId): void;
+  onArchetype(archetype: StoneFormId): void;
   onPreset(preset: StonePreset): void;
   onLoadPresetFile(): void;
   onSavePresetFile(): void;
@@ -18,6 +25,10 @@ const ARCHETYPE_GLYPHS: Record<StoneArchetypeId, string> = {
   shard: '◆',
   outcrop: '⛰'
 };
+
+function formGlyph(id: StoneFormId): string {
+  return isFracturedRockId(id) ? fracturedRockFamily(id).glyph : ARCHETYPE_GLYPHS[id];
+}
 
 export class LibraryPanel {
   private readonly host: HTMLElement;
@@ -33,7 +44,7 @@ export class LibraryPanel {
       const target = event.target as HTMLElement | null;
       const archetype = target?.closest<HTMLElement>('[data-archetype]');
       if (archetype) {
-        this.callbacks.onArchetype(archetype.dataset.archetype as StoneArchetypeId);
+        this.callbacks.onArchetype(archetype.dataset.archetype as StoneFormId);
         return;
       }
       const tag = target?.closest<HTMLElement>('[data-tag]');
@@ -116,6 +127,21 @@ export class LibraryPanel {
           `
           ).join('')}
         </div>
+        <div class="section-heading rock-heading"><span>Fractured rock</span></div>
+        <div class="rock-list" role="group" aria-label="Fractured rock">
+          ${FRACTURED_ROCK_IDS.map(
+            (id) => `
+            <button
+              class="tag-chip rock-chip ${state.archetype === id ? 'is-active' : ''}"
+              data-archetype="${id}"
+              title="${escapeHtml(fracturedRockFamily(id).label)}"
+            >
+              <span aria-hidden="true">${formGlyph(id)}</span>
+              ${escapeHtml(FRACTURED_ROCK_CONFIG.rocks[id].label)}
+            </button>
+          `
+          ).join('')}
+        </div>
         <div class="preset-file-actions" role="group" aria-label="Share stone preset">
           <button class="preset-file-button" data-action="load-preset" title="Load a stone preset from disk">Load preset…</button>
           <button class="preset-file-button" data-action="save-preset" title="Save the current stone as a preset file">Save preset</button>
@@ -163,7 +189,7 @@ export class LibraryPanel {
             .map(
               (preset) => `
         <button class="preset-card" data-preset="${preset.id}" title="${escapeHtml(preset.description)}">
-          <span class="preset-swatch stage-glyph" aria-hidden="true">${ARCHETYPE_GLYPHS[preset.archetype]}</span>
+          <span class="preset-swatch stage-glyph" aria-hidden="true">${formGlyph(preset.archetype)}</span>
           <span class="preset-copy">
             <strong>${escapeHtml(preset.name)}</strong>
             <small>${escapeHtml(preset.description)}</small>

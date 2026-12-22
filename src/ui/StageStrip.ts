@@ -4,6 +4,8 @@ import {
   STONE_STAGE_ORDER,
   type StoneStageKind
 } from '../stones/StoneStages';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { stoneFormLabel } from '../stones/StoneForm';
 import { escapeHtml } from '../utils/html';
 
 export interface StageStripCallbacks {
@@ -19,7 +21,7 @@ function stageStatus(state: ProjectState, kind: StoneStageKind): string {
   }
   switch (kind) {
     case 'shape':
-      return state.archetype;
+      return stoneFormLabel(state.archetype);
     case 'cuts': {
       const extra = Math.round(stage.params.extraCuts ?? 0);
       return extra === 0 ? 'auto' : extra > 0 ? `+${extra}` : `${extra}`;
@@ -32,6 +34,8 @@ function stageStatus(state: ProjectState, kind: StoneStageKind): string {
       return `${Math.round((stage.params.chance ?? 0) * 100)}%`;
     case 'fracture-relief':
       return `×${(stage.params.strength ?? 1).toFixed(2)}`;
+    case 'texture':
+      return ROCK_TEXTURE_CONFIG.surfaces[state.textureKey].label;
     case 'weathering':
       return `×${(stage.params.strength ?? 1).toFixed(2)}`;
     case 'moss-lichen':

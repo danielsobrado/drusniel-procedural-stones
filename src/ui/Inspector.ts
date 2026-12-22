@@ -6,6 +6,11 @@ import {
   stageParamRange,
   type StoneStageKind
 } from '../stones/StoneStages';
+import {
+  ROCK_TEXTURE_CONFIG,
+  ROCK_TEXTURE_KEYS,
+  type RockTextureKey
+} from '../config/rockTextureConfig';
 import { escapeHtml } from '../utils/html';
 
 export interface InspectorCallbacks {
@@ -13,6 +18,7 @@ export interface InspectorCallbacks {
   onQuality(value: boolean): void;
   onFormationPair(value: boolean): void;
   onPalette(key: StonePaletteKey): void;
+  onTexture(key: RockTextureKey): void;
   onStageParam(kind: StoneStageKind, key: string, value: number, commit: boolean): void;
   onClusterNumber(key: string, value: number, commit: boolean): void;
   onFieldNumber(key: string, value: number, commit: boolean): void;
@@ -23,7 +29,11 @@ const PALETTE_LABELS: Record<StonePaletteKey, string> = {
   meadowSage: 'Meadow sage',
   steppeTan: 'Steppe tan',
   graniteGrey: 'Granite grey',
-  mossy: 'Mossy'
+  mossy: 'Mossy',
+  alpineSlate: 'Alpine slate',
+  sandstone: 'Sandstone',
+  limestone: 'Limestone',
+  basalt: 'Basalt'
 };
 
 const CLUSTER_LABELS: Record<string, string> = {
@@ -143,8 +153,22 @@ export class Inspector {
       <section class="inspector-section parameter-section">
         <div class="section-heading"><span>${escapeHtml(definition.label)} stage</span><small>${stage.enabled ? 'on' : 'off'}</small></div>
         <p class="section-note">${escapeHtml(definition.description)}</p>
+        ${kind === 'texture' ? this.texturePicker(state) : ''}
         ${rows}
       </section>
+    `;
+  }
+
+  private texturePicker(state: ProjectState): string {
+    const options = ROCK_TEXTURE_KEYS.map(
+      (key) =>
+        `<option value="${key}" ${state.textureKey === key ? 'selected' : ''}>${escapeHtml(ROCK_TEXTURE_CONFIG.surfaces[key].label)}</option>`
+    ).join('');
+    return `
+      <label class="field-stack routing-field">
+        <span>Scan</span>
+        <select data-texture>${options}</select>
+      </label>
     `;
   }
 
@@ -218,6 +242,8 @@ export class Inspector {
       }
       if (target.hasAttribute('data-palette')) {
         this.callbacks.onPalette(target.value as StonePaletteKey);
+      } else if (target.hasAttribute('data-texture')) {
+        this.callbacks.onTexture(target.value as RockTextureKey);
       } else if (target.hasAttribute('data-environment')) {
         this.callbacks.onEnvironment(target.value as ProjectState['environment']);
       }

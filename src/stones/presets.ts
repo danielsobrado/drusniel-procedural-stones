@@ -1,4 +1,5 @@
-import type { StoneArchetypeId } from '../world/stones/StoneRecipe';
+import type { RockTextureKey } from '../config/rockTextureConfig';
+import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';
 
@@ -12,14 +13,86 @@ export interface StonePreset {
   readonly name: string;
   readonly description: string;
   readonly tags: readonly string[];
-  readonly archetype: StoneArchetypeId;
+  readonly archetype: StoneFormId;
   readonly paletteKey: StonePaletteKey;
   readonly seed: number;
   readonly valueScale?: number;
+  readonly textureKey?: RockTextureKey;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
 }
 
 export const STONE_PRESETS: readonly StonePreset[] = [
+  {
+    id: 'alpine-granite-block',
+    name: 'Alpine granite block',
+    description: 'Cleaved granite with stepped shelves and lichen on the crown.',
+    tags: ['alpine', 'granite', 'fractured'],
+    archetype: 'alpine-granite-block',
+    paletteKey: 'alpineSlate',
+    textureKey: 'basalt',
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      'moss-lichen': { enabled: true, params: { moss: 0.1, mossCoverage: 0, lichen: 0.25 } }
+    }
+  },
+  {
+    id: 'frost-massif',
+    name: 'Frost massif',
+    description: 'Frost-shattered mass, deeply cracked and bare.',
+    tags: ['alpine', 'fractured', 'anchor'],
+    archetype: 'crag-massif',
+    paletteKey: 'alpineSlate',
+    textureKey: 'basalt',
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
+    id: 'sandstone-ledge',
+    name: 'Sandstone ledge',
+    description: 'Banded canyon ledge with strong bedding.',
+    tags: ['sandstone', 'fractured', 'dry'],
+    archetype: 'sandstone-strata-block',
+    paletteKey: 'sandstone',
+    textureKey: 'crag',
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
+    id: 'limestone-kopje',
+    name: 'Limestone kopje',
+    description: 'Soft-edged pale boulder from open grassland.',
+    tags: ['limestone', 'fractured', 'meadow'],
+    archetype: 'limestone-kopje-block',
+    paletteKey: 'limestone',
+    textureKey: 'dryBoulder',
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      'moss-lichen': { enabled: true, params: { moss: 0.35, mossCoverage: 0.1, lichen: 0.3 } }
+    }
+  },
+  {
+    id: 'mossy-basalt',
+    name: 'Mossy basalt',
+    description: 'Dark riverbank basalt, wet at the foot and thick with moss.',
+    tags: ['basalt', 'fractured', 'moss', 'wet', 'river'],
+    archetype: 'basalt-river-boulder',
+    paletteKey: 'basalt',
+    textureKey: 'caveRock',
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      'moss-lichen': { enabled: true, params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.05 } },
+      wetness: { enabled: true, params: { waterline: 0.3, strength: 1 } }
+    }
+  },
   {
     id: 'meadow-boulder',
     name: 'Meadow boulder',
