@@ -67,7 +67,7 @@
       "label": "Northern day",
       "backdrop": "north-day",
       "environment": "frost",
-      "sky": 0.3,
+      "sky": "sky",
       "light": {
         "azimuth": 230,
         "elevation": 21,
@@ -117,7 +117,7 @@
       "label": "Northern gold",
       "backdrop": "north-gold",
       "environment": "frost",
-      "sky": 0.45,
+      "sky": "sky",
       "light": {
         "azimuth": 154,
         "elevation": 13,
@@ -168,7 +168,7 @@
       "label": "Northern night",
       "backdrop": "north-night",
       "environment": "cold",
-      "sky": 1.2,
+      "sky": "sky",
       "light": {
         "azimuth": 226,
         "elevation": 24,
@@ -219,7 +219,7 @@
       "label": "Frost dusk",
       "backdrop": "frost-dusk",
       "environment": "frost",
-      "sky": 0.4,
+      "sky": "sky",
       "light": {
         "azimuth": 222,
         "elevation": 17,
