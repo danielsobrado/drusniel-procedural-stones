@@ -67,10 +67,10 @@ backdrops:
   dusk:
     label: Dusk clouds
     color: "#a98a86"
-    gradient: { horizon: "#edbd86", middle: "#e3a9b4", top: "#b49cc4", cloud: "#75607f", cover: 0.62 }
+    gradient: { horizon: "#edbd86", middle: "#e3a9b4", top: "#b49cc4", cloud: "#75607f", cover: 0.62, ridges: [{ color: "#d3a095", height: 4 }, { color: "#b98f8d", height: 2.4 }] }
   haze:
     label: Blue haze
     color: "#8f96b8"
-    gradient: { horizon: "#a9adc9", middle: "#8a93bb", top: "#6b78a8", cloud: "#b9bcd2", cover: 0.3 }
+    gradient: { horizon: "#a9adc9", middle: "#8a93bb", top: "#6b78a8", cloud: "#b9bcd2", cover: 0.3, ridges: [{ color: "#949dbd", height: 6 }, { color: "#7f89aa", height: 4.2 }, { color: "#6d7793", height: 2.4 }] }
   charcoal: { label: Charcoal, color: "#2b2b2c" }
   white: { label: White, color: "#eef1f3" }

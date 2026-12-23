@@ -2,7 +2,7 @@
   "quality": {
     "low": {
       "label": "Low",
-      "mesh": 0.6,
+      "rockDetail": 0.7,
       "fronds": 9000,
       "cover": 0.3,
       "rays": 40000,
@@ -12,7 +12,7 @@
     },
     "medium": {
       "label": "Medium",
-      "mesh": 0.8,
+      "rockDetail": 0.85,
       "fronds": 20000,
       "cover": 0.6,
       "rays": 110000,
@@ -22,7 +22,7 @@
     },
     "high": {
       "label": "High",
-      "mesh": 1,
+      "rockDetail": 1,
       "fronds": 36000,
       "cover": 1,
       "rays": 220000,

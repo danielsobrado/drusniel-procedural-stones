@@ -2,11 +2,12 @@
 # plants and litter on the ground, and how much of it each device can afford.
 
 # Counts are upper limits for a whole scene. `rays` is the ray budget for baked
-# occlusion; `rich` turns on the finest surface layers.
+# occlusion; `rich` turns on the finest surface layers;
+# `rockDetail` scales the mesh density of formations and carved rocks.
 quality:
-  low: { label: Low, mesh: 0.6, fronds: 9000, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
-  medium: { label: Medium, mesh: 0.8, fronds: 20000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
-  high: { label: High, mesh: 1, fronds: 36000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
+  low: { label: Low, rockDetail: 0.7, fronds: 9000, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
+  medium: { label: Medium, rockDetail: 0.85, fronds: 20000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
+  high: { label: High, rockDetail: 1, fronds: 36000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
 
 occlusion:
   # Share of the scene radius a ray may travel, within these limits in metres.

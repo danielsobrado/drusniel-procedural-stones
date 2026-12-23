@@ -11,9 +11,9 @@ export const FORMATION_IDS = [
 
 export type FormationId = (typeof FORMATION_IDS)[number];
 
-export const FORMATION_PARTS = ['stack', 'block', 'ledge', 'paving', 'prism'] as const;
+export const FORMATION_PARTS = ['stack', 'block', 'ledge', 'paving', 'prism', 'rubble'] as const;
 
-/** Columns, side blocks, terraces, floor slabs and polygonal columns. */
+/** Towers, side blocks, terraces, floor slabs, polygonal columns and loose rock. */
 export type FormationPart = (typeof FORMATION_PARTS)[number];
 
 type Range = readonly [number, number];
@@ -35,6 +35,7 @@ export interface FormationControls {
   readonly crown: number;
   readonly taper: number;
   readonly lean: number;
+  /** How far broken blocks and beds are set back. */
   readonly erosion: number;
   readonly shoulders: number;
   readonly ledgeLevels: number;
@@ -46,6 +47,8 @@ export interface FormationControls {
   readonly paving: number;
   readonly cracks: number;
   readonly moss: number;
+  /** Amount of loose rock in the joints and below drops. */
+  readonly rubble: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -69,6 +72,21 @@ export interface FormationSpec {
   readonly view: FormationView;
 }
 
+/** How one bed of rock is split into slabs. */
+export interface BedForm {
+  readonly area: Range;
+  readonly gap: number;
+  readonly seal: number;
+  readonly round: number;
+  readonly tilt: number;
+  readonly heightJitter: number;
+  /** How far the front runs in and out, in terrace depths. */
+  readonly ragged: number;
+  /** Thickness of the thinner beds within it, and how deep the weak ones are eaten back. */
+  readonly bed: number;
+  readonly setback: number;
+}
+
 export interface FormationConfig {
   readonly mesh: {
     readonly cells: Readonly<Record<FormationPart, number>>;
@@ -78,18 +96,31 @@ export interface FormationConfig {
     readonly root: number;
   };
   readonly surface: {
-    readonly creaseStart: number;
-    readonly creaseEnd: number;
-    readonly ridgeStart: number;
-    readonly ridgeEnd: number;
     readonly edgeWear: number;
     readonly occlusion: readonly Range[];
     readonly occlusionStrength: number;
+    /** Moss stays off hard edges by this share. */
+    readonly mossRim: number;
+    /** Amount baked where moss grows; low values fade over a whole facet instead of ending at its edge. */
+    readonly mossStrength: number;
     readonly mossSlope: Range;
     readonly mossPatchSize: number;
     readonly mossFrayed: number;
     readonly mossShare: Readonly<Record<FormationPart, number>>;
   };
+  /** Carving per part: groove and break shares, block size, crack and top depth in metres. */
+  readonly relief: Readonly<
+    Record<
+      FormationPart,
+      {
+        readonly flute: number;
+        readonly breaks: number;
+        readonly block: Range;
+        readonly crack: number;
+        readonly top: number;
+      }
+    >
+  >;
   readonly layout: {
     readonly companions: {
       readonly count: Range;
@@ -98,40 +129,42 @@ export interface FormationConfig {
       readonly height: Range;
     };
     readonly backRow: { readonly share: number; readonly offset: number; readonly height: number };
-    readonly stackSides: Range;
+    readonly tower: {
+      readonly sides: Range;
+      readonly tilt: number;
+      readonly cuts: Range;
+      readonly segment: Range;
+      readonly setback: number;
+      readonly shift: number;
+      readonly flare: number;
+    };
     readonly shoulder: {
       readonly height: number;
       readonly width: number;
       readonly depth: number;
       readonly step: number;
     };
-    readonly ledge: {
-      readonly width: number;
-      readonly jitter: number;
-      readonly gap: number;
-      readonly seal: number;
-      readonly heightJitter: number;
-      readonly tilt: number;
-      readonly round: number;
-    };
-    readonly paving: {
-      readonly size: number;
-      readonly jitter: number;
-      readonly gap: number;
-      readonly seal: number;
-      readonly height: Range;
-      readonly layer: number;
-      readonly tilt: number;
-      readonly round: number;
+    readonly ledge: BedForm;
+    readonly paving: BedForm & {
+      /** Foot, top, reach as a share of the paving and share of slabs kept, per bed. */
+      readonly beds: readonly (readonly [number, number, number, number])[];
     };
     readonly prism: {
       readonly jitter: number;
       readonly gap: number;
-      readonly seal: number;
       readonly round: number;
       readonly perColumn: number;
+      readonly plateaus: number;
       readonly fall: number;
-      readonly step: number;
+      readonly drum: Range;
+      readonly slip: number;
+    };
+    readonly scree: {
+      readonly count: number;
+      readonly size: Range;
+      readonly probe: number;
+      readonly minimumDrop: number;
+      readonly fullDrop: number;
     };
   };
   readonly kinds: Readonly<Record<FormationId, FormationSpec>>;
