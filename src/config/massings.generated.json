@@ -26,7 +26,8 @@
       "lumps": 0.5,
       "lump": 0.8,
       "sink": 0.1,
-      "bridge": 0.1
+      "bridge": 0.1,
+      "lip": 0.03
     }
   },
   "pillow": {

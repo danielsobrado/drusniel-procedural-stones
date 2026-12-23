@@ -17,6 +17,8 @@ export interface MantleForm {
   readonly lump: number;
   /** Depth at which the layer's border passes into the rock. */
   readonly sink: number;
+  /** Least height of the layer's rim over the rock, so that the two never lie in one plane. */
+  readonly lip?: number;
   /** Largest gap in the rock that the layer closes. */
   readonly bridge: number;
   /** Reach over which corners of the rock are rounded off. */
@@ -50,6 +52,8 @@ export function settleMantle(form: MantleForm, pillow: PillowForm, depth: number
 export type RockDistance = (x: number, y: number, z: number) => number;
 
 const CORNERS = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1], [-1, 1, 1], [1, -1, 1], [1, 1, -1]] as const;
+/** Share of the lip over which the rim rises. */
+const LIP_RISE = 0.15;
 const FINE_SHARE = 0.37;
 const FINE_WEIGHT = 0.35;
 
@@ -78,8 +82,8 @@ export class MantleField<Part> implements SolidField<Part> {
       min: [min[0] - depth, min[1] - depth, min[2] - depth],
       max: [max[0] + depth, max[1] + depth, max[2] + depth]
     };
-    this.proud = rock.proud === undefined ? undefined : rock.proud + depth * (1 + form.lumps);
-    this.slack = rock.slack + depth * (1 + form.lumps) + form.sink + form.bridge;
+    this.proud = rock.proud === undefined ? undefined : rock.proud + depth * (1 + form.lumps) + (form.lip ?? 0);
+    this.slack = rock.slack + depth * (1 + form.lumps) + form.sink + form.bridge + (form.lip ?? 0);
   }
 
   public boxOf(part: Part, margin: number): ReturnType<SolidField<Part>['boxOf']> {
@@ -92,9 +96,9 @@ export class MantleField<Part> implements SolidField<Part> {
 
   public surface(x: number, y: number, z: number, parts: readonly Part[]): number {
     const { rock, form, depth, seed } = this;
-    const { roll, hold, fray, patch, lumps, lump, sink, bridge } = form;
+    const { roll, hold, fray, patch, lumps, lump, sink, bridge, lip = 0 } = form;
     const plain = rock.shape(x, y, z, parts);
-    const most = depth * (1 + lumps) + bridge;
+    const most = depth * (1 + lumps) + bridge + lip;
     // Too far out for relief to matter: no need to carve the rock here.
     if (rock.proud !== undefined && plain - rock.proud > most) {
       return plain - rock.proud + sink;
@@ -111,9 +115,10 @@ export class MantleField<Part> implements SolidField<Part> {
     const amount = smoothstep(hold[0], hold[1], open + (this.noise(x / patch, y / patch, z / patch, seed) - 0.5) * 2 * fray);
     const cushion = this.noise(x / lump, y / lump, z / lump, seed + 9);
     const thickness = depth * (1 + (cushion - 0.5) * 2 * lumps) * amount - sink * (1 - amount);
+    const rim = lip === 0 ? 0 : lip * Math.max(-1, Math.min(1, thickness / (lip * LIP_RISE)));
     // Narrow cracks close under the layer, wide ones stay open.
     const base = carved - Math.min(bridge, Math.max(0, carved - plain)) * amount;
-    return base + (amount > 0 ? this.corner(x, y, z, plain, parts) * amount : 0) - thickness;
+    return base + (amount > 0 ? this.corner(x, y, z, plain, parts) * amount : 0) - thickness - rim;
   }
 
   /** How far a corner stands out from the mean of the rock around it; 0 on flat faces. */

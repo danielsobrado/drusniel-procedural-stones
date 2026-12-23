@@ -535,10 +535,9 @@ export const STONE_COVER_COLOR = `
     float tornEdge = mix(1.5, 0.45, uStoneSnowAmount);
     float inside = torn - tornEdge;
     float soft = mix(0.09, 0.035, near);
-    // Grain may fray a patch, but neither scatters specks beyond it nor dots its edge.
+    // Grain may fray a patch, but scatters no specks beyond it.
     float calm = torn - rough * smoothstep(0.0, 0.4, stoneUp) - (streaks - 0.5) * 0.3 * near * uStoneSnowHabit.x;
-    inside = min(inside, calm - tornEdge + 0.05);
-    soft = clamp(max(soft, fwidth(inside) * 0.9), soft, 0.3);
+    inside = min(inside, calm - tornEdge + 0.03);
     float lying = smoothstep(0.02, 0.22, stoneUp);
     snowCap = smoothstep(-soft, soft, inside) * lying;
     // Thin rime lets the rock show through round every patch.
