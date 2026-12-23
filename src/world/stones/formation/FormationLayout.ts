@@ -140,10 +140,10 @@ class FormationPlanner {
   private addBody(part: FormationPart, label: string, shafts: readonly Shaft[], jointCount: number): void {
     const random = this.random.fork(`body:${label}`);
     const share = {
-      stack: { flute: 1, erosion: 0.8, top: 0.25 },
-      block: { flute: 0.9, erosion: 1, top: 0.22 },
-      ledge: { flute: 0.72, erosion: 0.6, top: 0.12 },
-      paving: { flute: 0.22, erosion: 0.24, top: 0.07 },
+      stack: { flute: 1, erosion: 0.6, top: 0.25 },
+      block: { flute: 1, erosion: 1, top: 0.2 },
+      ledge: { flute: 1, erosion: 0.7, top: 0.1 },
+      paving: { flute: 0.3, erosion: 0.4, top: 0.05 },
       prism: { flute: 1, erosion: 0.3, top: 0.04 }
     }[part];
     this.bodies.push({
@@ -176,8 +176,8 @@ class FormationPlanner {
         y,
         z: shaft.z,
         reach: shaft.radius * random.range(0.9, 1.6),
-        width: random.range(0.12, 0.2),
-        depth: random.range(0.08, 0.2)
+        width: random.range(0.09, 0.15),
+        depth: random.range(0.05, 0.13)
       };
     });
   }
@@ -220,18 +220,19 @@ class FormationPlanner {
         size * stream.range(0.9, 1.15),
         size * stream.range(0.85, 1.1)
       ),
-      radius: size * 1.35,
+      radius: size * 1.5,
       taper: taper * stream.range(0.8, 1.15),
       leanX,
       leanZ,
-      tiltX: stream.signed(0.5 * (1 - walkability * 0.4)),
-      tiltZ: stream.signed(0.4 * (1 - walkability * 0.4)),
+      tiltX: stream.signed(0.95 * (1 - walkability * 0.4)),
+      tiltZ: stream.signed(0.7 * (1 - walkability * 0.4)),
       seal: 0,
       gap: 0,
-      edgeRound: size * 0.42,
-      crownRound: size * (0.25 + crown * 1.5)
+      edgeRound: size * 0.24,
+      crownRound: size * (0.12 + crown * 1.3)
     });
 
+    const base = Math.min(this.controls.ledgeLevels * this.controls.ledgeHeight, height * 0.5);
     const count = random.integer(...companions.count);
     const shafts = [shaft(random.fork('main'), x, z, height, radius)];
     const turn = random.range(0, TWO_PI);
@@ -240,7 +241,7 @@ class FormationPlanner {
       const angle = turn + ((index + stream.signed(0.3)) / count) * TWO_PI;
       const reach = pick(stream, companions.reach) * radius;
       const size = pick(stream, companions.radius) * radius;
-      const top = height * lerp(companions.height, stream.next() ** 0.8);
+      const top = base + (height - base) * lerp(companions.height, stream.next() ** 0.65);
       shafts.push(shaft(stream, x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, top, size));
     }
     this.addBody('stack', label, shafts, 9);
@@ -284,8 +285,8 @@ class FormationPlanner {
         maxX: x + width / 2,
         minZ: z - depth / 2,
         maxZ: z + depth / 2,
-        sizeX: width / 2.2,
-        sizeZ: depth / 1.8,
+        sizeX: width / 1.6,
+        sizeZ: depth / 1.4,
         jitter: 0.6,
         gap: 0.01
       },
@@ -297,7 +298,7 @@ class FormationPlanner {
         this.trimmed(cell, x, z, width / 2, depth / 2),
         top * (cell.random.chance(0.3) ? cell.random.range(0.55, 0.8) : cell.random.range(0.92, 1.03)),
         tilt,
-        { seal: 0, gap: 0, edgeRound: 0.3, crownRound: 0.16 + this.controls.crown * 0.3 }
+        { seal: 0, gap: 0, edgeRound: 0.16, crownRound: 0.1 + this.controls.crown * 0.3 }
       )
     );
     this.addBody('block', label, shafts, 6);

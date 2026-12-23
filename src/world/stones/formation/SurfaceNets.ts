@@ -2,7 +2,7 @@ import { shaftBox, type BodyField, type Neighbourhood } from './FormationField';
 
 const BLOCK = 4;
 /** Most that a carved field changes per metre. */
-const STEEPEST = 1.5;
+const STEEPEST = 1.25;
 const EDGES = [
   [0, 1], [2, 3], [4, 5], [6, 7],
   [0, 2], [1, 3], [4, 6], [5, 7],

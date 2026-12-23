@@ -13,10 +13,10 @@
     "root": 0.6
   },
   "surface": {
-    "creaseStart": 0.02,
-    "creaseEnd": 0.24,
-    "ridgeStart": 0.015,
-    "ridgeEnd": 0.17,
+    "creaseStart": 0.012,
+    "creaseEnd": 0.13,
+    "ridgeStart": 0.012,
+    "ridgeEnd": 0.12,
     "edgeWear": 0.85,
     "occlusion": [
       [
@@ -38,32 +38,32 @@
       0.86
     ],
     "mossPatchSize": 0.85,
-    "mossFrayed": 0.4,
+    "mossFrayed": 0.34,
     "mossShare": {
-      "stack": 0.85,
-      "block": 1.05,
-      "ledge": 1.1,
-      "paving": 0.78,
+      "stack": 0.8,
+      "block": 1,
+      "ledge": 1.05,
+      "paving": 0.62,
       "prism": 0.7
     }
   },
   "layout": {
     "companions": {
       "count": [
-        6,
-        8
+        7,
+        9
       ],
       "reach": [
-        0.62,
-        0.98
+        0.5,
+        0.86
       ],
       "radius": [
-        0.4,
-        0.62
+        0.42,
+        0.68
       ],
       "height": [
-        0.3,
-        0.93
+        0.14,
+        0.96
       ]
     },
     "backRow": {
@@ -76,9 +76,9 @@
       7
     ],
     "shoulder": {
-      "height": 0.4,
-      "width": 0.36,
-      "depth": 0.32,
+      "height": 0.43,
+      "width": 0.44,
+      "depth": 0.36,
       "step": 0.68
     },
     "ledge": {
@@ -88,7 +88,7 @@
       "seal": 0.55,
       "heightJitter": 0.34,
       "tilt": 0.05,
-      "round": 0.11
+      "round": 0.07
     },
     "paving": {
       "size": 1.75,
@@ -96,12 +96,12 @@
       "gap": 0.035,
       "seal": 0.2,
       "height": [
-        0.05,
-        0.34
+        0.04,
+        0.24
       ],
       "layer": 0.45,
-      "tilt": 0.05,
-      "round": 0.05
+      "tilt": 0.04,
+      "round": 0.035
     },
     "prism": {
       "jitter": 0.42,
@@ -124,13 +124,13 @@
         "columns": 8,
         "height": 9.5,
         "heightVariation": 0.42,
-        "columnWidth": 2.7,
-        "spread": 0.86,
-        "fluting": 0.17,
-        "fluteFrequency": 1.15,
-        "cleft": 0.7,
-        "crown": 0.42,
-        "taper": 0.4,
+        "columnWidth": 3,
+        "spread": 0.78,
+        "fluting": 0.24,
+        "fluteFrequency": 1.25,
+        "cleft": 0.75,
+        "crown": 0.35,
+        "taper": 0.52,
         "lean": 0.05,
         "erosion": 0.5,
         "shoulders": 2,
@@ -145,10 +145,10 @@
       },
       "view": {
         "azimuth": -4,
-        "elevation": 6,
-        "distance": 16.5,
+        "elevation": 4.5,
+        "distance": 15.5,
         "target": [
-          -0.4,
+          -0.6,
           3.3,
           0
         ],

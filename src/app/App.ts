@@ -88,6 +88,8 @@ export class App {
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
+  /** A formation slider is being dragged, so a coarse mesh is enough. */
+  private shapingFormation = false;
   private stageRadius = 1;
   private floorShape = '';
   private material: StoneMaterial;
@@ -412,7 +414,7 @@ export class App {
 
     const preview =
       state.mode === 'cluster'
-        ? buildClusterPreview(state, this.material)
+        ? buildClusterPreview(state, this.material, this.shapingFormation)
         : buildSinglePreview(state, this.material);
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
@@ -570,6 +572,7 @@ export class App {
     commit: boolean
   ): void {
     const reason = section === 'brush' ? 'viewport' : section;
+    this.shapingFormation = section === 'formation' && !commit;
     this.state.update(
       reason === 'viewport' && key === 'resolution' ? 'sculpt' : reason,
       (draft) => {

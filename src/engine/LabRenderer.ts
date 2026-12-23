@@ -20,6 +20,7 @@ import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
 import { GpuTimer } from './GpuTimer';
+import { createGradientSky } from './GradientSky';
 import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
 import { TerrainField } from '../world/TerrainField';
@@ -118,7 +119,8 @@ export class LabRenderer {
   private readonly gpuTimer: GpuTimer;
   private readonly skies = new Map<string, Promise<THREE.DataTexture>>();
   private skyKey = '';
-  private plainBackdrop: THREE.Color | null = null;
+  private plainBackdrop: THREE.Color | THREE.Texture | null = null;
+  private readonly paintedSkies = new Map<string, THREE.Texture>();
   private frameListener: ((sample: FrameSample) => void) | null = null;
   private gpuListener: ((milliseconds: number) => void) | null = null;
   private updateListener: ((elapsed: number) => void) | null = null;
@@ -232,11 +234,17 @@ export class LabRenderer {
       light.sky * ROCK_TEXTURE_CONFIG.skies[surface.sky].intensity;
     this.scene.backgroundBlurriness = SKY_BLUR;
 
-    const { color } = LOOKS_CONFIG.backdrops[surface.backdrop];
+    const { color, gradient } = LOOKS_CONFIG.backdrops[surface.backdrop];
     const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
     const reach = Math.max(radius, 3);
     this.scene.fog = new THREE.Fog(horizon, reach * FOG_START + 12, reach * FOG_END + 40);
-    this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    if (gradient === undefined) {
+      this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    } else {
+      this.plainBackdrop = this.paintedSkies.get(surface.backdrop) ?? createGradientSky(gradient);
+      this.paintedSkies.set(surface.backdrop, this.plainBackdrop);
+      this.scene.backgroundBlurriness = 0;
+    }
     this.useSky(surface.sky, physical, horizon);
   }
 

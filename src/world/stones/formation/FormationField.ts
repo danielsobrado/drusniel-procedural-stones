@@ -71,11 +71,14 @@ export interface Bounds {
 const FAR = 1e3;
 const SEAL_OVERLAP = 1.5;
 const TAPER_POWER = 1.35;
-const FLUTE_STRETCH = 0.085;
+const FLUTE_STRETCH = 0.05;
 const FINE_FLUTE = { frequency: 2.35, depth: 0.42 } as const;
-const GROOVE_SHARPNESS = 0.3;
-const WARP = { period: 2.6, reach: 0.5 } as const;
-const EROSION_PERIODS = [1.15, 0.42] as const;
+/** Share of the noise range that a groove spans. */
+const GROOVE_WIDTH = 0.56;
+const WARP = { period: 2.6, reach: 0.32 } as const;
+const EROSION_PERIODS = [1.25, 0.42] as const;
+/** Wear runs down the rock, so it is longer than it is wide. */
+const EROSION_STRETCH = 0.45;
 const TOP_PERIOD = 1.3;
 const JOINT_WANDER = 0.35;
 
@@ -119,9 +122,9 @@ export function shaftDistance(
 /** Groove depth in 0..1: thin at the bottom, with soft pillows between grooves. */
 function groove(noise: number): number {
   const distance = Math.abs(noise - 0.5) * 2;
-  return distance >= GROOVE_SHARPNESS * 2.2
+  return distance >= GROOVE_WIDTH
     ? 0
-    : (1 - distance / (GROOVE_SHARPNESS * 2.2)) ** 2;
+    : (1 - distance / GROOVE_WIDTH) ** 2;
 }
 
 /** The distance field of one body. */
@@ -161,8 +164,8 @@ export class BodyField {
     if (erosion > 0) {
       const [broad, fine] = EROSION_PERIODS;
       side =
-        ((fieldNoise(x / broad, y / broad, z / broad, seed + 11) - 0.5) * 1.35 +
-          (fieldNoise(x / fine, y / fine, z / fine, seed + 12) - 0.5) * 0.65) *
+        ((fieldNoise(x / broad, (y / broad) * EROSION_STRETCH, z / broad, seed + 11) - 0.5) * 1.35 +
+          (fieldNoise(x / fine, (y / fine) * EROSION_STRETCH, z / fine, seed + 12) - 0.5) * 0.65) *
         erosion;
     }
     if (fluting > 0) {
@@ -182,7 +185,11 @@ export class BodyField {
 
     let distance = FAR;
     for (const shaft of shafts) {
-      distance = roundMin(distance, shaftDistance(shaft, x, y, z, side, top), merge);
+      const rise = y > shaft.foot ? y - shaft.foot : 0;
+      const away = Math.hypot(x - shaft.x - shaft.leanX * rise, z - shaft.z - shaft.leanZ * rise);
+      if (away - shaft.radius + side < distance + merge) {
+        distance = roundMin(distance, shaftDistance(shaft, x, y, z, side, top), merge);
+      }
     }
     for (const joint of joints) {
       const { nx, ny, nz, width, depth, reach } = joint;
