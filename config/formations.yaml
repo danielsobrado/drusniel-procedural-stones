@@ -166,7 +166,7 @@ kinds:
     paletteKey: basalt
     textureKey: basalt
     columnStyle: prismatic
-    defaults: { columns: 9, height: 6.6, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.05, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.3, rubble: 2, detail: 1 }
+    defaults: { columns: 9, height: 6.6, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.05, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.3, rubble: 1.1, detail: 1 }
     view: { azimuth: 28, elevation: 21, distance: 12.5, target: [0.2, 1.6, 0.4], fov: 45 }
   mossy-ledges:
     label: Mossy ledges

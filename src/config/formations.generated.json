@@ -777,7 +777,7 @@
         "paving": 0,
         "cracks": 0.55,
         "moss": 0.3,
-        "rubble": 2,
+        "rubble": 1.1,
         "detail": 1
       },
       "view": {

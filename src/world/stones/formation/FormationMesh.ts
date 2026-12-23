@@ -170,6 +170,9 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
   const [tones, wears, bounces, mosses] = [stream(), stream(), stream(), stream()];
   const [minerals, weatherings, cavities] = [stream(), stream(), stream()];
   const mossAmount = moss * surface.mossShare[part];
+  // Tops of packed columns are single faces: pale all over, with moss on some of them.
+  const packed = part === 'prism';
+  const least = packed ? 0 : MOSS_LEAST;
 
   for (let vertex = 0; vertex < count; vertex += 1) {
     const at = vertex * 3;
@@ -187,11 +190,11 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const streak = 1 + run * steep * (0.35 + 0.65 * calm);
 
     tones[vertex] = clamp01(resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
-    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - TOP_CALM * clamp01(ny)));
+    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - (packed ? 0 : TOP_CALM) * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
-    const joint = part === 'prism' ? crease * JOINT_SHADE : 0;
+    const joint = packed ? crease * JOINT_SHADE : 0;
     cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny) * CAVITY_SHADE, closed * CAVITY_SHADE, joint));
 
     const patch = surface.mossPatchSize;
@@ -202,7 +205,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
-    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (MOSS_LEAST + (1 - MOSS_LEAST) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
+    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (least + (1 - least) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
   }
 
   return {
