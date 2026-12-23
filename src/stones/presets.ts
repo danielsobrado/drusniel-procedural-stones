@@ -179,7 +179,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     valueScale: 0.62,
     backdrop: 'haze',
     light: { azimuth: 62, elevation: 30, sun: 1.5, sky: 0.8 },
-    floor: { key: 'grass', apron: 'gravel', relief: 0.5, berm: 0.45, bermWidth: 1.6, apronWidth: 0.6, blendHeight: 0.3, brightness: 0.55 },
+    floor: { key: 'grass', apron: 'gravel', relief: 0.5, berm: 0.6, bermWidth: 2, apronWidth: 1.6, blendHeight: 0.6, blendStrength: 0.9, brightness: 0.5 },
     seed: 12,
     stages: FORMATION_STAGES
   },

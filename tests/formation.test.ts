@@ -78,7 +78,9 @@ describe('rock formations', { timeout: BUILD_TIMEOUT }, () => {
       planFormation('hero-cliff', SEED, controls('hero-cliff', changes)).bodies.filter(
         (body) => body.part === part
       ).length;
-    expect(count('stack', { columns: 4 })).toBe(4);
+    expect(count('stack', { columns: 4, spread: 1.2 })).toBe(4);
+    // Close towers are joined by lower rock: one curtain between each pair in a row.
+    expect(count('stack', { columns: 4, spread: 0.8 })).toBe(6);
     expect(count('block', { shoulders: 0 })).toBe(0);
     expect(count('ledge', { ledgeLevels: 2 })).toBe(2);
     expect(count('paving', { paving: 0 })).toBe(0);

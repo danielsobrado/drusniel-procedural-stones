@@ -134,10 +134,12 @@ export function meshBlocks(
     for (const { plane, points } of cutBody(planes)) {
       const { normal, role } = planes[plane];
       const placed = points.map(([x, y, z]): Vector3 => [x + cx, y + cy, z + cz]);
+      const packed = block.joined !== undefined;
       const middle = scale(placed.reduce<Vector3>(add, [0, 0, 0]), 1 / placed.length);
       const seen = [...placed.map((point) => mix(point, middle, PROBE_INWARDS)), middle].some((point) => {
         const [x, y, z] = add(point, scale(normal, PROBE_OUTWARDS));
-        return y > 0 && !hidden(x, y, z);
+        // Seen through a joint, the side of a packed column closes the view.
+        return y > 0 && ((packed && role !== 'joint') || !hidden(x, y, z));
       });
       if (!seen) {
         continue;
@@ -149,7 +151,6 @@ export function meshBlocks(
         ridge.push(wear);
         crease.push(role === 'joint' ? 1 : 0);
       };
-      const packed = block.joined !== undefined;
       const wear = role === 'bevel' ? (packed ? PACKED_WEAR : 1) : role === 'top' && packed ? TOP_WEAR : FACE_WEAR;
       if (role === 'top' && block.dome) {
         // A worn top: a sloping rim round a domed or dished middle.

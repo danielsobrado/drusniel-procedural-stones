@@ -22,6 +22,8 @@ const BED_OVERLAP = 0.8;
 const BED_SINK = 0.25;
 /** Bottom of every polygonal column, and a drum length that never ends above it. */
 const PRISM_FOOT = -0.4;
+/** How far loose rock runs out past the rock itself, in column widths. */
+const SCREE_FAN = 0.3;
 const FAR_BELOW = 100;
 /** Towers farther apart than this many widths stand alone. */
 const CURTAIN_SPREAD = 1;
@@ -130,7 +132,8 @@ class FormationPlanner {
     const index = this.index();
     const front = controls.columnWidth * 0.42;
     const stand = this.standNear(index, half * 0.45, front + controls.ledgeDepth);
-    this.rubble(index, stand, half + reach * SIDE_STEP, front - controls.columnWidth, front + reach);
+    const fan = controls.columnWidth * SCREE_FAN;
+    this.rubble(index, stand, half + reach * SIDE_STEP + fan, front - controls.columnWidth, front + reach + fan);
     return this.plan(index, stand);
   }
 
