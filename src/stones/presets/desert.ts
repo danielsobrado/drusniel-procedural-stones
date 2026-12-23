@@ -5,7 +5,7 @@ const DESERT_STAGES: StonePreset['stages'] = {
   texture: { enabled: true, params: { strength: 0.32, tint: 0, normalStrength: 1, size: 3, detail: 0.7 } },
   patina: {
     enabled: true,
-    params: { stain: 0.2, iron: 0.1, streaks: 0.85, crust: 0, cavity: 0.7, zones: 0, grit: 0.35, cracks: 0.25, scale: 2.4 }
+    params: { stain: 0.14, iron: 0.15, streaks: 0.5, crust: 0, cavity: 0.7, zones: 0, grit: 0.35, cracks: 0.25, scale: 2.4 }
   },
   dust: { enabled: true, params: { amount: 0.45, coverage: 0.45 } },
   'moss-lichen': { enabled: false }

@@ -203,6 +203,10 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
         if (away <= -reach || away >= outer) {
           continue;
         }
+        // Deep relief leaves a wide band of blocks in question; the carved field settles most at once.
+        if (field.proud !== undefined && Math.abs(sample(x + STEP, y + STEP, z + STEP)) > reach - slack) {
+          continue;
+        }
         for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
           const fromX = x + (step & 1) * STEP;
           const fromY = y + ((step >> 1) & 1) * STEP;

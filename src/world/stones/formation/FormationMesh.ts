@@ -53,6 +53,10 @@ const BLOCKS_PER_MESH = 420;
 const MINIMUM_DETAIL = 0.2;
 /** Cells grow this much more than a mesh that is too fine asks for. */
 const OVERFLOW_ROOM = 1.04;
+/** Bodies whose box is larger than this share of the vertices are tried at a coarser scale first; creases then add to them. */
+const TRIAL_FROM = 0.5;
+const TRIAL_SCALE = 3;
+const TRIAL_CREASES = 1.95;
 /** Distance between the points at which carved rock is measured for its shade, in metres. */
 const SHADE_PITCH = 0.42;
 const MOSS_EDGE = [0.82, 0.18] as const;
@@ -139,6 +143,17 @@ function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: nu
   );
 }
 
+/** The cell, or a larger one where a coarse trial shows that the mesh would outgrow its indices. */
+function roomyCell(field: BodyField, cell: number, floor: number): number {
+  const { min, max } = field.bounds;
+  const [wide, high, deep] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  if (((wide + deep) * high + wide * deep) * 2 < MAXIMUM_VERTICES * TRIAL_FROM * cell * cell) {
+    return cell;
+  }
+  const vertices = (meshField(field, cell * TRIAL_SCALE, floor).positions.length / 3) * TRIAL_SCALE ** 2 * TRIAL_CREASES;
+  return cell * Math.max(1, Math.sqrt(vertices / MAXIMUM_VERTICES));
+}
+
 /** `cover` is the depth below the uncarved rock at which nothing can show. */
 function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: number, cover: number): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
@@ -148,9 +163,14 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
   const lowest = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity);
   const loose = body.relief.wind === undefined || lowest > 0 ? lowest + LOOSE_RISE : 0;
   const { wind } = FORMATION_CONFIG.layout;
-  const widest = body.relief.fracture === undefined ? wind.smooth : wind.fracture.smooth;
+  const { fracture } = body.relief;
+  const sharp = wind.fracture.smooth + (wind.smooth - wind.fracture.smooth) * (fracture?.calm?.amount ?? 0);
+  const widest = fracture === undefined ? wind.smooth : sharp;
   const smooth = body.relief.wind && Math.cos((widest * Math.PI) / 180);
   let cell = (body.cell ?? cells[body.part]) / Math.max(MINIMUM_DETAIL, detail);
+  if (fracture !== undefined) {
+    cell = roomyCell(field, cell, floor);
+  }
   for (;;) {
     const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
     const mesh = splitCreases(withoutHidden(solid, at, index, cover), smooth);
