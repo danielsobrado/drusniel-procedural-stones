@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { recipeFromProject } from '../app/ProjectRecipe';
 import type { ProjectState } from '../app/ProjectState';
-import { FORMATION_CONFIG, isFormationId, type FormationView } from '../config/formationConfig';
+import { isFormationId, type FormationView } from '../config/formationConfig';
 import { floorRelief } from '../floor/GroundField';
 import type { RockRecipe } from '../library/RockRecipe';
 import { sceneFromComposition } from '../library/rockScene';
 import { createRockMeshes } from '../library/three/rockObject';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
-import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
+import { formationFor, type FormationRequest } from './FormationLoader';
 import { readyModel } from './ImportedModels';
 import { buildSettings, composeRocks, type Composition } from './RockComposition';
 import { stoneShaderConfig } from './StoneMaterial';
@@ -93,31 +93,28 @@ export function buildSinglePreview(
   return preview(recipe, composeRocks({ ...recipe, sculpt }, { model }), material);
 }
 
-let latestFormation: { readonly key: string; readonly formation: Formation } | undefined;
-
-/** Surface edits rebuild the preview, so the last shape is kept. */
-function formationOf({ archetype, seed, formation }: RockRecipe, detail: number): Formation | undefined {
-  if (!isFormationId(archetype)) {
-    return undefined;
-  }
-  const controls = { ...formation, detail: formation.detail * detail };
-  const key = JSON.stringify([archetype, seed, controls]);
-  if (latestFormation?.key !== key) {
-    latestFormation = { key, formation: generateFormation(archetype, seed, controls) };
-  }
-  return latestFormation.formation;
+/** What to build for a project; `detail` scales the mesh density for the device or a draft. */
+export function formationRequest(state: ProjectState, detail = 1): FormationRequest | undefined {
+  return isFormationId(state.archetype)
+    ? {
+        id: state.archetype,
+        seed: state.seed,
+        controls: { ...state.formation, detail: state.formation.detail * detail }
+      }
+    : undefined;
 }
 
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.Material,
-  draft = false
+  formationDetail = 1
 ): StonePreviewResult {
   const recipe = recipeFromProject({ ...state, mode: 'cluster', modelKey: null });
+  const request = formationRequest(state, formationDetail);
   const { relief } = state.floor;
   const composition = composeRocks(recipe, {
-    groundAt: isFormationId(recipe.archetype) ? undefined : (x, z) => floorRelief(x, z, relief),
-    formation: formationOf(recipe, draft ? FORMATION_CONFIG.mesh.farDetail : 1)
+    groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
+    formation: request && formationFor(request)
   });
   return preview(recipe, composition, material);
 }

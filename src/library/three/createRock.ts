@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isFormationId } from '../../config/formationConfig';
 import { LIBRARY_CONFIG, type LevelSpec } from '../../config/libraryConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../../engine/OutlineMaterial';
 import type { StageDressing } from '../../dressing/StageDressing';
@@ -68,7 +69,9 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
   const { textures, quality } = options;
 
   const builder = options.builder ?? new RockBuilder();
-  const built = await builder.build(normal, levels.map(({ detail }) => detail), options.model);
+  const density = isFormationId(normal.archetype) ? qualityTier(quality).rockDetail : 1;
+  const details = levels.map(({ detail }) => detail * density);
+  const built = await builder.build(normal, details, options.model);
   const scenes = ground.heightAt ? built.map((scene) => settleRockScene(scene, heightAt)) : built;
   const [near] = scenes;
 
