@@ -141,6 +141,8 @@ export interface WindLayoutConfig {
   readonly footRound: number;
   /** Most that carving takes off a mass, as a share of its half width. */
   readonly core: number;
+  /** Slanting breaks across a crown: how many, their rise per metre, and distance from its middle in half widths. */
+  readonly crownBreaks: { readonly count: Range; readonly rise: Range; readonly reach: Range };
   readonly undercutHeight: number;
   readonly pocketSize: number;
   /** Fillet between masses at cleft 0 and at cleft 1. */

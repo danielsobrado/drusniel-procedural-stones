@@ -6,7 +6,7 @@ import {
   type WindMassSpec
 } from '../../../config/formationConfig';
 import type { StoneRandom } from '../StoneRandom';
-import type { FormationBody, Relief, Shaft, WindWaist } from './FormationField';
+import type { CrownCut, FormationBody, Relief, Shaft, WindWaist } from './FormationField';
 import type { PlanSide } from './PlanCells';
 import type { WindHole, WindRelief } from './WindRelief';
 
@@ -77,6 +77,22 @@ function stretchOf(controls: FormationControls, defaults: FormationControls): St
   return { wide, high: ratio('height'), apart: wide * ratio('spread'), lean: controls.lean * jitter };
 }
 
+/** Slanting breaks that keep a crown from ending flat. */
+function crownBreaks(random: StoneRandom, width: number): CrownCut[] {
+  const { count, rise, reach } = FORMATION_CONFIG.layout.wind.crownBreaks;
+  return Array.from({ length: random.integer(...count) }, () => {
+    const angle = random.range(0, Math.PI * 2);
+    const up = random.range(...rise);
+    const length = Math.hypot(1, up);
+    return {
+      nx: Math.cos(angle) / length,
+      ny: up / length,
+      nz: Math.sin(angle) / length,
+      reach: (width * random.range(...reach)) / length
+    };
+  });
+}
+
 function massShaft(
   mass: WindMassSpec,
   controls: FormationControls,
@@ -114,10 +130,10 @@ function massShaft(
     edgeRound: width * (wind.edgeRound + controls.crown * (1 - wind.edgeRound)),
     crownRound: Math.min(wind.crownRound, width * 0.5) * (0.5 + controls.crown),
     segments: [],
-    cuts:
-      cut === undefined
-        ? []
-        : [{ nx: cut[0], ny: cut[1], nz: cut[2], reach: cut[3] * wide }],
+    cuts: [
+      ...(cut === undefined ? [] : [{ nx: cut[0], ny: cut[1], nz: cut[2], reach: cut[3] * wide }]),
+      ...(mass.head === undefined ? crownBreaks(random, width * (1 - Math.max(0, taper))) : [])
+    ],
     seal: 0,
     gap: 0,
     waist: hangs ? undefined : windWaist(controls, top, width, (mass.head ?? 0) * high),

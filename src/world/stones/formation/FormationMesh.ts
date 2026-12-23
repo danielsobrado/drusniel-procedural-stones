@@ -126,7 +126,8 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
   const field = new BodyField(body);
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
   // A bed that rests on others has no foot in the floor of its own.
-  const loose = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity) + LOOSE_RISE;
+  const lowest = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity);
+  const loose = body.relief.wind === undefined ? lowest + LOOSE_RISE : 0;
   const smooth = body.relief.wind && Math.cos((FORMATION_CONFIG.layout.wind.smooth * Math.PI) / 180);
   let cell = (body.cell ?? cells[body.part]) / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {

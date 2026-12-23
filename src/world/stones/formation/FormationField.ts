@@ -209,7 +209,8 @@ export function shaftDistance(
     shaft.crownRound
   );
   for (const { nx, ny, nz, reach } of shaft.cuts) {
-    distance = Math.max(distance, localX * nx + over * ny + localZ * nz - reach);
+    const cut = localX * nx + over * ny + localZ * nz - reach;
+    distance = shaft.core === undefined ? Math.max(distance, cut) : roundMax(distance, cut + top, shaft.crownRound);
   }
   return roundMax(distance, foot - y, shaft.footRound ?? 0);
 }
