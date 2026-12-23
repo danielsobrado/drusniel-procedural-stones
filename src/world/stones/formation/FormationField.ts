@@ -85,9 +85,9 @@ const FLUTE_STRETCH = 0.05;
 const GROOVE_WIDTH = 0.42;
 const FLUTED_PATCH = 2.8;
 /** Slimmer shafts take proportionally shallower relief. */
-const FULL_RELIEF_RADIUS = 1.5;
+const FULL_RELIEF_RADIUS = 2.2;
 /** Small chips break off only beside the joints of the large blocks. */
-const CHIP = { scale: 2.1, depth: 0.45, reach: 0.32 } as const;
+const CHIP = { scale: 2.1, depth: 0.3, reach: 0.32 } as const;
 const CRACK_WIDTH = 0.17;
 const TOP_PERIOD = 1.7;
 const BLOCK_TURN = [0.86, 0.51] as const;
@@ -114,7 +114,9 @@ export function shaftDistance(
   let localX = x - shaft.x - shaft.leanX * rise;
   let localZ = z - shaft.z - shaft.leanZ * rise;
   const over = y - shaft.top;
-  let inset = side;
+  const size = 1 - shaft.taper * level * (1 - TAPER_CURVE + TAPER_CURVE * level);
+  // Carving follows the taper, or it would leave thin fins near the tips.
+  let inset = side * size;
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const segment = segments[index];
     if (y >= segment.from) {
@@ -131,7 +133,6 @@ export function shaftDistance(
     const height = y > 0 ? y : 0;
     inset -= shaft.flare / (1 + height * height * 1.3);
   }
-  const size = 1 - shaft.taper * level * (1 - TAPER_CURVE + TAPER_CURVE * level);
   let distance = -FAR;
   for (const { nx, nz, reach } of sides) {
     distance = roundMax(distance, localX * nx + localZ * nz - reach * size, edgeRound);

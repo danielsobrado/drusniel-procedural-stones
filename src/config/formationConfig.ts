@@ -176,6 +176,8 @@ export interface FormationConfig {
       readonly setback: number;
       readonly shift: number;
       readonly flare: number;
+      /** Most that an edge is worn round, as a share of the radius. */
+      readonly round: number;
     };
     readonly shoulder: {
       readonly height: number;
@@ -197,6 +199,13 @@ export interface FormationConfig {
       readonly fall: number;
       readonly drum: Range;
       readonly slip: number;
+      /** Height step between neighbouring tops, and how steeply a cluster climbs. */
+      readonly step: number;
+      readonly slope: number;
+      readonly jointTilt: number;
+      readonly jointWidth: number;
+      /** Most that a worn top is domed or dished. */
+      readonly dome: number;
     };
     readonly scree: {
       readonly count: number;

@@ -20,7 +20,13 @@ const SIDE_STEP = 0.6;
 /** How far each bed runs in under the one above it, in terrace depths. */
 const BED_OVERLAP = 0.8;
 const BED_SINK = 0.25;
-const ORIGIN_FLOOR = 0;
+/** Bottom of every polygonal column, and a drum length that never ends above it. */
+const PRISM_FOOT = -0.4;
+/** How far loose rock runs out past the rock itself, in column widths. */
+const SCREE_FAN = 0.3;
+const FAR_BELOW = 100;
+/** Towers farther apart than this many widths stand alone. */
+const CURTAIN_SPREAD = 1;
 /** Level room a person needs, and how uneven it may be. */
 const STAND_ROOM = 0.35;
 const STAND_STEP = 0.06;
@@ -126,7 +132,8 @@ class FormationPlanner {
     const index = this.index();
     const front = controls.columnWidth * 0.42;
     const stand = this.standNear(index, half * 0.45, front + controls.ledgeDepth);
-    this.rubble(index, stand, half + reach * SIDE_STEP, front - controls.columnWidth, front + reach);
+    const fan = controls.columnWidth * SCREE_FAN;
+    this.rubble(index, stand, half + reach * SIDE_STEP + fan, front - controls.columnWidth, front + reach + fan);
     return this.plan(index, stand);
   }
 
@@ -149,6 +156,8 @@ class FormationPlanner {
       },
       this.random.fork('prisms')
     );
+    const lean = this.random.fork('lean');
+    const [leanX, leanZ] = [lean.signed(this.controls.lean), lean.signed(this.controls.lean)];
     // Clusters break off at their own level, which leaves sheer drops between them.
     const plateaus = Array.from({ length: prism.plateaus }, (_, index) => {
       const stream = this.random.fork(`plateau:${index}`);
@@ -159,8 +168,8 @@ class FormationPlanner {
         x: Math.cos(angle) * reach * 1.2,
         z: Math.sin(angle) * reach - radius * 0.35,
         top: height * level,
-        leanX: stream.signed(this.controls.lean),
-        leanZ: stream.signed(this.controls.lean)
+        slopeX: stream.signed(prism.slope),
+        slopeZ: stream.signed(prism.slope)
       };
     });
     const blocks: RockBlock[] = [];
@@ -175,8 +184,10 @@ class FormationPlanner {
           : best
       );
       const snapped = random.chance(heightVariation * 0.45) ? random.range(0.45, 0.85) : 1;
-      const top = Math.max(0.15, cluster.top * snapped + random.signed(heightVariation * 0.35));
-      blocks.push(...this.column(cell, top, cluster));
+      const run = (cell.x - cluster.x) * cluster.slopeX + (cell.z - cluster.z) * cluster.slopeZ;
+      const stepped = Math.round((cluster.top * snapped + run) / prism.step) * prism.step;
+      const top = Math.max(0.15, stepped + random.signed(heightVariation * 0.12));
+      blocks.push(...this.column(cell, top, leanX, leanZ));
     }
     const index = this.index();
     this.groups.push({ part: 'prism', blocks });
@@ -187,7 +198,7 @@ class FormationPlanner {
   }
 
   /** One polygonal column, split into drums by its cross-joints. */
-  private column(cell: PlanCell, top: number, { leanX, leanZ }: { leanX: number; leanZ: number }): RockBlock[] {
+  private column(cell: PlanCell, top: number, leanX: number, leanZ: number): RockBlock[] {
     const { prism } = FORMATION_CONFIG.layout;
     const { random } = cell;
     this.prismShafts.push(
@@ -205,29 +216,28 @@ class FormationPlanner {
     const axis = normalize([leanX, 1, leanZ]);
     const blocks: RockBlock[] = [];
     let high = top;
-    while (high > ORIGIN_FLOOR - 0.1) {
-      const length = pick(random, prism.drum) * (this.controls.cracks > 0 ? 1 : 100);
-      const low = Math.max(high - length, -0.5);
-      const middle = (high + low) / 2;
+    let upper: Vector3 = normalize([random.signed(0.08), 1, random.signed(0.08)]);
+    while (high > PRISM_FOOT) {
       const crown = high === top;
+      // Joints come close together in places and stay away in others.
+      const length = this.controls.cracks > 0 ? lerp(prism.drum, random.next() ** 1.8) / (0.4 + this.controls.cracks) : FAR_BELOW;
+      const low = Math.max(high - length, PRISM_FOOT);
+      const lower: Vector3 = normalize([random.signed(prism.jointTilt), 1, random.signed(prism.jointTilt)]);
+      const middle = (high + low) / 2;
       blocks.push({
         seed: random.integer(0, SEED_LIMIT),
-        centre: [
-          cell.x + leanX * (middle - this.root) + random.signed(prism.slip),
-          middle,
-          cell.z + leanZ * (middle - this.root) + random.signed(prism.slip)
-        ],
-        sides: cell.sides.map((side) => ({ ...side, reach: side.reach - random.range(0, prism.slip) })),
+        centre: [cell.x + leanX * (middle - this.root), middle, cell.z + leanZ * (middle - this.root)],
+        sides: cell.sides.map((side) => ({ ...side, reach: side.reach - random.next() * prism.slip })),
         halfHeight: (high - low) / 2,
         axis,
-        bevel: prism.round,
-        chips: crown ? random.integer(1, 3) : random.chance(0.4) ? 1 : 0,
-        chipDepth: crown ? 0.34 : 0.2
+        bevel: prism.round * random.range(0.5, 1.6),
+        chips: crown ? random.integer(0, 2) : random.chance(0.3) ? 1 : 0,
+        chipDepth: crown ? 0.3 : 0.16,
+        joined: { top: crown ? undefined : upper, bottom: lower, width: prism.jointWidth },
+        dome: crown ? random.signed(prism.dome) : 0
       });
       high = low;
-      if (low <= -0.5) {
-        break;
-      }
+      upper = lower;
     }
     return blocks;
   }
@@ -318,23 +328,33 @@ class FormationPlanner {
   }
 
   private stackRow(label: string, count: number, step: number, depth: number, scale: number): void {
-    const { height, heightVariation, columnWidth } = this.controls;
+    const { height, heightVariation, columnWidth, spread } = this.controls;
     const random = this.random.fork(`row:${label}`);
     const peak = random.range(0.5, 0.68);
+    let previous: { x: number; z: number; height: number } | undefined;
     for (let index = 0; index < count; index += 1) {
       const stream = random.fork(`stack:${index}`);
       const share = count === 1 ? peak : index / (count - 1);
       const fall = Math.abs(share - peak) / Math.max(peak, 1 - peak);
       const level = 1 - heightVariation * (0.72 * fall ** 1.4 + 0.42 * stream.next());
       const width = columnWidth * (0.72 + 0.28 * level) * stream.range(0.84, 1.16);
-      this.stack(
-        `${label}:${index}`,
-        stream,
-        (index - (count - 1) / 2) * step + stream.signed(step * 0.12),
-        depth + stream.signed(columnWidth * 0.2) - fall * columnWidth * 0.25,
-        Math.max(0.6, height * scale * level),
-        width / 2
-      );
+      const tower = {
+        x: (index - (count - 1) / 2) * step + stream.signed(step * 0.12),
+        z: depth + stream.signed(columnWidth * 0.2) - fall * columnWidth * 0.25,
+        height: Math.max(0.6, height * scale * level)
+      };
+      this.stack(`${label}:${index}`, stream, tower.x, tower.z, tower.height, width / 2);
+      if (previous !== undefined && spread < CURTAIN_SPREAD) {
+        this.curtain(
+          `${label}:${index}:join`,
+          stream.fork('join'),
+          (previous.x + tower.x) / 2,
+          (previous.z + tower.z) / 2 - columnWidth * 0.22,
+          Math.min(previous.height, tower.height),
+          step
+        );
+      }
+      previous = tower;
     }
   }
 
@@ -358,6 +378,23 @@ class FormationPlanner {
         this.towerShaft(stream, x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, top, height, size, leanX, leanZ)
       );
     }
+    // A squat core ties the shafts into one mass, so clefts end in rock.
+    const core = random.fork('core');
+    shafts.push(
+      this.towerShaft(core, x, z - radius * 0.15, base + (height - base) * core.range(0.45, 0.68), height, radius * 1.12, leanX, leanZ)
+    );
+    this.addBody('stack', label, shafts);
+  }
+
+  /** Lower rock that joins two neighbouring towers behind the cleft between them. */
+  private curtain(label: string, random: StoneRandom, x: number, z: number, height: number, width: number): void {
+    const { ledgeLevels, ledgeHeight } = this.controls;
+    const base = Math.min(ledgeLevels * ledgeHeight, height * 0.5);
+    const shafts = [-0.3, 0.32].map((side, index) => {
+      const stream = random.fork(`curtain:${index}`);
+      const top = base + (height - base) * stream.range(0.4, 0.82);
+      return this.towerShaft(stream, x + side * width, z + stream.signed(0.15 * width), top, height, width * stream.range(0.4, 0.52), 0, 0);
+    });
     this.addBody('stack', label, shafts);
   }
 
@@ -392,18 +429,7 @@ class FormationPlanner {
       from += pick(random, tower.segment);
     }
 
-    const cuts = Array.from({ length: random.integer(...tower.cuts) }, (): CrownCut => {
-      const angle = random.range(0, TWO_PI);
-      const rise = random.range(0.35, 1.2);
-      const length = Math.hypot(1, rise);
-      const width = size * (1 - taper * (top / towerHeight));
-      return {
-        nx: Math.cos(angle) / length,
-        ny: rise / length,
-        nz: Math.sin(angle) / length,
-        reach: (width * random.range(0.1, 0.75)) / length
-      };
-    });
+    const cuts = this.crownCuts(random, size * (1 - taper * (top / towerHeight)));
     return translated(
       {
         x,
@@ -411,14 +437,14 @@ class FormationPlanner {
         foot: this.root,
         top,
         sides,
-        taper: taper * random.range(0.8, 1.15) * (0.25 + 0.75 * (top / towerHeight)),
+        taper: Math.min(0.92, taper * random.range(0.55, 1.35)) * (0.25 + 0.75 * (top / towerHeight)),
         flare: tower.flare * taper * size,
         leanX,
         leanZ,
         tiltX: random.signed(tilt),
         tiltZ: random.signed(tilt),
-        edgeRound: 0.03 + crown * 0.25 * size,
-        crownRound: 0.03 + crown * 0.6 * size,
+        edgeRound: tower.round * random.next() ** 2 * size + crown * 0.25 * size,
+        crownRound: tower.round * random.next() * size + crown * 0.6 * size,
         segments,
         cuts,
         seal: 0,
@@ -428,7 +454,23 @@ class FormationPlanner {
     );
   }
 
-  /** Broad flat-topped blocks at both ends of the row. Returns the room they take. */
+  /** Breaks that take corners off a crown of the given half width. */
+  private crownCuts(random: StoneRandom, width: number): CrownCut[] {
+    const { tower } = FORMATION_CONFIG.layout;
+    return Array.from({ length: random.integer(...tower.cuts) }, () => {
+      const angle = random.range(0, TWO_PI);
+      const rise = random.range(0.35, 1.6);
+      const length = Math.hypot(1, rise);
+      return {
+        nx: Math.cos(angle) / length,
+        ny: rise / length,
+        nz: Math.sin(angle) / length,
+        reach: (width * random.range(0.1, 0.75)) / length
+      };
+    });
+  }
+
+  /** Broken blocks at both ends of the row. Returns the room they take. */
   private shoulders(rowHalf: number): number {
     const { shoulders, height, columnWidth } = this.controls;
     const { shoulder } = FORMATION_CONFIG.layout;
@@ -449,24 +491,29 @@ class FormationPlanner {
           maxX: x + width / 2,
           minZ: z - depth / 2,
           maxZ: z + depth / 2,
-          area: [2.5, 14],
+          area: [1.4, 9],
           gap: 0.02,
           strike: random.signed(0.3)
         },
         random.fork('cells')
       );
-      const shafts = cells.map((cell) =>
-        this.bedShaft(cell, top * (cell.random.chance(0.35) ? cell.random.range(0.5, 0.8) : cell.random.range(0.9, 1.04)), this.root, {
-          tilt: 0.08 * (1.1 - this.controls.walkability),
-          edgeRound: 0.06,
-          crownRound: 0.06,
+      const outer = x + ((side === 0 ? -1 : 1) * width) / 2;
+      const shafts = cells.map((cell) => {
+        // The wall breaks down towards its far end and to the front.
+        const inwards = Math.min(1, Math.abs(cell.x - outer) / width);
+        const level = 0.5 + 0.5 * inwards ** 0.7 + cell.random.signed(0.16);
+        const shaft = this.bedShaft(cell, Math.max(0.4, top * level), this.root, {
+          tilt: 0.2 * (1.3 - this.controls.walkability),
+          edgeRound: 0.12 * cell.random.next(),
+          crownRound: 0.14 * cell.random.next(),
           seal: 0.6,
           gap: 0.02,
           segments: this.bedding(cell.random, 0, top, 1.1, 0.22),
           leanX: 0,
           leanZ: 0
-        })
-      );
+        });
+        return cell.random.chance(0.6) ? { ...shaft, cuts: this.crownCuts(cell.random, cell.radius) } : shaft;
+      });
       this.addBody('block', `shoulder:${index}`, shafts);
       edge[side] += width * 0.9;
       reach = Math.max(reach, edge[side] - rowHalf);
@@ -558,8 +605,8 @@ class FormationPlanner {
         return [
           this.bedShaft(cell, height, foot - BED_SINK, {
             tilt: form.tilt * uneven,
-            edgeRound: form.round,
-            crownRound: form.round,
+            edgeRound: form.round * cell.random.range(0.4, 3.5),
+            crownRound: form.round * cell.random.range(0.4, 3),
             seal: form.seal,
             gap: form.gap,
             segments: this.bedding(cell.random, foot, height, form.bed, form.setback),
@@ -589,6 +636,8 @@ class FormationPlanner {
     const { scree } = FORMATION_CONFIG.layout;
     const random = this.random.fork('rubble');
     const wanted = Math.round(scree.count * rubble);
+    // Loose rock settles on terraces, never on the towers.
+    const resting = this.controls.ledgeLevels * this.controls.ledgeHeight * 1.3 + 0.6;
     const blocks: RockBlock[] = [];
     for (let attempt = 0; attempt < wanted * 14 && blocks.length < wanted; attempt += 1) {
       const x = random.range(-halfX, halfX);
@@ -597,6 +646,9 @@ class FormationPlanner {
         continue;
       }
       const ground = index.topAt(x, z);
+      if (ground > resting) {
+        continue;
+      }
       const highest = [0, 1, 2, 3].reduce((most, turn) => {
         const angle = (turn / 4) * TWO_PI + 0.4;
         return Math.max(most, index.topAt(x + Math.cos(angle) * scree.probe, z + Math.sin(angle) * scree.probe));
