@@ -179,6 +179,7 @@ formation:
   pockets: { min: 0, max: 1, step: 0.01, default: 0 }
   fracture: { min: 0, max: 1, step: 0.01, default: 0 }
   jointSpacing: { min: 0.6, max: 5, step: 0.05, default: 1.6 }
+  jointHeight: { min: 0.6, max: 12, step: 0.1, default: 5.4 }
   arches: { min: 0, max: 6, step: 1, default: 0 }
   detail: { min: 0.3, max: 1.4, step: 0.05, default: 1 }
 

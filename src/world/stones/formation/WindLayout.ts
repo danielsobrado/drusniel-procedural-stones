@@ -37,10 +37,18 @@ export function windRelief(controls: FormationControls, random: StoneRandom): Wi
 }
 
 /** Upright joints asked for by the controls, or nothing when they are off. */
-export function fractureRelief({ fracture, jointSpacing }: FormationControls, random: StoneRandom): FractureRelief | undefined {
-  return fracture <= 0
-    ? undefined
-    : { seed: random.integer(0, SEED_LIMIT), depth: fracture * FORMATION_CONFIG.layout.wind.fracture.depth, spacing: jointSpacing };
+export function fractureRelief({ fracture, jointSpacing, jointHeight, cracks }: FormationControls, random: StoneRandom): FractureRelief | undefined {
+  if (fracture <= 0) {
+    return undefined;
+  }
+  return {
+    seed: random.integer(0, SEED_LIMIT),
+    depth: fracture * FORMATION_CONFIG.layout.wind.fracture.depth,
+    spacing: jointSpacing,
+    height: jointHeight,
+    turn: fracture,
+    firm: FORMATION_CONFIG.layout.wind.fracture.firm * (1 - cracks)
+  };
 }
 
 /** Undercut and overhang of a shaft of a given half width. */

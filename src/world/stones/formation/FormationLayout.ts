@@ -168,7 +168,7 @@ class FormationPlanner {
           breaks: controls.erosion * relief.breaks * soft,
           blockWidth: relief.block[0],
           blockHeight: relief.block[1],
-          crackDepth: controls.cracks > 0 ? relief.crack : 0,
+          crackDepth: controls.cracks > 0 ? relief.crack * soft : 0,
           crackShare: controls.cracks * 0.55,
           topRelief: relief.top * (1 - controls.walkability * 0.7),
           warp: relief.warp * (1 - controls.fracture * 0.75),
@@ -184,7 +184,9 @@ class FormationPlanner {
     const reachOf = (axis: 'x' | 'z'): number => Math.max(...shafts.map((shaft) => Math.abs(shaft[axis]) + shaft.radius));
     const [halfX, halfZ] = [reachOf('x'), reachOf('z')];
     const stand = this.standNear(index, halfX * 0.3, halfZ);
-    this.rubble(index, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, { ...FORMATION_CONFIG.layout.scree, ...slab });
+    // Slabs gather round rock that stands on the sand, not below roofs.
+    const grounded = this.index(({ foot }) => foot <= 0);
+    this.rubble(grounded, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, { ...FORMATION_CONFIG.layout.scree, ...slab });
     return this.plan(index, stand);
   }
 
@@ -335,10 +337,10 @@ class FormationPlanner {
     this.groups.push({ part: 'prism', blocks });
   }
 
-  private index(): ShaftIndex {
+  private index(keep: (shaft: Shaft) => boolean = () => true): ShaftIndex {
     const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
     const packed = this.prismShafts.length > 0 ? [this.prismShafts] : [];
-    return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts), ...packed], reach);
+    return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts.filter(keep)), ...packed], reach);
   }
 
   /** The nearest low, level place to a wanted spot. */

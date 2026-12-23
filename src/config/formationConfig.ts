@@ -69,9 +69,10 @@ export interface FormationControls {
   readonly overhang: number;
   /** Depth of rounded wind hollows. */
   readonly pockets: number;
-  /** How sharply upright joints part the rock into blocks, and the mean width of a block. */
+  /** How sharply upright joints part the rock into blocks, and the mean width and height of a block. */
   readonly fracture: number;
   readonly jointSpacing: number;
+  readonly jointHeight: number;
   /** Openings worn right through the rock. */
   readonly arches: number;
   /** Mesh density: 1 for near views, less for distant ones. */
@@ -156,8 +157,9 @@ export interface WindLayoutConfig {
   readonly core: number;
   /** Slanting breaks across a crown: how many, their rise per metre, and distance from its middle in half widths. */
   readonly crownBreaks: { readonly count: Range; readonly rise: Range; readonly reach: Range };
-  /** Fractured rock: deepest step between blocks, crest of masses without their own, share of edge rounding kept, fillet between masses, and widest angle shaded round. */
+  /** Fractured rock: deepest step between blocks, crest of masses without their own, share of edge rounding kept, fillet between masses, and widest angle shaded round, and share of blocks that hold their place without cracks. */
   readonly fracture: {
+    readonly firm: number;
     readonly depth: number;
     readonly crest: number;
     readonly round: number;
