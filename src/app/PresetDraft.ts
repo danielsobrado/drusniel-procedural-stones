@@ -2,8 +2,8 @@ import { createDefaultStages } from '../stones/StoneStages';
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
-import type { StonePreset } from '../stones/presets';
-import { createDefaultProject, type ProjectState } from './ProjectState';
+import { STONE_PRESETS, type StonePreset } from '../stones/presets';
+import { createDefaultProject, normalizeProject, type ProjectState } from './ProjectState';
 
 /** Switch the shading style and tune the stages and floor that support it. */
 export function applyLook(draft: ProjectState, style: StoneStyle): void {
@@ -19,6 +19,7 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
 
 /** Load a preset with its floor, light and sky over a project. */
 export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
+  draft.presetId = preset.id;
   draft.archetype = preset.archetype;
   draft.modelKey = null;
   draft.sculptLayer = null;
@@ -63,4 +64,28 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
       }
     }
   }
+}
+
+const startingPoints = new Map<string, ProjectState>();
+
+/** The untouched project behind a state: its preset over the defaults, for its kind of rock. */
+export function startingPoint({ presetId, archetype }: ProjectState): ProjectState {
+  const formation = isFormationId(archetype) ? archetype : undefined;
+  const key = `${presetId}:${formation}`;
+  let start = startingPoints.get(key);
+  if (start === undefined) {
+    const draft = createDefaultProject();
+    const preset = STONE_PRESETS.find(({ id }) => id === presetId);
+    if (preset !== undefined) {
+      applyPresetToDraft(draft, preset);
+    }
+    if (formation !== undefined && draft.archetype !== formation) {
+      draft.archetype = formation;
+      Object.assign(draft.formation, FORMATION_CONFIG.kinds[formation].defaults);
+    }
+    // Projects hold values inside their ranges, so the comparison must too.
+    start = normalizeProject(draft);
+    startingPoints.set(key, start);
+  }
+  return start;
 }

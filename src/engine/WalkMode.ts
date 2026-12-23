@@ -19,6 +19,8 @@ const PASSED = '#2fbf71';
 const FAILED = '#e5484d';
 const COURSE_VIEW = new THREE.Vector3(-3.6, 3.4, -4.6);
 const SCENE_VIEW = new THREE.Vector3(1.2, 3, 5.2);
+/** Extra distance for tall, narrow windows. */
+const NARROW_VIEW = 0.8;
 const AIRBORNE_GRACE = 0.12;
 
 export type WalkDriver = 'pilot' | 'player';
@@ -71,7 +73,9 @@ export class WalkMode {
     void this.loadFigure();
     this.restart();
     this.camera.position.copy(this.body.feet).add(
-      course.platforms.length > 0 ? COURSE_VIEW : SCENE_VIEW
+      (course.platforms.length > 0 ? COURSE_VIEW : SCENE_VIEW)
+        .clone()
+        .multiplyScalar(1 + Math.max(0, 1 - camera.aspect) * NARROW_VIEW)
     );
     this.controls.target.copy(this.body.feet).setY(this.body.feet.y + EYE_HEIGHT);
     this.followed.copy(this.body.feet);
