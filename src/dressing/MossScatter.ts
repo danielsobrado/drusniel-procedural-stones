@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { mossAmount, stoneNoise } from '../world/stones/StoneMossField';
+import { sampleSheets, type SheetSample, type StoneSheeting } from '../world/stones/StoneSheeting';
 import { StoneRandom } from '../world/stones/StoneRandom';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { SprigList } from './SprigMesh';
@@ -9,6 +10,8 @@ const SEED = 7331;
 /** Matches how the surface shader shifts its noise per stone. */
 const SEED_SHIFT = new THREE.Vector3(17.3, 9.1, 23.7);
 const TRIES_PER_FROND = 3;
+/** Fronds stand in their own shade, so their colours are lifted. */
+const FROND_GAIN = 1.45;
 const SURVEY = 1500;
 /** Upward tilt between shaded flanks and the sunlit crown. */
 const CROWN_TILT = [-0.1, 0.95] as const;
@@ -27,6 +30,7 @@ class SurfaceSampler {
   public readonly texturePoint = new THREE.Vector3();
   public occlusion = 0;
   public moss = 0;
+  public seed = 0;
 
   private readonly ends: number[] = [];
   private readonly owners: { source: MossSource; triangle: number }[] = [];
@@ -94,10 +98,11 @@ class SurfaceSampler {
       this.moss += moss.getX(vertex) * weight;
     });
     const scale = this.corner.setFromMatrixColumn(matrix, 0).length();
+    this.seed = geometry.getAttribute('stoneGrowthSeed').getX(0);
     this.texturePoint
       .copy(this.point)
       .multiplyScalar(scale)
-      .addScaledVector(SEED_SHIFT, geometry.getAttribute('stoneGrowthSeed').getX(0));
+      .addScaledVector(SEED_SHIFT, this.seed);
     this.point.applyMatrix4(matrix);
     this.normal.transformDirection(matrix);
   }
@@ -120,7 +125,8 @@ function smoothstep(from: number, to: number, value: number): number {
 export function* scatterMoss(
   sources: readonly MossSource[],
   carpet: StoneCarpet,
-  budget: number
+  budget: number,
+  sheets?: StoneSheeting
 ): Generator<void, MossPlanting> {
   const { frondLength, spacing, maxGrowth, sparsest, cushionSize, fringe, caught, litterThickness, litter } =
     DRESSING_CONFIG.moss;
@@ -135,13 +141,21 @@ export function* scatterMoss(
     return planting;
   }
   const random = StoneRandom.fromSeed(SEED);
+  const sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   const growth = (): number => {
     surface.pick(random.next(), random.next(), random.next());
     if (surface.moss < 0.001) {
       return 0;
     }
     const { x, y, z } = surface.texturePoint;
-    return mossAmount({ x, y, z, up: surface.normal.y, occlusion: surface.occlusion }, carpet);
+    if (sheets !== undefined) {
+      const seed = surface.seed;
+      sampleSheets(
+        x - seed * SEED_SHIFT.x, y - seed * SEED_SHIFT.y, z - seed * SEED_SHIFT.z, sheets, sheet
+      );
+    }
+    const ledge = Math.min(1, sheet.recess * 1.3);
+    return mossAmount({ x, y, z, up: surface.normal.y, occlusion: surface.occlusion, ledge }, carpet);
   };
 
   let covered = 0;
@@ -179,7 +193,7 @@ export function* scatterMoss(
     }
     const amount = growth();
     const roll = random.next();
-    if (amount < 0.05 + roll * 0.75) {
+    if (amount < 0.22 + roll * 0.6) {
       continue;
     }
     const { normal, point, texturePoint: t } = surface;
@@ -194,12 +208,12 @@ export function* scatterMoss(
     const steep = 1 - normal.y * normal.y;
     const hanging = amount < fringe.amount && normal.y < fringe.up && edge.count < edgeLimit;
     // Shingle downhill, with enough scatter that no rows appear.
-    direction.set(Math.cos(turn), -(hanging ? 5 : 1.3) * steep, Math.sin(turn));
+    direction.set(Math.cos(turn), -(hanging ? 6 : 3.2) * Math.sqrt(steep), Math.sin(turn));
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();
 
     const crown = smoothstep(...CROWN_TILT, normal.y) * (1 - surface.occlusion);
     const light = THREE.MathUtils.clamp(
-      0.16 + crown * 0.86 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
+      0.24 + crown * 0.6 + (noise(0.5, 21) - 0.5) * 0.3 + (roll - 0.5) * 0.4,
       0,
       1
     );
@@ -207,26 +221,26 @@ export function* scatterMoss(
       .copy(deep)
       .lerp(mid, Math.min(1, light * 1.7))
       .lerp(fresh, smoothstep(0.42, 1, light))
-      .lerp(dry, smoothstep(0.62, 0.85, noise(0.33, 37)) * 0.6)
-      .multiplyScalar(1.7);
+      .lerp(dry, smoothstep(0.5, 0.8, noise(0.33, 37)) * 0.55 + (random.next() < 0.12 ? 0.4 : 0))
+      .multiplyScalar(FROND_GAIN);
     const depth = random.next();
-    const open = (1 - surface.occlusion) * (0.4 + 0.6 * swell) * (0.4 + 0.6 * depth);
-    point.addScaledVector(normal, carpet.thickness * (0.05 + swell * 0.8 + depth * 0.5) * amount);
+    const open = (1 - surface.occlusion * 0.75) * (0.62 + 0.38 * swell) * (0.5 + 0.5 * depth);
+    point.addScaledVector(normal, carpet.thickness * (0.02 + swell * 0.28 + depth * 0.3) * amount);
     if (hanging) {
       edge.plant(
         point,
         length * (1.3 + roll * fringe.length),
         normal,
-        open * 0.6,
+        open * 0.8,
         direction,
         roll,
-        color.multiplyScalar(0.8)
+        color
       );
       continue;
     }
     cushion.plant(
       point,
-      length * (0.55 + 0.5 * swell) * (0.7 + random.next() * 0.65),
+      length * (0.6 + 0.4 * swell) * (0.55 + random.next() ** 2 * 1.1),
       normal,
       open,
       direction,

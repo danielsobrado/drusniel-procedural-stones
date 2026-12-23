@@ -1,4 +1,4 @@
-import { shaftBox, type BodyField, type Shaft } from './FormationField';
+import type { Bounds } from './FormationField';
 
 const BLOCK = 4;
 /** Blocks are skipped in steps of this many cells, judged by the lattice point between them. */
@@ -19,6 +19,21 @@ const EDGES = [
   [0, 4, 2], [1, 5, 2], [2, 6, 2], [3, 7, 2]
 ] as const;
 
+type Corner = readonly [number, number, number];
+
+/** A solid given by its distance field, made of parts that each fill a box. */
+export interface SolidField<Part> {
+  readonly parts: readonly Part[];
+  readonly bounds: Bounds;
+  /** Most that relief can move the surface. */
+  readonly slack: number;
+  /** Box around everything a part can touch, grown by a margin. */
+  boxOf(part: Part, margin: number): readonly [Corner, Corner];
+  /** Distance without relief, for coarse tests. */
+  shape(x: number, y: number, z: number, parts: readonly Part[]): number;
+  surface(x: number, y: number, z: number, parts: readonly Part[]): number;
+}
+
 /** Welded triangles with one surface normal per triangle, so creases stay known. */
 export interface FacetNet {
   readonly positions: readonly number[];
@@ -32,8 +47,8 @@ export interface FacetNet {
  * the corner, edge or plane that the surface forms inside it, so breaks stay
  * sharp on a coarse grid. Only blocks near the surface are sampled.
  */
-export function meshField(field: BodyField, cell: number, floor: number): FacetNet {
-  const { bounds, slack, body } = field;
+export function meshField<Part>(field: SolidField<Part>, cell: number, floor: number): FacetNet {
+  const { bounds, slack, parts } = field;
   const pad = cell * 2;
   const origin = [bounds.min[0] - pad, Math.max(bounds.min[1] - pad, floor), bounds.min[2] - pad];
   const blocks = origin.map((start, axis) =>
@@ -53,32 +68,32 @@ export function meshField(field: BodyField, cell: number, floor: number): FacetN
 
   const half = (cell * BLOCK) / 2;
   const reach = (half * Math.sqrt(3) + cell) * STEEPEST + slack;
-  const boxes = body.shafts.map((shaft) => shaftBox(shaft, reach + body.merge));
-  const nearby: (readonly Shaft[] | undefined)[] = new Array(blocks[0] * blocks[1] * blocks[2]);
-  /** Shafts that can reach the block around a lattice point. */
-  const shaftsAt = (x: number, y: number, z: number): readonly Shaft[] => {
+  const boxes = parts.map((part) => field.boxOf(part, reach));
+  const nearby: (readonly Part[] | undefined)[] = new Array(blocks[0] * blocks[1] * blocks[2]);
+  /** Parts that can reach the block around a lattice point. */
+  const partsAt = (x: number, y: number, z: number): readonly Part[] => {
     const bx = Math.min(blocks[0] - 1, Math.floor(x / BLOCK));
     const by = Math.min(blocks[1] - 1, Math.floor(y / BLOCK));
     const bz = Math.min(blocks[2] - 1, Math.floor(z / BLOCK));
     const at = bx + (by + bz * blocks[1]) * blocks[0];
-    let shafts = nearby[at];
-    if (shafts === undefined) {
+    let near = nearby[at];
+    if (near === undefined) {
       const px = origin[0] + bx * BLOCK * cell + half;
       const py = origin[1] + by * BLOCK * cell + half;
       const pz = origin[2] + bz * BLOCK * cell + half;
-      shafts = body.shafts.filter((_, index) => {
+      near = parts.filter((_, index) => {
         const [low, high] = boxes[index];
         return px > low[0] && px < high[0] && py > low[1] && py < high[1] && pz > low[2] && pz < high[2];
       });
-      nearby[at] = shafts;
+      nearby[at] = near;
     }
-    return shafts;
+    return near;
   };
   const sample = (x: number, y: number, z: number): number => {
     const at = x + y * strideY + z * strideZ;
     let value = values[at];
     if (Number.isNaN(value)) {
-      value = field.surface(origin[0] + x * cell, origin[1] + y * cell, origin[2] + z * cell, shaftsAt(x, y, z));
+      value = field.surface(origin[0] + x * cell, origin[1] + y * cell, origin[2] + z * cell, partsAt(x, y, z));
       values[at] = value;
     }
     return value;
@@ -93,11 +108,11 @@ export function meshField(field: BodyField, cell: number, floor: number): FacetN
     const py = origin[1] + y * cell + (axis === 1 ? share : 0);
     const pz = origin[2] + z * cell + (axis === 2 ? share : 0);
     const step = cell * PROBE;
-    const shafts = shaftsAt(x, y, z);
-    const p = field.surface(px + step, py - step, pz - step, shafts);
-    const q = field.surface(px - step, py - step, pz + step, shafts);
-    const r = field.surface(px - step, py + step, pz - step, shafts);
-    const t = field.surface(px + step, py + step, pz + step, shafts);
+    const near = partsAt(x, y, z);
+    const p = field.surface(px + step, py - step, pz - step, near);
+    const q = field.surface(px - step, py - step, pz + step, near);
+    const r = field.surface(px - step, py + step, pz - step, near);
+    const t = field.surface(px + step, py + step, pz + step, near);
     const nx = p - q - r + t;
     const ny = -p - q + r + t;
     const nz = -p + q - r + t;
@@ -172,16 +187,16 @@ export function meshField(field: BodyField, cell: number, floor: number): FacetN
     for (let by = 0; by < blocks[1]; by += 1) {
       for (let bx = 0; bx < blocks[0]; bx += 1) {
         const [x, y, z] = [bx * BLOCK, by * BLOCK, bz * BLOCK];
-        const shafts = shaftsAt(x, y, z);
+        const near = partsAt(x, y, z);
         const away =
-          shafts.length === 0
+          near.length === 0
             ? Infinity
             : Math.abs(
                 field.shape(
                   origin[0] + x * cell + half,
                   origin[1] + y * cell + half,
                   origin[2] + z * cell + half,
-                  shafts
+                  near
                 )
               );
         if (away >= reach) {

@@ -10,6 +10,8 @@ import {
 
 const CRACKS = { count: 3, rings: 0.4, width: 0.014, depth: 1, length: 0.55, wander: 0.5, branches: 0.6, pits: 0.35 };
 const CRACKED: FacetedRockControls = { ...NEUTRAL_FACETED_ROCK_CONTROLS, cracks: CRACKS };
+/** One body without loose pieces. */
+const BARE: FacetedRockControls = { ...NEUTRAL_FACETED_ROCK_CONTROLS, extraRubble: -8 };
 
 function openEdges(indices: Uint16Array): number {
   const uses = new Map<string, number>();
@@ -41,8 +43,8 @@ describe('faceted rocks', () => {
   });
 
   it('keeps a single body watertight after cracks are cut into it', () => {
-    const plain = generateFacetedRockMesh('carved-monolith', 8);
-    const cracked = generateFacetedRockMesh('carved-monolith', 8, CRACKED);
+    const plain = generateFacetedRockMesh('carved-monolith', 8, BARE);
+    const cracked = generateFacetedRockMesh('carved-monolith', 8, { ...BARE, cracks: CRACKS });
     expect(openEdges(plain.indices)).toBe(0);
     expect(openEdges(cracked.indices)).toBe(0);
     expect(plain.cavities.some((value) => value === 1)).toBe(false);
@@ -64,9 +66,21 @@ describe('faceted rocks', () => {
 
   it('splits a body into the requested blocks', () => {
     const blocks = (extraBlocks: number): number =>
-      composeRock('carved-boulder', 1, { ...NEUTRAL_FACETED_ROCK_CONTROLS, extraBlocks }).masses.length;
+      composeRock('carved-boulder', 1, { ...BARE, extraBlocks }).masses.length;
     expect(blocks(0)).toBe(1);
     expect(blocks(4)).toBe(5);
+  });
+
+  it('breaks bundled prisms at heights of their own', () => {
+    const { masses } = composeRock('carved-column', 2, { ...NEUTRAL_FACETED_ROCK_CONTROLS, extraRubble: -8 });
+    const tops = masses.map(({ centre, size }) => centre[1] + size[1]);
+    expect(new Set(tops.map((top) => top.toFixed(2))).size).toBeGreaterThan(masses.length * 0.7);
+  });
+
+  it('cuts a step without opening the surface', () => {
+    const mesh = generateFacetedRockMesh('carved-pebble', 3, { ...CRACKED, extraSteps: 2 });
+    expect(openEdges(mesh.indices)).toBe(0);
+    expect(mesh.metrics.fingerprint).not.toBe(generateFacetedRockMesh('carved-pebble', 3, CRACKED).metrics.fingerprint);
   });
 });
 

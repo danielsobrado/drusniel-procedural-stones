@@ -103,6 +103,12 @@ vec3 sprigBase = sprigColor;
   sprigBase = mix(sprigBase, sprigGround * (0.75 + sprigDirection.w * 0.6), uSprigTint);
 #endif
 vSprigGlow = rise * rise * sprigNormal.w;
+#ifdef SPRIG_CARD
+// Tips yellow and brown at random.
+sprigBase = mix(
+  sprigBase, sprigBase * vec3(1.5, 1.05, 0.6), rise * smoothstep(0.55, 1.0, fract(sprigDirection.w * 7.31))
+);
+#endif
 vSprigColor = sprigBase * mix(SPRIG_ROOT_SHADE, 1.18, rise) * mix(SPRIG_SHUT_SHADE, 1.0, sprigNormal.w);
 `;
 
@@ -176,8 +182,8 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
   material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
   material.defines = {
     ...material.defines,
-    SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.16' : '0.45',
-    SPRIG_SHUT_SHADE: physical ? '0.1' : '0.55',
+    SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.24' : '0.45',
+    SPRIG_SHUT_SHADE: physical ? '0.16' : '0.55',
     ...(texture && { SPRIG_CARD: '' }),
     ...(solid && { SPRIG_SOLID: '' }),
     ...(ground && { SPRIG_GROUND: '' })

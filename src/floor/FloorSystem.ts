@@ -54,6 +54,10 @@ export interface FloorSettings {
   readonly bankBearing: number;
   /** How much darker the surroundings are than the stage. */
   readonly shade: number;
+  /** Fall of the land around the stage, in metres. */
+  readonly mound: number;
+  /** Grazed and trodden patches in the ground cover. */
+  readonly wear: number;
 }
 
 function createFieldTexture(): THREE.DataTexture {
@@ -92,6 +96,7 @@ function distantHills(x: number, z: number, start: number): number {
 }
 
 const BANK = { gap: 0.95, run: 0.95, wrap: 0.2, roughness: 0.9, period: 0.9 } as const;
+const MOUND = { start: 0.85, end: 3.2 } as const;
 const SHADE = { start: 1, end: 2.1, darkest: 0.16 } as const;
 
 /** A bank curving round the back of the stage. */
@@ -144,6 +149,7 @@ export class FloorSystem {
     uFloorSnow: { value: 0 },
     uFloorVariation: { value: 1 },
     uFloorBrightness: { value: 1 },
+    uFloorWear: { value: 0 },
     uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
   };
   private field: GroundField | null = null;
@@ -152,6 +158,7 @@ export class FloorSystem {
   private hillStart = 0;
   private reach = 1;
   private bank = 0;
+  private mound = 0;
   private bankBearing = 0;
 
   public constructor() {
@@ -208,6 +215,7 @@ export class FloorSystem {
       uFloorOcclusion: settings.occlusion,
       uFloorSnow: snow,
       uFloorVariation: settings.variation,
+      uFloorWear: settings.wear,
       uFloorBrightness: settings.brightness
     };
     for (const [name, value] of Object.entries(values)) {
@@ -226,6 +234,7 @@ export class FloorSystem {
     this.hills = settings.hills;
     this.reach = reach;
     this.bank = settings.bank;
+    this.mound = settings.mound;
     this.bankBearing = settings.bankBearing;
     (this.uniforms.uFloorShade.value as THREE.Vector4).set(
       settings.shade,
@@ -261,7 +270,9 @@ export class FloorSystem {
   public landAt(x: number, z: number): number {
     const bank =
       this.bank > 0 ? bankHeight(x, z, this.reach, this.bank, this.bankBearing) : 0;
-    return this.heightAt(x, z) + bank + distantHills(x, z, this.hillStart) * this.hills;
+    const fall =
+      this.mound * THREE.MathUtils.smoothstep(Math.hypot(x, z), this.reach * MOUND.start, this.reach * MOUND.end);
+    return this.heightAt(x, z) + bank - fall + distantHills(x, z, this.hillStart) * this.hills;
   }
 
   /** Daylight at a spot; matches what the floor shader does with uFloorShade. */

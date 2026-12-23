@@ -79,10 +79,13 @@
         "paint": {
           "enabled": true,
           "params": {
-            "edges": 1,
+            "edges": 0.6,
             "gradient": 0.65,
             "warmth": 0.6,
-            "brush": 0.4
+            "brush": 0.4,
+            "mottle": 0.8,
+            "chips": 0.8,
+            "scratches": 0.7
           }
         }
       },

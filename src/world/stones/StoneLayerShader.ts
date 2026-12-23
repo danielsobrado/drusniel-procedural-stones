@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { StoneSheeting } from './StoneSheeting';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
 
 export const STONE_DEBUG_VIEWS = [
@@ -47,6 +48,11 @@ export interface StonePaint {
   readonly warmth: number;
   readonly brush: number;
   readonly facets: number;
+  /** Strength of the edge light already mixed into the colour. */
+  readonly edges: number;
+  readonly mottle: number;
+  readonly chips: number;
+  readonly scratches: number;
 }
 
 export interface StoneVeins {
@@ -81,6 +87,8 @@ export interface StoneLayers {
   /** Compile the finest surface layers too. */
   readonly rich?: boolean;
   readonly patina?: StonePatina;
+  /** Joints that the mesh was stepped along. */
+  readonly sheets?: StoneSheeting;
   readonly carpet?: StoneCarpet;
   readonly fissures?: StoneFissures;
   readonly paint?: StonePaint;
@@ -100,6 +108,10 @@ varying vec3 vStoneTextureNormal;
 uniform float uStoneSnowAmount;
 uniform float uStoneSnowThickness;
 #endif
+#ifdef STONE_PAINT
+attribute float stoneEdge;
+varying float vStoneEdge;
+#endif
 `;
 
 /** Snow has volume: ledges that hold it are lifted a little. */
@@ -107,6 +119,9 @@ export const STONE_LAYER_VERTEX_LIFT = `
 #ifdef STONE_SNOW
 transformed.y += smoothstep(0.45, 0.9, objectNormal.y) *
   uStoneSnowAmount * uStoneSnowThickness;
+#endif
+#ifdef STONE_PAINT
+vStoneEdge = stoneEdge;
 #endif
 `;
 
@@ -174,6 +189,8 @@ float stoneZigzag(float along, float key) {
 #endif
 #ifdef STONE_PAINT
 uniform vec4 uStonePaint;
+uniform vec4 uStonePaintWear;
+varying float vStoneEdge;
 #endif
 #ifdef STONE_TOON
 uniform float uStoneBands;
@@ -338,6 +355,39 @@ export const STONE_PAINT_COLOR = `
   vec3 brushPoint = vStoneTexturePosition * vec3(2.1, 0.9, 2.1);
   float brush = stoneNoise3(brushPoint) * 0.6 + stoneNoise3(brushPoint * 2.7 + 4.0) * 0.4;
   diffuseColor.rgb *= 1.0 + (smoothstep(0.25, 0.75, brush) - 0.5) * 0.3 * uStonePaint.z;
+
+  if (uStonePaintWear.x + uStonePaintWear.y + uStonePaintWear.z > 0.0) {
+    vec3 wearPoint = vStoneTexturePosition;
+    float wearEdge = clamp(vStoneEdge * uStonePaintWear.w, 0.0, 1.0);
+    // Strokes run along each plane, in a direction of its own.
+    vec3 strokeAlong = normalize(cross(paintNormal, vec3(0.43, 0.82, 0.37)));
+    vec3 strokeAcross = cross(paintNormal, strokeAlong);
+    vec2 strokePoint = vec2(dot(wearPoint, strokeAlong), dot(wearPoint, strokeAcross));
+    float wearBroad = stoneNoise3(wearPoint * 1.3 + 11.0);
+    float wearMiddle = stoneNoise3(wearPoint * 5.1 + 3.0);
+    float strokes = stoneNoise3(vec3(strokePoint * vec2(1.9, 10.0), dot(paintNormal, vec3(4.0, 7.0, 5.0))));
+    #ifdef STONE_RICH
+      float wearFine = stoneNoise3(wearPoint * 19.0);
+      strokes = mix(strokes, stoneNoise3(vec3(strokePoint.yx * vec2(27.0, 3.7) + 5.0, 2.0)), 0.35);
+    #else
+      float wearFine = wearMiddle;
+    #endif
+    float mottle = (smoothstep(0.2, 0.8, wearBroad) - 0.5) * 0.34 + (wearMiddle - 0.5) * 0.2 +
+      (strokes - 0.5) * mix(0.24, 0.6, wearEdge) + (wearFine - 0.5) * 0.1;
+    diffuseColor.rgb *= 1.0 + mottle * uStonePaintWear.x;
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.97, 1.0, 1.03), vec3(1.02, 1.0, 0.97), wearMiddle), uStonePaintWear.x);
+
+    float chipLimit = mix(1.02, 0.3, smoothstep(0.25, 0.75, wearBroad * 0.35 + wearMiddle * 0.35 + wearFine * 0.3));
+    float chip = smoothstep(chipLimit, chipLimit + 0.1, wearEdge);
+    float chipRim = smoothstep(chipLimit - 0.2, chipLimit, wearEdge) * (1.0 - chip) * step(0.02, wearEdge);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.05, chip * uStonePaintWear.y);
+    diffuseColor.rgb *= 1.0 - chipRim * 0.16 * uStonePaintWear.y;
+
+    float pits = smoothstep(0.82, 0.92, stoneNoise3(wearPoint * 24.0 + (wearMiddle - 0.5) * 3.0 + 31.0)) * smoothstep(0.4, 0.65, wearMiddle);
+    float scratchGate = smoothstep(0.55, 0.7, stoneNoise3(wearPoint * 2.1 + 47.0));
+    float scratch = smoothstep(0.8, 0.88, stoneNoise3(vec3(strokePoint * vec2(1.5, 31.0) + 9.0, 7.0))) * scratchGate;
+    diffuseColor.rgb *= 1.0 - max(pits * 0.38, scratch * 0.3) * uStonePaintWear.z;
+  }
 }
 #endif
 `;
@@ -476,6 +526,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.fissures ? '#define STONE_FISSURES' : '',
     layers.rich ? '#define STONE_RICH' : '',
     layers.patina ? '#define STONE_PATINA' : '',
+    layers.sheets ? '#define STONE_SHEETS' : '',
     layers.carpet ? '#define STONE_CARPET' : '',
     layers.paint ? '#define STONE_PAINT' : '',
     layers.veins ? '#define STONE_VEINS' : '',
@@ -488,9 +539,9 @@ export function stoneLayerDefines(layers: StoneLayers): string {
 }
 
 export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
-  const { fissures, paint, veins, dust, snow, floor, patina, carpet } = layers;
+  const { fissures, paint, veins, dust, snow, floor, patina, carpet, sheets } = layers;
   return {
-    ...stonePatinaUniforms(patina, carpet),
+    ...stonePatinaUniforms(patina, carpet, sheets),
     uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
     uStoneBands: { value: layers.bands },
     ...(fissures && {
@@ -503,7 +554,10 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneFissurePits: { value: fissures.pits }
     }),
     ...(paint && {
-      uStonePaint: { value: [paint.gradient, paint.warmth, paint.brush, paint.facets] }
+      uStonePaint: { value: [paint.gradient, paint.warmth, paint.brush, paint.facets] },
+      uStonePaintWear: {
+        value: [paint.mottle, paint.chips, paint.scratches, 1 / Math.max(paint.edges, 0.05)]
+      }
     }),
     ...(veins && {
       uStoneVeinAmount: { value: veins.amount },

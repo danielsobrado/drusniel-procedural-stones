@@ -21,7 +21,7 @@ function isShaped({ archetype, modelKey }: ProjectState, kind: StoneStageKind): 
 }
 
 /** Identity of the meshes a project asks for, whatever their material. */
-export function geometryKey(state: ProjectState, formationDetail: number): string {
+export function geometryKey(state: ProjectState, detail: number): string {
   const { mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey } = state;
   const sculpted = state.sculpt.active || state.sculptLayer !== null;
   return JSON.stringify([
@@ -30,7 +30,8 @@ export function geometryKey(state: ProjectState, formationDetail: number): strin
     mode === 'single'
       ? [state.formationPair, sculpted && [state.brush.resolution, state.sculptLayer]]
       : [state.cluster, state.floor.relief],
-    isFormationId(archetype) && [state.formation, formationDetail],
+    isFormationId(archetype) && state.formation,
+    detail,
     mode === 'walk' && [state.walk, state.arena]
   ]);
 }

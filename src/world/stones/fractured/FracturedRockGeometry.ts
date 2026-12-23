@@ -3,7 +3,6 @@ import { smoothstep } from '../StoneVertexShading';
 import { createIcosphere, type IndexedMesh } from './Icosphere';
 import { ridgedNoise3 } from './RidgedNoise';
 import type { FracturedRockControls } from './FracturedRockShape';
-import { sculptSheeted } from './SheetedRockGeometry';
 
 const BASE_RADIUS = 1.06;
 const MINIMUM_RADIUS = 0.4;
@@ -80,9 +79,6 @@ function sculpt(
 ): readonly [number, number, number] {
   const { seed, shatter, size } = spec;
   const cleaved = cleave(x, y, z, spec);
-  if (spec.sheets !== undefined) {
-    return sculptSheeted([x, y, z], spec, spec.sheets, cleaved.radius);
-  }
   let radius = cleaved.radius;
 
   const primary = ridgedNoise3(

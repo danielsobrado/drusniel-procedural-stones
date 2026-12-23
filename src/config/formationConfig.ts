@@ -1,4 +1,6 @@
 import type { StonePaletteKey } from '../world/stones/StonePalette';
+import type { StoneSheeting } from '../world/stones/StoneSheeting';
+import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
 
@@ -6,7 +8,8 @@ export const FORMATION_IDS = [
   'hero-cliff',
   'spire-group',
   'basalt-columns',
-  'mossy-ledges'
+  'mossy-ledges',
+  'granite-tor'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -67,9 +70,44 @@ export interface FormationSpec {
   readonly glyph: string;
   readonly paletteKey: StonePaletteKey;
   readonly textureKey: RockTextureKey;
-  readonly columnStyle: 'fluted' | 'prismatic';
+  readonly columnStyle: 'fluted' | 'prismatic' | 'massive';
   readonly defaults: FormationControls;
   readonly view: FormationView;
+}
+
+/** One authored mass of a tor, in metres at the authored size. */
+export interface TorMassSpec {
+  readonly at: Vector;
+  readonly radii: Vector;
+  readonly squareness: number;
+  /** Degrees. */
+  readonly yaw: number;
+  /** Normal and distance from the middle of the mass. */
+  readonly planes: readonly (readonly [number, number, number, number])[];
+  /** Upright fractures: normal x and z, offset, and how far the rock beyond stands back. */
+  readonly splits?: readonly (readonly [number, number, number, number])[];
+}
+
+export interface TorLayoutConfig {
+  /** Column width and height for which the masses are authored. */
+  readonly size: Range;
+  readonly cells: readonly [number, number, number];
+  /** Depth the masses reach below the floor, for uneven ground. */
+  readonly buried: number;
+  readonly jitter: number;
+  readonly sheeting: Omit<StoneSheeting, 'thickness' | 'open'>;
+  readonly relief: Omit<TorRelief, 'sheeting'>;
+  readonly masses: readonly TorMassSpec[];
+  readonly rubble: {
+    readonly count: number;
+    /** Share of flat slabs. */
+    readonly slabs: number;
+    readonly size: Range;
+    /** Middle and half width of the arc it lies in, in degrees. */
+    readonly arc: Range;
+    readonly start: number;
+    readonly spread: number;
+  };
 }
 
 /** How one bed of rock is split into slabs. */
@@ -122,6 +160,7 @@ export interface FormationConfig {
     >
   >;
   readonly layout: {
+    readonly tor: TorLayoutConfig;
     readonly companions: {
       readonly count: Range;
       readonly reach: Range;

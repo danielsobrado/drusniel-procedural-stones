@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ProjectState } from '../app/ProjectState';
+import { isFacetedRockId } from '../config/facetedRockConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
 import { groundFieldOptions } from '../floor/FloorSystem';
 import { computeGroundField } from '../floor/GroundField';
@@ -25,7 +26,7 @@ export interface PreviewJob {
   readonly state: ProjectState;
   /** Build a coarse mesh, for a control that is still being dragged. */
   readonly draft: boolean;
-  /** Scales the mesh density of formations. */
+  /** Scales the mesh density of the rocks that support it. */
   readonly detail: number;
   /** How far the turntable has turned the stones, in radians. */
   readonly turn: number;
@@ -94,10 +95,16 @@ function buildPreview({ state, draft, detail, turn }: PreviewJob): PreviewPacket
 /** Ground shaped by the course reaches this far, in metres. */
 export const WALK_REACH = 26;
 
-function buildWalkCourse({ state }: PreviewJob): CoursePacket {
+/** Mesh density of the many carved stones on a walking course. */
+const COURSE_DETAIL = 0.6;
+
+function buildWalkCourse({ state, detail }: PreviewJob): CoursePacket {
   const settings = settingsFromProject(state);
   const stones = Array.from({ length: WALK_CONFIG.course.variants }, (_, variant) =>
-    generateStoneFormMesh({ ...settings, seed: state.seed + variant })
+    generateStoneFormMesh(
+      { ...settings, seed: state.seed + variant },
+      isFacetedRockId(state.archetype) ? COURSE_DETAIL * detail : undefined
+    )
   );
   const { platforms, collision, spawn } = buildCourse(
     (index) => stones[index % stones.length],

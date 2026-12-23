@@ -308,6 +308,15 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Single rocks that the granite tor formation replaces in saved projects. */
+const RETIRED_TOR_ROCKS: ReadonlySet<unknown> = new Set([
+  'tor-dome',
+  'tor-shoulder',
+  'tor-stack',
+  'tor-slab',
+  'tor-boulder'
+]);
+
 /** Coerce arbitrary JSON into a valid project, falling back to defaults. */
 export function normalizeProject(raw: unknown): ProjectState {
   const base = createDefaultProject();
@@ -321,6 +330,8 @@ export function normalizeProject(raw: unknown): ProjectState {
   }
   if (isStoneFormId(raw.archetype)) {
     base.archetype = raw.archetype;
+  } else if (RETIRED_TOR_ROCKS.has(raw.archetype)) {
+    base.archetype = 'granite-tor';
   }
   if (isRockTextureKey(raw.textureKey)) {
     base.textureKey = raw.textureKey;

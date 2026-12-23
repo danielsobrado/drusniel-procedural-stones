@@ -4,7 +4,7 @@ import {
   type FacetedRockSpec
 } from '../../../config/facetedRockConfig';
 import { StoneRandom } from '../StoneRandom';
-import { add, cutBody, dot, normalize, pointKey, scale, subtract, type CutPlane, type Vector3 } from './ConvexCut';
+import { add, cutBody, shifted, dot, normalize, pointKey, scale, subtract, type CutPlane, type HalfSpace, type Vector3 } from './ConvexCut';
 import type { CrackControls } from './CrackField';
 import type { Mass } from './RockBody';
 
@@ -18,6 +18,14 @@ const VARIATION = 0.12;
 const DAMAGE_DEPTH = 0.13;
 /** Smaller bodies carry fewer cracks and pits. */
 const FULL_DETAIL_EXTENT = 1;
+const LEDGE_CHANCE = 0.65;
+const LEDGE_REACH = [0.42, 0.72] as const;
+const LEDGE_HEIGHT = [0.15, 0.6] as const;
+const CORNER_REACH = [0.45, 0.7] as const;
+const RUBBLE_PLANES = 8;
+const RUBBLE_LIFT = 0.7;
+const RUBBLE_DENSITY = 0.5;
+const BLOCK_DETAIL = 0.3;
 const LEVEL_TOP = 0.75;
 /** How far block tops may sink, relative to their slip. */
 const BLOCK_DROP = 10;
@@ -47,6 +55,8 @@ export interface FacetedRockControls {
   readonly kinkScale: number;
   readonly curvatureScale: number;
   readonly extraDamage: number;
+  readonly extraSteps: number;
+  readonly extraRubble: number;
   readonly extraBlocks: number;
   readonly blockGapScale: number;
   readonly blockOffsetScale: number;
@@ -75,6 +85,8 @@ export const NEUTRAL_FACETED_ROCK_CONTROLS: FacetedRockControls = {
   kinkScale: 1,
   curvatureScale: 1,
   extraDamage: 0,
+  extraSteps: 0,
+  extraRubble: 0,
   extraBlocks: 0,
   blockGapScale: 1,
   blockOffsetScale: 1,
@@ -166,11 +178,36 @@ function damagePlanes(random: StoneRandom, body: readonly CutPlane[], count: num
   });
 }
 
+/** Cut ledges and re-entrant corners into the upper body. */
+function stepPlanes(random: StoneRandom, centre: Vector3, size: Vector3, count: number): CutPlane[] {
+  const facing = (normal: Vector3, share: number): HalfSpace => ({
+    normal,
+    distance:
+      dot(normal, centre) +
+      share *
+        (Math.abs(normal[0]) * size[0] + Math.abs(normal[1]) * size[1] + Math.abs(normal[2]) * size[2])
+  });
+  return Array.from({ length: count }, (_, index) => {
+    const stream = random.fork(`step:${index}`);
+    const azimuth = stream.range(0, TWO_PI);
+    const side = normalize([Math.cos(azimuth), stream.range(0, 0.25), Math.sin(azimuth)]);
+    const isLedge = stream.chance(LEDGE_CHANCE);
+    const turn = azimuth + stream.range(1.1, 1.8);
+    const other: Vector3 = isLedge
+      ? [stream.signed(0.2), 1, stream.signed(0.2)]
+      : [Math.cos(turn), stream.range(0.1, 0.5), Math.sin(turn)];
+    return {
+      ...facing(side, isLedge ? stream.range(...LEDGE_REACH) : stream.range(...CORNER_REACH)),
+      partner: facing(normalize(other), isLedge ? stream.range(...LEDGE_HEIGHT) : stream.range(...CORNER_REACH))
+    };
+  });
+}
+
 /** Place unit planes into body space. */
 function buildMass(
   random: StoneRandom,
   count: number,
-  damage: number,
+  { damage, steps }: { readonly damage: number; readonly steps: number },
   frame: MassFrame,
   controls: FacetedRockControls,
   finish: Pick<Mass, 'bevel' | 'curvature' | 'detail'>
@@ -203,7 +240,11 @@ function buildMass(
     ...finish,
     detail: finish.detail * Math.min(1, extent / FULL_DETAIL_EXTENT),
     curvature: finish.curvature / extent,
-    planes: [...body, ...damagePlanes(random.fork('damage'), body, damage, extent * DAMAGE_DEPTH)],
+    planes: [
+      ...body,
+      ...damagePlanes(random.fork('damage'), body, damage, extent * DAMAGE_DEPTH),
+      ...stepPlanes(random.fork('steps'), centre, size, steps)
+    ],
     centre,
     size,
     creaseReach: FACETED_ROCK_CONFIG.mesh.creaseReach
@@ -212,7 +253,9 @@ function buildMass(
 
 /** Recentre a cut body and measure it again. */
 function fitted(mass: Mass): Mass | undefined {
-  const points = cutBody(mass.planes).flatMap((face) => face.points);
+  const straight = mass.planes.filter(({ partner }) => partner === undefined);
+  const faces = cutBody(straight);
+  const points = faces.flatMap((face) => face.points);
   if (points.length === 0) {
     return undefined;
   }
@@ -221,9 +264,135 @@ function fitted(mass: Mass): Mass | undefined {
   const centre = scale(points.reduce<Vector3>((sum, point) => add(sum, point), [0, 0, 0]), 1 / points.length);
   return {
     ...mass,
+    planes: [
+      ...faces.map(({ plane }) => straight[plane]),
+      ...mass.planes.filter(({ partner }) => partner !== undefined)
+    ],
     centre,
     size: [(high[0] - low[0]) / 2, (high[1] - low[1]) / 2, (high[2] - low[2]) / 2]
   };
+}
+
+function lowered(plane: CutPlane, drop: number): CutPlane {
+  return plane.normal[1] > LEVEL_TOP && plane.partner === undefined
+    ? { ...plane, distance: plane.distance - drop }
+    : plane;
+}
+
+/** Stand a body up as a bundle of prisms, each broken at its own heights. */
+function bundleMass(
+  random: StoneRandom,
+  whole: Mass,
+  count: number,
+  gap: number,
+  offset: number
+): Mass[] {
+  const { columnSpread, columnBreaks, columnRecess } = FACETED_ROCK_CONFIG.controls;
+  const { centre, size } = whole;
+  const height = size[1] * 2;
+  const foot = centre[1] - size[1] * FOOT_DEPTH;
+  const towards = random.range(0, TWO_PI);
+  const turn = random.range(0, TWO_PI);
+  const sites = Array.from({ length: count }, (_, index): Vector3 => {
+    const reach = Math.sqrt((index + 0.5) / count) * random.range(0.75, 1.05);
+    const azimuth = turn + index * GOLDEN_ANGLE + random.signed(0.35);
+    return [centre[0] + Math.cos(azimuth) * reach * size[0], 0, centre[2] + Math.sin(azimuth) * reach * size[2]];
+  });
+  return sites.flatMap((site, index) => {
+    const stream = random.fork(`prism:${index}`);
+    const walls = sites.flatMap((other, near): CutPlane[] => {
+      if (near === index) {
+        return [];
+      }
+      const apart = subtract(other, site);
+      const normal = normalize(apart);
+      const middle = scale(add(site, other), 0.5);
+      return [{ normal, distance: dot(normal, middle) - (gap / 2) * stream.range(0.5, 1.5), isJoint: true }];
+    });
+    const lean =
+      0.5 +
+      ((site[0] - centre[0]) * Math.cos(towards) + (site[2] - centre[2]) * Math.sin(towards)) /
+        (2 * Math.max(size[0], size[2]));
+    const top = height * (1 - columnSpread * clamp(0.6 * lean + stream.range(-0.1, 0.5), 0, 1));
+    const breaks = Array.from(
+      { length: stream.integer(...columnBreaks) },
+      () => foot + top * stream.range(0.12, 0.9)
+    ).sort((a, b) => a - b);
+    const levels = [...breaks, foot + top];
+    let below: HalfSpace | undefined;
+    return levels.flatMap((level, order) => {
+      const isTop = order === levels.length - 1;
+      const tilt = isTop ? 0.28 : 0.2;
+      const normal = normalize([stream.signed(tilt), 1, stream.signed(tilt)]);
+      const cut: CutPlane = {
+        normal,
+        distance: dot(normal, [site[0], level, site[2]]) - (isTop ? 0 : gap / 3),
+        isJoint: !isTop
+      };
+      // Every block stands a little further back or forward than the one below.
+      const recess = offset * stream.range(0, 1) + (stream.chance(columnRecess) ? offset * 3 : 0);
+      const planes: CutPlane[] = [
+        ...whole.planes.map((plane) =>
+          plane.normal[1] < -0.9 ? plane : { ...plane, distance: plane.distance - recess }
+        ),
+        ...walls,
+        cut,
+        ...(below === undefined ? [] : [{ normal: scale(below.normal, -1), distance: -below.distance - gap / 3, isJoint: true }])
+      ];
+      below = { normal, distance: dot(normal, [site[0], level, site[2]]) };
+      const block = fitted({ ...whole, planes, shell: whole.planes, creaseReach: gap * SEAM_SHADE });
+      if (block === undefined || Math.min(...block.size) < gap) {
+        return [];
+      }
+      const steps = isTop && stream.chance(0.5) ? stepPlanes(stream.fork('snap'), block.centre, block.size, 1) : [];
+      return [{ ...block, detail: BLOCK_DETAIL, planes: [...block.planes, ...steps] }];
+    });
+  });
+}
+
+/** Scatter broken pieces around the foot. */
+function rubble(
+  random: StoneRandom,
+  size: Vector3,
+  count: number,
+  controls: FacetedRockControls,
+  finish: Pick<Mass, 'bevel' | 'curvature' | 'detail'>
+): Mass[] {
+  const { rubbleScale, rubbleReach } = FACETED_ROCK_CONFIG.controls;
+  const extent = Math.cbrt(size[0] * size[1] * size[2]);
+  // The whole rock sinks into the ground, so its loose pieces lie higher.
+  const ground = size[1] * FACETED_ROCK_CONFIG.mesh.embed * controls.embedScale * RUBBLE_LIFT;
+  const crowd = random.range(0, TWO_PI);
+  return Array.from({ length: count }, (_, index) => {
+    const stream = random.fork(`rubble:${index}`);
+    const share = rubbleScale[0] + (rubbleScale[1] - rubbleScale[0]) * stream.next() ** 2;
+    const azimuth = crowd + stream.signed(1) * stream.range(0.3, Math.PI);
+    const reach = stream.range(...rubbleReach);
+    const piece: Vector3 = [
+      extent * share * stream.range(0.8, 1.3),
+      extent * share * stream.range(0.6, 1),
+      extent * share * stream.range(0.8, 1.2)
+    ];
+    return {
+      ...buildMass(
+        stream,
+        RUBBLE_PLANES,
+        { damage: 0, steps: 0 },
+        {
+          centre: [Math.cos(azimuth) * size[0] * reach, piece[1] * FOOT_DEPTH + ground, Math.sin(azimuth) * size[2] * reach],
+          size: piece,
+          yaw: stream.range(0, TWO_PI),
+          taper: 0.1,
+          lean: 0,
+          walkability: 0,
+          upright: 0
+        },
+        controls,
+        { ...finish, bevel: Math.min(finish.bevel, extent * share * 0.12), detail: 0 }
+      ),
+      density: RUBBLE_DENSITY
+    };
+  });
 }
 
 /** Split a body along crack planes and let the blocks slip a little. */
@@ -257,11 +426,7 @@ function splitMass(
       const along = subtract(slip, scale(normal, dot(slip, normal)));
       const drop = isTall || isCovered ? 0 : stream.next() * offset * BLOCK_DROP;
       const planes = [
-        ...target.planes.map((plane) => ({
-          ...plane,
-          distance:
-            plane.distance + dot(plane.normal, along) - (plane.normal[1] > LEVEL_TOP ? drop : 0)
-        })),
+        ...target.planes.map((plane) => lowered(shifted(plane, along), drop)),
         { normal: scale(normal, side), distance: distance * side - gap / 2, isJoint: true }
       ];
       return fitted({ ...target, planes, shell: whole.planes, creaseReach: gap * SEAM_SHADE }) ?? [];
@@ -324,6 +489,7 @@ export function composeRock(
   const sides = Math.max(1, spec.masses + controls.extraMasses);
   const blocks = clamp(spec.blocks + controls.extraBlocks, 1, tuning.maxBlocks);
   const damage = Math.max(0, spec.damage + controls.extraDamage);
+  const steps = Math.max(0, spec.steps + controls.extraSteps);
   const walkability = clamp(spec.walkability + controls.walkability, 0, 1);
   const base = varied(spec.size, random.fork('size'));
   const size: Vector3 = [base[0], base[1] * controls.heightScale, base[2] * controls.depthScale];
@@ -357,12 +523,17 @@ export function composeRock(
     const mass = buildMass(
       stream,
       count,
-      damage,
+      { damage, steps: level === levels - 1 ? steps : 0 },
       { centre, size: levelSize, yaw: level * 1.3, taper, lean, walkability, upright: spec.upright },
       controls,
       { ...finish, detail: level === 0 ? 1 : SIDE_DETAIL }
     );
-    result.push(...splitMass(stream.fork('blocks'), mass, blocks, spec.upright, gap, offset));
+    const joints = stream.fork('blocks');
+    result.push(
+      ...(spec.isBundle && blocks > 1
+        ? bundleMass(joints, mass, blocks, gap * tuning.columnGap, offset)
+        : splitMass(joints, mass, blocks, spec.upright, gap, offset))
+    );
   }
 
   for (let side = 1; side < sides; side += 1) {
@@ -374,7 +545,7 @@ export function composeRock(
       buildMass(
         stream,
         Math.max(MINIMUM_PLANES, count - 1),
-        Math.min(1, damage),
+        { damage: Math.min(1, damage), steps: 0 },
         {
           centre: [
             Math.cos(azimuth) * size[0] * tuning.sideReach * stream.range(0.85, 1.15),
@@ -393,6 +564,10 @@ export function composeRock(
       )
     );
   }
+
+  result.push(
+    ...rubble(random.fork('rubble'), size, Math.max(0, spec.rubble + controls.extraRubble), controls, finish)
+  );
 
   const stance = random.fork('stance');
   const waist = clamp(spec.waist * controls.waistScale, -0.6, 0.6);

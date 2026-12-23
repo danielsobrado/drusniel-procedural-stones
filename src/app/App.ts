@@ -10,6 +10,7 @@ import {
   type StoneAppearance
 } from '../stones/StoneMaterial';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
+import { torSheeting } from '../world/stones/formation/TorLayout';
 import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
@@ -91,7 +92,9 @@ const FLOOR_SHAPE_KEYS = new Set([
   'hills',
   'bank',
   'bankBearing',
-  'shade'
+  'shade',
+  'mound',
+  'wear'
 ]);
 const FIELD_RADIUS = 60;
 const CLUSTER_CLOSENESS = 2.3;
@@ -372,6 +375,10 @@ export class App {
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
+      sheets:
+        state.archetype === 'granite-tor' && state.modelKey === null
+          ? torSheeting(state.formation)
+          : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
@@ -400,7 +407,8 @@ export class App {
     const options = {
       reach,
       physical: isPhysicalStyle(surface.style),
-      tier: this.renderer.qualityTier(surface.quality)
+      tier: this.renderer.qualityTier(surface.quality),
+      sheets: this.appearance(state).sheets
     };
     const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options]);
     if (rebuilt || outfit !== this.dressed) {
@@ -411,7 +419,7 @@ export class App {
 
   /** Plain backdrops keep their level studio floor. */
   private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
-    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0 };
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
   }
 
   /** The material on stage, or a new one when the look asks for it. */
@@ -466,7 +474,7 @@ export class App {
     const turn = this.renderer.stoneGroup.rotation.y;
     const failed = (error: Error): void => this.reportBuildFailure(error);
     if (state.mode === 'walk' && state.arena.place === 'course') {
-      const job = { state, draft: false, detail: 1, turn: 0 };
+      const job = { state, draft: false, detail: this.formationDetail(state, false), turn: 0 };
       this.builder.request('course', job, (course) => void this.stageCourse(state, course), failed);
       return;
     }
@@ -720,7 +728,7 @@ export class App {
 
   /** The walker collides with a level floor, so walks are shown on one. */
   private walkFloor(state: ProjectState): ProjectState['floor'] {
-    return { ...this.stageFloor(state), relief: 0, bank: 0 };
+    return { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
   }
 
   private async stageCourse(state: ProjectState, course: CoursePacket): Promise<void> {
