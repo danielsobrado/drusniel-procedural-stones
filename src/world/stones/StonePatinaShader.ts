@@ -34,6 +34,12 @@ export interface StoneCarpet extends StoneMossGrowth {
 
 export const STONE_PATINA_COMMON = `
 varying float vStoneOcclusion;
+/** Light left in the gaps between fronds; drawn looks keep them soft. */
+#ifdef STONE_PHYSICAL
+  #define MOSS_GAP_SHADE 0.2
+#else
+  #define MOSS_GAP_SHADE 0.65
+#endif
 /** Surface height in metres; the normal follows its slope. */
 float stoneHeight = 0.0;
 float stoneOpen = 1.0;
@@ -46,7 +52,7 @@ uniform vec4 uStonePatinaCavity;
 
 /** Grain a few pixels wide whatever the distance, blended between octaves. */
 float stoneGrit(vec3 point) {
-  float level = max(log2(max(stonePixel, 1e-5) * 3.2), -8.5);
+  float level = max(log2(max(stonePixel, 1e-5) * 1.3), -8.5);
   float frequency = exp2(-floor(level));
   float fine = stoneNoise3(point * frequency);
   float middle = stoneNoise3(point * frequency * 0.5 + 7.0);
@@ -57,7 +63,7 @@ float stoneGrit(vec3 point) {
 
 /** Thin broken lines, longer than high; 1 in the crack. */
 float stoneHairline(vec3 point, float scale) {
-  vec3 p = point * scale * vec3(0.55, 1.9, 0.55);
+  vec3 p = point * scale * vec3(0.32, 2.1, 0.32);
   float bend = stoneNoise3(p * 2.1 + 5.0) * 0.55;
   float ridge = abs(stoneNoise3(p + bend) - 0.5);
   float width = 0.018 + stonePixel * scale * 0.9;
@@ -128,11 +134,11 @@ export const STONE_PATINA_COLOR = `
   diffuseColor.rgb *= clamp(1.0 + grit * 1.9, 0.3, 1.7);
   float pits = smoothstep(0.16, 0.3, -grit);
   diffuseColor.rgb *= 1.0 - pits * 0.35;
-  stoneHeight += grit * clamp(stonePixel * 1.6, 0.0006, 0.012);
+  stoneHeight += grit * clamp(stonePixel * 1.1, 0.0004, 0.01);
   stoneRoughness = mix(stoneRoughness, 0.96, uStonePatinaCavity.z);
   if (uStonePatinaCavity.w > 0.0) {
     float hairline = max(
-      stoneHairline(vStoneTexturePosition, 1.3 * uStonePatinaCavity.y),
+      stoneHairline(vStoneTexturePosition, 1.6 * uStonePatinaCavity.y),
       stoneHairline(vStoneTexturePosition + 9.0, 3.9 * uStonePatinaCavity.y) * 0.8
     ) * uStonePatinaCavity.w;
     diffuseColor.rgb *= 1.0 - hairline * 0.8;
@@ -219,7 +225,7 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
   float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, 1.0 - stoneOpen, uStoneMossGrowth) +
-    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * 0.25 + (stoneGrain0 - 0.5) * 0.55;
+    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * 0.25 + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y);
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
   float mossHalo = smoothstep(-0.55, 0.02, mossSignal) * (1.0 - mossMask);
   diffuseColor.rgb = mix(
@@ -240,7 +246,11 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   );
   // Thick moss is mostly the gaps between its fronds, which are planted on top.
   float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
-  mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, 0.2, mossGaps);
+  mossColor = mix(mossColor, mossColor * vec3(0.42, 0.36, 0.45), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
+  #ifdef STONE_PHYSICAL
+    mossColor *= mix(0.22, 1.05, smoothstep(0.3, 0.68, stoneGrain0));
+  #endif
+  mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
   stoneRoughness = mix(stoneRoughness, 1.0, mossMask);
   stoneTilt *= 1.0 - mossMask * 0.85;

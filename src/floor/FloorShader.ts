@@ -88,6 +88,9 @@ floorColor = mix(floorColor, floorMean * mix(0.25, 1.0, floorClump), floorSteep)
 floorArm = mix(floorArm, vec3(1.0, 0.95, 0.5), floorSteep);
 floorSlope *= 1.0 - floorSteep;
 
+// Under dense shaded growth the map is only the gaps between plants.
+floorColor = mix(floorColor, floorMean * mix(0.3, 1.05, floorClump), uFloorShade.x * 0.8 * (1.0 - floorSteep));
+
 vec3 floorApronArm = texture2D(uFloorApronArm, floorUv).rgb;
 float floorBare = smoothstep(0.62, 0.8, floorLand * 0.5 + floorNoise(vFloorPosition.xz * 0.9) * 0.5) *
   0.45 * uFloorVariation * step(0.01, uFloorShade.x);

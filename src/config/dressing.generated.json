@@ -45,11 +45,12 @@
       "deep": "#25330c",
       "mid": "#4c7016",
       "fresh": "#8fae2c",
-      "dry": "#8a7a2c"
+      "dry": "#6f6426"
     },
     "frondLength": 0.85,
     "spacing": 0.4,
     "maxGrowth": 1.7,
+    "sparsest": 0.12,
     "cushionSize": 0.13,
     "fringe": {
       "share": 0.16,
@@ -58,6 +59,7 @@
       "length": 1.5
     },
     "caught": 260,
+    "litterThickness": 0.045,
     "litter": [
       "#6a4629",
       "#4d331f",
@@ -76,10 +78,10 @@
     "grass": [
       {
         "shape": "blades",
-        "amount": 20000,
+        "amount": 12500,
         "size": [
           0.08,
-          0.2
+          0.21
         ],
         "spread": 3,
         "crowd": 0.5,
@@ -142,10 +144,10 @@
       },
       {
         "shape": "fern",
-        "amount": 170,
+        "amount": 230,
         "size": [
-          0.12,
-          0.42
+          0.1,
+          0.3
         ],
         "spread": 2.7,
         "crowd": 0.1,
@@ -214,8 +216,8 @@
         "crowd": 0.2,
         "tint": 0,
         "colors": [
-          "#4b3a2a",
-          "#6a543c"
+          "#33271b",
+          "#4b3a28"
         ]
       }
     ],

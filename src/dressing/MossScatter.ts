@@ -122,7 +122,7 @@ export function* scatterMoss(
   carpet: StoneCarpet,
   budget: number
 ): Generator<void, MossPlanting> {
-  const { frondLength, spacing, maxGrowth, cushionSize, fringe, caught, litter } =
+  const { frondLength, spacing, maxGrowth, sparsest, cushionSize, fringe, caught, litterThickness, litter } =
     DRESSING_CONFIG.moss;
   const planting: MossPlanting = {
     cushion: new SprigList(),
@@ -159,7 +159,12 @@ export function* scatterMoss(
     natural,
     natural * maxGrowth
   );
-  const count = Math.min(budget, Math.ceil(mossArea / (length * spacing) ** 2));
+  const needed = Math.ceil(mossArea / (length * spacing) ** 2);
+  // Too thin a scatter reads as litter; from that far the carpet is enough.
+  if (budget < needed * sparsest) {
+    return planting;
+  }
+  const count = Math.min(budget, needed);
   const { cushion, fringe: edge, leaves, twigs } = planting;
   const edgeLimit = count * fringe.share;
 
@@ -167,7 +172,7 @@ export function* scatterMoss(
   const litterColors = litter.map((color) => new THREE.Color(color));
   const direction = new THREE.Vector3();
   const color = new THREE.Color();
-  const tries = Math.min((count / covered) * 1.3, count * TRIES_PER_FROND * 8);
+  const tries = Math.min((count / covered) * 2.4, count * TRIES_PER_FROND * 8);
   for (let attempt = 0; attempt < tries && cushion.count + edge.count < count; attempt += 1) {
     if (attempt % 1000 === 999) {
       yield;
@@ -194,7 +199,7 @@ export function* scatterMoss(
 
     const crown = smoothstep(...CROWN_TILT, normal.y) * (1 - surface.occlusion);
     const light = THREE.MathUtils.clamp(
-      0.16 + crown * 0.78 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
+      0.16 + crown * 0.86 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
       0,
       1
     );
@@ -228,9 +233,9 @@ export function* scatterMoss(
       roll,
       color
     );
-    if (normal.y > 0.7 && swell > 0.3 && random.chance(caught / budget)) {
+    if (carpet.thickness >= litterThickness && normal.y > 0.7 && swell > 0.3 && random.chance(caught / budget)) {
       const twig = random.chance(0.35);
-      const size = twig ? random.range(0.12, 0.4) : random.range(0.035, 0.08);
+      const size = twig ? random.range(0.08, 0.24) : random.range(0.035, 0.08);
       point.addScaledVector(normal, length * 0.45);
       color.copy(litterColors[random.integer(0, litterColors.length - 1)]);
       (twig ? twigs : leaves).plant(point, size, normal, 1, direction, roll, color);

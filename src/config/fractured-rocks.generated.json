@@ -70,32 +70,32 @@
     "masses": [
       {
         "rock": "tor-dome",
-        "x": 0.22,
-        "z": -0.15,
+        "x": 0.3,
+        "z": -0.3,
         "yaw": 0,
         "scale": 1,
         "sink": 0.12
       },
       {
         "rock": "tor-shoulder",
-        "x": -0.98,
-        "z": 0.42,
+        "x": -1.08,
+        "z": 0.4,
         "yaw": 12,
-        "scale": 0.86,
-        "sink": 0.24
+        "scale": 0.84,
+        "sink": 0.26
       },
       {
         "rock": "tor-shoulder",
-        "x": 0.98,
-        "z": 0.62,
+        "x": 1.2,
+        "z": 0.5,
         "yaw": 205,
         "scale": 0.5,
         "sink": 0.3
       },
       {
         "rock": "tor-stack",
-        "x": -1.75,
-        "z": -0.55,
+        "x": -1.6,
+        "z": -0.9,
         "yaw": 40,
         "scale": 0.92,
         "sink": 0.12
@@ -140,20 +140,20 @@
         "tor-slab"
       ],
       "reach": [
-        1.02,
-        2.1
+        0.92,
+        1.75
       ],
       "arc": [
-        0,
-        95
+        6,
+        72
       ],
       "scale": [
-        0.05,
-        0.26
+        0.06,
+        0.3
       ],
       "sink": [
-        0.35,
-        0.62
+        0.05,
+        0.36
       ]
     }
   },
@@ -1005,13 +1005,13 @@
     "tor-dome": {
       "label": "Tor dome",
       "family": "sheetedGranite",
-      "detail": 48,
+      "detail": 47,
       "seed": 1201,
       "scale": 1,
       "size": [
-        1,
-        1,
-        0.86
+        1.2,
+        0.92,
+        0.95
       ],
       "shatter": 0.2,
       "strataFreq": 5,
@@ -1061,24 +1061,24 @@
         ]
       ],
       "sheets": {
-        "thickness": 0.115,
-        "width": 0.1,
-        "depth": 0.06,
-        "shift": 0.075,
+        "thickness": 0.085,
+        "width": 0.085,
+        "depth": 0.045,
+        "shift": 0.055,
         "bulge": 0.012,
-        "sag": 0.16,
-        "wander": 0.2,
+        "sag": 0.3,
+        "wander": 0.34,
         "tilt": [
-          0.05,
-          0.03
+          0.1,
+          0.04
         ],
-        "squareness": 2.35
+        "squareness": 2.12
       }
     },
     "tor-shoulder": {
       "label": "Tor shoulder",
       "family": "sheetedGranite",
-      "detail": 34,
+      "detail": 27,
       "seed": 1303,
       "scale": 1,
       "size": [
@@ -1120,24 +1120,24 @@
         ]
       ],
       "sheets": {
-        "thickness": 0.1,
-        "width": 0.11,
-        "depth": 0.05,
-        "shift": 0.07,
-        "bulge": 0.014,
-        "sag": 0.3,
-        "wander": 0.22,
+        "thickness": 0.09,
+        "width": 0.08,
+        "depth": 0.036,
+        "shift": 0.05,
+        "bulge": 0.01,
+        "sag": 0.45,
+        "wander": 0.4,
         "tilt": [
-          -0.1,
-          0.1
+          -0.16,
+          0.12
         ],
-        "squareness": 2.2
+        "squareness": 2.05
       }
     },
     "tor-stack": {
       "label": "Tor stack",
       "family": "sheetedGranite",
-      "detail": 30,
+      "detail": 23,
       "seed": 1409,
       "scale": 1,
       "size": [
@@ -1174,11 +1174,11 @@
       "sheets": {
         "thickness": 0.2,
         "width": 0.09,
-        "depth": 0.1,
-        "shift": 0.15,
-        "bulge": 0.035,
-        "sag": 0.14,
-        "wander": 0.16,
+        "depth": 0.07,
+        "shift": 0.16,
+        "bulge": 0.03,
+        "sag": 0.3,
+        "wander": 0.3,
         "tilt": [
           0.08,
           -0.05
@@ -1189,7 +1189,7 @@
     "tor-slab": {
       "label": "Tor slab",
       "family": "sheetedGranite",
-      "detail": 11,
+      "detail": 6,
       "seed": 1511,
       "scale": 1,
       "size": [
@@ -1248,7 +1248,7 @@
     "tor-boulder": {
       "label": "Tor boulder",
       "family": "sheetedGranite",
-      "detail": 11,
+      "detail": 6,
       "seed": 1613,
       "scale": 1,
       "size": [

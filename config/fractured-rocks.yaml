@@ -75,20 +75,20 @@ outcrop:
   size: 0.55
   jitter: 0.03
   masses:
-    - { rock: tor-dome, x: 0.22, z: -0.15, yaw: 0, scale: 1, sink: 0.12 }
-    - { rock: tor-shoulder, x: -0.98, z: 0.42, yaw: 12, scale: 0.86, sink: 0.24 }
-    - { rock: tor-shoulder, x: 0.98, z: 0.62, yaw: 205, scale: 0.5, sink: 0.3 }
-    - { rock: tor-stack, x: -1.75, z: -0.55, yaw: 40, scale: 0.92, sink: 0.12 }
+    - { rock: tor-dome, x: 0.3, z: -0.3, yaw: 0, scale: 1, sink: 0.12 }
+    - { rock: tor-shoulder, x: -1.08, z: 0.4, yaw: 12, scale: 0.84, sink: 0.26 }
+    - { rock: tor-shoulder, x: 1.2, z: 0.5, yaw: 205, scale: 0.5, sink: 0.3 }
+    - { rock: tor-stack, x: -1.6, z: -0.9, yaw: 40, scale: 0.92, sink: 0.12 }
     - { rock: tor-stack, x: -2.35, z: 0.1, yaw: 150, scale: 0.66, sink: 0.14 }
     - { rock: tor-boulder, x: 0.12, z: 0.96, yaw: 70, scale: 0.17, sink: 0.25 }
     - { rock: tor-boulder, x: 0.33, z: 1, yaw: 160, scale: 0.13, sink: 0.25 }
     - { rock: tor-slab, x: 1.45, z: 1.02, yaw: 20, scale: 0.42, sink: 0.45 }
   rubble:
     rocks: [tor-slab, tor-boulder, tor-slab]
-    reach: [1.02, 2.1]
-    arc: [0, 95]
-    scale: [0.05, 0.26]
-    sink: [0.35, 0.62]
+    reach: [0.92, 1.75]
+    arc: [6, 72]
+    scale: [0.06, 0.3]
+    sink: [0.05, 0.36]
 
 # Tors: one to three keystones with smaller stones crowding round them and
 # shattered scree at the foot. Scales multiply the authored rock size.
@@ -357,10 +357,10 @@ rocks:
   tor-dome:
     label: Tor dome
     family: sheetedGranite
-    detail: 48
+    detail: 47
     seed: 1201
     scale: 1
-    size: [1.0, 1.0, 0.86]
+    size: [1.2, 0.92, 0.95]
     shatter: 0.2
     strataFreq: 5
     strataDepth: 0
@@ -375,11 +375,11 @@ rocks:
     cracks:
       - [0.92, 0.12, 0.36, -0.33, 0.022, 0.07]
       - [0.55, -0.05, -0.83, 0.35, 0.02, 0.05]
-    sheets: { thickness: 0.115, width: 0.1, depth: 0.06, shift: 0.075, bulge: 0.012, sag: 0.16, wander: 0.2, tilt: [0.05, 0.03], squareness: 2.35 }
+    sheets: { thickness: 0.085, width: 0.085, depth: 0.045, shift: 0.055, bulge: 0.012, sag: 0.3, wander: 0.34, tilt: [0.1, 0.04], squareness: 2.12 }
   tor-shoulder:
     label: Tor shoulder
     family: sheetedGranite
-    detail: 34
+    detail: 27
     seed: 1303
     scale: 1
     size: [1.0, 0.72, 0.8]
@@ -395,11 +395,11 @@ rocks:
       - [-0.7, 0.65, 0.3, 0.86]
     cracks:
       - [0.94, 0.1, -0.3, 0.1, 0.03, 0.09]
-    sheets: { thickness: 0.1, width: 0.11, depth: 0.05, shift: 0.07, bulge: 0.014, sag: 0.3, wander: 0.22, tilt: [-0.1, 0.1], squareness: 2.2 }
+    sheets: { thickness: 0.09, width: 0.08, depth: 0.036, shift: 0.05, bulge: 0.01, sag: 0.45, wander: 0.4, tilt: [-0.16, 0.12], squareness: 2.05 }
   tor-stack:
     label: Tor stack
     family: sheetedGranite
-    detail: 30
+    detail: 23
     seed: 1409
     scale: 1
     size: [0.62, 1.0, 0.6]
@@ -414,11 +414,11 @@ rocks:
     planes: []
     cracks:
       - [0.9, 0.05, 0.43, 0.05, 0.025, 0.06]
-    sheets: { thickness: 0.2, width: 0.09, depth: 0.1, shift: 0.15, bulge: 0.035, sag: 0.14, wander: 0.16, tilt: [0.08, -0.05], squareness: 2.9 }
+    sheets: { thickness: 0.2, width: 0.09, depth: 0.07, shift: 0.16, bulge: 0.03, sag: 0.3, wander: 0.3, tilt: [0.08, -0.05], squareness: 2.9 }
   tor-slab:
     label: Tor slab
     family: sheetedGranite
-    detail: 11
+    detail: 6
     seed: 1511
     scale: 1
     size: [1.0, 0.36, 0.74]
@@ -438,7 +438,7 @@ rocks:
   tor-boulder:
     label: Tor boulder
     family: sheetedGranite
-    detail: 11
+    detail: 6
     seed: 1613
     scale: 1
     size: [0.9, 0.72, 0.8]

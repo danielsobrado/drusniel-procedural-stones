@@ -9,9 +9,9 @@ import { valueNoise3 } from './RidgedNoise';
 
 const SWELL = { frequency: 1.15, seedOffset: 5 } as const;
 const JOINT_WARP = { frequency: 0.9, seedOffset: 17 } as const;
-const JOINT_BREAK = { frequency: 1.7, seedOffset: 29, range: [0.3, 0.62] } as const;
+const JOINT_BREAK = { frequency: 1.7, seedOffset: 29, range: [0.36, 0.6] } as const;
 const SHEET_SHIFT = { frequency: 0.8, seedOffset: 43 } as const;
-const SPACING_WARP = 0.34;
+const SPACING_WARP = 0.46;
 const UPRIGHT_WANDER = { frequency: 1.6, amount: 0.16, seedOffset: 61 } as const;
 const PITTING = [
   { frequency: 4.7, share: 0.6 },
@@ -37,7 +37,7 @@ function sheetRelief(point: Point, joints: SheetJoints, seed: number): number {
     z * joints.tilt[1] +
     noise(point, JOINT_WARP.frequency, seed + JOINT_WARP.seedOffset) * joints.wander;
   const even = level / joints.thickness;
-  const phase = even + (valueNoise3(even * 0.7, 3.3, 7.7, seed) - 0.5) * 2 * SPACING_WARP;
+  const phase = even + (valueNoise3(even * 0.7, x * 0.6, z * 0.6, seed) - 0.5) * 2 * SPACING_WARP;
   const sheet = Math.floor(phase);
   const within = phase - sheet;
   const nearest = within < 0.5 ? sheet : sheet + 1;
@@ -52,7 +52,7 @@ function sheetRelief(point: Point, joints: SheetJoints, seed: number): number {
     ),
     ...JOINT_BREAK.range
   );
-  const cut = Math.exp(-((gap / joints.width) ** 2)) * joints.depth * (0.22 + 0.78 * broken);
+  const cut = Math.exp(-((gap / joints.width) ** 2)) * joints.depth * (0.06 + 0.94 * broken);
   const shift = valueNoise3(
     x * SHEET_SHIFT.frequency + sheet * 5.3,
     sheet * 9.1,
