@@ -47,7 +47,9 @@ const BED_BULGE = 0.3;
 /** The same for fully rounded beds, and how sharply their edges fall away. */
 const ROUND_BULGE = 0.85;
 /** Beds pinch out sideways over this distance. */
-const PINCH = { period: 4.2, least: 0.3 } as const;
+const PINCH = { period: 4.2, least: 0.3, range: [0.25, 0.6] } as const;
+/** Rounded beds fade into whole rock over wide stretches. */
+const ROUND_PINCH = { least: 0.04, range: [0.34, 0.78] } as const;
 const LAMINAE = { share: 0.23, depth: 0.3, period: 3.4 } as const;
 const POCKET_ZONE = { period: 5.5, from: 0.5, to: 0.64 } as const;
 const POCKET_WALL = [0.06, 0.62] as const;
@@ -123,12 +125,15 @@ export function windReach({ bedding, round = 0, pockets: depth }: WindRelief): n
 
 /** Depth to which soft beds are eaten back at a point. */
 export function beddingDepth(x: number, y: number, z: number, wind: WindRelief): number {
-  const { seed, bedding, bedThickness, round } = wind;
+  const { seed, bedding, bedThickness, round = 0 } = wind;
   let depth = 0;
   if (bedding > 0) {
     const level = bedLevel(x, y, z, wind);
-    const { period, least } = PINCH;
-    const pinch = least + (1 - least) * ramp(fieldNoise(x / period, y / 2.6, z / period, seed + 77), 0.25, 0.6);
+    const { period, range } = PINCH;
+    const mix = (from: number, to: number): number => from + (to - from) * round;
+    const least = mix(PINCH.least, ROUND_PINCH.least);
+    const spread = fieldNoise(x / period, y / 2.6, z / period, seed + 77);
+    const pinch = least + (1 - least) * ramp(spread, mix(range[0], ROUND_PINCH.range[0]), mix(range[1], ROUND_PINCH.range[1]));
     depth += stackDepth(level, bedThickness, seed, round) * pinch;
     const thin = ramp(fieldNoise(x / LAMINAE.period, y / 1.9, z / LAMINAE.period, seed + 79), 0.4, 0.62);
     if (thin > 0) {
