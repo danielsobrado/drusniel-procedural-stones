@@ -23,6 +23,8 @@ export interface SurfaceSample {
   readonly normal: Vector3;
   /** 0 on a plane, 1 in the middle of a rounded edge. */
   readonly edge: number;
+  /** Index of the outermost plane here. */
+  readonly plane: number;
   /** Clearance to the nearest bevel in bevel radii; negative inside one. */
   readonly clearance: number;
   /** Steady value per plane in -1..1, blended across edges. */
@@ -30,7 +32,7 @@ export interface SurfaceSample {
 }
 
 const SOLVE_STEPS = 12;
-const SOLVE_TOLERANCE = 1e-6;
+const SOLVE_TOLERANCE = 1e-5;
 const BEVEL_VARIATION = 0.35;
 const EDGE_GAIN = 2;
 /** Bevels between planes that barely turn are drawn in, or they would swallow the planes. */
@@ -74,21 +76,29 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
   const shares = new Float64Array(count);
   const pulls = new Float64Array(count);
   let clearance = 0;
-  let gradient: [number, number, number] = [0, 0, 0];
+  let plane = 0;
+  const gradient = [0, 0, 0];
+  // Plane terms relative to the centre, flat for the inner loop.
+  const terms = Float64Array.from(
+    planes.flatMap(({ normal, distance }) => [...normal, distance - dot(normal, centre)])
+  );
 
   const evaluate = (point: Vector3): number => {
     const radius = Math.max(1e-4, bevelAt(bevel, point));
-    const [x, y, z] = [point[0] - centre[0], point[1] - centre[1], point[2] - centre[2]];
+    const x = point[0] - centre[0];
+    const y = point[1] - centre[1];
+    const z = point[2] - centre[2];
     const squared = x * x + y * y + z * z;
     let top = 0;
     for (let index = 0; index < count; index += 1) {
-      const { normal, distance } = planes[index];
-      const along = normal[0] * x + normal[1] * y + normal[2] * z;
-      heights[index] = dot(normal, point) - distance + curvature * (squared - along * along);
+      const term = index * 4;
+      const along = terms[term] * x + terms[term + 1] * y + terms[term + 2] * z;
+      heights[index] = along - terms[term + 3] + curvature * (squared - along * along);
       if (heights[index] > heights[top]) {
         top = index;
       }
     }
+    plane = top;
     const highest = heights[top];
     let sum = 0;
     let second = -Infinity;
@@ -113,16 +123,18 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
       pulls[index] += share * tighten[top][index];
       pulls[top] += share * (1 - tighten[top][index]);
     }
-    gradient = [0, 0, 0];
+    gradient.fill(0);
     const bulge = 2 * curvature;
     for (let index = 0; index < count; index += 1) {
       const pull = pulls[index];
       if (pull !== 0) {
-        const { normal } = planes[index];
-        const along = normal[0] * x + normal[1] * y + normal[2] * z;
-        gradient[0] += pull * (normal[0] + bulge * (x - normal[0] * along));
-        gradient[1] += pull * (normal[1] + bulge * (y - normal[1] * along));
-        gradient[2] += pull * (normal[2] + bulge * (z - normal[2] * along));
+        const nx = terms[index * 4];
+        const ny = terms[index * 4 + 1];
+        const nz = terms[index * 4 + 2];
+        const along = nx * x + ny * y + nz * z;
+        gradient[0] += pull * (nx + bulge * (x - nx * along));
+        gradient[1] += pull * (ny + bulge * (y - ny * along));
+        gradient[2] += pull * (nz + bulge * (z - nz * along));
       }
     }
     return length - radius;
@@ -175,6 +187,7 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
       return {
         point,
         normal: [gradient[0] / length, gradient[1] / length, gradient[2] / length],
+        plane,
         clearance,
         edge: Math.min(1, (1 - evenness) * EDGE_GAIN),
         tint

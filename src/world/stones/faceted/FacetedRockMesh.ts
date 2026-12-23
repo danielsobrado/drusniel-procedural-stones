@@ -25,19 +25,24 @@ const MAXIMUM_EMBED = 0.6;
 const FACE_TINT = 0.055;
 const EDGE_LIGHT = [0.45, 1] as const;
 const GROUND_BAND = 0.02;
+const SEAM_EDGE = 1e-3;
 const MOSS_CLIMB = 0.45;
 const REFINE_PASSES = 9;
 /** Groove outline in half widths: floor, wall top and the end of the worn lip. */
 const GROOVE_FLOOR = 0.5;
 const GROOVE_WALL = 1;
 const GROOVE_LIP = 2.3;
+const GROOVE_OUTLINES = [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP].flatMap((width) => [-width, width]);
 const LIP_DEPTH = 0.12;
 const LIP_TILT = 0.75;
 const LIP_WEAR = 0.55;
 const PIT_CAVITY = 0.5;
 /** Lines cut into each bevel, in bevel radii from its rim. */
-const BEVEL_OUTLINES = [0, 0.55] as const;
+const BEVEL_OUTLINES = [0, -0.55] as const;
+const PIT_OUTLINES = [0.5, 1, 1.5] as const;
 const SHALLOWEST_CROSSING = 0.25;
+/** Parts of a compound rock share its triangles: 0 gives each the full density. */
+const PART_THRIFT = 0.45;
 const BURIED_JOINTS = 4;
 
 interface Vertex {
@@ -55,25 +60,34 @@ function edgeLight([x, y, z]: Vector3, up: number): number {
   return (EDGE_LIGHT[0] + (EDGE_LIGHT[1] - EDGE_LIGHT[0]) * wave) * (0.55 + 0.45 * clamp01(up + 0.4));
 }
 
-function creaseAt(point: Vector3, mass: Mass, others: readonly RockBody[]): number {
-  return others.reduce((crease, body) => {
-    const distance = body.distance(point);
-    return Math.max(crease, clamp01(1 - Math.abs(distance) / mass.creaseReach));
-  }, 0);
+/** Distance to the closest neighbouring part, measured once per sample. */
+function createNeighbourhood(others: readonly RockBody[]): (sample: SurfaceSample) => number {
+  const known = new Map<SurfaceSample, number>();
+  return (sample) => {
+    let distance = known.get(sample);
+    if (distance === undefined) {
+      distance = others.reduce((least, other) => Math.min(least, other.distance(sample.point)), Infinity);
+      known.set(sample, distance);
+    }
+    return distance;
+  };
 }
 
 /** Walls deep between two blocks are never seen. */
-function isInsideJoint(point: Vector3, { shell, creaseReach }: Mass, others: readonly RockBody[]): boolean {
+function isInsideJoint(point: Vector3, { shell, creaseReach }: Mass, neighbour: number): boolean {
   return (
     shell !== undefined &&
-    bodyDistance(shell, point) < -BURIED_JOINTS * creaseReach &&
-    others.some((other) => other.distance(point) < creaseReach)
+    neighbour < creaseReach &&
+    bodyDistance(shell, point) < -BURIED_JOINTS * creaseReach
   );
 }
 
 /** Half width of a groove measured along the surface. */
 function reachOnSurface(groove: Groove, { point, normal }: SurfaceSample): number {
   const reach = groove.reach(point);
+  if (reach <= 0) {
+    return 0;
+  }
   const facing = dot(normal, groove.across);
   return reach * Math.max(SHALLOWEST_CROSSING, Math.sqrt(Math.max(0, 1 - facing * facing)));
 }
@@ -130,6 +144,7 @@ function carvedSurface(
   mass: Mass,
   body: RockBody,
   others: readonly RockBody[],
+  neighbourOf: (sample: SurfaceSample) => number,
   carving: Carving,
   detail: number
 ): AdaptiveSurface {
@@ -140,8 +155,10 @@ function carvedSurface(
   const longest = (extent * mesh.faceLength) / detail;
   const bend = Math.max(mass.bevel * mesh.bevelLength, extent * mesh.shortestLength) / detail;
   const turnLimit = Math.cos((mesh.bendAngle * Math.PI) / 180);
-  const isBuried = ({ point }: SurfaceSample): boolean =>
-    others.some((other) => other.distance(point) < -mass.creaseReach) || isInsideJoint(point, mass, others);
+  const isBuried = (sample: SurfaceSample): boolean => {
+    const neighbour = neighbourOf(sample);
+    return neighbour < -mesh.creaseReach / 2 || isInsideJoint(sample.point, mass, neighbour);
+  };
 
   surface.refine((from, to) => {
     if (isBuried(from) && isBuried(to)) {
@@ -153,9 +170,12 @@ function carvedSurface(
       wanted = bend;
     }
     for (const groove of grooves) {
-      const [a, b] = [groove.line(from.point), groove.line(to.point)];
       const reach = Math.max(groove.reach(from.point), groove.reach(to.point));
-      if (reach > 0 && (a * b <= 0 || Math.min(Math.abs(a), Math.abs(b)) < reach * GROOVE_LIP)) {
+      if (reach <= 0) {
+        continue;
+      }
+      const [a, b] = [groove.line(from.point), groove.line(to.point)];
+      if (a * b <= 0 || Math.min(Math.abs(a), Math.abs(b)) < reach * GROOVE_LIP) {
         wanted = Math.min(wanted, (reach * mesh.crackLength) / detail);
       }
     }
@@ -170,33 +190,23 @@ function carvedSurface(
   }, REFINE_PASSES);
 
   // Outline the bevels, so planes stay clean right up to them.
-  for (const inset of BEVEL_OUTLINES) {
-    surface.cut(({ clearance }) => clearance + inset, () => true);
-  }
+  surface.cutCrests();
+  surface.cut(({ clearance }) => ({ value: clearance, scale: 1 }), BEVEL_OUTLINES);
   for (const groove of grooves) {
-    for (const width of [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP]) {
-      for (const side of [-1, 1]) {
-        surface.cut(
-          (sample) => groove.line(sample.point) - side * width * reachOnSurface(groove, sample),
-          (sample) => groove.reach(sample.point) > 0
-        );
-      }
-    }
+    surface.cut(
+      (sample) => ({ value: groove.line(sample.point), scale: reachOnSurface(groove, sample) }),
+      GROOVE_OUTLINES
+    );
   }
-  for (const pit of pits) {
-    for (const width of [0.5, 1, 1.5]) {
-      surface.cut(
-        ({ point }) => Math.hypot(...subtract(point, pit.centre)) - width * pit.radius,
-        () => true
-      );
-    }
+  for (const { centre, radius } of pits) {
+    surface.cut(
+      ({ point }) => ({ value: Math.hypot(...subtract(point, centre)), scale: radius }),
+      PIT_OUTLINES
+    );
   }
   // Blocks of one body keep apart; other parts overlap and need a clean seam.
   for (const other of mass.shell === undefined ? others : []) {
-    surface.cut(
-      ({ point }) => other.distance(point) + GROUND_BAND,
-      () => true
-    );
+    surface.cut(({ point }) => ({ value: other.distance(point), scale: 1 }), [-GROUND_BAND]);
   }
   return surface;
 }
@@ -212,14 +222,15 @@ function emitMass(
 ): void {
   const mass = shape.masses[index];
   const others = bodies.filter((_, other) => other !== index);
-  const surface = carvedSurface(mass, bodies[index], others, carving, detail);
+  const neighbourOf = createNeighbourhood(others);
+  const surface = carvedSurface(mass, bodies[index], others, neighbourOf, carving, detail);
   const known = new Map<number, number>();
   const vertexOf = (sampleIndex: number): number => {
     let target = known.get(sampleIndex);
     if (target === undefined) {
       const sample = surface.samples[sampleIndex];
       const carved = carve(sample, carving);
-      const crease = creaseAt(sample.point, mass, others);
+      const crease = clamp01(1 - Math.abs(neighbourOf(sample)) / mass.creaseReach);
       const placed = shape.bend(carved.point, carved.normal);
       target = vertices.length;
       known.set(sampleIndex, target);
@@ -233,16 +244,14 @@ function emitMass(
     }
     return target;
   };
-  for (const [a, b, c] of surface.triangles) {
-    const middle = scale(
-      add(add(surface.samples[a].point, surface.samples[b].point), surface.samples[c].point),
-      1 / 3
-    );
+  // Seams are cut just inside the neighbour, so a covered triangle has no corner outside it.
+  for (const triangle of surface.triangles) {
+    const corners = triangle.map((corner) => surface.samples[corner]);
     const isHidden =
-      others.some((other) => other.distance(middle) < -GROUND_BAND) ||
-      isInsideJoint(middle, mass, others);
+      corners.every((sample) => neighbourOf(sample) < SEAM_EDGE - GROUND_BAND) ||
+      corners.every((sample) => isInsideJoint(sample.point, mass, neighbourOf(sample)));
     if (!isHidden) {
-      indices.push(vertexOf(a), vertexOf(b), vertexOf(c));
+      indices.push(...triangle.map(vertexOf));
     }
   }
 }
@@ -267,7 +276,8 @@ export function generateFacetedRockMesh(
       controls.cracks,
       index === 0 ? shape.seamHeight : undefined
     );
-    emitMass(shape, bodies, index, carving, controls.detail, vertices, triangles);
+    const density = controls.detail * shape.masses.length ** -PART_THRIFT;
+    emitMass(shape, bodies, index, carving, density, vertices, triangles);
   });
 
   const lowest = vertices.reduce((least, { point }) => Math.min(least, point[1]), Infinity);

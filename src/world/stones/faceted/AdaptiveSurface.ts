@@ -4,8 +4,17 @@ import type { RockBody, SurfaceSample } from './RockBody';
 type Triangle = readonly [number, number, number];
 
 const MAXIMUM_VERTICES = 60000;
-const CROSSING_STEPS = 5;
+const CROSSING_STEPS = 4;
+const CREST_STEPS = 9;
+const CROSSING_TOLERANCE = 1e-4;
 const ON_LINE = 1e-7;
+
+/** A line on the surface: contours run where `value` is a multiple of `scale`. */
+export interface Contour {
+  readonly value: number;
+  /** 0 where the line does not exist. */
+  readonly scale: number;
+}
 
 /** A triangle mesh over a star-shaped body that can be refined and cut along lines. */
 export class AdaptiveSurface {
@@ -39,16 +48,18 @@ export class AdaptiveSurface {
   }
 
   private insert(a: number, b: number, share: number): number {
+    this.samples.push(this.sampleBetween(a, b, share));
+    return this.samples.length - 1;
+  }
+
+  private sampleBetween(a: number, b: number, share: number): SurfaceSample {
     const from = this.samples[a].point;
     const to = this.samples[b].point;
-    this.samples.push(
-      this.body.project([
-        from[0] + (to[0] - from[0]) * share,
-        from[1] + (to[1] - from[1]) * share,
-        from[2] + (to[2] - from[2]) * share
-      ])
-    );
-    return this.samples.length - 1;
+    return this.body.project([
+      from[0] + (to[0] - from[0]) * share,
+      from[1] + (to[1] - from[1]) * share,
+      from[2] + (to[2] - from[2]) * share
+    ]);
   }
 
   /** Halve every edge longer than wanted, together with the longest edge beside it. */
@@ -136,21 +147,54 @@ export class AdaptiveSurface {
     return [[ab, b, bc], ...quad];
   }
 
-  /** Add vertices where a line crosses the mesh, wherever that line is active. */
-  cut(line: (sample: SurfaceSample) => number, isActive: (sample: SurfaceSample) => boolean): void {
-    const values: number[] = [];
-    const active: boolean[] = [];
-    const valueAt = (index: number): number => {
-      if (values[index] === undefined) {
-        const value = line(this.samples[index]);
-        values[index] = Math.abs(value) < ON_LINE ? 0 : value;
-        active[index] = isActive(this.samples[index]);
+  /** Add vertices where one plane hands over to the next, along the crest of every edge. */
+  cutCrests(): void {
+    const crossings = new Map<number, number>();
+    const crestOf = (a: number, b: number): number | undefined => {
+      if (this.samples[a].plane === this.samples[b].plane || this.samples.length >= MAXIMUM_VERTICES) {
+        return undefined;
       }
-      return values[index];
+      const key = edgeKey(a, b);
+      let crossing = crossings.get(key);
+      if (crossing === undefined) {
+        const [start, end] = a < b ? [a, b] : [b, a];
+        let [low, high] = [0, 1];
+        for (let step = 0; step < CREST_STEPS; step += 1) {
+          const share = (low + high) / 2;
+          const isBefore = this.sampleBetween(start, end, share).plane === this.samples[start].plane;
+          [low, high] = isBefore ? [share, high] : [low, share];
+        }
+        crossing = this.insert(start, end, (low + high) / 2);
+        crossings.set(key, crossing);
+      }
+      return crossing;
     };
+    this.triangles = this.triangles.flatMap((triangle) => this.divide(triangle, crestOf));
+  }
+
+  /** Add vertices along every contour, wherever its scale is above zero. */
+  cut(measure: (sample: SurfaceSample) => Contour, offsets: readonly number[]): void {
+    const contours = this.samples.map(measure);
+    for (const offset of offsets) {
+      this.cutContour(measure, contours, offset);
+    }
+  }
+
+  private cutContour(
+    measure: (sample: SurfaceSample) => Contour,
+    contours: Contour[],
+    offset: number
+  ): void {
+    const valueOf = ({ value, scale }: Contour): number => {
+      const height = value - offset * scale;
+      return Math.abs(height) < ON_LINE ? 0 : height;
+    };
+    const values = contours.map(valueOf);
+    const isCrossed = (a: number, b: number): boolean =>
+      values[a] * values[b] < 0 && (contours[a].scale > 0 || contours[b].scale > 0);
     const crossings = new Map<number, number>();
     const crossingOf = (a: number, b: number): number | undefined => {
-      if (valueAt(a) * valueAt(b) >= 0 || !(active[a] || active[b])) {
+      if (!isCrossed(a, b)) {
         return undefined;
       }
       const key = edgeKey(a, b);
@@ -160,37 +204,44 @@ export class AdaptiveSurface {
           return undefined;
         }
         const [low, high] = a < b ? [a, b] : [b, a];
-        crossing = this.crossing(low, high, valueAt(low), valueAt(high), line);
+        const sample = this.crossing(low, high, values[low], values[high], (entry) =>
+          valueOf(measure(entry))
+        );
+        crossing = this.samples.length;
+        this.samples.push(sample);
+        contours.push(measure(sample));
         crossings.set(key, crossing);
         values[crossing] = 0;
-        active[crossing] = true;
       }
       return crossing;
     };
-    this.triangles = this.triangles.flatMap((triangle) => this.divide(triangle, crossingOf));
+    const kept: Triangle[] = [];
+    for (const triangle of this.triangles) {
+      const [a, b, c] = triangle;
+      if (isCrossed(a, b) || isCrossed(b, c) || isCrossed(c, a)) {
+        kept.push(...this.divide(triangle, crossingOf));
+      } else {
+        kept.push(triangle);
+      }
+    }
+    this.triangles = kept;
   }
 
+  /** Find the zero of `line` between two samples on either side of it. */
   private crossing(
     a: number,
     b: number,
     valueA: number,
     valueB: number,
     line: (sample: SurfaceSample) => number
-  ): number {
-    const from = this.samples[a].point;
-    const to = this.samples[b].point;
+  ): SurfaceSample {
     let [low, high, lowValue, highValue] = [0, 1, valueA, valueB];
-    let share = 0.5;
     let sample = this.samples[a];
     for (let step = 0; step < CROSSING_STEPS; step += 1) {
-      share = low + ((high - low) * lowValue) / (lowValue - highValue);
-      sample = this.body.project([
-        from[0] + (to[0] - from[0]) * share,
-        from[1] + (to[1] - from[1]) * share,
-        from[2] + (to[2] - from[2]) * share
-      ]);
+      const share = low + ((high - low) * lowValue) / (lowValue - highValue);
+      sample = this.sampleBetween(a, b, share);
       const value = line(sample);
-      if (Math.abs(value) < 1e-5) {
+      if (Math.abs(value) < CROSSING_TOLERANCE) {
         break;
       }
       if (value * lowValue > 0) {
@@ -199,8 +250,7 @@ export class AdaptiveSurface {
         [high, highValue] = [share, value];
       }
     }
-    this.samples.push(sample);
-    return this.samples.length - 1;
+    return sample;
   }
 }
 

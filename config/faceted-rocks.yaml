@@ -8,11 +8,11 @@ mesh:
   embed: 0.12
   creaseReach: 0.13
   maxPlanes: 40
-  faceLength: 0.42
-  bevelLength: 1.5
-  shortestLength: 0.04
+  faceLength: 0.5
+  bevelLength: 2.4
+  shortestLength: 0.07
   bendAngle: 14
-  crackLength: 9
+  crackLength: 12
   footHeight: 0.3
   footStain: 0.55
 
