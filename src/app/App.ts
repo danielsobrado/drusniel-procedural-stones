@@ -5,14 +5,13 @@ import {
 } from '../stones/StonePreview';
 import {
   createStoneMaterial,
-  labGrainTexture,
+  withoutDrawnCracks,
   stoneMaterialSignature,
   type StoneAppearance
 } from '../stones/StoneMaterial';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
-import { torSheeting } from '../world/stones/formation/TorLayout';
-import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
-import { surfaceMaps } from '../stones/SurfaceMaps';
+import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
+import { labGrainTexture, LAB_TEXTURES, surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
@@ -24,6 +23,7 @@ import { WalkPanel } from '../ui/WalkPanel';
 import { CameraRig } from '../engine/CameraRig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
+import { recipeFromProject } from './ProjectRecipe';
 import { randomise } from './Randomise';
 import { createShareLink, type SharedProject } from './ShareLink';
 import {
@@ -44,7 +44,6 @@ import { PreviewBuilder } from '../preview/PreviewBuilder';
 import { geometryKey, groundKey } from '../preview/previewKey';
 import { WALK_REACH } from '../preview/previewJobs';
 import { unpackGeometry, unpackMesh, type CoursePacket, type PreviewPacket } from '../preview/PreviewPacket';
-import { textureReady } from '../render/TextureLoading';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
 import { Inspector } from '../ui/Inspector';
@@ -173,7 +172,7 @@ export class App {
 
     const appearance = this.appearance(this.state.state);
     this.materialSignature = stoneMaterialSignature(appearance);
-    this.material = createStoneMaterial(appearance);
+    this.material = createStoneMaterial(appearance, LAB_TEXTURES);
     this.sculptor = new SculptController(
       this.renderer.canvas,
       this.renderer.camera,
@@ -367,18 +366,13 @@ export class App {
     const hasCarvedCracks =
       state.mode !== 'field' && state.modelKey === null && isFacetedRockId(state.archetype);
     return {
-      stages: hasCarvedCracks
-        ? state.stages.filter(({ kind }) => kind !== 'fissures')
-        : state.stages,
+      stages: hasCarvedCracks ? withoutDrawnCracks(state.stages) : state.stages,
       textureKey: state.textureKey,
       style: state.surface.style,
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
-      sheets:
-        state.archetype === 'granite-tor' && state.modelKey === null
-          ? torSheeting(state.formation)
-          : undefined,
+      sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
@@ -427,7 +421,7 @@ export class App {
     const appearance = this.appearance(state);
     return stoneMaterialSignature(appearance) === this.materialSignature
       ? this.material
-      : createStoneMaterial(appearance);
+      : createStoneMaterial(appearance, LAB_TEXTURES);
   }
 
   private adoptMaterial(material: StoneMaterial, state: ProjectState): void {
@@ -534,8 +528,10 @@ export class App {
     const turn = this.stagings;
     this.staging = true;
     const material = this.materialFor(state);
+    // Asking for a look's textures starts loading them.
+    void [...this.texturesFor(state)];
     await Promise.all([
-      ...[...this.texturesFor(state)].map(textureReady),
+      LAB_TEXTURES.ready(),
       this.renderer.skyReady(state.surface.sky)
     ]);
     if (this.shown === null || material !== this.material) {
@@ -896,7 +892,7 @@ export class App {
       config,
       state.field.rollingHeight,
       {
-        surfaceTexture: resolveSurfaceTexture(state.stages, state.textureKey),
+        surfaceTexture: resolveSurfaceTexture(state.stages, state.textureKey, LAB_TEXTURES),
         layers: resolveStoneLayers(state.stages, { ...this.appearance(state), floor: undefined })
       }
     );
@@ -965,6 +961,11 @@ export class App {
       this.shell.toast('Started over. Undo brings your work back.');
     });
     this.shell.onCommand('export-glb', () => void this.exportCurrentGlb());
+    this.shell.onCommand('export-recipe', () => {
+      const recipe = recipeFromProject(this.state.state);
+      downloadJson(recipe, `${recipe.archetype}-${recipe.seed}.stone.json`);
+      this.shell.toast('Recipe exported. The library rebuilds this rock from it.');
+    });
     this.shell.onCommand('share-link', () => void this.shareLink());
     this.shell.onCommand('snapshot', () => {
       this.sculptor.hideRing();
@@ -1205,7 +1206,7 @@ export class App {
       const { mode, stages, textureKey } = this.state.state;
       const meshes = this.renderer.collectExportMeshes();
       const filename = `stone-lab-${mode}.glb`;
-      const surface = resolveSurfaceTexture(stages, textureKey);
+      const surface = resolveSurfaceTexture(stages, textureKey, LAB_TEXTURES);
       if (surface === undefined) {
         await exportGlb(meshes, filename);
       } else {

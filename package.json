@@ -4,12 +4,15 @@
   "description": "Deterministic procedural stone generation with a renderer-neutral core and Three.js adapter.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./package-dist/worker.js"
+  ],
   "main": "./package-dist/index.js",
   "module": "./package-dist/index.js",
   "types": "./package-dist/types/library/index.d.ts",
   "files": [
     "package-dist",
+    "docs/library.md",
     "README.md",
     "LICENSE"
   ],
@@ -25,7 +28,12 @@
     "./presets": {
       "types": "./package-dist/types/library/presets.d.ts",
       "import": "./package-dist/presets.js"
-    }
+    },
+    "./collision": {
+      "types": "./package-dist/types/library/collision.d.ts",
+      "import": "./package-dist/collision.js"
+    },
+    "./worker": "./package-dist/worker.js"
   },
   "scripts": {
     "generate:config": "node scripts/generate-lab-config.mjs",

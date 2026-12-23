@@ -1,1 +1,7 @@
 export { createStoneAssetGeometry, createStoneGeometry } from './StoneGeometryAdapter';
+export { createRock, type Rock, type RockGround, type RockOptions } from './createRock';
+export { createRockGeometry, createRockMeshes } from './rockObject';
+export { createRockMaterial, type RockMaterialOptions, type RockQuality } from './rockMaterial';
+export { RockBuilder } from './RockBuilder';
+export { UrlTextures, type StoneTextureSource } from '../../stones/TextureSource';
+export type { LevelSpec as RockLevel } from '../../config/libraryConfig';

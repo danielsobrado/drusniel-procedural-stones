@@ -11,6 +11,7 @@ const CONFIGURATIONS = [
   { source: 'config/formations.yaml', output: 'src/config/formations.generated.json' },
   { source: 'config/looks.yaml', output: 'src/config/looks.generated.json' },
   { source: 'config/dressing.yaml', output: 'src/config/dressing.generated.json' },
+  { source: 'config/library.yaml', output: 'src/config/library.generated.json' },
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },
   { source: 'config/performance.yaml', output: 'src/config/performance.generated.json' },
   { source: 'config/interface.yaml', output: 'src/config/interface.generated.json' },

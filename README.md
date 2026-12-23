@@ -46,6 +46,8 @@ npm run dev
 
 Then open the printed localhost URL. `npm run build` typechecks and produces `dist/`. `npm test` runs deterministic generation checks.
 
+`npm run build:app` builds the Lab and `npm run build:lib` the package. `npm run pack:check` verifies everything, then installs the packed package in an empty project and uses it.
+
 ## Deploy the Lab to GitHub Pages
 
 ```bash
@@ -54,81 +56,21 @@ npm run deploy
 
 The deploy command builds the Lab and publishes `dist/` to the `gh-pages` branch. In the repository's GitHub Pages settings, select **Deploy from a branch**, then choose `gh-pages` and `/ (root)`.
 
-## Install the library
-
-The Lab and the reusable engine live in one repository, but publish as a deliberately small package API:
+## Use the rocks in your own game
 
 ```bash
-npm install @drusniel/procedural-stone
+npm install @drusniel/procedural-stone three
 ```
-
-Generate renderer-neutral typed arrays without browser globals or Three.js. Quality generation is enabled by default and can be disabled explicitly for cheaper generation:
 
 ```ts
-import { generateStone } from '@drusniel/procedural-stone';
+import { createRockRecipe } from '@drusniel/procedural-stone/presets';
+import { createRock } from '@drusniel/procedural-stone/three';
 
-const stone = generateStone({
-  archetype: 'boulder',
-  seed: 913
-});
-
-console.log(stone.mesh.metrics.fingerprint);
+const rock = await createRock(createRockRecipe('moss-blanket'));
+scene.add(rock.object);
 ```
 
-Besides the six clipped archetypes, `archetype` accepts the fractured rocks listed in `FRACTURED_ROCK_IDS`. Seed `0` is the authored rock; any other seed is a sibling of it. `detail` sets the edge subdivisions, for levels of detail:
-
-```ts
-const near = generateStone({ archetype: 'alpine-granite-block', seed: 0 });
-const far = generateStone({ archetype: 'alpine-granite-block', seed: 0, detail: 3 });
-```
-
-They return the same typed arrays as every other stone. `STONE_ARCHETYPE_IDS` still lists only the clipped archetypes; `STONE_FORM_IDS` lists both.
-
-Recipes exported by the Lab are versioned and normalized defensively before generation. Explicit unknown recipe versions are rejected instead of being silently interpreted as V1:
-
-```ts
-import {
-  generateStoneFromAssetRecipe,
-  normalizeStoneAssetRecipe
-} from '@drusniel/procedural-stone';
-
-const recipe = normalizeStoneAssetRecipe(JSON.parse(savedRecipeJson));
-const stone = generateStoneFromAssetRecipe(recipe);
-console.log(stone.surface.colors);
-```
-
-Three.js support is isolated behind an optional adapter. Raw generation maps the renderer-neutral geometry channels directly:
-
-```ts
-import * as THREE from 'three';
-import { generateStone } from '@drusniel/procedural-stone';
-import { createStoneGeometry } from '@drusniel/procedural-stone/three';
-
-const stone = generateStone({ archetype: 'shard', seed: 274 });
-const mesh = new THREE.Mesh(createStoneGeometry(stone.mesh), material);
-scene.add(mesh);
-```
-
-For a Lab asset recipe, `createStoneAssetGeometry` maps the palette, value scale, wetness, weathering, moss, lichen, bedding, and growth attributes onto the same geometry attribute layout used by the Lab:
-
-```ts
-import * as THREE from 'three';
-import { generateStoneFromAssetRecipe } from '@drusniel/procedural-stone';
-import { createStoneAssetGeometry } from '@drusniel/procedural-stone/three';
-
-const stone = generateStoneFromAssetRecipe(savedRecipe);
-const geometry = createStoneAssetGeometry(stone);
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-scene.add(new THREE.Mesh(geometry, material));
-```
-
-The package does not yet expose the Lab's GLSL growth material. Moss, lichen, wetness sheen, and grain-specific shading need the future WebGPU/TSL material for visual parity, but the renderer-neutral asset output already contains the same surface attributes the Lab consumes.
-
-Preset recipes are available from the root API or the `@drusniel/procedural-stone/presets` subpath.
-
-For the same package version, archetype, seed, quality setting, and recipe stages, generation is deterministic. `StoneMeshMetrics.fingerprint` is intended for geometry regression checks. Serialized asset recipes start at version `1`; future incompatible recipe changes must use an explicit migration or a new supported version.
-
-Use `npm run build:app` for the Lab, `npm run build:lib` for `package-dist/`, and `npm run pack:check` to run the full verification plus an actual installed-tarball JavaScript and TypeScript consumer check before publishing. `npm run release:npm` publishes the prerelease under the `next` tag.
+Any rock you make in the Lab can be exported as a recipe from its menu and built the same way. See [docs/library.md](docs/library.md) for levels of detail, collision, workers and textures, and [examples/three-rocks](examples/three-rocks) for a complete scene.
 
 ## What you can do
 

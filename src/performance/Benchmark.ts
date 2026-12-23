@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
+import { LAB_TEXTURES } from '../stones/SurfaceMaps';
 import { createStoneMaterial, type StoneAppearance } from '../stones/StoneMaterial';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { buildStoneGeometry, type StoneBuildSettings } from '../stones/StonePipeline';
@@ -231,7 +232,7 @@ export class Benchmark {
   ): Promise<number> {
     const { renderer } = this.input;
     const { warmupFrames, frames } = PERFORMANCE_CONFIG.benchmark;
-    const material = createStoneMaterial(appearance);
+    const material = createStoneMaterial(appearance, LAB_TEXTURES);
     const side = Math.ceil(Math.sqrt(count));
     const meshes = Array.from({ length: count }, (_, index) => {
       const mesh = new THREE.Mesh(geometry, material);

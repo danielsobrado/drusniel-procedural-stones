@@ -1,13 +1,7 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
-import { FRACTURED_ROCK_CONFIG } from '../config/fracturedRockConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
-import { buildBodyMesh } from '../world/stones/fractured/FracturedRockMesh';
 import type { IndexedPositions } from '../world/stones/MeshSignals';
-import type { StoneMeshData } from '../world/stones/StoneGeometry';
-
-const MODEL_SEED = 7;
-const MODEL_BEDS = 2;
 
 const loaded = new Map<string, Promise<IndexedPositions>>();
 const ready = new Map<string, IndexedPositions>();
@@ -48,29 +42,7 @@ export function isModelReady(key: string): boolean {
   return ready.has(key);
 }
 
-/** Give a loaded model the same surface streams as a generated rock. */
-export function buildModelMesh(
-  key: string,
-  shape: { readonly heightScale: number; readonly depthScale: number }
-): StoneMeshData {
-  const model = ready.get(key);
-  if (model === undefined) {
-    throw new Error(`Model "${key}" is not loaded.`);
-  }
-  const positions = model.positions.map((value, index) =>
-    index % 3 === 1 ? value * shape.heightScale : index % 3 === 2 ? value * shape.depthScale : value
-  );
-  const { mesh, surface } = FRACTURED_ROCK_CONFIG;
-  return buildBodyMesh(
-    { positions, indices: model.indices },
-    {
-      seed: MODEL_SEED,
-      edgeWear: surface.edgeWear,
-      embed: mesh.embed,
-      beddingSeam: 0,
-      strataBanding: 0,
-      fractureAzimuth: 0,
-      bedPhase: (_x, y) => y * MODEL_BEDS
-    }
-  );
+/** Geometry of a loaded model. */
+export function readyModel(key: string): IndexedPositions | undefined {
+  return ready.get(key);
 }

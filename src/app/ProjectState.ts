@@ -14,14 +14,12 @@ import {
   type RockTextureKey
 } from '../config/rockTextureConfig';
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
-import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
+import { normalizeStages } from '../library/StoneAssetRecipe';
+import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
   createDefaultStages,
   STONE_STAGE_ORDER,
-  STONE_STAGE_DEFINITIONS,
-  createDefaultStage,
-  stageParamRange,
   type StoneStage,
   type StoneStageKind
 } from '../stones/StoneStages';
@@ -308,15 +306,6 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
-/** Single rocks that the granite tor formation replaces in saved projects. */
-const RETIRED_TOR_ROCKS: ReadonlySet<unknown> = new Set([
-  'tor-dome',
-  'tor-shoulder',
-  'tor-stack',
-  'tor-slab',
-  'tor-boulder'
-]);
-
 /** Coerce arbitrary JSON into a valid project, falling back to defaults. */
 export function normalizeProject(raw: unknown): ProjectState {
   const base = createDefaultProject();
@@ -328,11 +317,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   if (Array.isArray(raw.views)) {
     base.views = raw.views.filter(isCameraView).slice(0, INTERFACE_CONFIG.limits.cameraViews);
   }
-  if (isStoneFormId(raw.archetype)) {
-    base.archetype = raw.archetype;
-  } else if (RETIRED_TOR_ROCKS.has(raw.archetype)) {
-    base.archetype = 'granite-tor';
-  }
+  base.archetype = savedStoneForm(raw.archetype) ?? base.archetype;
   if (isRockTextureKey(raw.textureKey)) {
     base.textureKey = raw.textureKey;
   }
@@ -374,32 +359,8 @@ export function normalizeProject(raw: unknown): ProjectState {
     base.selectedStageKind = selected as StoneStageKind;
   }
 
-  if (Array.isArray(raw.stages) || isRecord(raw.stages)) {
-    const rawStages = raw.stages;
-    base.stages = STONE_STAGE_ORDER.map((kind) => {
-      const fallback = createDefaultStage(kind);
-      const found = Array.isArray(rawStages)
-        ? rawStages.find((entry) => isRecord(entry) && entry.kind === kind)
-        : rawStages[kind];
-      if (!isRecord(found)) {
-        return fallback;
-      }
-      const definition = STONE_STAGE_DEFINITIONS[kind];
-      const stage: StoneStage = {
-        kind,
-        enabled: definition.locked ? true : booleanOr(found.enabled, fallback.enabled),
-        params: { ...fallback.params }
-      };
-      if (isRecord(found.params)) {
-        for (const [key, value] of Object.entries(found.params)) {
-          if (key in stage.params && typeof value === 'number' && Number.isFinite(value)) {
-            const range = stageParamRange(kind, key);
-            stage.params[key] = clamp(value, range.min, range.max);
-          }
-        }
-      }
-      return stage;
-    });
+  if (isRecord(raw.stages)) {
+    base.stages = normalizeStages(raw.stages);
   }
 
   if (isRecord(raw.cluster)) {

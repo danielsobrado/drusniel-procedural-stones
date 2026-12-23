@@ -1,4 +1,26 @@
 export {
+  DEFAULT_ROCK_LEVELS,
+  generateRockLevels,
+  generateRockScene,
+  settleRockScene,
+  type GroundHeight,
+  type RockPart,
+  type RockScene,
+  type RockSceneOptions
+} from './rockScene';
+export {
+  normalizeRockRecipe,
+  ROCK_RECIPE_FORMAT,
+  ROCK_RECIPE_VERSION,
+  serializeRockRecipe,
+  UnsupportedRockRecipeError,
+  type RockCluster,
+  type RockGroundSettings,
+  type RockLayout,
+  type RockRecipe,
+  type RockSculpt
+} from './RockRecipe';
+export {
   DEFAULT_STONE_QUALITY,
   generateStone,
   generateStoneFromAssetRecipe,
@@ -14,9 +36,11 @@ export {
   type StoneAssetRecipeV1
 } from './StoneAssetRecipe';
 export {
+  createRockRecipe,
   createStoneRecipeFromPreset,
   getStonePreset,
   listStonePresets,
+  type RockRecipeOverrides,
   type StoneAssetRecipeOverrides,
   type StonePreset,
   type StonePresetStageOverride
@@ -41,3 +65,4 @@ export type { StoneMeshData, StoneMeshMetrics } from '../world/stones/StoneGeome
 export type { StonePaletteKey } from '../world/stones/StonePalette';
 export type { StoneStage, StoneStageKind } from '../stones/StoneStages';
 export type { StoneSurfaceData } from '../stones/StoneSurface';
+export { STONE_STYLES, type StoneStyle } from '../world/stones/StoneStyle';
