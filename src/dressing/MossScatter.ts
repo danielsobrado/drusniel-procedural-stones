@@ -128,7 +128,7 @@ export function* scatterMoss(
   budget: number,
   sheets?: StoneSheeting
 ): Generator<void, MossPlanting> {
-  const { frondLength, spacing, maxGrowth, sparsest, cushionSize, fringe, caught, litterThickness, litter } =
+  const { frondLength, spacing, maxGrowth, sparsest, cushionSize, fringe, caught, litterThickness, litter, nap } =
     DRESSING_CONFIG.moss;
   const planting: MossPlanting = {
     cushion: new SprigList(),
@@ -173,19 +173,18 @@ export function* scatterMoss(
   }
   const mossArea = covered * surface.area;
   const natural = carpet.thickness * frondLength * carpet.frondScale;
-  const length = THREE.MathUtils.clamp(
-    Math.sqrt(mossArea / budget) / spacing,
-    natural,
-    natural * maxGrowth
-  );
+  const length = mantled
+    ? natural
+    : THREE.MathUtils.clamp(Math.sqrt(mossArea / budget) / spacing, natural, natural * maxGrowth);
   const needed = Math.ceil(mossArea / (length * spacing) ** 2);
   // Too thin a scatter reads as litter; from that far the carpet is enough.
-  if (budget < needed * sparsest) {
+  if (!mantled && budget < needed * sparsest) {
     return planting;
   }
-  const count = Math.min(budget, needed);
+  // A layer with a body needs fronds for its nap only, and its own lip in place of a fringe.
+  const count = Math.min(mantled ? budget * nap : budget, needed);
   const { cushion, fringe: edge, leaves, twigs } = planting;
-  const edgeLimit = count * fringe.share;
+  const edgeLimit = mantled ? 0 : count * fringe.share;
 
   const { deep, mid, fresh, dry } = carpet.mossColors;
   const litterColors = litter.map((color) => new THREE.Color(color));

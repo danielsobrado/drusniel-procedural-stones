@@ -9,8 +9,8 @@
 #   hold: openness to the sky at which the layer begins and is whole
 #   roll: height over which it looks for sky, so how far it hangs over an edge
 mantles:
-  moss: { cell: 0.075, roll: 0.4, hold: [0.42, 0.72], fray: 0.22, patch: 0.7, lumps: 0.55, lump: 0.42, sink: 0.05, bridge: 0.12 }
-  snow: { cell: 0.09, roll: 0.35, hold: [0.6, 0.85], fray: 0.3, patch: 1.1, lumps: 0.4, lump: 0.9, sink: 0.05, bridge: 0.1 }
+  moss: { cell: 0.08, roll: 0.42, hold: [0.36, 0.86], fray: 0.36, patch: 0.75, lumps: 0.6, lump: 0.36, sink: 0.05, bridge: 0.12 }
+  snow: { cell: 0.1, roll: 0.35, hold: [0.62, 1], fray: 0.5, patch: 0.9, lumps: 0.5, lump: 0.8, sink: 0.05, bridge: 0.1 }
 
 layouts:
   cleft-crag:
@@ -192,7 +192,7 @@ layouts:
     cells: [0.14, 0.15, 0.12]
     buried: 0.7
     sheeting: { wander: 1, sag: 0, centre: [0, 0], tilt: [0.06, -0.04] }
-    relief: { step: 0.06, breaks: 0.34, block: [1.15, 2.8], splitDepth: 0.3, splitWidth: 0.14, splitRagged: 0.7, swell: 0.07, swellPeriod: 1.5, round: 0.06 }
+    relief: { step: 0.06, breaks: 0.46, block: [1.05, 2.8], splitDepth: 0.36, splitWidth: 0.14, splitRagged: 0.7, swell: 0.07, swellPeriod: 1.5, round: 0.06 }
     masses:
       # The block that stands upright in the middle, wedged between its neighbours.
       - at: [-0.35, 1.15, 0.35]
@@ -277,7 +277,7 @@ kinds:
     paletteKey: limestone
     textureKey: crag
     columnStyle: massive
-    defaults: { columns: 13, height: 4.2, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.5, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 1.4, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.2, moss: 1, rubble: 1, cushion: 0.1, detail: 1 }
+    defaults: { columns: 13, height: 4.2, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.5, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 1.4, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.2, moss: 1, rubble: 1, cushion: 0.09, detail: 1 }
     view: { azimuth: 2, elevation: 9, distance: 11, target: [0.3, 1.6, 0], fov: 45 }
   cleft-crag:
     label: Cleft crag
@@ -285,7 +285,7 @@ kinds:
     paletteKey: graniteGrey
     textureKey: crag
     columnStyle: massive
-    defaults: { columns: 15, height: 6.4, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.7, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 1.7, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.35, moss: 0.3, rubble: 1, snowpack: 0.09, detail: 1 }
+    defaults: { columns: 15, height: 6.4, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.7, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 1.7, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.35, moss: 0.3, rubble: 1, snowpack: 0.07, detail: 1 }
     view: { azimuth: 3, elevation: 5, distance: 11, target: [0.6, 2, 0], fov: 45 }
   leaning-stack:
     label: Leaning stack

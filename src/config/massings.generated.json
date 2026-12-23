@@ -1,30 +1,30 @@
 {
   "mantles": {
     "moss": {
-      "cell": 0.075,
-      "roll": 0.4,
+      "cell": 0.08,
+      "roll": 0.42,
       "hold": [
-        0.42,
-        0.72
+        0.36,
+        0.86
       ],
-      "fray": 0.22,
-      "patch": 0.7,
-      "lumps": 0.55,
-      "lump": 0.42,
+      "fray": 0.36,
+      "patch": 0.75,
+      "lumps": 0.6,
+      "lump": 0.36,
       "sink": 0.05,
       "bridge": 0.12
     },
     "snow": {
-      "cell": 0.09,
+      "cell": 0.1,
       "roll": 0.35,
       "hold": [
-        0.6,
-        0.85
+        0.62,
+        1
       ],
-      "fray": 0.3,
-      "patch": 1.1,
-      "lumps": 0.4,
-      "lump": 0.9,
+      "fray": 0.5,
+      "patch": 0.9,
+      "lumps": 0.5,
+      "lump": 0.8,
       "sink": 0.05,
       "bridge": 0.1
     }
@@ -1184,12 +1184,12 @@
       },
       "relief": {
         "step": 0.06,
-        "breaks": 0.34,
+        "breaks": 0.46,
         "block": [
-          1.15,
+          1.05,
           2.8
         ],
-        "splitDepth": 0.3,
+        "splitDepth": 0.36,
         "splitWidth": 0.14,
         "splitRagged": 0.7,
         "swell": 0.07,
@@ -1725,7 +1725,7 @@
         "cracks": 0.2,
         "moss": 1,
         "rubble": 1,
-        "cushion": 0.1,
+        "cushion": 0.09,
         "detail": 1
       },
       "view": {
@@ -1768,7 +1768,7 @@
         "cracks": 0.35,
         "moss": 0.3,
         "rubble": 1,
-        "snowpack": 0.09,
+        "snowpack": 0.07,
         "detail": 1
       },
       "view": {
