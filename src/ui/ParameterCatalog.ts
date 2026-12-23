@@ -81,7 +81,7 @@ export interface ControlGroup {
 type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'walk' | 'brush';
 
 /** Controls that trade speed for detail rather than change the design. */
-const COST_KEYS = new Set(['formation.detail']);
+const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
 
 const REASONS: Record<NumberSection, StateChangeReason> = {
   cluster: 'cluster',
@@ -252,6 +252,7 @@ function stageGroup(kind: StoneStageKind): ControlGroup {
       label: name,
       reason: 'stages',
       range,
+      fixed: COST_KEYS.has(`${kind}.${key}`),
       read: (state) => findStage(state, kind)?.params[key] ?? range.default,
       write: (draft, value) => {
         const stage = findStage(draft, kind);
