@@ -31,13 +31,13 @@
     "blockGap": 0.018,
     "blockOffset": 0.035,
     "maxBlocks": 14,
-    "columnSpread": 0.6,
+    "columnSpread": 0.78,
     "columnBreaks": [
       1,
       3
     ],
     "columnRecess": 0.22,
-    "columnGap": 2.6,
+    "columnGap": 3.4,
     "rubbleScale": [
       0.07,
       0.24
@@ -89,7 +89,7 @@
       "taper": 0.06,
       "lean": 0.24,
       "waist": 0.3,
-      "kink": 0.42,
+      "kink": 0.3,
       "curvature": 0.06,
       "damage": 2,
       "blocks": 1,
@@ -189,7 +189,7 @@
       "curvature": 0.05,
       "damage": 1,
       "blocks": 1,
-      "upright": 0,
+      "upright": 0.45,
       "steps": 0,
       "rubble": 3
     },
@@ -275,16 +275,16 @@
     "heroScale": 1.7,
     "attempts": 60,
     "tierDetail": 0.65,
-    "ringStart": 0.4,
+    "ringStart": 0.34,
     "families": {
       "carved": {
         "heroes": [
           "carved-monolith",
           "carved-tooth",
-          "carved-boulder",
           "carved-terrace"
         ],
         "middle": [
+          "carved-boulder",
           "carved-boulder",
           "carved-boulder",
           "carved-pile",
@@ -296,6 +296,21 @@
           "carved-boulder",
           "carved-pebble",
           "carved-slab"
+        ]
+      },
+      "rounded": {
+        "heroes": [
+          "carved-boulder",
+          "carved-pile"
+        ],
+        "middle": [
+          "carved-boulder",
+          "carved-boulder",
+          "carved-pile"
+        ],
+        "small": [
+          "carved-pebble",
+          "carved-boulder"
         ]
       },
       "split": {

@@ -5,7 +5,7 @@ type Triangle = readonly [number, number, number];
 
 const MAXIMUM_VERTICES = 60000;
 const CROSSING_STEPS = 4;
-const CREST_STEPS = 9;
+const CREST_STEPS = 7;
 const CROSSING_TOLERANCE = 1e-4;
 const ON_LINE = 1e-7;
 

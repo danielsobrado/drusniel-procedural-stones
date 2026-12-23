@@ -45,7 +45,7 @@ const SHALLOWEST_CROSSING = 0.25;
 /** Parts of a compound rock share its triangles: 0 gives each the full density. */
 const PART_THRIFT = 0.6;
 /** Below this, bevels of small parts fall apart. */
-const MINIMUM_DENSITY = 0.42;
+const MINIMUM_DENSITY = 0.36;
 const BURIED_JOINTS = 4;
 
 interface Vertex {
@@ -288,7 +288,7 @@ export function generateFacetedRockMesh(
       index === 0 ? shape.seamHeight : undefined
     );
     const density = Math.max(
-      Math.min(controls.detail, MINIMUM_DENSITY),
+      MINIMUM_DENSITY * Math.min(1, Math.sqrt(controls.detail)),
       controls.detail * parts ** -PART_THRIFT
     ) * (mass.density ?? 1);
     emitMass(shape, bodies, index, carving, density, vertices, triangles);

@@ -372,15 +372,15 @@ export const STONE_PAINT_COLOR = `
     float mottle = (smoothstep(0.2, 0.8, wearBroad) - 0.5) * 0.34 + (wearMiddle - 0.5) * 0.2 +
       (strokes - 0.5) * mix(0.24, 0.6, wearEdge) + (wearFine - 0.5) * 0.1;
     diffuseColor.rgb *= 1.0 + mottle * uStonePaintWear.x;
-    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.95, 0.99, 1.04), vec3(1.05, 1.0, 0.93), wearMiddle), uStonePaintWear.x);
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.97, 1.0, 1.03), vec3(1.02, 1.0, 0.97), wearMiddle), uStonePaintWear.x);
 
-    float chipLimit = mix(1.02, 0.12, smoothstep(0.25, 0.75, wearBroad * 0.35 + wearMiddle * 0.35 + wearFine * 0.3));
+    float chipLimit = mix(1.02, 0.3, smoothstep(0.25, 0.75, wearBroad * 0.35 + wearMiddle * 0.35 + wearFine * 0.3));
     float chip = smoothstep(chipLimit, chipLimit + 0.1, wearEdge);
     float chipRim = smoothstep(chipLimit - 0.2, chipLimit, wearEdge) * (1.0 - chip) * step(0.02, wearEdge);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.05, chip * uStonePaintWear.y);
     diffuseColor.rgb *= 1.0 - chipRim * 0.16 * uStonePaintWear.y;
 
-    float pits = smoothstep(0.76, 0.84, stoneNoise3(wearPoint * 9.0 + 31.0)) * smoothstep(0.35, 0.6, wearBroad);
+    float pits = smoothstep(0.82, 0.92, stoneNoise3(wearPoint * 24.0 + (wearMiddle - 0.5) * 3.0 + 31.0)) * smoothstep(0.4, 0.65, wearMiddle);
     float scratchGate = smoothstep(0.55, 0.7, stoneNoise3(wearPoint * 2.1 + 47.0));
     float scratch = smoothstep(0.8, 0.88, stoneNoise3(vec3(strokePoint * vec2(1.5, 31.0) + 9.0, 7.0))) * scratchGate;
     diffuseColor.rgb *= 1.0 - max(pits * 0.38, scratch * 0.3) * uStonePaintWear.z;

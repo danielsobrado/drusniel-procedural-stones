@@ -54,10 +54,11 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 8, budget: 26, radius: 6, aspect: 0.8, tiers: 4, tierRatio: 0.56, spacing: 0.15 },
+    cluster: { seed: 16, budget: 24, radius: 6, aspect: 0.85, tiers: 4, tierRatio: 0.52, spacing: 0.05 },
     environment: 'gallery',
-    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
-    seed: 8,
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5, occlusion: 1 },
+    light: { azimuth: 306, elevation: 44 },
+    seed: 16,
     valueScale: 1.06,
     stages: {
       shape: { params: { embedScale: 1.7 } },
@@ -96,12 +97,13 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 9, budget: 14, radius: 7, aspect: 0.6, tiers: 4, tierRatio: 0.5, spacing: 0.35 },
+    cluster: { seed: 9, budget: 16, radius: 8, aspect: 0.6, tiers: 4, tierRatio: 0.48, spacing: 0.3 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
+    light: { azimuth: 306, elevation: 42, ambient: 1.7, sky: 1 },
     seed: 9,
     stages: {
-      fissures: { params: { count: 6, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
+      fissures: { params: { count: 3, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
       paint: {
         params: { edges: 0.5, gradient: 0.25, warmth: 0.4, brush: 0.5, facets: 0.3, mottle: 1.2, chips: 0.9, scratches: 1 }
       }
@@ -118,9 +120,14 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     backdrop: 'ice',
     environment: 'gallery',
     mode: 'cluster',
-    cluster: { seed: 24, budget: 12, radius: 5.5, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: -0.12 },
-    floor: { key: 'snow', apron: 'snow' },
-    seed: 9
+    cluster: { seed: 24, budget: 14, radius: 6, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: 0.05 },
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 1.5, occlusion: 0.9 },
+    seed: 9,
+    stages: {
+      'moss-lichen': { enabled: false },
+      fissures: { enabled: true, params: { count: 1, rings: 0.2, width: 0.008, pits: 0.1 } },
+      paint: { params: { edges: 0.4, mottle: 0.8, chips: 0.6, scratches: 0.3 } }
+    }
   },
   {
     id: 'dusk-trio',
@@ -132,10 +139,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 5, budget: 4, radius: 2.4, aspect: 1, tiers: 2, tierRatio: 0.7, spacing: -0.22 },
+    cluster: { seed: 5, budget: 4, radius: 6, aspect: 1, tiers: 3, tierRatio: 0.62, spacing: -0.12 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.09 },
-    seed: 6
+    light: { azimuth: 62, elevation: 38, ambient: 1.4 },
+    seed: 6,
+    stages: {
+      fissures: { params: { count: 1, rings: 0, width: 0.008, pits: 0.3 } },
+      paint: { params: { edges: 0.5, gradient: 0.6, mottle: 1.1, chips: 1, scratches: 0.5 } }
+    }
   },
   {
     id: 'walkable-terrace',
@@ -147,8 +159,12 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'stylised',
     backdrop: 'sky',
     mode: 'single',
-    floor: { key: 'grass', apron: 'soil' },
-    seed: 2
+    floor: { key: 'grass', apron: 'grass' },
+    seed: 2,
+    stages: {
+      shape: { params: { embedScale: 1.6 } },
+      paint: { params: { mottle: 0.5, chips: 0.6, scratches: 0.4 } }
+    }
   },
   {
     id: 'hero-cliff',

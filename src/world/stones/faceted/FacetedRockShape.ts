@@ -19,10 +19,11 @@ const DAMAGE_DEPTH = 0.13;
 /** Smaller bodies carry fewer cracks and pits. */
 const FULL_DETAIL_EXTENT = 1;
 const LEDGE_CHANCE = 0.65;
-const LEDGE_REACH = [0.3, 0.6] as const;
+const LEDGE_REACH = [0.42, 0.72] as const;
 const LEDGE_HEIGHT = [0.15, 0.6] as const;
-const CORNER_REACH = [0.35, 0.6] as const;
+const CORNER_REACH = [0.45, 0.7] as const;
 const RUBBLE_PLANES = 8;
+const RUBBLE_LIFT = 0.7;
 const RUBBLE_DENSITY = 0.5;
 const BLOCK_DETAIL = 0.3;
 const LEVEL_TOP = 0.75;
@@ -252,7 +253,9 @@ function buildMass(
 
 /** Recentre a cut body and measure it again. */
 function fitted(mass: Mass): Mass | undefined {
-  const points = cutBody(mass.planes).flatMap((face) => face.points);
+  const straight = mass.planes.filter(({ partner }) => partner === undefined);
+  const faces = cutBody(straight);
+  const points = faces.flatMap((face) => face.points);
   if (points.length === 0) {
     return undefined;
   }
@@ -261,6 +264,10 @@ function fitted(mass: Mass): Mass | undefined {
   const centre = scale(points.reduce<Vector3>((sum, point) => add(sum, point), [0, 0, 0]), 1 / points.length);
   return {
     ...mass,
+    planes: [
+      ...faces.map(({ plane }) => straight[plane]),
+      ...mass.planes.filter(({ partner }) => partner !== undefined)
+    ],
     centre,
     size: [(high[0] - low[0]) / 2, (high[1] - low[1]) / 2, (high[2] - low[2]) / 2]
   };
@@ -353,6 +360,8 @@ function rubble(
 ): Mass[] {
   const { rubbleScale, rubbleReach } = FACETED_ROCK_CONFIG.controls;
   const extent = Math.cbrt(size[0] * size[1] * size[2]);
+  // The whole rock sinks into the ground, so its loose pieces lie higher.
+  const ground = size[1] * FACETED_ROCK_CONFIG.mesh.embed * controls.embedScale * RUBBLE_LIFT;
   const crowd = random.range(0, TWO_PI);
   return Array.from({ length: count }, (_, index) => {
     const stream = random.fork(`rubble:${index}`);
@@ -370,7 +379,7 @@ function rubble(
         RUBBLE_PLANES,
         { damage: 0, steps: 0 },
         {
-          centre: [Math.cos(azimuth) * size[0] * reach, piece[1] * FOOT_DEPTH, Math.sin(azimuth) * size[2] * reach],
+          centre: [Math.cos(azimuth) * size[0] * reach, piece[1] * FOOT_DEPTH + ground, Math.sin(azimuth) * size[2] * reach],
           size: piece,
           yaw: stream.range(0, TWO_PI),
           taper: 0.1,
