@@ -35,6 +35,8 @@ uniform float uFloorWear;
 uniform vec4 uFloorTint;
 /** Depth, spacing and wind direction. */
 uniform vec4 uFloorRipples;
+/** Depth of the crust the wind carves. */
+uniform float uFloorCrust;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -56,6 +58,43 @@ float floorNoise(vec2 p) {
     mix(floorHash(i + vec2(0.0, 1.0)), floorHash(i + vec2(1.0)), u.x),
     u.y
   );
+}
+
+/** One train of ripples: slope along its own direction, and height about 0. */
+vec2 rippleTrain(float phase) {
+  // Two pixels or more to a ripple, or none at all.
+  float sharp = 1.0 - smoothstep(0.12, 0.42, fwidth(phase));
+  float turn = phase * 6.28318;
+  // The lee side is the steeper one.
+  float bent = turn + 0.55 * sin(turn);
+  return vec2(cos(bent) * (1.0 + 0.55 * cos(turn)), sin(bent)) * sharp;
+}
+
+/**
+ * Wind ripples: slope along x and z, and height. Two trains at a slight angle, each
+ * strong where the other is weak, so that crests fork, end and start again.
+ */
+vec3 floorRipples(vec2 point) {
+  vec2 wind = uFloorRipples.zw;
+  vec2 side = vec2(wind.y, -wind.x);
+  vec2 local = vec2(dot(point, wind), dot(point, side)) / uFloorRipples.y;
+  // The wind turns, and drops, round the ground's own bumps.
+  float wander = floorNoise(local * vec2(0.035, 0.022) + 4.0) * 5.0 + floorNoise(local * vec2(0.13, 0.08)) * 1.7;
+  float share = smoothstep(0.35, 0.65, floorNoise(local * vec2(0.17, 0.055) + 17.0));
+  vec2 lean = vec2(0.97, 0.24);
+  vec2 first = rippleTrain(local.x + wander);
+  vec2 second = rippleTrain(dot(local, vec2(lean.x, -lean.y)) * 0.83 + wander * 1.15 + 0.4);
+  float calm = smoothstep(0.22, 0.6, floorNoise(local * vec2(0.05, 0.03) + 41.0));
+  float broken = 0.45 + 0.55 * smoothstep(0.3, 0.6, floorNoise(local * vec2(0.6, 0.12) + 7.0));
+  float depth = (0.15 + 0.85 * calm) * broken;
+  vec2 along = wind * first.x * (1.0 - share) + (wind * lean.x - side * lean.y) * second.x * share;
+  return vec3(along * 0.2, mix(first.y, second.y, share)) * depth;
+}
+
+float crustHeight(vec2 place) {
+  float plates = floorNoise(place) * 0.6 + floorNoise(place * 2.3 + 5.0) * 0.4;
+  float low = floorNoise(place * 0.4 + 60.0);
+  return smoothstep(0.0, 0.16, plates - 0.32) * 0.35 + smoothstep(0.0, 0.1, plates - 0.5) * 0.4 + low * 0.25;
 }
 
 ${DUNE_SHADER}
@@ -89,8 +128,9 @@ vec3 floorWide = texture2D(uFloorColor, floorWideUv).rgb;
 vec3 floorMean = textureLod(uFloorColor, floorUv, 9.0).rgb;
 floorColor = mix(floorColor, mix(floorWide, floorMean, 0.45), floorFar * uFloorVariation);
 // Drawn ripples take the place of those in the map.
-floorColor = mix(floorColor, floorMean, uFloorRipples.x * 0.75);
-floorSlope *= 1.0 - uFloorRipples.x * 0.75;
+float floorDrawn = min(uFloorRipples.x * 3.0, 1.0);
+floorColor = mix(floorColor, floorMean, floorDrawn);
+floorSlope *= 1.0 - floorDrawn;
 float floorLand = floorNoise(vFloorPosition.xz * 0.043 + 3.0) * 0.6 + floorNoise(vFloorPosition.xz * 0.13) * 0.4;
 floorColor *= mix(
   vec3(1.0),
@@ -169,23 +209,27 @@ floorSlope *= 1.0 - floorSnow * 0.8;
 
 vec3 floorRipple = vec3(0.0);
 if (uFloorRipples.x > 0.0) {
-  vec2 rippleWind = uFloorRipples.zw;
-  float rippleAlong = dot(vFloorPosition.xz, rippleWind);
-  float rippleAcross = dot(vFloorPosition.xz, vec2(rippleWind.y, -rippleWind.x));
-  // Crests wander and fork as the wind turns round the ground's own bumps.
-  float rippleBend = floorNoise(vec2(rippleAcross * 0.5, rippleAlong * 0.9) / (uFloorRipples.y * 6.0)) * 2.4 +
-    floorNoise(vFloorPosition.xz * 0.21) * 5.0;
-  float ripplePhase = rippleAlong / uFloorRipples.y + rippleBend;
-  float rippleSharp = 1.0 - smoothstep(0.15, 0.55, fwidth(ripplePhase));
-  float rippleShare = fract(ripplePhase);
-  float rippleRise = rippleShare < 0.7 ? 1.0 : -2.33;
-  float rippleHeight = rippleShare < 0.7 ? rippleShare / 0.7 : (1.0 - rippleShare) / 0.3;
-  float ripplePatch = smoothstep(0.2, 0.6, floorNoise(vFloorPosition.xz * 0.37 + 5.0));
-  float rippleDepth = uFloorRipples.x * rippleSharp * (0.12 + 0.88 * ripplePatch) * (1.0 - floorApron) *
-    smoothstep(0.6, 0.85, vFloorNormal.y);
-  float rippleSoft = rippleRise * smoothstep(0.0, 0.12, min(abs(rippleShare - 0.7), min(rippleShare, 1.0 - rippleShare)));
-  floorRipple = vec3(rippleWind.x, 0.0, rippleWind.y) * -rippleSoft * rippleDepth * 0.22;
-  floorColor *= 1.0 + (rippleHeight - 0.5) * 0.28 * rippleDepth;
+  vec3 ripple = floorRipples(vFloorPosition.xz);
+  float rippleDepth = uFloorRipples.x * (1.0 - floorApron) * smoothstep(0.6, 0.85, vFloorNormal.y);
+  floorRipple = vec3(ripple.x, 0.0, ripple.y) * -rippleDepth;
+  floorColor *= 1.0 + ripple.z * 0.2 * rippleDepth;
+}
+if (uFloorCrust > 0.0) {
+  // Plates of packed snow or sand: a cut edge to windward, a long smooth tail behind.
+  vec2 crustWind = uFloorRipples.zw;
+  vec2 crustPlace = vec2(dot(vFloorPosition.xz, crustWind) * 0.55, dot(vFloorPosition.xz, vec2(crustWind.y, -crustWind.x)) * 1.7);
+  crustPlace.y += floorNoise(crustPlace * 0.6 + 31.0) * 1.6;
+  float crustReach = max(length(fwidth(vFloorPosition.xz)), 0.03);
+  float crustHere = crustHeight(crustPlace);
+  vec2 crustSlope = vec2(
+    crustHeight(crustPlace + vec2(crustReach * 0.55, 0.0)) - crustHere,
+    crustHeight(crustPlace + vec2(0.0, crustReach * 1.7)) - crustHere
+  ) / crustReach;
+  float crustFade = uFloorCrust / (1.0 + crustReach * 6.0);
+  floorRipple -= (vec3(crustWind.x, 0.0, crustWind.y) * crustSlope.x +
+    vec3(crustWind.y, 0.0, -crustWind.x) * crustSlope.y) * 0.16 * crustFade;
+  float crustGrain = floorNoise(vFloorPosition.xz * 38.0) * 0.5 + floorNoise(vFloorPosition.xz * 91.0) * 0.5 - 0.5;
+  floorColor *= 1.0 + ((crustHere - 0.5) * 0.16 + crustGrain * 0.12 * exp(-crustReach * 40.0)) * uFloorCrust;
 }
 floorColor = mix(floorColor, dot(floorColor, vec3(0.2126, 0.7152, 0.0722)) * uFloorTint.rgb, uFloorTint.a * (1.0 - floorSnow));
 

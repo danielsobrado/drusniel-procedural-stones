@@ -28,6 +28,8 @@ export interface GroundFieldOptions {
   readonly berm: number;
   readonly bermWidth: number;
   readonly apronWidth: number;
+  /** Hollow the wind scours round the stones, with a low lip beyond it; none when absent. */
+  readonly scoop?: { readonly depth: number; readonly width: number };
   /** Sand banked against the stones; none when absent. */
   readonly drift?: DriftSettings;
   /** Ground under the stones; the rolling floor when absent. */
@@ -140,6 +142,16 @@ function spreadDistance(distance: Float32Array, resolution: number): void {
   sweep(-1);
 }
 
+/** Depth of a scoured hollow by distance from the stone, uneven round it. */
+function scoopAt(metres: number, x: number, z: number, scoop: GroundFieldOptions['scoop']): number {
+  if (scoop === undefined || scoop.depth === 0) {
+    return 0;
+  }
+  const away = metres / scoop.width;
+  const uneven = valueNoise3(x / (scoop.width * 2.2), 4.5, z / (scoop.width * 2.2), RELIEF_SEED);
+  return scoop.depth * (0.3 + 1.1 * uneven) * (Math.exp(-(away ** 2)) - 0.45 * Math.exp(-((away - 2) ** 2) * 1.6));
+}
+
 /** Bake what the floor and the stones need to know about each other. */
 export function computeGroundField(
   sources: readonly FootprintSource[],
@@ -170,7 +182,8 @@ export function computeGroundField(
       data[offset] =
         groundAt(worldX, worldZ) +
         berm * Math.exp(-((metres / bermWidth) ** 2)) * fade +
-        (drift === undefined ? 0 : drift[index] * fade);
+        (drift === undefined ? 0 : drift[index] * fade) -
+        scoopAt(metres, worldX, worldZ, options.scoop) * fade;
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
       data[offset + 3] = metres;

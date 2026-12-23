@@ -67,6 +67,9 @@ uniform float uFloorBrightness;
 uniform vec4 uFloorTint;
 uniform float uSprigTint;
 #endif
+#ifdef SPRIG_STONE
+varying vec3 vSprigPlace;
+#endif
 `;
 
 const VERTEX_FRAME = `
@@ -109,6 +112,10 @@ vec3 sprigBase = sprigColor;
   sprigBase = mix(sprigBase, sprigGround * (0.75 + sprigDirection.w * 0.6), uSprigTint);
 #endif
 vSprigGlow = rise * rise * sprigNormal.w;
+#ifdef SPRIG_STONE
+vSprigGlow = 0.0;
+vSprigPlace = transformed;
+#endif
 #ifdef SPRIG_CARD
 // Tips yellow and brown at random.
 sprigBase = mix(
@@ -129,6 +136,27 @@ varying vec3 vSprigColor;
 varying vec2 vSprigUv;
 varying float vSprigGlow;
 uniform sampler2D uSprigMap;
+#ifdef SPRIG_STONE
+varying vec3 vSprigPlace;
+
+float sprigHash(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.11369, 0.13787));
+  p += dot(p, p.yzx + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+
+float sprigNoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 o = vec2(0.0, 1.0);
+  return mix(
+    mix(mix(sprigHash(i), sprigHash(i + o.yxx), f.x), mix(sprigHash(i + o.xyx), sprigHash(i + o.yyx), f.x), f.y),
+    mix(mix(sprigHash(i + o.xxy), sprigHash(i + o.yxy), f.x), mix(sprigHash(i + o.xyy), sprigHash(i + o.yyy), f.x), f.y),
+    f.z
+  );
+}
+#endif
 `;
 
 const FRAGMENT_COLOR = `
@@ -137,6 +165,12 @@ diffuseColor.rgb = vSprigColor;
   vec4 sprigTexel = texture2D(uSprigMap, vSprigUv);
   diffuseColor.rgb *= sprigTexel.rgb * 1.28;
   diffuseColor.a = sprigTexel.a;
+#endif
+#ifdef SPRIG_STONE
+  // Grain and bedding, so broken pieces match the rock they fell from.
+  diffuseColor.rgb *= mix(0.6, 1.35,
+    sprigNoise(vSprigPlace * 9.0) * 0.45 + sprigNoise(vSprigPlace * 34.0) * 0.3 +
+    sprigNoise(vSprigPlace * vec3(2.0, 26.0, 2.0)) * 0.25);
 #endif
 `;
 
@@ -154,6 +188,8 @@ const FRAGMENT_GLOW = `
 #endif
 `;
 
+/** Shapes broken from the rock. */
+const STONE_SHAPES: ReadonlySet<SprigShape> = new Set(['slab', 'block']);
 const CARD_CUTOFF = 0.42;
 
 /** Shadows of cards follow their leaf outline. */
@@ -194,6 +230,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
     ...(texture && { SPRIG_CARD: '' }),
     ...(solid && { SPRIG_SOLID: '' }),
     ...(faced && { SPRIG_FACED: '' }),
+    ...(STONE_SHAPES.has(shape) && { SPRIG_STONE: '' }),
     ...(ground && { SPRIG_GROUND: '' })
   };
   if (texture !== undefined) {
@@ -219,7 +256,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
       .replace('#include <opaque_fragment>', `${FRAGMENT_GLOW}#include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL);
   };
-  material.customProgramCacheKey = () => 'lab-sprig-v2';
+  material.customProgramCacheKey = () => 'lab-sprig-v3';
   return material;
 }
 

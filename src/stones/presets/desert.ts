@@ -13,19 +13,19 @@ const DESERT_STAGES: StonePreset['stages'] = {
 
 const DESERT_FLOOR = {
   key: 'sand', apron: 'sand', normalStrength: 0.6, tint: 0.85, tintHue: 22, tintDepth: 0.75, brightness: 0.8, tile: 4, relief: 0.3,
-  dunes: 6, duneLength: 55, windBearing: 250, ripples: 0.45, rippleSize: 0.22, drift: 0.7, driftReach: 5,
+  dunes: 6, duneLength: 55, windBearing: 250, ripples: 0.5, rippleSize: 0.26, drift: 1.5, driftReach: 6,
   berm: 0.2, bermWidth: 2, apronWidth: 2, growth: 'desert', cover: 0.6, blendHeight: 0.5, blendStrength: 0.9
 } as const satisfies StonePreset['floor'];
 
 const NOON = {
   backdrop: 'desert-noon',
-  light: { azimuth: 292, elevation: 28, sun: 2.6, ambient: 0.9, sky: 0.8, air: 0.45, airStart: 1.5, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3 }
+  light: { azimuth: 292, elevation: 28, sun: 2.6, ambient: 0.9, sky: 0.8, air: 0.45, airStart: 1.5, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3, veil: 0.35, veilStart: 1.4, veilGround: 0.45, rim: 1, scatter: 0.4, bounce: 1 }
 } as const satisfies Partial<StonePreset>;
 
 const STORM = {
   backdrop: 'desert-storm',
   floor: { ...DESERT_FLOOR, brightness: 0.6 },
-  light: { azimuth: 222, elevation: 24, sun: 1.9, ambient: 1.1, sky: 0.8, air: 0.55, airStart: 0.6, airGround: 0.25, airGlow: 0.8, sunDisc: 2.4, sunGlow: 0.9 }
+  light: { azimuth: 174, elevation: 18, sun: 1.9, ambient: 1.1, sky: 0.8, air: 0.55, airStart: 0.6, airGround: 0.25, airGlow: 0.8, sunDisc: 2.4, sunGlow: 0.9, veil: 0.6, veilStart: 0.9, veilGround: 0.4, rim: 2, scatter: 0.8, bounce: 1 }
 } as const satisfies Partial<StonePreset>;
 
 const DESERT_BASE = {

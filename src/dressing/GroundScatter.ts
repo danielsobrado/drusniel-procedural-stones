@@ -10,6 +10,8 @@ const CLUMP_SIZE = 0.6;
 const SLOPE_STEP = 0.05;
 /** Attempts per plant; spots under stones and far from them are passed over. */
 const TRIES = 4;
+/** The same for what lies only at the foot of the stones, a small part of the stage. */
+const FOOT_TRIES = 40;
 /** Upward tilt below which nothing is planted; steep banks are backdrop. */
 const STEEPEST = 0.78;
 const THINNING = 5;
@@ -17,7 +19,7 @@ const THINNING = 5;
 const GROUPED = 0.58;
 /** Scene radius in metres that holds a full set of grouped plants. */
 const FULL_STAGE = 9;
-const FLAT_SHAPES: ReadonlySet<SprigShape> = new Set(['pebble', 'leaf', 'twig', 'slab']);
+const FLAT_SHAPES: ReadonlySet<SprigShape> = new Set(['pebble', 'leaf', 'twig', 'slab', 'block']);
 /** Width of the planted bank in radians, and how far up it plants go. */
 const BANK_ARC = 2.3;
 const BANK_REACH = 1.5;
@@ -53,20 +55,21 @@ export function* scatterCover(
   const stage = Math.max(ground.reach, 1);
   const radius =
     Math.min(stage * layer.spread, stage + DRESSING_CONFIG.coverReach);
-  const { groups } = layer;
+  const { groups, foot: band, sink = 0 } = layer;
+  const tries = band === undefined ? TRIES : FOOT_TRIES;
   // Plants in groups keep their real size, so a small scene gets fewer and younger ones.
   const room = groups === undefined ? 1 : Math.min(1, stage / FULL_STAGE);
   const count = Math.round(layer.amount * settings.amount * room);
   // A wide scene keeps its cover by growing the plants, within reason.
   const crowding = Math.sqrt((Math.PI * radius * radius * DRESSING_CONFIG.coverDensity) / Math.max(count, 1));
-  const growth = layer.shape === 'pebble' || groups !== undefined ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
+  const growth = layer.shape === 'pebble' || groups !== undefined || band !== undefined ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const color = new THREE.Color();
   const flat = FLAT_SHAPES.has(layer.shape);
 
-  for (let index = 0; index < count * TRIES && list.count < count; index += 1) {
+  for (let index = 0; index < count * tries && list.count < count; index += 1) {
     if (index % 1000 === 999) {
       yield;
     }
@@ -87,7 +90,7 @@ export function* scatterCover(
     if (groups !== undefined && stoneNoise(x / groups + 9, 7.5 + salt * 0.2, z / groups) + roll * 0.16 < GROUPED) {
       continue;
     }
-    if (random.next() > Math.exp(-clearance / THINNING) + 0.15) {
+    if (random.next() > (band === undefined ? Math.exp(-clearance / THINNING) + 0.15 : Math.exp(-clearance / band))) {
       continue;
     }
     const foot = Math.exp(-clearance / FOOT_REACH);
@@ -98,6 +101,7 @@ export function* scatterCover(
       room *
       settings.size *
       rim *
+      (band === undefined ? 1 : 0.35 + 0.65 * Math.exp(-clearance / band)) *
       (flat ? 1 : 0.75 + foot * 0.55);
     const height = ground.heightAt(x, z);
     normal
@@ -113,7 +117,7 @@ export function* scatterCover(
     const turn = random.next() * Math.PI * 2;
     direction.set(Math.cos(turn), flat ? (roll - 0.4) * 0.3 : 0, Math.sin(turn));
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();
-    position.set(x, height - (flat ? size * 0.05 : size * 0.04), z);
+    position.set(x, height - size * ((flat ? 0.05 : 0.04) + sink * tone * 0.6), z);
     const at = tone * (colors.length - 1);
     color
       .copy(colors[Math.floor(at)])

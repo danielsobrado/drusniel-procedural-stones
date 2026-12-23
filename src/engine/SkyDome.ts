@@ -2,10 +2,44 @@ import * as THREE from 'three';
 import { SKYLINE_LAYERS, type SkylineLayer } from '../config/looksConfig';
 import { AIR_COMMON, AIR_UNIFORMS } from './Air';
 import { skylineProfile } from './Skyline';
+import { fieldNoise } from '../world/stones/formation/FieldNoise';
 
 export const SKY_NAME = 'lab-sky';
 
 const COLUMNS = 4096;
+/** Side of the tile that breaks up rock faces and foliage, and the noise in it. */
+const GRAIN = { size: 256, cells: 8, octaves: 5, seed: 719 } as const;
+
+/** Noise that meets itself at every edge. */
+function createGrain(): THREE.DataTexture {
+  const { size, cells, octaves, seed } = GRAIN;
+  const data = new Uint8Array(size * size);
+  for (let row = 0; row < size; row += 1) {
+    for (let column = 0; column < size; column += 1) {
+      let sum = 0;
+      let weight = 0.5;
+      for (let octave = 0, period: number = cells; octave < octaves; octave += 1, period *= 2) {
+        const [x, y] = [(column / size) * period, (row / size) * period];
+        const [fromX, fromY] = [x / period, y / period];
+        const at = (dx: number, dy: number): number => fieldNoise(x - dx * period + 512, y - dy * period + 512, octave, seed);
+        sum += weight * (
+          (at(0, 0) * (1 - fromX) + at(1, 0) * fromX) * (1 - fromY) +
+          (at(0, 1) * (1 - fromX) + at(1, 1) * fromX) * fromY
+        );
+        weight *= 0.5;
+      }
+      data[row * size + column] = Math.min(255, Math.max(0, (sum - 0.5) * 2.2 + 0.5) * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 export interface SkyDomeSettings {
   readonly sky: THREE.Texture;
@@ -39,6 +73,9 @@ uniform sampler2D uSky;
 uniform sampler2D uLand;
 uniform vec4 uLandHaze;
 uniform vec4 uLandDistance;
+uniform sampler2D uLandGrain;
+/** 1 for layers of trees. */
+uniform vec4 uLandLeaf;
 uniform vec3 uLandColor;
 /** Colour of snow on the heights, and whether there is any. */
 uniform vec4 uLandCap;
@@ -49,6 +86,14 @@ varying vec3 vSkyDirection;
 ${AIR_COMMON}
 
 const float FAR = 20000.0;
+
+/** Tile of grain laid on the horizon a whole number of times round, by a share of a turn and degrees up. */
+float landGrain(vec2 place, float turns, float stretch, float pixel) {
+  float perDegree = turns / 360.0;
+  return textureLod(
+    uLandGrain, vec2(place.x * turns, place.y * perDegree * stretch), log2(max(pixel * perDegree * GRAIN_SIZE * max(stretch, 1.0), 1.0))
+  ).r;
+}
 
 void main() {
   vec3 direction = normalize(vSkyDirection);
@@ -76,15 +121,32 @@ void main() {
     vec4 shade = texture2D(uLand, vec2(place.x, 0.75));
     vec4 over = crest - degreesUp;
     vec4 cover = clamp(over / max(fwidth(over), vec4(1e-4)) + 0.5, 0.0, 1.0) * step(0.01, crest);
+    float pixel = fwidth(degreesUp);
+    // Which way along the horizon the light comes from.
+    float sunSide = clamp(direction.x * labAir[2].z - direction.z * labAir[2].x, -1.0, 1.0);
     for (int layer = 0; layer < ${SKYLINE_LAYERS}; layer += 1) {
+      if (cover[layer] <= 0.0) {
+        continue;
+      }
       float height = clamp(degreesUp / max(crest[layer], 0.01), 0.0, 1.0);
-      // Cliffs catch less light than the scree below them.
-      float tone = shade[layer] * mix(1.12, 0.92, smoothstep(0.3, 0.4, height));
-      vec3 rock = uLandColor * tone;
+      vec2 spot = vec2(place.x + float(layer) * 0.137, degreesUp + float(layer) * 3.1);
+      float leaf = uLandLeaf[layer];
+      // Broken faces: lumps lit from the sun's side, ledges in level bands, smooth scree at the foot.
+      float turns = 26.0 + 14.0 * float(${SKYLINE_LAYERS} - 1 - layer);
+      vec2 aside = vec2(0.32 * sign(sunSide) / 360.0, 0.22);
+      float lump = landGrain(spot, turns, 0.8, pixel) - landGrain(spot + aside, turns, 0.8, pixel);
+      float ledge = landGrain(spot, 7.0, 13.0, pixel) - 0.5;
+      float cliff = smoothstep(0.16, 0.3, height + 0.1 * ledge);
+      float tone = shade[layer] + (lump * 1.5 + ledge * 0.34 * (1.0 - leaf)) * mix(0.35, 1.0, cliff);
+      // Trunks show under the crowns.
+      float trunk = landGrain(vec2(spot.x, 0.3), 90.0, 1.0, pixel) - 0.5;
+      tone += leaf * (trunk * 0.7 * (1.0 - smoothstep(0.2, 0.6, height)) - 0.25 * (1.0 - height));
+      vec3 rock = uLandColor * max(tone, 0.2);
       float cap = smoothstep(0.45, 0.85, height + (shade[layer] - 1.0) * 1.1);
       rock = mix(rock, uLandCap.rgb * mix(1.0, tone, 0.5), cap * uLandCap.a);
-      rock = mix(rock, horizon, clamp(uLandHaze[layer] * (1.15 - 0.3 * height), 0.0, 1.0));
+      rock = mix(rock, horizon, clamp(uLandHaze[layer] * (1.25 - 0.45 * height), 0.0, 1.0));
       rock = mix(rock, air, airShare(direction * uLandDistance[layer], uLandDistance[layer]));
+      rock = mix(rock, air, veilShare(direction.y * uLandDistance[layer], uLandDistance[layer]));
       color = mix(color, rock, cover[layer]);
     }
   }
@@ -98,6 +160,7 @@ void main() {
 export class SkyDome {
   public readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly lands = new Map<string, THREE.DataTexture>();
+  private grain: THREE.DataTexture | undefined;
 
   public constructor() {
     const material = new THREE.ShaderMaterial({
@@ -107,10 +170,13 @@ export class SkyDome {
       side: THREE.BackSide,
       depthWrite: false,
       toneMapped: false,
+      defines: { GRAIN_SIZE: GRAIN.size.toFixed(1) },
       uniforms: {
         ...AIR_UNIFORMS,
         uSky: { value: null },
         uLand: { value: null },
+        uLandGrain: { value: null },
+        uLandLeaf: { value: new THREE.Vector4() },
         uLandHaze: { value: new THREE.Vector4() },
         uLandDistance: { value: new THREE.Vector4() },
         uLandColor: { value: new THREE.Color() },
@@ -139,7 +205,10 @@ export class SkyDome {
     uniforms.uLandHeight.value = layers.length > 0 ? landHeight : 0;
     if (layers.length > 0) {
       uniforms.uLand.value = this.landTexture(skyline, layers);
-      layers.forEach(({ haze, distance }, index) => {
+      this.grain ??= createGrain();
+      uniforms.uLandGrain.value = this.grain;
+      layers.forEach(({ haze, distance, shape }, index) => {
+        (uniforms.uLandLeaf.value as THREE.Vector4).setComponent(index, shape === 'trees' ? 1 : 0);
         (uniforms.uLandHaze.value as THREE.Vector4).setComponent(index, haze);
         (uniforms.uLandDistance.value as THREE.Vector4).setComponent(index, distance * reach);
       });
@@ -158,6 +227,7 @@ export class SkyDome {
 
   public dispose(): void {
     this.lands.forEach((texture) => texture.dispose());
+    this.grain?.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }

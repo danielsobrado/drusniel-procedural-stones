@@ -100,6 +100,8 @@ const FLOOR_SHAPE_KEYS = new Set([
   'windBearing',
   'drift',
   'driftReach',
+  'scoop',
+  'scoopWidth',
   'growth'
 ]);
 const FIELD_RADIUS = 60;

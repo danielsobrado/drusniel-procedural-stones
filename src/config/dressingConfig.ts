@@ -14,7 +14,7 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume';
 
 /** Plant choice that follows the ground's surface. */
 export const GROUND_GROWTH = 'ground';
@@ -30,6 +30,10 @@ export interface CoverLayer {
   /** Metres across the groups it grows in, with open ground between; evenly spread when absent. */
   readonly groups?: number;
   readonly castShadow?: boolean;
+  /** Metres from the rocks within which it lies, the largest nearest; anywhere when absent. */
+  readonly foot?: number;
+  /** Most of its size that may be buried. */
+  readonly sink?: number;
 }
 
 interface Growth {

@@ -159,6 +159,9 @@
       "rippleSize": "Ripple spacing (m)",
       "drift": "Sand against rocks (m)",
       "driftReach": "Sand ramp length (m)",
+      "scoop": "Hollow round rocks (m)",
+      "scoopWidth": "Hollow width (m)",
+      "crust": "Wind-carved crust",
       "tint": "Ground tint",
       "tintHue": "Tint hue (°)",
       "tintDepth": "Tint depth"
@@ -172,6 +175,12 @@
       "airStart": "Clear distance (scene radii)",
       "airGround": "Haze near the ground",
       "airGlow": "Haze lit by the sun",
+      "veil": "Dust between rocks",
+      "veilStart": "Dust begins (scene radii)",
+      "veilGround": "Dust near the ground",
+      "rim": "Sunlit edges",
+      "scatter": "Sun in the shadows",
+      "bounce": "Light off the ground",
       "sunDisc": "Sun disc size (°)",
       "sunGlow": "Glow round the sun",
       "skylineHeight": "Skyline height"

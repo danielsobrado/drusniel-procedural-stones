@@ -24,8 +24,8 @@ import {
 
 const FIELD_RESOLUTION = 224;
 const GRID_SEGMENTS = 150;
-/** Finer, for the crests of dunes. */
-const DUNE_SEGMENTS = 210;
+/** With dunes the shader draws the crests, so the mesh only carries their outline. */
+const DUNE_SEGMENTS = 140;
 const HORIZON = 700;
 const EXTENT_MARGIN = 2.2;
 const MINIMUM_EXTENT = 5;
@@ -72,6 +72,11 @@ export interface FloorSettings {
   /** Height and reach of sand banked against the rocks, in metres. */
   readonly drift: number;
   readonly driftReach: number;
+  /** Depth and width of the hollow scoured round the rocks, in metres. */
+  readonly scoop: number;
+  readonly scoopWidth: number;
+  /** Depth of the plates the wind carves into snow or sand. */
+  readonly crust: number;
   /** Colour cast of the ground: its hue in degrees, depth and amount. */
   readonly tintHue: number;
   readonly tintDepth: number;
@@ -152,6 +157,7 @@ export function groundFieldOptions(settings: FloorSettings, reach: number): Grou
     berm: settings.berm,
     bermWidth: settings.bermWidth,
     apronWidth: settings.apronWidth,
+    scoop: { depth: settings.scoop, width: settings.scoopWidth },
     drift: {
       height: settings.drift,
       reach: settings.driftReach,
@@ -188,6 +194,7 @@ export class FloorSystem {
     uFloorDunes: { value: new THREE.Vector4(0, 1, 1, 0) },
     uFloorStage: { value: 1 },
     uFloorRipples: { value: new THREE.Vector4(0, 1, 1, 0) },
+    uFloorCrust: { value: 0 },
     uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
   };
   private field: GroundField | null = null;
@@ -254,6 +261,7 @@ export class FloorSystem {
       uFloorSnow: snow,
       uFloorVariation: settings.variation,
       uFloorWear: settings.wear,
+      uFloorCrust: settings.crust,
       uFloorBrightness: settings.brightness
     };
     for (const [name, value] of Object.entries(values)) {

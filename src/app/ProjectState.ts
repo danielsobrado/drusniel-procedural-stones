@@ -66,6 +66,16 @@ export interface LightSettings {
   airStart: number;
   airGround: number;
   airGlow: number;
+  /** Dust between the rocks, which parts near from far; 0 is off. */
+  veil: number;
+  /** Clear distance before it, in scene radii. */
+  veilStart: number;
+  /** How much of it settles near the ground. */
+  veilGround: number;
+  /** Sunlit edges, sunlight scattered into shadow, and light off the ground; 0 is off. */
+  rim: number;
+  scatter: number;
+  bounce: number;
   /** Radius of the sun in a painted sky, in degrees. */
   sunDisc: number;
   sunGlow: number;

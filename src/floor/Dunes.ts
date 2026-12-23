@@ -1,3 +1,4 @@
+import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 import type { GroundField } from './GroundField';
 
 /** Long wind-blown dunes: a gentle windward side, a crisp crest and a steep slip face. */
@@ -91,6 +92,8 @@ float duneHeight(vec2 point) {
 /** Share of a drift behind the rock, and its length against the windward ramp. */
 const LEE = { height: 0.6, reach: 2.2 } as const;
 const SMOOTHING = 3;
+/** Wind banks more against some stretches of rock than others. */
+const UNEVEN = { least: 0.45, period: 0.55, seed: 2203 } as const;
 /** Share that slips sideways with every cell, which wears thin streaks away. */
 const SPREAD = 0.3;
 
@@ -167,5 +170,10 @@ export function driftHeights(
   for (let pass = 0; pass < SMOOTHING; pass += 1) {
     banks = blur(banks, resolution);
   }
-  return banks.map((value) => value * height);
+  const cell = (2 * extent) / resolution;
+  return banks.map((value, index) => {
+    const [x, z] = [(index % resolution) * cell, Math.floor(index / resolution) * cell];
+    const uneven = valueNoise3(x / (reach * UNEVEN.period), 2.5, z / (reach * UNEVEN.period), UNEVEN.seed);
+    return value * height * (UNEVEN.least + (1 - UNEVEN.least) * 1.4 * uneven);
+  });
 }

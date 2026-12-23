@@ -27,7 +27,7 @@ import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
-import { installAir, setAir } from './Air';
+import { installAir, setAir, setDust } from './Air';
 import { SKY_NAME, SkyDome } from './SkyDome';
 import { createGradientSky } from './GradientSky';
 import { FIGURE_NAME } from './ScaleFigure';
@@ -353,13 +353,24 @@ export class LabRenderer {
       start: light.airStart * reach,
       sun: this.sun.position.clone().sub(this.sun.target.position)
     });
+    setDust({
+      veil: light.veil,
+      veilStart: light.veilStart * reach,
+      veilGround: light.veilGround,
+      reach,
+      rim: light.rim,
+      scatter: light.scatter,
+      bounce: new THREE.Color(air?.ground ?? environment.hemisphereGround)
+        .multiply(this.sun.color)
+        .multiplyScalar(this.sun.intensity * Math.sin(elevation) * light.bounce)
+    });
     this.skyDome.hide();
     if (gradient === undefined) {
       this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
     } else if (
       air !== undefined ||
       surface.skyline !== BACKDROP_SKYLINE ||
-      light.air + light.sunDisc + light.sunGlow > 0
+      light.air + light.veil + light.sunDisc + light.sunGlow > 0
     ) {
       this.plainBackdrop = new THREE.Color(horizon);
       this.showDome(surface, light, horizon, reach);

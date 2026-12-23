@@ -270,22 +270,52 @@ function cactus(): Builder {
   return build;
 }
 
-/** A flat flake of stone with a broken outline. */
-function slab(): Builder {
+/** Cards standing across each other, for a drawn patch of grass. */
+function sward(): Builder {
+  const build = new Builder();
+  const cards = 3;
+  for (let index = 0; index < cards; index += 1) {
+    const angle = (index / cards) * Math.PI + 0.5 * vary(index, 61);
+    const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
+    const lean = (vary(index, 62) - 0.5) * 0.5;
+    const out = (vary(index, 63) - 0.5) * 0.3;
+    const at = (across: number, up: number): number =>
+      build.point(
+        dx * across * 0.62 - dz * (out + lean * up),
+        up,
+        dz * across * 0.62 + dx * (out + lean * up),
+        up,
+        (across + 1) / 2,
+        up
+      );
+    build.face(at(-1, 0), at(1, 0), at(1, 1), at(-1, 1));
+  }
+  return build;
+}
+
+interface FlakeShape {
+  readonly sides: number;
+  readonly thickness: readonly [number, number];
+  /** Size of the top against the outline. */
+  readonly top: number;
+  readonly salt: number;
+}
+
+/** A piece of stone with a broken outline. */
+function flake({ sides, thickness: [thin, thick], top, salt }: FlakeShape): Builder {
   const build = new Builder();
   const normals: number[] = [];
-  const sides = 7;
   const corners = Array.from({ length: sides }, (_, side) => {
-    const turn = ((side + 0.5 * vary(side, 41)) / sides) * Math.PI * 2;
-    const reach = 0.36 + 0.2 * vary(side, 42);
+    const turn = ((side + 0.5 * vary(side, salt)) / sides) * Math.PI * 2;
+    const reach = 0.36 + 0.2 * vary(side, salt + 1);
     return [Math.cos(turn) * reach, Math.sin(turn) * reach * 0.8] as const;
   });
   const place = ([x, z]: readonly [number, number], y: number, rise: number, facing: readonly number[]): number => {
     normals.push(...facing);
     return build.point(x, y, z, rise);
   };
-  const thickness = (side: number): number => 0.13 + 0.06 * vary(side, 43);
-  const inner = ([x, z]: readonly [number, number]): readonly [number, number] => [x * 0.9, z * 0.9];
+  const thickness = (side: number): number => thin + (thick - thin) * vary(side, salt + 2);
+  const inner = ([x, z]: readonly [number, number]): readonly [number, number] => [x * top, z * top];
   build.face(...corners.map((corner, side) => place(inner(corner), thickness(side), 0.95, [0, 1, 0])).reverse());
   corners.forEach((corner, side) => {
     const next = (side + 1) % sides;
@@ -316,7 +346,10 @@ const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   straw: () => blades(15, 0.55),
   scrub: () => crown(9, 0.3, 1.5, 0.55),
   cactus,
-  slab
+  slab: () => flake({ sides: 7, thickness: [0.13, 0.19], top: 0.9, salt: 41 }),
+  block: () => flake({ sides: 6, thickness: [0.3, 0.62], top: 0.72, salt: 71 }),
+  sward,
+  plume: () => crown(4, 0.13, 1.7, 0.75)
 };
 
 export function sprigGeometry(shape: SprigShape): SprigGeometry {

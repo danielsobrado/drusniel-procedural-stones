@@ -39,5 +39,6 @@ export function geometryKey(state: ProjectState, detail: number): string {
 /** Identity of the ground's shape around those meshes. */
 export function groundKey({ floor }: ProjectState): string {
   const drift = floor.drift > 0 && [floor.drift, floor.driftReach, floor.windBearing];
-  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift]);
+  const scoop = floor.scoop > 0 && [floor.scoop, floor.scoopWidth];
+  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop]);
 }

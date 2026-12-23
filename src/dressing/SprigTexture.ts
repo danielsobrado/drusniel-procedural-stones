@@ -105,13 +105,57 @@ function brush(): Stroke[] {
   return strokes;
 }
 
+/** A patch of thin blades, bending as they rise. */
+function turf(): Stroke[] {
+  const strokes: Stroke[] = [];
+  const blades = 30;
+  for (let index = 0; index < blades; index += 1) {
+    const foot = ((index + vary(index, 71)) / blades) * 1.7 - 0.85;
+    const lean = (vary(index, 72) - 0.5) * 0.7;
+    const tall = 0.45 + 0.52 * vary(index, 73) * (1 - 0.35 * Math.abs(foot));
+    const middle: readonly [number, number] = [foot + lean * 0.3, tall * 0.6];
+    const tip: readonly [number, number] = [Math.max(-0.98, Math.min(0.98, foot + lean)), tall];
+    const light = 0.5 + 0.55 * vary(index, 74);
+    const shared = { teeth: 1, notch: 0 };
+    strokes.push(
+      { ...shared, from: [foot, 0], to: middle, width: [0.034, 0.03], light: [light * 0.7, light] },
+      { ...shared, from: middle, to: tip, width: [0.03, 0.012], light: [light, light * 1.15] }
+    );
+  }
+  return strokes;
+}
+
+/** A bare stalk under a drooping, silky head. */
+function plumeHead(): Stroke[] {
+  const strokes: Stroke[] = [
+    { from: [0, 0], to: [0, 0.95], width: [0.05, 0.03], teeth: 1, notch: 0, light: [0.35, 0.8] }
+  ];
+  for (let index = 0; index < 44; index += 1) {
+    const side = index % 2 === 0 ? 1 : -1;
+    const along = vary(index, 81);
+    const from = 0.5 + along * 0.44;
+    const length = Math.sin(Math.PI * (0.12 + 0.8 * along)) * (0.55 + 0.4 * vary(index, 82));
+    strokes.push({
+      from: [0, from],
+      to: [side * length, Math.min(0.99, from + 0.05 + 0.14 * vary(index, 83))],
+      width: [0.05, 0.02],
+      teeth: 1,
+      notch: 0,
+      light: [0.75 + 0.2 * vary(index, 84), 1.25]
+    });
+  }
+  return strokes;
+}
+
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   frond: plume,
   tuft: plume,
   fern: () =>
     pinnate(19, 0.12, (t) => 0.95 * Math.sin(Math.PI * (0.22 + 0.76 * t)), [0.075, 0.012], 9, 0.5),
   spray: leafy,
-  scrub: brush
+  scrub: brush,
+  sward: turf,
+  plume: plumeHead
 };
 
 /** Coverage and brightness of a stroke at a point of the card. */

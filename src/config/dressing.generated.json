@@ -478,94 +478,358 @@
       "label": "Desert scrub",
       "layers": [
         {
-          "shape": "straw",
-          "amount": 700,
+          "shape": "sward",
+          "amount": 1500,
           "size": [
-            0.18,
-            0.55
+            0.12,
+            0.4
           ],
-          "spread": 2.6,
-          "crowd": 0.5,
-          "tint": 0.1,
-          "groups": 5,
-          "castShadow": true,
+          "spread": 2.4,
+          "crowd": 0.7,
+          "tint": 0.15,
+          "groups": 3.4,
           "colors": [
-            "#a07c42",
-            "#8a6a36",
-            "#b39558",
-            "#75683a"
+            "#8a6a3a",
+            "#75542f",
+            "#a08048",
+            "#6d5a34"
           ]
         },
         {
           "shape": "scrub",
-          "amount": 150,
+          "amount": 420,
           "size": [
-            0.3,
-            0.95
+            0.2,
+            0.75
           ],
-          "spread": 2.6,
-          "crowd": 0.5,
+          "spread": 2.4,
+          "crowd": 0.7,
           "tint": 0.05,
-          "groups": 7,
+          "groups": 4.5,
           "castShadow": true,
           "colors": [
-            "#7a6238",
-            "#8c7044",
-            "#635230",
-            "#97794a"
+            "#6b4a2c",
+            "#7a5a34",
+            "#574028",
+            "#80683c"
           ]
         },
         {
           "shape": "cactus",
-          "amount": 34,
+          "amount": 16,
           "size": [
-            0.9,
-            2.6
+            0.8,
+            1.9
           ],
-          "spread": 2.4,
-          "crowd": 0.7,
+          "spread": 2,
+          "crowd": 0.8,
           "tint": 0,
           "groups": 8,
           "castShadow": true,
           "colors": [
-            "#a8854e",
-            "#95774a",
-            "#b3945c"
+            "#6a5a38",
+            "#5c5236",
+            "#776340"
+          ]
+        },
+        {
+          "shape": "block",
+          "amount": 170,
+          "size": [
+            0.25,
+            1.1
+          ],
+          "spread": 1.6,
+          "crowd": 0.8,
+          "tint": 0.05,
+          "foot": 1,
+          "sink": 0.55,
+          "castShadow": true,
+          "colors": [
+            "#9c5230",
+            "#84452a",
+            "#a8623c"
           ]
         },
         {
           "shape": "slab",
           "amount": 420,
           "size": [
-            0.08,
-            0.7
+            0.1,
+            0.8
           ],
-          "spread": 2.8,
+          "spread": 2.4,
           "crowd": 0.7,
-          "tint": 0.35,
-          "groups": 6,
+          "tint": 0.12,
+          "foot": 1.8,
+          "sink": 0.2,
           "castShadow": true,
           "colors": [
-            "#9a6a48",
-            "#84583c",
-            "#b08058"
+            "#9a5836",
+            "#84492e",
+            "#a96a45"
           ]
         },
         {
           "shape": "pebble",
+          "amount": 1500,
+          "size": [
+            0.02,
+            0.14
+          ],
+          "spread": 2.2,
+          "crowd": 0.8,
+          "tint": 0.25,
+          "foot": 2.4,
+          "sink": 0.3,
+          "colors": [
+            "#9a5f3e",
+            "#87553a",
+            "#b08058"
+          ]
+        }
+      ]
+    },
+    "amber": {
+      "label": "Dry amber grass",
+      "layers": [
+        {
+          "shape": "sward",
+          "amount": 5200,
+          "size": [
+            0.14,
+            0.42
+          ],
+          "spread": 2.6,
+          "crowd": 0.6,
+          "tint": 0.12,
+          "colors": [
+            "#8a6426",
+            "#a87c34",
+            "#6d5524",
+            "#96702c"
+          ]
+        },
+        {
+          "shape": "straw",
           "amount": 700,
+          "size": [
+            0.2,
+            0.6
+          ],
+          "spread": 2.2,
+          "crowd": 0.9,
+          "tint": 0,
+          "groups": 2.4,
+          "castShadow": true,
+          "colors": [
+            "#a87a30",
+            "#8a5e24",
+            "#bd9048"
+          ]
+        },
+        {
+          "shape": "scrub",
+          "amount": 260,
+          "size": [
+            0.25,
+            0.8
+          ],
+          "spread": 2.2,
+          "crowd": 0.8,
+          "tint": 0,
+          "groups": 3,
+          "castShadow": true,
+          "colors": [
+            "#8a4e1c",
+            "#6d4420",
+            "#a8662a"
+          ]
+        },
+        {
+          "shape": "block",
+          "amount": 130,
+          "size": [
+            0.15,
+            0.7
+          ],
+          "spread": 1.6,
+          "crowd": 0.8,
+          "tint": 0.05,
+          "foot": 0.8,
+          "sink": 0.6,
+          "castShadow": true,
+          "colors": [
+            "#8a704c",
+            "#735c3e",
+            "#9c8158"
+          ]
+        },
+        {
+          "shape": "pebble",
+          "amount": 500,
           "size": [
             0.02,
             0.1
           ],
-          "spread": 2.2,
+          "spread": 2,
           "crowd": 0.8,
-          "tint": 0.4,
-          "groups": 4,
+          "tint": 0.2,
+          "foot": 1.6,
+          "sink": 0.3,
           "colors": [
-            "#a37a58",
-            "#87603f",
-            "#b99670"
+            "#8a7350",
+            "#6f5c42"
+          ]
+        }
+      ]
+    },
+    "meadow": {
+      "label": "Silver grass",
+      "layers": [
+        {
+          "shape": "sward",
+          "amount": 7500,
+          "size": [
+            0.14,
+            0.38
+          ],
+          "spread": 2.7,
+          "crowd": 0.5,
+          "tint": 0.15,
+          "colors": [
+            "#2c3a12",
+            "#3d4a18",
+            "#4d5220",
+            "#36401a"
+          ]
+        },
+        {
+          "shape": "straw",
+          "amount": 900,
+          "size": [
+            0.18,
+            0.45
+          ],
+          "spread": 2.4,
+          "crowd": 0.8,
+          "tint": 0,
+          "groups": 2,
+          "colors": [
+            "#4b4f20",
+            "#5f5a2a",
+            "#39451a"
+          ]
+        },
+        {
+          "shape": "plume",
+          "amount": 420,
+          "size": [
+            0.35,
+            0.72
+          ],
+          "spread": 2.3,
+          "crowd": 0.6,
+          "tint": 0,
+          "groups": 2.2,
+          "castShadow": true,
+          "colors": [
+            "#a89a78",
+            "#c0b08c",
+            "#94845f"
+          ]
+        },
+        {
+          "shape": "fern",
+          "amount": 60,
+          "size": [
+            0.15,
+            0.35
+          ],
+          "spread": 2,
+          "crowd": 0.7,
+          "tint": 0,
+          "colors": [
+            "#22350b",
+            "#365013"
+          ]
+        },
+        {
+          "shape": "block",
+          "amount": 50,
+          "size": [
+            0.1,
+            0.45
+          ],
+          "spread": 1.6,
+          "crowd": 0.8,
+          "tint": 0,
+          "foot": 0.7,
+          "sink": 0.6,
+          "castShadow": true,
+          "colors": [
+            "#5f5e58",
+            "#4c4b46"
+          ]
+        }
+      ]
+    },
+    "frost": {
+      "label": "Frosted scrub",
+      "layers": [
+        {
+          "shape": "scrub",
+          "amount": 750,
+          "size": [
+            0.14,
+            0.5
+          ],
+          "spread": 2.4,
+          "crowd": 0.7,
+          "tint": 0,
+          "groups": 2.2,
+          "castShadow": true,
+          "colors": [
+            "#6f7888",
+            "#8d97a6",
+            "#58606e",
+            "#a4aebc"
+          ]
+        },
+        {
+          "shape": "sward",
+          "amount": 700,
+          "size": [
+            0.1,
+            0.24
+          ],
+          "spread": 2.3,
+          "crowd": 0.7,
+          "tint": 0.1,
+          "groups": 1.8,
+          "colors": [
+            "#7f8794",
+            "#6a6f78",
+            "#97a0ae"
+          ]
+        },
+        {
+          "shape": "block",
+          "amount": 90,
+          "size": [
+            0.12,
+            0.6
+          ],
+          "spread": 1.7,
+          "crowd": 0.8,
+          "tint": 0,
+          "foot": 1,
+          "sink": 0.6,
+          "castShadow": true,
+          "colors": [
+            "#3f4248",
+            "#33363c",
+            "#4d5058"
           ]
         }
       ]

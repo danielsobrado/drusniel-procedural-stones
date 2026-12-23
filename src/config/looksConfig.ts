@@ -35,13 +35,15 @@ export interface BackdropAir {
   readonly sunward: string;
   readonly away: string;
   readonly land: string;
+  /** Sunlit ground, for the light it throws back; the surroundings' own when absent. */
+  readonly ground?: string;
   /** Snow on the upper slopes of the land; bare when absent. */
   readonly cap?: string;
   /** Key of the skyline this backdrop comes with. */
   readonly skyline: string;
 }
 
-export type SkylineShape = 'rocks' | 'peaks';
+export type SkylineShape = 'rocks' | 'peaks' | 'trees';
 
 /** One layer of land on the horizon. */
 export interface SkylineLayer {

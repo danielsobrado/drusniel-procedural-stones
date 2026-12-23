@@ -178,9 +178,9 @@
           "distance": 60,
           "haze": 0.8,
           "height": 6.5,
-          "count": 46,
+          "count": 40,
           "width": [
-            1.5,
+            2.4,
             15
           ],
           "roughness": 26
@@ -188,23 +188,23 @@
         {
           "shape": "rocks",
           "distance": 28,
-          "haze": 0.62,
+          "haze": 0.6,
           "height": 7.5,
-          "count": 24,
+          "count": 22,
           "width": [
-            2,
-            17
+            3,
+            18
           ],
           "roughness": 30
         },
         {
           "shape": "rocks",
           "distance": 10,
-          "haze": 0.4,
+          "haze": 0.36,
           "height": 6,
-          "count": 9,
+          "count": 11,
           "width": [
-            3,
+            4,
             24
           ],
           "roughness": 34
@@ -217,36 +217,36 @@
         {
           "shape": "rocks",
           "distance": 60,
-          "haze": 0.82,
+          "haze": 0.8,
           "height": 9,
-          "count": 90,
+          "count": 56,
           "width": [
-            0.8,
-            6
+            1.6,
+            8
           ],
           "roughness": 34
         },
         {
           "shape": "rocks",
           "distance": 28,
-          "haze": 0.64,
+          "haze": 0.6,
           "height": 8,
-          "count": 28,
+          "count": 26,
           "width": [
-            1.4,
-            13
+            2,
+            15
           ],
           "roughness": 38
         },
         {
           "shape": "rocks",
           "distance": 11,
-          "haze": 0.42,
-          "height": 11,
-          "count": 9,
+          "haze": 0.36,
+          "height": 9.5,
+          "count": 10,
           "width": [
-            1.6,
-            9
+            2.6,
+            13
           ],
           "roughness": 44
         }
@@ -290,6 +290,47 @@
             0
           ],
           "roughness": 44
+        }
+      ]
+    },
+    "treeline": {
+      "label": "Misty treeline",
+      "layers": [
+        {
+          "shape": "trees",
+          "distance": 16,
+          "haze": 0.8,
+          "height": 13,
+          "count": 90,
+          "width": [
+            4,
+            9
+          ],
+          "roughness": 40
+        },
+        {
+          "shape": "trees",
+          "distance": 9,
+          "haze": 0.62,
+          "height": 10,
+          "count": 60,
+          "width": [
+            4,
+            10
+          ],
+          "roughness": 46
+        },
+        {
+          "shape": "trees",
+          "distance": 5,
+          "haze": 0.4,
+          "height": 5.5,
+          "count": 70,
+          "width": [
+            3,
+            8
+          ],
+          "roughness": 60
         }
       ]
     }
@@ -444,7 +485,8 @@
       "air": {
         "sunward": "#fbe6bd",
         "away": "#d8d8cc",
-        "land": "#73808f",
+        "land": "#66727f",
+        "ground": "#e8b06a",
         "skyline": "pillars"
       }
     },
@@ -462,6 +504,7 @@
         "sunward": "#f0cb86",
         "away": "#b2854a",
         "land": "#6b4a28",
+        "ground": "#d08a48",
         "skyline": "pillars"
       }
     },
@@ -479,6 +522,7 @@
         "sunward": "#bac4d0",
         "away": "#a0abba",
         "land": "#414c5e",
+        "ground": "#c4d0e0",
         "cap": "#b3bdcb",
         "skyline": "peaks"
       }
@@ -497,6 +541,7 @@
         "sunward": "#ffe6ae",
         "away": "#c39e6c",
         "land": "#75583a",
+        "ground": "#b08a4c",
         "skyline": "mesas"
       }
     }
