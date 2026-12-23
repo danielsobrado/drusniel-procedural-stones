@@ -20,7 +20,7 @@
     },
     "high": {
       "label": "High",
-      "fronds": 26000,
+      "fronds": 24000,
       "cover": 1,
       "rays": 220000,
       "rich": true,
@@ -44,11 +44,12 @@
     "colors": {
       "deep": "#25330c",
       "mid": "#4c7016",
-      "fresh": "#93bb2b",
+      "fresh": "#8fae2c",
       "dry": "#8a7a2c"
     },
     "frondLength": 1.5,
     "spacing": 0.4,
+    "maxGrowth": 1.7,
     "frondThreshold": 0.012
   },
   "lichen": {
@@ -92,6 +93,23 @@
         ]
       },
       {
+        "shape": "bush",
+        "amount": 220,
+        "inner": 34,
+        "size": [
+          1.5,
+          6.5
+        ],
+        "spread": 45,
+        "crowd": 0.3,
+        "tint": 0,
+        "colors": [
+          "#2f3f1a",
+          "#46562a",
+          "#5a6234"
+        ]
+      },
+      {
         "shape": "pebble",
         "amount": 160,
         "size": [
@@ -126,18 +144,52 @@
         ]
       },
       {
-        "shape": "fern",
-        "amount": 70,
+        "shape": "trunk",
+        "amount": 260,
+        "inner": 4.5,
         "size": [
-          0.2,
-          0.5
+          13,
+          22
+        ],
+        "spread": 22,
+        "crowd": 0.2,
+        "tint": 0,
+        "colors": [
+          "#2f2821",
+          "#4a3f33",
+          "#3a3a2c"
+        ]
+      },
+      {
+        "shape": "bush",
+        "amount": 700,
+        "inner": 5.5,
+        "size": [
+          0.5,
+          2
+        ],
+        "spread": 14,
+        "crowd": 0.7,
+        "tint": 0,
+        "colors": [
+          "#22340f",
+          "#364f16",
+          "#556b22"
+        ]
+      },
+      {
+        "shape": "fern",
+        "amount": 55,
+        "size": [
+          0.12,
+          0.3
         ],
         "spread": 2,
         "crowd": 0.55,
         "tint": 0,
         "colors": [
-          "#3f6a24",
-          "#5b8a34"
+          "#33480f",
+          "#566d1c"
         ]
       },
       {
@@ -437,6 +489,7 @@
   },
   "coverEdge": 0.35,
   "coverDensity": 180,
+  "coverReach": 9,
   "hills": {
     "start": 9,
     "period": 130,

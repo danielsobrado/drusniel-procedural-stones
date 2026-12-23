@@ -91,8 +91,8 @@ grounds:
 # evens out how brightly each was captured.
 skyDirectory: ./skies
 skies:
-  sky: { label: Clear sky, fog: "#b9cfe0", intensity: 0.5 }
-  forest: { label: Forest, fog: "#8d9b83", intensity: 1.5 }
+  sky: { label: Clear sky, fog: "#b4c0c8", intensity: 0.5 }
+  forest: { label: Forest, fog: "#5f6c4c", intensity: 1.5 }
   sunset: { label: Sunset, fog: "#c79c7c", intensity: 1.3 }
   dawn: { label: Dawn, fog: "#b7a9ae", intensity: 0.8 }
   night: { label: Night, fog: "#1b2230", intensity: 1 }

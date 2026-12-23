@@ -370,6 +370,7 @@ export class LabRenderer {
       ground: {
         reach,
         heightAt: (x, z) => this.floor.heightAt(x, z),
+        landAt: (x, z) => this.floor.landAt(x, z),
         clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
       },
       groundKey: settings.key,

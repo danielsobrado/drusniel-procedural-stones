@@ -67,7 +67,7 @@ vec3 stoneRosettes(vec3 point, float density, float lobes) {
     );
     vec3 roll = stoneHash33(cell + 17.0);
     if (roll.x > density) continue;
-    vec3 centre = cell + 0.5 + (roll.yzx - 0.5) * 0.6;
+    vec3 centre = cell + 0.5 + (roll.yzx - 0.5) * 0.95;
     float radius = mix(0.16, 0.5, roll.z * roll.z);
     float reach = length(point - centre) / radius + lobes;
     if (reach < best.x) best = vec3(reach, fract(roll.y * 7.31 + roll.z * 3.7), radius);
@@ -92,7 +92,7 @@ export const STONE_PATINA_COLOR = `
   float stainFine = stoneNoise3(stainPoint * 6.1 + 11.0);
   float stainMix = stainBroad * 0.75 + stainFine * 0.25;
 
-  vec3 stainTone = mix(vec3(0.5, 0.47, 0.44), vec3(1.2, 1.17, 1.08), smoothstep(0.28, 0.72, stainMix));
+  vec3 stainTone = mix(vec3(0.44, 0.41, 0.38), vec3(1.3, 1.25, 1.14), smoothstep(0.28, 0.72, stainMix));
   diffuseColor.rgb *= mix(vec3(1.0), stainTone, uStonePatina.x);
 
   float rust = smoothstep(0.52, 0.74, stoneNoise3(stainPoint * 0.9 + 31.0) * 0.65 + stainFine * 0.35);
@@ -119,7 +119,7 @@ export const STONE_PATINA_COLOR = `
 
   float hollow = smoothstep(0.5, 0.12, stoneRelief);
   float shade = clamp((1.0 - stoneOpen) * 0.85 + hollow * 0.4, 0.0, 1.0) * uStonePatinaCavity.x;
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.26, 0.24, 0.22), min(shade, 0.95));
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.33, 0.3), min(shade, 0.95));
 }
 #endif
 `;
@@ -144,11 +144,16 @@ if (uStoneLichen.x > 0.0) {
   );
 
   vec3 rosette = stoneRosettes(lichenPoint, lichenColony * (0.3 + uStoneLichen.x), lichenLobes);
+  #ifdef STONE_RICH
+    vec3 rosetteYoung = stoneRosettes(lichenPoint * 1.7 + 19.0, lichenColony * uStoneLichen.x, lichenLobes * 1.3);
+    if (rosetteYoung.x < rosette.x) rosette = rosetteYoung;
+  #endif
   float rosetteSoft = 0.08 + stonePixel / uStoneLichen.y * 2.5;
   float rosetteMask = (1.0 - smoothstep(1.0 - rosetteSoft, 1.0 + rosetteSoft, rosette.x)) *
     lichenLight * mix(0.6, 1.0, lichenSharp);
   vec3 rosetteColor = rosette.y < 0.62 ? uStoneLichenColors[0] : uStoneLichenColors[1];
-  float rosetteCracks = smoothstep(0.35, 0.62, stoneNoise3(lichenPoint * 13.0));
+  float rosetteFolds = abs(stoneNoise3(lichenPoint * 11.0 + lichenLobes * 2.0) - 0.5) * 2.0;
+  float rosetteCracks = smoothstep(0.04, 0.34, rosetteFolds) * mix(0.75, 1.0, stoneNoise3(lichenPoint * 31.0));
   float rosetteAge = smoothstep(0.75, 0.15, rosette.x);
   rosetteColor *= mix(1.0, mix(0.4, 1.12, rosetteCracks), lichenSharp * mix(0.45, 1.0, rosetteAge));
   rosetteColor *= mix(1.0, 0.78, rosetteAge);
@@ -159,7 +164,7 @@ if (uStoneLichen.x > 0.0) {
   #ifdef STONE_RICH
     vec3 dotPoint = lichenPoint * 4.3 + 40.0;
     float dotColony = smoothstep(0.55, 0.75, stoneNoise3(lichenPoint * 0.55 + 23.0));
-    vec3 dots = stoneRosettes(dotPoint, dotColony * uStoneLichen.x * 0.9, lichenLobes * 0.6);
+    vec3 dots = stoneRosettes(dotPoint, dotColony * uStoneLichen.x * 0.8, (stoneNoise3(dotPoint * 3.1) - 0.5) * 1.5);
     float dotMask = (1.0 - smoothstep(0.8, 1.15, dots.x)) * lichenLight *
       (1.0 - smoothstep(0.1, 0.4, stonePixel * 4.3 / uStoneLichen.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, uStoneLichenColors[2] * (0.75 + dots.y * 0.5), dotMask);
@@ -216,7 +221,7 @@ export const STONE_HEIGHT_NORMAL = `
 /** Baked occlusion holds back sky light fully and sunlight not at all. */
 export const STONE_OCCLUSION = `
 {
-  float ambientOpen = pow(clamp(stoneOpen, 0.0, 1.0), 1.25);
+  float ambientOpen = mix(0.12, 1.0, clamp(stoneOpen, 0.0, 1.0));
   reflectedLight.indirectDiffuse *= ambientOpen;
   #ifdef STONE_PHYSICAL
     reflectedLight.indirectSpecular *= ambientOpen;

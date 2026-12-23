@@ -71,7 +71,7 @@ floorColor = mix(floorColor, mix(floorWide, floorMean, 0.45), floorFar * uFloorV
 float floorLand = floorNoise(vFloorPosition.xz * 0.043 + 3.0) * 0.6 + floorNoise(vFloorPosition.xz * 0.13) * 0.4;
 floorColor *= mix(
   vec3(1.0),
-  mix(vec3(0.6, 0.62, 0.62), vec3(1.25, 1.08, 0.8), smoothstep(0.25, 0.75, floorLand)),
+  mix(vec3(0.66, 0.66, 0.5), vec3(1.25, 1.08, 0.8), smoothstep(0.25, 0.75, floorLand)),
   uFloorVariation * (0.35 + 0.65 * floorFar)
 );
 

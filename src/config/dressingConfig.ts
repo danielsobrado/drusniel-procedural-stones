@@ -13,13 +13,15 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'fern' | 'leaf' | 'twig' | 'pebble';
+export type SprigShape = 'blades' | 'frond' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'bush' | 'trunk';
 
 export interface CoverLayer {
   readonly shape: SprigShape;
   readonly amount: number;
   readonly size: readonly [number, number];
   readonly spread: number;
+  /** Clear radius round the stage, in metres. */
+  readonly inner?: number;
   readonly crowd: number;
   readonly tint: number;
   readonly colors: readonly string[];
@@ -37,12 +39,14 @@ interface DressingConfig {
     readonly colors: Readonly<Record<'deep' | 'mid' | 'fresh' | 'dry', string>>;
     readonly frondLength: number;
     readonly spacing: number;
+    readonly maxGrowth: number;
     readonly frondThreshold: number;
   };
   readonly lichen: Readonly<Record<'pale' | 'grey' | 'ochre' | 'dark', string>>;
   readonly cover: Readonly<Record<string, readonly CoverLayer[]>>;
   readonly coverEdge: number;
   readonly coverDensity: number;
+  readonly coverReach: number;
   readonly hills: { readonly start: number; readonly period: number; readonly height: number };
 }
 

@@ -68,7 +68,7 @@ vec3 sprigUp = sprigNormal.xyz;
 vec3 sprigAlong = sprigDirection.xyz;
 vec3 sprigAcross = cross(sprigUp, sprigAlong);
 #ifdef SPRIG_SOLID
-  vec3 sprigFacing = normalize(position - vec3(0.0, 0.12, 0.0));
+  vec3 sprigFacing = normalize(position - vec3(0.0, SPRIG_CENTRE, 0.0) + 1e-4);
   objectNormal = normalize(
     sprigAcross * sprigFacing.x + sprigUp * sprigFacing.y + sprigAlong * sprigFacing.z
   );
@@ -97,17 +97,25 @@ vec3 normal = normalize(vNormal);
 vec3 nonPerturbedNormal = normal;
 `;
 
+/** Shapes lit as rounded bodies, by the height of their middle. */
+const SOLID_CENTRES: Partial<Record<SprigShape, string>> = {
+  pebble: '0.12',
+  bush: '0.35',
+  trunk: 'position.y'
+};
+
 function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material {
   const material = physical
     ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     : new THREE.MeshLambertMaterial();
-  const solid = shape === 'pebble';
+  const centre = SOLID_CENTRES[shape];
+  const solid = centre !== undefined;
   material.name = `lab-sprig-${shape}`;
-  material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
+  material.side = shape === 'pebble' ? THREE.FrontSide : THREE.DoubleSide;
   material.defines = {
     ...material.defines,
-    SPRIG_ROOT_SHADE: solid ? '0.5' : '0.3',
-    ...(solid && { SPRIG_SOLID: '' }),
+    SPRIG_ROOT_SHADE: solid ? '0.4' : '0.16',
+    ...(solid && { SPRIG_SOLID: '', SPRIG_CENTRE: centre }),
     ...(ground && { SPRIG_GROUND: '' })
   };
   material.onBeforeCompile = (shader) => {

@@ -111,6 +111,7 @@ export class FloorSystem {
   private field: GroundField | null = null;
   private relief = 0;
   private hills = 0;
+  private hillStart = 0;
 
   public constructor() {
     const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
@@ -191,6 +192,7 @@ export class FloorSystem {
       target[index] = THREE.DataUtils.toHalfFloat(value);
     });
     this.fieldTexture.needsUpdate = true;
+    this.hillStart = this.field.extent * DRESSING_CONFIG.hills.start * 0.2;
     this.shapeMesh(this.field);
   }
 
@@ -205,6 +207,11 @@ export class FloorSystem {
     return this.field === null
       ? floorRelief(x, z, this.relief)
       : groundHeightAt(this.field, x, z, this.relief);
+  }
+
+  /** Height including the distant land, which nothing on stage stands on. */
+  public landAt(x: number, z: number): number {
+    return this.heightAt(x, z) + distantHills(x, z, this.hillStart) * this.hills;
   }
 
   /** Metres to the nearest stone; 0 beneath one and unbounded off the field. */
@@ -231,9 +238,7 @@ export class FloorSystem {
     const normals = this.mesh.geometry.getAttribute('normal');
     const row = GRID_SEGMENTS + 1;
     const normal = new THREE.Vector3();
-    const start = field.extent * DRESSING_CONFIG.hills.start * 0.2;
-    const surface = (x: number, z: number): number =>
-      this.heightAt(x, z) + distantHills(x, z, start) * this.hills;
+    const surface = (x: number, z: number): number => this.landAt(x, z);
     for (let index = 0; index < positions.count; index += 1) {
       const x = spread(((index % row) / GRID_SEGMENTS) * 2 - 1, field.extent);
       const z = spread((Math.floor(index / row) / GRID_SEGMENTS) * 2 - 1, field.extent);

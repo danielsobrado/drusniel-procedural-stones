@@ -35,8 +35,15 @@ function vary(index: number, salt: number): number {
 }
 
 /** Feather with leaflets on both sides, arching up and over. */
-function feather(pairs: number, width: number, arch: number, droop: number): Builder {
+function feather(
+  pairs: number,
+  width: number,
+  arch: number,
+  droop: number,
+  rounded: boolean
+): Builder {
   const build = new Builder();
+  const blade = 0.62 / pairs;
   const spine = (t: number): [number, number] => [arch * t - droop * t * t, t];
   for (let pair = 0; pair < pairs; pair += 1) {
     const from = pair / pairs;
@@ -47,8 +54,14 @@ function feather(pairs: number, width: number, arch: number, droop: number): Bui
     for (const side of [-1, 1]) {
       const root = build.point(0, y0, z0, from * 0.7);
       const end = build.point(0, y1, z1, to * 0.8);
-      const tip = build.point(side * reach, y1 - 0.05 + 0.04 * side, z1 + 0.5 / pairs, 0.55 + 0.45 * to);
-      build.face(root, end, tip);
+      if (!rounded) {
+        build.face(root, end, build.point(side * reach, y1 - 0.05, z1 + blade * 0.8, 0.55 + 0.45 * to));
+        continue;
+      }
+      const front = build.point(side * reach * 0.55, (y0 + y1) / 2 + 0.02, z1 + blade * 0.5, 0.8);
+      const tip = build.point(side * reach, y1 - 0.05, z1 + blade, 0.55 + 0.45 * to);
+      build.face(root, end, front);
+      build.face(root, front, tip);
     }
   }
   const [yEnd, zEnd] = spine((pairs - 0.6) / pairs);
@@ -68,7 +81,7 @@ function blades(count: number): Builder {
     const angle = (blade / count) * Math.PI * 2 + vary(blade, 1) * 1.4;
     const lean = 0.2 + vary(blade, 2) * 0.6;
     const height = 0.55 + vary(blade, 3) * 0.45;
-    const width = 0.022 + vary(blade, 4) * 0.016;
+    const width = 0.024 + vary(blade, 4) * 0.018;
     const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
     const root = 0.13 * vary(blade, 5);
     const across = (t: number, half: number, side: number): number => {
@@ -94,7 +107,7 @@ function fern(): Builder {
   for (let frond = 0; frond < 5; frond += 1) {
     const angle = frond * 1.26 + vary(frond, 9) * 0.8;
     const size = 0.75 + vary(frond, 10) * 0.35;
-    const part = feather(14, 0.15, 1.15, 0.85);
+    const part = feather(18, 0.13, 1.2, 0.8, true);
     const start = build.rises.length;
     for (let index = 0; index < part.rises.length; index += 1) {
       const [x, y, z] = part.positions.slice(index * 3, index * 3 + 3).map((value) => value * size);
@@ -190,13 +203,88 @@ function pebble(): Builder {
   return build;
 }
 
+/** A lumpy crown, dark inside, with loose leaves breaking its outline. */
+function bush(): Builder {
+  const build = new Builder();
+  const [rows, columns, leaves] = [6, 10, 190];
+  const lump = (row: number, column: number): number =>
+    0.55 + 0.5 * vary((row >> 1) * 7 + (column % columns >> 1), 31) + 0.1 * vary(row * 13 + (column % columns), 36);
+  const place = (row: number, column: number, swell: number): number[] => {
+    const polar = (row / rows) * Math.PI * 0.86;
+    const angle = (column / columns) * Math.PI * 2;
+    const size = lump(Math.round(row), Math.round(column)) * swell;
+    return [
+      Math.sin(polar) * Math.cos(angle) * 0.46 * size,
+      0.42 + Math.cos(polar) * 0.5 * size,
+      Math.sin(polar) * Math.sin(angle) * 0.46 * size
+    ];
+  };
+  const shade = (y: number): number => Math.max(0, y) * 0.75;
+  const grid = Array.from({ length: rows + 1 }, (_, row) =>
+    Array.from({ length: columns }, (_, column) => {
+      const [x, y, z] = place(row, column, 0.9);
+      return build.point(x, y, z, shade(y) * 0.6);
+    })
+  );
+  for (let row = 1; row <= rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const next = (column + 1) % columns;
+      build.face(grid[row - 1][column], grid[row][column], grid[row][next], grid[row - 1][next]);
+    }
+  }
+  for (let leaf = 0; leaf < leaves; leaf += 1) {
+    const [x, y, z] = place(vary(leaf, 32) * rows, vary(leaf, 33) * columns, 0.94);
+    const light = shade(y) + 0.3 * vary(leaf, 34);
+    const corner = (salt: number): number =>
+      build.point(
+        x + (vary(leaf, salt) - 0.5) * 0.26,
+        y + (vary(leaf, salt + 1) - 0.35) * 0.26,
+        z + (vary(leaf, salt + 2) - 0.5) * 0.26,
+        light
+      );
+    build.face(corner(50), corner(60), corner(70));
+  }
+  return build;
+}
+
+/** A bare tree stem with a flared foot. */
+function trunk(): Builder {
+  const build = new Builder();
+  const sides = 7;
+  const rings = [
+    [0, 0.045],
+    [0.04, 0.026],
+    [0.4, 0.02],
+    [1, 0.012]
+  ].map(([height, radius], step) =>
+    Array.from({ length: sides }, (_, side) => {
+      const angle = (side / sides) * Math.PI * 2;
+      return build.point(
+        Math.cos(angle) * radius + step * 0.006,
+        height,
+        Math.sin(angle) * radius,
+        0.55 + 0.4 * vary(side, 41)
+      );
+    })
+  );
+  for (let ring = 1; ring < rings.length; ring += 1) {
+    for (let side = 0; side < sides; side += 1) {
+      const next = (side + 1) % sides;
+      build.face(rings[ring - 1][side], rings[ring][side], rings[ring][next], rings[ring - 1][next]);
+    }
+  }
+  return build;
+}
+
 const SHAPES: Record<SprigShape, () => SprigGeometry> = {
-  blades: () => blades(7),
-  frond: () => feather(4, 0.34, 0.75, 0.55),
+  blades: () => blades(5),
+  frond: () => feather(4, 0.34, 0.75, 0.55, false),
   fern,
   leaf,
   twig,
-  pebble
+  pebble,
+  bush,
+  trunk
 };
 
 export function sprigGeometry(shape: SprigShape): SprigGeometry {

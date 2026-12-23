@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
-import { mossAmount } from '../world/stones/StoneMossField';
+import { mossAmount, stoneNoise } from '../world/stones/StoneMossField';
 import { StoneRandom } from '../world/stones/StoneRandom';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { SprigList } from './SprigMesh';
@@ -107,7 +107,7 @@ export function* scatterMoss(
   carpet: StoneCarpet,
   budget: number
 ): Generator<void, SprigList> {
-  const { frondLength, spacing } = DRESSING_CONFIG.moss;
+  const { frondLength, spacing, maxGrowth } = DRESSING_CONFIG.moss;
   const list = new SprigList();
   const surface = new SurfaceSampler(sources);
   if (surface.area === 0) {
@@ -132,9 +132,11 @@ export function* scatterMoss(
     return list;
   }
   const mossArea = covered * surface.area;
-  const length = Math.max(
-    carpet.thickness * frondLength,
-    Math.sqrt(mossArea / budget) / spacing
+  const natural = carpet.thickness * frondLength;
+  const length = THREE.MathUtils.clamp(
+    Math.sqrt(mossArea / budget) / spacing,
+    natural,
+    natural * maxGrowth
   );
   const count = Math.min(budget, Math.ceil(mossArea / (length * spacing) ** 2));
 
@@ -148,7 +150,7 @@ export function* scatterMoss(
     }
     const amount = growth();
     const roll = random.next();
-    if (amount < 0.12 + roll * 0.5) {
+    if (amount < 0.05 + roll * 0.7) {
       continue;
     }
     const { normal, point, texturePoint: t } = surface;
@@ -156,16 +158,18 @@ export function* scatterMoss(
     const turn = random.next() * Math.PI * 2;
     direction.set(Math.cos(turn), -1.1 * (1 - normal.y * normal.y), Math.sin(turn));
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();
-    const patch = (Math.sin(t.x * 2.1 + t.z * 1.3) + Math.sin(t.z * 3.1 - t.y * 2.3)) * 0.12;
+    const patch =
+      (stoneNoise(t.x * 2.3 + 9, t.y * 2.3, t.z * 2.3) - 0.5) * 0.9 +
+      (stoneNoise(t.x * 7.7, t.y * 7.7 + 5, t.z * 7.7) - 0.5) * 0.5;
     const light = Math.min(
       1,
-      Math.max(0, 0.42 + patch + normal.y * 0.22 + (random.next() - 0.5) * 0.5)
+      Math.max(0, 0.3 + patch + normal.y * 0.2 - surface.occlusion * 0.4 + (random.next() - 0.5) * 0.6)
     );
     color.copy(deep).lerp(mid, Math.min(1, light * 1.8)).lerp(fresh, Math.max(0, light - 0.4) * 1.5);
     point.addScaledVector(normal, carpet.thickness * 0.12);
     list.plant(
       point,
-      length * (0.55 + 0.45 * amount) * (0.75 + random.next() * 0.55),
+      length * (0.35 + 0.65 * amount) * (0.75 + random.next() * 0.55),
       normal,
       1 - surface.occlusion,
       direction,

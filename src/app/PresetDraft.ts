@@ -16,7 +16,7 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
   }
 }
 
-/** Load a preset over a project, keeping the scene around the stone. */
+/** Load a preset with its floor, light and sky over a project. */
 export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
   draft.archetype = preset.archetype;
   draft.modelKey = null;
@@ -32,11 +32,10 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.stages = createDefaultStages();
   draft.surface.backdrop = preset.backdrop ?? 'sky';
   draft.environment = preset.environment ?? 'gallery';
-  if (preset.sky !== undefined) {
-    draft.surface.sky = preset.sky;
-  }
-  Object.assign(draft.light, preset.light);
-  Object.assign(draft.floor, createDefaultProject().floor);
+  const { floor, light, surface } = createDefaultProject();
+  draft.surface.sky = preset.sky ?? surface.sky;
+  Object.assign(draft.light, light, preset.light);
+  Object.assign(draft.floor, floor);
   applyLook(draft, preset.look ?? 'realistic');
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);

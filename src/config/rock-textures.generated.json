@@ -188,12 +188,12 @@
   "skies": {
     "sky": {
       "label": "Clear sky",
-      "fog": "#b9cfe0",
+      "fog": "#b4c0c8",
       "intensity": 0.5
     },
     "forest": {
       "label": "Forest",
-      "fog": "#8d9b83",
+      "fog": "#5f6c4c",
       "intensity": 1.5
     },
     "sunset": {

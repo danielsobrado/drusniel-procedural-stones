@@ -13,6 +13,8 @@ export interface CoverGround {
   /** Radius of the stones on stage. */
   readonly reach: number;
   heightAt(x: number, z: number): number;
+  /** Ground height including the distant land. */
+  landAt(x: number, z: number): number;
   /** Metres to the nearest stone, 0 beneath one. */
   clearanceAt(x: number, z: number): number;
 }
@@ -33,15 +35,20 @@ export function* scatterCover(
   const list = new SprigList();
   const random = StoneRandom.fromSeed(SEED + salt);
   const colors = layer.colors.map((color) => new THREE.Color(color));
-  const radius = Math.max(ground.reach, 1) * layer.spread;
+  const stage = Math.max(ground.reach, 1);
+  const radius =
+    layer.inner === undefined
+      ? Math.min(stage * layer.spread, stage + DRESSING_CONFIG.coverReach)
+      : stage * layer.spread + layer.inner;
   const count = Math.round(layer.amount * settings.amount);
-  // A wide scene keeps its cover by growing the plants, up to twice their size.
+  // A wide scene keeps its cover by growing the plants, within reason.
   const crowding = Math.sqrt((Math.PI * radius * radius * DRESSING_CONFIG.coverDensity) / Math.max(count, 1));
-  const growth = layer.shape === 'pebble' ? 1 : Math.min(2, Math.max(1, crowding / 2.2));
+  const growth = layer.shape === 'pebble' || layer.inner !== undefined ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const color = new THREE.Color();
+  const near = layer.inner ?? 0;
   const flat = layer.shape === 'pebble' || layer.shape === 'leaf' || layer.shape === 'twig';
 
   for (let index = 0; index < count; index += 1) {
@@ -49,14 +56,14 @@ export function* scatterCover(
       yield;
     }
     const angle = random.next() * Math.PI * 2;
-    const distance = radius * random.next() ** (0.5 + layer.crowd * 0.35);
+    const distance = near + (radius - near) * random.next() ** (0.5 + layer.crowd * 0.35);
     const x = Math.cos(angle) * distance;
     const z = Math.sin(angle) * distance;
     const roll = random.next();
     const tone = random.next();
     const clearance = ground.clearanceAt(x, z);
     const clump = stoneNoise(x / CLUMP_SIZE + 50, 3.5, z / CLUMP_SIZE + 50);
-    if (clearance <= 0.02 || clump + roll * 0.5 < 0.42 + layer.crowd * 0.18) {
+    if (clearance <= 0.02 || clump + roll * 0.5 < 0.36 + layer.crowd * 0.18) {
       continue;
     }
     const foot = Math.exp(-clearance / FOOT_REACH);
@@ -67,7 +74,7 @@ export function* scatterCover(
       settings.size *
       rim *
       (flat ? 1 : 0.75 + foot * 0.55);
-    const height = ground.heightAt(x, z);
+    const height = near > 0 ? ground.landAt(x, z) : ground.heightAt(x, z);
     normal
       .set(
         ground.heightAt(x - SLOPE_STEP, z) - ground.heightAt(x + SLOPE_STEP, z),
@@ -75,6 +82,9 @@ export function* scatterCover(
         ground.heightAt(x, z - SLOPE_STEP) - ground.heightAt(x, z + SLOPE_STEP)
       )
       .normalize();
+    if (near > 0) {
+      normal.set(0, 1, 0);
+    }
     const turn = random.next() * Math.PI * 2;
     direction.set(Math.cos(turn), flat ? (roll - 0.4) * 0.3 : 0, Math.sin(turn));
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();
