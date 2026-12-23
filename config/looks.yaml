@@ -58,7 +58,32 @@ toon:
   outlineWidth: 0.012
   outlineColor: "#1d1a1c"
 
-# Plain studio backdrops, used instead of a sky.
+# Distant land on the horizon of a painted sky, farthest layer first, up to four.
+#   distance: scene radii, for the haze in front; haze: share it has in clear air;
+#   height and width: degrees; count: rocks or main peaks in a full turn; roughness: fineness of the outline.
+skylines:
+  open: { label: Open horizon, layers: [] }
+  mesas:
+    label: Mesas and buttes
+    layers:
+      - { shape: rocks, distance: 60, haze: 0.8, height: 6.5, count: 46, width: [1.5, 15], roughness: 26 }
+      - { shape: rocks, distance: 28, haze: 0.62, height: 7.5, count: 24, width: [2, 17], roughness: 30 }
+      - { shape: rocks, distance: 10, haze: 0.4, height: 6, count: 9, width: [3, 24], roughness: 34 }
+  pillars:
+    label: Pillars and spires
+    layers:
+      - { shape: rocks, distance: 60, haze: 0.82, height: 9, count: 90, width: [0.8, 6], roughness: 34 }
+      - { shape: rocks, distance: 28, haze: 0.64, height: 8, count: 28, width: [1.4, 13], roughness: 38 }
+      - { shape: rocks, distance: 11, haze: 0.42, height: 11, count: 9, width: [1.6, 9], roughness: 44 }
+  peaks:
+    label: Mountain peaks
+    layers:
+      - { shape: peaks, distance: 70, haze: 0.78, height: 15, count: 9, width: [0, 0], roughness: 30 }
+      - { shape: peaks, distance: 32, haze: 0.55, height: 9, count: 14, width: [0, 0], roughness: 36 }
+      - { shape: peaks, distance: 12, haze: 0.3, height: 4, count: 22, width: [0, 0], roughness: 44 }
+
+# Backdrops used instead of a sky. `air` colours the haze towards the sun and
+# away from it, and the land on the horizon.
 backdrops:
   sky: { label: Sky }
   teal: { label: Teal, color: "#3f7d80" }
@@ -74,3 +99,23 @@ backdrops:
     gradient: { horizon: "#a9adc9", middle: "#8a93bb", top: "#6b78a8", cloud: "#b9bcd2", cover: 0.3, ridges: [{ color: "#949dbd", height: 6 }, { color: "#7f89aa", height: 4.2 }, { color: "#6d7793", height: 2.4 }] }
   charcoal: { label: Charcoal, color: "#2b2b2c" }
   white: { label: White, color: "#eef1f3" }
+  desert-noon:
+    label: Desert noon
+    color: "#d9d6c8"
+    gradient: { horizon: "#d6dfdf", middle: "#c2d8e4", top: "#8db4d2", cloud: "#eef3f4", cover: 0.12 }
+    air: { sunward: "#fbe6bd", away: "#d8d8cc", land: "#73808f", skyline: pillars }
+  desert-storm:
+    label: Desert storm
+    color: "#b98d50"
+    gradient: { horizon: "#c89d5c", middle: "#c4985a", top: "#9c763d", cloud: "#d6af70", cover: 0.2 }
+    air: { sunward: "#f0cb86", away: "#b2854a", land: "#6b4a28", skyline: pillars }
+  overcast-snow:
+    label: Overcast snow
+    color: "#97a3b4"
+    gradient: { horizon: "#a5b0bf", middle: "#8c98aa", top: "#6a778b", cloud: "#bcc5d1", cover: 0.75 }
+    air: { sunward: "#bac4d0", away: "#8f9bad", land: "#414c5e", skyline: peaks }
+  amber-evening:
+    label: Amber evening
+    color: "#d3ae78"
+    gradient: { horizon: "#f4dda8", middle: "#efd2a0", top: "#bfae98", cloud: "#fbecc8", cover: 0.35 }
+    air: { sunward: "#ffe6ae", away: "#c39e6c", land: "#75583a", skyline: mesas }

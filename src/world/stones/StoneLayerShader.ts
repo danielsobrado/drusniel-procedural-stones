@@ -214,9 +214,11 @@ uniform float uFloorBlendHeight;
 uniform float uFloorBlendStrength;
 uniform float uFloorOcclusion;
 uniform float uFloorBrightness;
+uniform vec4 uFloorTint;
 
 vec3 stoneFloorColor() {
-  return texture2D(uFloorColor, vStoneWorldPosition.xz / uFloorTile).rgb * uFloorBrightness;
+  vec3 floorTone = texture2D(uFloorColor, vStoneWorldPosition.xz / uFloorTile).rgb * uFloorBrightness;
+  return mix(floorTone, dot(floorTone, vec3(0.2126, 0.7152, 0.0722)) * uFloorTint.rgb, uFloorTint.a);
 }
 #endif
 #if STONE_DEBUG == 9

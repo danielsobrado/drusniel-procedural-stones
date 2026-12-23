@@ -1065,6 +1065,66 @@
       "max": 1,
       "step": 0.01,
       "default": 0
+    },
+    "dunes": {
+      "min": 0,
+      "max": 14,
+      "step": 0.1,
+      "default": 0
+    },
+    "duneLength": {
+      "min": 8,
+      "max": 140,
+      "step": 1,
+      "default": 45
+    },
+    "windBearing": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "default": 290
+    },
+    "ripples": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "rippleSize": {
+      "min": 0.05,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 0.22
+    },
+    "drift": {
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 0
+    },
+    "driftReach": {
+      "min": 0.3,
+      "max": 20,
+      "step": 0.1,
+      "default": 4
+    },
+    "tint": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "tintHue": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "default": 28
+    },
+    "tintDepth": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.5
     }
   },
   "light": {
@@ -1109,6 +1169,48 @@
       "max": 1,
       "step": 0.01,
       "default": 0.5
+    },
+    "air": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "airStart": {
+      "min": 0,
+      "max": 5,
+      "step": 0.05,
+      "default": 1.5
+    },
+    "airGround": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.5
+    },
+    "airGlow": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.8
+    },
+    "sunDisc": {
+      "min": 0,
+      "max": 6,
+      "step": 0.05,
+      "default": 0
+    },
+    "sunGlow": {
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 0
+    },
+    "skylineHeight": {
+      "min": 0,
+      "max": 3,
+      "step": 0.01,
+      "default": 1
     }
   },
   "sculpt": {

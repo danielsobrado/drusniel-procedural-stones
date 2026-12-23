@@ -15,6 +15,7 @@ const CONFIGURATIONS = [
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },
   { source: 'config/performance.yaml', output: 'src/config/performance.generated.json' },
   { source: 'config/interface.yaml', output: 'src/config/interface.generated.json' },
+  { source: 'config/worlds.yaml', output: 'src/config/worlds.generated.json' },
   { source: 'config/credits.yaml', output: 'src/config/credits.generated.json' }
 ];
 

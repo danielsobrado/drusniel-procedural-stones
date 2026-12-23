@@ -73,12 +73,45 @@ function leafy(): Stroke[] {
 const plume = (): Stroke[] =>
     pinnate(7, 0.45, (t) => 0.95 * Math.sin(Math.PI * (0.14 + 0.82 * t)), [0.062, 0.03], 3, 0.35);
 
+/** Dry forking twigs with a scatter of small leaves. */
+function brush(): Stroke[] {
+  const strokes: Stroke[] = [];
+  for (let index = 0; index < 9; index += 1) {
+    const foot = 0.06 * index;
+    const lean = (vary(index, 51) - 0.5) * 1.5;
+    const tip = 0.55 + 0.43 * vary(index, 52);
+    strokes.push({
+      from: [lean * foot * 0.4, foot],
+      to: [lean, tip],
+      width: [0.026, 0.012],
+      teeth: 1,
+      notch: 0,
+      light: [0.35, 0.7]
+    });
+    for (let leaf = 0; leaf < 7; leaf += 1) {
+      const along = 0.35 + 0.65 * ((leaf + vary(index * 7 + leaf, 53)) / 7);
+      const [x, y] = [lean * along, foot + (tip - foot) * along];
+      const side = leaf % 2 === 0 ? 1 : -1;
+      strokes.push({
+        from: [x, y],
+        to: [x + side * (0.09 + 0.06 * vary(leaf, 54)), y + 0.045],
+        width: [0.02, 0.04],
+        teeth: -1,
+        notch: 0,
+        light: [0.7, 1.1]
+      });
+    }
+  }
+  return strokes;
+}
+
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   frond: plume,
   tuft: plume,
   fern: () =>
     pinnate(19, 0.12, (t) => 0.95 * Math.sin(Math.PI * (0.22 + 0.76 * t)), [0.075, 0.012], 9, 0.5),
-  spray: leafy
+  spray: leafy,
+  scrub: brush
 };
 
 /** Coverage and brightness of a stroke at a point of the card. */

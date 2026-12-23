@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DRESSING_CONFIG, type CoverLayer } from '../config/dressingConfig';
+import { DRESSING_CONFIG, type CoverLayer, type SprigShape } from '../config/dressingConfig';
 import { StoneRandom } from '../world/stones/StoneRandom';
 import { stoneNoise } from '../world/stones/StoneMossField';
 import { SprigList } from './SprigMesh';
@@ -13,6 +13,11 @@ const TRIES = 4;
 /** Upward tilt below which nothing is planted; steep banks are backdrop. */
 const STEEPEST = 0.78;
 const THINNING = 5;
+/** Noise below which the ground between groups stays open. */
+const GROUPED = 0.58;
+/** Scene radius in metres that holds a full set of grouped plants. */
+const FULL_STAGE = 9;
+const FLAT_SHAPES: ReadonlySet<SprigShape> = new Set(['pebble', 'leaf', 'twig', 'slab']);
 /** Width of the planted bank in radians, and how far up it plants go. */
 const BANK_ARC = 2.3;
 const BANK_REACH = 1.5;
@@ -48,15 +53,18 @@ export function* scatterCover(
   const stage = Math.max(ground.reach, 1);
   const radius =
     Math.min(stage * layer.spread, stage + DRESSING_CONFIG.coverReach);
-  const count = Math.round(layer.amount * settings.amount);
+  const { groups } = layer;
+  // Plants in groups keep their real size, so a small scene gets fewer and younger ones.
+  const room = groups === undefined ? 1 : Math.min(1, stage / FULL_STAGE);
+  const count = Math.round(layer.amount * settings.amount * room);
   // A wide scene keeps its cover by growing the plants, within reason.
   const crowding = Math.sqrt((Math.PI * radius * radius * DRESSING_CONFIG.coverDensity) / Math.max(count, 1));
-  const growth = layer.shape === 'pebble' ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
+  const growth = layer.shape === 'pebble' || groups !== undefined ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const color = new THREE.Color();
-  const flat = layer.shape === 'pebble' || layer.shape === 'leaf' || layer.shape === 'twig';
+  const flat = FLAT_SHAPES.has(layer.shape);
 
   for (let index = 0; index < count * TRIES && list.count < count; index += 1) {
     if (index % 1000 === 999) {
@@ -76,6 +84,9 @@ export function* scatterCover(
     if (clearance <= 0.02 || clump + roll * 0.5 < 0.36 + layer.crowd * 0.18) {
       continue;
     }
+    if (groups !== undefined && stoneNoise(x / groups + 9, 7.5 + salt * 0.2, z / groups) + roll * 0.16 < GROUPED) {
+      continue;
+    }
     if (random.next() > Math.exp(-clearance / THINNING) + 0.15) {
       continue;
     }
@@ -84,6 +95,7 @@ export function* scatterCover(
     const size =
       THREE.MathUtils.lerp(layer.size[0], layer.size[1], roll * roll) *
       growth *
+      room *
       settings.size *
       rim *
       (flat ? 1 : 0.75 + foot * 0.55);

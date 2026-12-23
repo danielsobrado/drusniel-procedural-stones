@@ -1,3 +1,4 @@
+import { driftHeights, type DriftSettings } from './Dunes';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 
 const CHANNELS = 4;
@@ -27,6 +28,8 @@ export interface GroundFieldOptions {
   readonly berm: number;
   readonly bermWidth: number;
   readonly apronWidth: number;
+  /** Sand banked against the stones; none when absent. */
+  readonly drift?: DriftSettings;
   /** Ground under the stones; the rolling floor when absent. */
   readonly heightAt?: (x: number, z: number) => number;
 }
@@ -148,6 +151,9 @@ export function computeGroundField(
   for (const source of sources) {
     rasteriseFootprint(distance, source, options);
   }
+  const drift = options.drift?.height
+    ? driftHeights(Uint8Array.from(distance, (cells) => (cells === 0 ? 1 : 0)), options, options.drift)
+    : undefined;
   spreadDistance(distance, resolution);
 
   const cell = (2 * extent) / resolution;
@@ -162,7 +168,9 @@ export function computeGroundField(
       const worldZ = cellCentre(z, extent, resolution);
       const offset = index * CHANNELS;
       data[offset] =
-        groundAt(worldX, worldZ) + berm * Math.exp(-((metres / bermWidth) ** 2)) * fade;
+        groundAt(worldX, worldZ) +
+        berm * Math.exp(-((metres / bermWidth) ** 2)) * fade +
+        (drift === undefined ? 0 : drift[index] * fade);
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
       data[offset + 3] = metres;

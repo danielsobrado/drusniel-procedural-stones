@@ -64,6 +64,7 @@ varying vec3 vSprigColor;
 uniform sampler2D uFloorColor;
 uniform float uFloorTile;
 uniform float uFloorBrightness;
+uniform vec4 uFloorTint;
 uniform float uSprigTint;
 #endif
 `;
@@ -78,7 +79,11 @@ vSprigUv = sprigUv;
 const VERTEX_NORMAL = `
 ${VERTEX_FRAME}
 #ifdef SPRIG_SOLID
-  vec3 sprigFacing = normalize(position - vec3(0.0, 0.12, 0.0) + 1e-4);
+  #ifdef SPRIG_FACED
+    vec3 sprigFacing = normalize(normal);
+  #else
+    vec3 sprigFacing = normalize(position - vec3(0.0, 0.12, 0.0) + 1e-4);
+  #endif
   objectNormal = normalize(
     sprigAcross * sprigFacing.x + sprigUp * sprigFacing.y + sprigAlong * sprigFacing.z
   );
@@ -100,6 +105,7 @@ ${VERTEX_PLACE}
 vec3 sprigBase = sprigColor;
 #ifdef SPRIG_GROUND
   vec3 sprigGround = textureLod(uFloorColor, sprigRoot.xz / uFloorTile, 5.0).rgb * uFloorBrightness;
+  sprigGround = mix(sprigGround, dot(sprigGround, vec3(0.2126, 0.7152, 0.0722)) * uFloorTint.rgb, uFloorTint.a);
   sprigBase = mix(sprigBase, sprigGround * (0.75 + sprigDirection.w * 0.6), uSprigTint);
 #endif
 vSprigGlow = rise * rise * sprigNormal.w;
@@ -176,7 +182,8 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
   const material = physical
     ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     : new THREE.MeshLambertMaterial();
-  const solid = shape === 'pebble';
+  const faced = sprigGeometry(shape).normals !== undefined;
+  const solid = shape === 'pebble' || faced;
   const texture = sprigTexture(shape);
   material.name = `lab-sprig-${shape}`;
   material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
@@ -186,6 +193,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
     SPRIG_SHUT_SHADE: physical ? '0.16' : '0.55',
     ...(texture && { SPRIG_CARD: '' }),
     ...(solid && { SPRIG_SOLID: '' }),
+    ...(faced && { SPRIG_FACED: '' }),
     ...(ground && { SPRIG_GROUND: '' })
   };
   if (texture !== undefined) {
@@ -222,7 +230,10 @@ export function createSprigMesh(list: SprigList, style: SprigStyle): THREE.Mesh 
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([...shape.positions], 3));
   geometry.setAttribute(
     'normal',
-    new THREE.Float32BufferAttribute(new Array<number>(shape.positions.length).fill(0), 3)
+    new THREE.Float32BufferAttribute(
+      [...(shape.normals ?? new Array<number>(shape.positions.length).fill(0))],
+      3
+    )
   );
   geometry.setAttribute('rise', new THREE.Float32BufferAttribute([...shape.rises], 1));
   geometry.setAttribute('sprigUv', new THREE.Float32BufferAttribute([...shape.uvs], 2));

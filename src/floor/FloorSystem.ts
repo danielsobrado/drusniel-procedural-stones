@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
+import { duneHeight, windFrom } from './Dunes';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { surfaceMaps } from '../stones/SurfaceMaps';
@@ -23,6 +24,8 @@ import {
 
 const FIELD_RESOLUTION = 224;
 const GRID_SEGMENTS = 150;
+/** Finer, for the crests of dunes. */
+const DUNE_SEGMENTS = 210;
 const HORIZON = 700;
 const EXTENT_MARGIN = 2.2;
 const MINIMUM_EXTENT = 5;
@@ -58,7 +61,26 @@ export interface FloorSettings {
   readonly mound: number;
   /** Grazed and trodden patches in the ground cover. */
   readonly wear: number;
+  /** Height and spacing of long dunes beyond the stage, in metres. */
+  readonly dunes: number;
+  readonly duneLength: number;
+  /** Direction the wind comes from, in degrees. */
+  readonly windBearing: number;
+  /** Depth of wind ripples and the distance between them, in metres. */
+  readonly ripples: number;
+  readonly rippleSize: number;
+  /** Height and reach of sand banked against the rocks, in metres. */
+  readonly drift: number;
+  readonly driftReach: number;
+  /** Colour cast of the ground: its hue in degrees, depth and amount. */
+  readonly tintHue: number;
+  readonly tintDepth: number;
+  readonly tint: number;
+  /** Kind of plants, or `ground` for those that suit the surface. */
+  readonly growth: string;
 }
+
+const DEGREE = Math.PI / 180;
 
 function createFieldTexture(): THREE.DataTexture {
   const texture = new THREE.DataTexture(
@@ -71,6 +93,13 @@ function createFieldTexture(): THREE.DataTexture {
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   return texture;
+}
+
+function createGrid(segments: number): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(1, 1, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  geometry.deleteAttribute('uv');
+  return geometry;
 }
 
 /** Dense near the stones, stretched towards the horizon. */
@@ -122,7 +151,12 @@ export function groundFieldOptions(settings: FloorSettings, reach: number): Grou
     relief: settings.relief,
     berm: settings.berm,
     bermWidth: settings.bermWidth,
-    apronWidth: settings.apronWidth
+    apronWidth: settings.apronWidth,
+    drift: {
+      height: settings.drift,
+      reach: settings.driftReach,
+      bearing: settings.windBearing * DEGREE
+    }
   };
 }
 
@@ -150,6 +184,10 @@ export class FloorSystem {
     uFloorVariation: { value: 1 },
     uFloorBrightness: { value: 1 },
     uFloorWear: { value: 0 },
+    uFloorTint: { value: new THREE.Vector4() },
+    uFloorDunes: { value: new THREE.Vector4(0, 1, 1, 0) },
+    uFloorStage: { value: 1 },
+    uFloorRipples: { value: new THREE.Vector4(0, 1, 1, 0) },
     uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
   };
   private field: GroundField | null = null;
@@ -160,12 +198,10 @@ export class FloorSystem {
   private bank = 0;
   private mound = 0;
   private bankBearing = 0;
+  private dunes = { height: 0, length: 1, bearing: 0 };
 
   public constructor() {
-    const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.deleteAttribute('uv');
-    this.mesh = new THREE.Mesh(geometry, this.createMaterial());
+    this.mesh = new THREE.Mesh(createGrid(GRID_SEGMENTS), this.createMaterial());
     this.mesh.name = 'lab-floor';
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -181,7 +217,8 @@ export class FloorSystem {
       uFloorBlendHeight,
       uFloorBlendStrength,
       uFloorOcclusion,
-      uFloorBrightness
+      uFloorBrightness,
+      uFloorTint
     } = this.uniforms;
     return {
       uFloorField,
@@ -191,7 +228,8 @@ export class FloorSystem {
       uFloorBlendHeight,
       uFloorBlendStrength,
       uFloorOcclusion,
-      uFloorBrightness
+      uFloorBrightness,
+      uFloorTint
     };
   }
 
@@ -221,6 +259,17 @@ export class FloorSystem {
     for (const [name, value] of Object.entries(values)) {
       this.uniforms[name].value = value;
     }
+    const cast = new THREE.Color().setHSL(settings.tintHue / 360, settings.tintDepth, 0.5);
+    // Brought to the brightness of white, so that only the hue changes.
+    cast.multiplyScalar(1 / (cast.r * 0.2126 + cast.g * 0.7152 + cast.b * 0.0722));
+    (this.uniforms.uFloorTint.value as THREE.Vector4).set(cast.r, cast.g, cast.b, settings.tint);
+    const [windX, windZ] = windFrom(settings.windBearing * DEGREE);
+    (this.uniforms.uFloorRipples.value as THREE.Vector4).set(
+      settings.ripples,
+      settings.rippleSize,
+      windX,
+      windZ
+    );
   }
 
   /** Rebuild the ground around the given stones. */
@@ -236,6 +285,17 @@ export class FloorSystem {
     this.bank = settings.bank;
     this.mound = settings.mound;
     this.bankBearing = settings.bankBearing;
+    this.dunes = {
+      height: settings.dunes,
+      length: settings.duneLength,
+      bearing: settings.windBearing * DEGREE
+    };
+    (this.uniforms.uFloorDunes.value as THREE.Vector4).set(
+      settings.dunes,
+      settings.duneLength,
+      ...windFrom(this.dunes.bearing)
+    );
+    this.uniforms.uFloorStage.value = reach;
     (this.uniforms.uFloorShade.value as THREE.Vector4).set(
       settings.shade,
       reach * SHADE.start,
@@ -272,7 +332,13 @@ export class FloorSystem {
       this.bank > 0 ? bankHeight(x, z, this.reach, this.bank, this.bankBearing) : 0;
     const fall =
       this.mound * THREE.MathUtils.smoothstep(Math.hypot(x, z), this.reach * MOUND.start, this.reach * MOUND.end);
-    return this.heightAt(x, z) + bank - fall + distantHills(x, z, this.hillStart) * this.hills;
+    return (
+      this.heightAt(x, z) +
+      bank -
+      fall +
+      distantHills(x, z, this.hillStart) * this.hills +
+      duneHeight(x, z, this.dunes, this.reach)
+    );
   }
 
   /** Daylight at a spot; matches what the floor shader does with uFloorShade. */
@@ -302,14 +368,19 @@ export class FloorSystem {
   }
 
   private shapeMesh(field: GroundField): void {
+    const segments = this.dunes.height > 0 ? DUNE_SEGMENTS : GRID_SEGMENTS;
+    const row = segments + 1;
+    if (this.mesh.geometry.getAttribute('position').count !== row * row) {
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = createGrid(segments);
+    }
     const positions = this.mesh.geometry.getAttribute('position');
     const normals = this.mesh.geometry.getAttribute('normal');
-    const row = GRID_SEGMENTS + 1;
     const normal = new THREE.Vector3();
     const surface = (x: number, z: number): number => this.landAt(x, z);
     for (let index = 0; index < positions.count; index += 1) {
-      const x = spread(((index % row) / GRID_SEGMENTS) * 2 - 1, field.extent);
-      const z = spread((Math.floor(index / row) / GRID_SEGMENTS) * 2 - 1, field.extent);
+      const x = spread(((index % row) / segments) * 2 - 1, field.extent);
+      const z = spread((Math.floor(index / row) / segments) * 2 - 1, field.extent);
       const height = surface(x, z);
       normal
         .set(

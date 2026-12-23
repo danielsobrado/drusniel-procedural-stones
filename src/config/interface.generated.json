@@ -148,12 +148,30 @@
       "hills": "Distant hills",
       "bank": "Bank behind (m)",
       "bankBearing": "Bank bearing",
-      "shade": "Shaded surroundings"
+      "shade": "Shaded surroundings",
+      "dunes": "Dune height (m)",
+      "duneLength": "Dune spacing (m)",
+      "windBearing": "Wind from (°)",
+      "ripples": "Wind ripples",
+      "rippleSize": "Ripple spacing (m)",
+      "drift": "Sand against rocks (m)",
+      "driftReach": "Sand ramp length (m)",
+      "tint": "Ground tint",
+      "tintHue": "Tint hue (°)",
+      "tintDepth": "Tint depth"
     },
     "light": {
       "azimuth": "Sun bearing (°)",
       "elevation": "Sun height (°)",
-      "ambient": "Fill"
+      "ambient": "Fill",
+      "haze": "Distance fog",
+      "air": "Haze in the air",
+      "airStart": "Clear distance (scene radii)",
+      "airGround": "Haze near the ground",
+      "airGlow": "Haze lit by the sun",
+      "sunDisc": "Sun disc size (°)",
+      "sunGlow": "Glow round the sun",
+      "skylineHeight": "Skyline height"
     },
     "sculpt": {
       "radius": "Size (m)",

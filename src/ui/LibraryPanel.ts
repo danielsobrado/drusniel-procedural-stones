@@ -4,8 +4,10 @@ import { FACETED_ROCK_IDS } from '../config/facetedRockConfig';
 import { FORMATION_IDS } from '../config/formationConfig';
 import { FRACTURED_ROCK_IDS } from '../config/fracturedRockConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { WORLDS_CONFIG } from '../config/worldsConfig';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
+import { resolveWorlds } from '../stones/worlds';
 import { escapeHtml } from '../utils/html';
 import { STONE_ARCHETYPE_IDS } from '../world/stones/StoneRecipe';
 import { icon } from './icons';
@@ -18,7 +20,7 @@ export interface LibraryCallbacks {
   onPreset(preset: StonePreset): void;
 }
 
-type Shelf = 'presets' | 'shapes';
+type Shelf = 'presets' | 'worlds' | 'shapes';
 
 interface Tile {
   readonly attribute: string;
@@ -51,13 +53,26 @@ const SHAPE_SHELVES: readonly { readonly label: string; readonly tiles: readonly
   }
 ];
 
-const PRESET_TILES: readonly Tile[] = STONE_PRESETS.map((preset) => ({
+const presetTile = (preset: StonePreset): Tile => ({
   attribute: `data-preset="${preset.id}" data-tags="${escapeHtml(preset.tags.join('|'))}"`,
   thumbnail: `preset-${preset.id}`,
   label: preset.name,
   hint: preset.description,
   words: `${preset.name} ${preset.description} ${preset.tags.join(' ')}`
-}));
+});
+
+const WORLD_SHELVES = resolveWorlds(WORLDS_CONFIG.worlds, STONE_PRESETS).map(
+  ({ label, description, presets }) => ({
+    label,
+    description,
+    // A world's own name finds everything in it; tags only filter the preset shelf.
+    tiles: presets.map((preset) => ({
+      ...presetTile(preset),
+      attribute: `data-preset="${preset.id}"`,
+      words: `${label} ${presetTile(preset).words}`
+    }))
+  })
+);
 
 function tileMarkup({ attribute, thumbnail, label, hint, words }: Tile): string {
   return `
@@ -87,6 +102,7 @@ export class LibraryPanel {
       </div>
       <div class="segmented" role="tablist" aria-label="Library shelf">
         <button type="button" role="tab" data-shelf="presets">Presets</button>
+        <button type="button" role="tab" data-shelf="worlds">Worlds</button>
         <button type="button" role="tab" data-shelf="shapes">Shapes</button>
       </div>
       <div class="panel-scroll">
@@ -94,7 +110,17 @@ export class LibraryPanel {
           <div class="chips tag-row" role="group" aria-label="Filter presets">
             ${tags.map((tag) => `<button class="chip" type="button" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}
           </div>
-          <div class="tile-grid">${PRESET_TILES.map(tileMarkup).join('')}</div>
+          <div class="tile-grid">${STONE_PRESETS.map(presetTile).map(tileMarkup).join('')}</div>
+        </div>
+        <div data-page="worlds">
+          ${WORLD_SHELVES.map(
+            ({ label, description, tiles }) => `
+            <section class="tile-shelf">
+              <h3>${escapeHtml(label)}</h3>
+              <p class="shelf-note">${escapeHtml(description)}</p>
+              <div class="tile-grid">${tiles.map(tileMarkup).join('')}</div>
+            </section>`
+          ).join('')}
         </div>
         <div data-page="shapes">
           ${SHAPE_SHELVES.map(

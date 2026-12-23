@@ -1,3 +1,5 @@
+import { DUNE_SHADER } from './Dunes';
+
 /** Floor surface: anti-tiled maps, a second surface around stones, wetness and snow. */
 
 export const FLOOR_VERTEX_COMMON = `
@@ -29,6 +31,10 @@ uniform float uFloorBrightness;
 /** Amount, start and end radius, and the darkest share of light. */
 uniform vec4 uFloorShade;
 uniform float uFloorWear;
+/** Colour cast and its amount. */
+uniform vec4 uFloorTint;
+/** Depth, spacing and wind direction. */
+uniform vec4 uFloorRipples;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -52,6 +58,17 @@ float floorNoise(vec2 p) {
   );
 }
 
+${DUNE_SHADER}
+/** Slope of the dunes along x and z. */
+vec2 duneSlope(vec2 point) {
+  float reach = clamp(length(fwidth(point)) * 0.5, 0.05, 1.0);
+  float here = duneHeight(point);
+  return vec2(
+    duneHeight(point + vec2(reach, 0.0)) - here,
+    duneHeight(point + vec2(0.0, reach)) - here
+  ) / reach;
+}
+
 const vec3 FLOOR_SNOW_COLOR = vec3(0.8, 0.86, 0.92);
 `;
 
@@ -71,6 +88,9 @@ vec2 floorWideUv = mat2(0.8, 0.6, -0.6, 0.8) * floorUv * 0.23;
 vec3 floorWide = texture2D(uFloorColor, floorWideUv).rgb;
 vec3 floorMean = textureLod(uFloorColor, floorUv, 9.0).rgb;
 floorColor = mix(floorColor, mix(floorWide, floorMean, 0.45), floorFar * uFloorVariation);
+// Drawn ripples take the place of those in the map.
+floorColor = mix(floorColor, floorMean, uFloorRipples.x * 0.75);
+floorSlope *= 1.0 - uFloorRipples.x * 0.75;
 float floorLand = floorNoise(vFloorPosition.xz * 0.043 + 3.0) * 0.6 + floorNoise(vFloorPosition.xz * 0.13) * 0.4;
 floorColor *= mix(
   vec3(1.0),
@@ -147,15 +167,43 @@ floorColor = mix(floorColor, FLOOR_SNOW_COLOR, floorSnow);
 floorRoughness = mix(floorRoughness, 0.75, floorSnow);
 floorSlope *= 1.0 - floorSnow * 0.8;
 
+vec3 floorRipple = vec3(0.0);
+if (uFloorRipples.x > 0.0) {
+  vec2 rippleWind = uFloorRipples.zw;
+  float rippleAlong = dot(vFloorPosition.xz, rippleWind);
+  float rippleAcross = dot(vFloorPosition.xz, vec2(rippleWind.y, -rippleWind.x));
+  // Crests wander and fork as the wind turns round the ground's own bumps.
+  float rippleBend = floorNoise(vec2(rippleAcross * 0.5, rippleAlong * 0.9) / (uFloorRipples.y * 6.0)) * 2.4 +
+    floorNoise(vFloorPosition.xz * 0.21) * 5.0;
+  float ripplePhase = rippleAlong / uFloorRipples.y + rippleBend;
+  float rippleSharp = 1.0 - smoothstep(0.15, 0.55, fwidth(ripplePhase));
+  float rippleShare = fract(ripplePhase);
+  float rippleRise = rippleShare < 0.7 ? 1.0 : -2.33;
+  float rippleHeight = rippleShare < 0.7 ? rippleShare / 0.7 : (1.0 - rippleShare) / 0.3;
+  float ripplePatch = smoothstep(0.2, 0.6, floorNoise(vFloorPosition.xz * 0.37 + 5.0));
+  float rippleDepth = uFloorRipples.x * rippleSharp * (0.12 + 0.88 * ripplePatch) * (1.0 - floorApron) *
+    smoothstep(0.6, 0.85, vFloorNormal.y);
+  float rippleSoft = rippleRise * smoothstep(0.0, 0.12, min(abs(rippleShare - 0.7), min(rippleShare, 1.0 - rippleShare)));
+  floorRipple = vec3(rippleWind.x, 0.0, rippleWind.y) * -rippleSoft * rippleDepth * 0.22;
+  floorColor *= 1.0 + (rippleHeight - 0.5) * 0.28 * rippleDepth;
+}
+floorColor = mix(floorColor, dot(floorColor, vec3(0.2126, 0.7152, 0.0722)) * uFloorTint.rgb, uFloorTint.a * (1.0 - floorSnow));
+
 floorColor *= mix(1.0, floorArm.r, 0.85 * (1.0 - floorSnow));
 floorColor *= 1.0 - floorField.g * uFloorOcclusion * 0.75;
-floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength;
+floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength + floorRipple;
 float floorAway = smoothstep(uFloorShade.y, uFloorShade.z, length(vFloorPosition.xz));
 diffuseColor.rgb = floorColor * uFloorBrightness *
   (1.0 - uFloorShade.x * floorAway * (1.0 - uFloorShade.w));
 `;
 
 export const FLOOR_NORMAL = `
+if (uFloorDunes.x > 0.0) {
+  vec2 floorDune = duneSlope(vFloorPosition.xz);
+  vec3 floorDuneNormal = normalize(vec3(-floorDune.x, 1.0, -floorDune.y));
+  float floorDuneShare = smoothstep(1.2, 2.4, length(vFloorPosition.xz) / uFloorStage);
+  normal = normalize(mix(normal, (viewMatrix * vec4(floorDuneNormal, 0.0)).xyz, floorDuneShare));
+}
 normal = normalize(normal + (viewMatrix * vec4(floorTilt, 0.0)).xyz);
 `;
 
