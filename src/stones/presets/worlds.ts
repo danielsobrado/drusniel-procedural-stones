@@ -19,9 +19,9 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     seed: 3,
     valueScale: 1.15,
     stages: {
-      texture: { enabled: true, params: { strength: 0.8, tint: 0.12, normalStrength: 1.2, size: 2.2, detail: 0.7 } },
+      texture: { enabled: true, params: { strength: 0.8, tint: 0.12, normalStrength: 0.85, size: 2.2, detail: 0.7 } },
       patina: { enabled: true, params: { stain: 0.55, zones: 0.2, iron: 0.35, streaks: 0.5, crust: 0.15, cavity: 1, grit: 0.7, cracks: 0.6, scale: 1.6 } },
-      snow: { enabled: true, params: { amount: 0.62, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 1.1 } },
+      snow: { enabled: true, params: { amount: 0.67, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 1.1 } },
       'moss-lichen': { enabled: false }
     }
   },
@@ -45,7 +45,7 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
       patina: { enabled: true, params: { stain: 0.4, iron: 0.05, streaks: 0.35, crust: 0.2, cavity: 0.9, grit: 0.45, cracks: 0.3, scale: 1.4 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, mossCoverage: 0.12, lichen: 0.08, thickness: 0.02, patchiness: 0.24, patchSize: 1.6, freshness: 0.45, brightness: 0.4 }
+        params: { moss: 1, mossCoverage: 0.12, lichen: 0.08, thickness: 0.02, patchiness: 0.24, patchSize: 1.6, freshness: 0.45, brightness: 0.34 }
       }
     }
   },
@@ -62,7 +62,7 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     environment: 'golden',
     sky: 'sunset',
     light: { azimuth: 104, elevation: 27, sun: 2.6, ambient: 1.9, sky: 0.8, exposure: 0.95, haze: 1 },
-    floor: { key: 'grass', apron: 'dryEarth', relief: 0.4, berm: 0.25, bermWidth: 0.8, blendHeight: 0.25, brightness: 0.6, wear: 1, cover: 1.1, coverSize: 1.5, hills: 0 },
+    floor: { key: 'grass', apron: 'dryEarth', relief: 0.4, berm: 0.25, bermWidth: 0.8, blendHeight: 0.25, brightness: 0.6, wear: 1, cover: 0.55, coverSize: 1.5, hills: 0 },
     seed: 2,
     valueScale: 0.85,
     stages: {
