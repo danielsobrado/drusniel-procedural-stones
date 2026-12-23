@@ -168,7 +168,7 @@ diffuseColor.rgb = vSprigColor;
 #endif
 #ifdef SPRIG_STONE
   // Grain and bedding, so broken pieces match the rock they fell from.
-  diffuseColor.rgb *= mix(0.6, 1.35,
+  diffuseColor.rgb *= mix(0.3, 1.6,
     sprigNoise(vSprigPlace * 9.0) * 0.45 + sprigNoise(vSprigPlace * 34.0) * 0.3 +
     sprigNoise(vSprigPlace * vec3(2.0, 26.0, 2.0)) * 0.25);
 #endif

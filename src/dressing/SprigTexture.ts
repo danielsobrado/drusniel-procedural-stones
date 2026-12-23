@@ -110,9 +110,9 @@ function turf(): Stroke[] {
   const strokes: Stroke[] = [];
   const blades = 30;
   for (let index = 0; index < blades; index += 1) {
-    const foot = ((index + vary(index, 71)) / blades) * 1.7 - 0.85;
-    const lean = (vary(index, 72) - 0.5) * 0.7;
-    const tall = 0.45 + 0.52 * vary(index, 73) * (1 - 0.35 * Math.abs(foot));
+    const foot = ((index + vary(index, 71)) / blades) * 1.2 - 0.6;
+    const lean = foot * 0.45 + (vary(index, 72) - 0.5) * 0.6;
+    const tall = (0.3 + 0.67 * vary(index, 73)) * (1 - 0.6 * Math.abs(foot));
     const middle: readonly [number, number] = [foot + lean * 0.3, tall * 0.6];
     const tip: readonly [number, number] = [Math.max(-0.98, Math.min(0.98, foot + lean)), tall];
     const light = 0.5 + 0.55 * vary(index, 74);

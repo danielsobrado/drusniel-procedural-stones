@@ -6,9 +6,9 @@ const SEED = 3301;
 /** Slope of loose rock, and the least and most of a height it buries. */
 const SCREE = { slope: 0.62, least: 0.1, most: 0.3 } as const;
 /** How far noise pushes a wall about, in degrees. */
-const WEAR = { broad: 0.9, fine: 0.35 } as const;
+const WEAR = { broad: 0.9, fine: 0.16 } as const;
 /** Broken ground joining the foot of the rocks, as a share of the layer's height. */
-const SHELF = { least: 0.05, most: 0.3, blocks: 150 } as const;
+const SHELF = { least: 0.03, most: 0.2, blocks: 90 } as const;
 
 /** Outline and shading of one layer of distant land, one value per column of a full turn. */
 export interface SkylineProfile {
@@ -118,11 +118,11 @@ function rockCrest(layer: SkylineLayer, salt: number, columns: number): Float32A
     const rough = around(turn, layer.roughness, salt, 3);
     const fine = around(turn, layer.roughness * 5, salt + 9, 3);
     broad[column] = (rough - 0.5) * 2 * WEAR.broad + (fine - 0.5) * 2 * WEAR.fine;
-    const chip = blocky(turn + (fine - 0.5) * 0.0012, layer.roughness * 14, salt + 3);
+    const chip = blocky(turn + (fine - 0.5) * 0.0012, layer.roughness * 9, salt + 3);
     broken[column] =
-      Math.max(0, rough - 0.45) * 0.45 + (fine - 0.5) * 0.1 + Math.max(0, chip - 0.55) * 0.3;
+      Math.max(0, rough - 0.5) * 0.4 + (fine - 0.5) * 0.05 + Math.max(0, chip - 0.6) * 0.22;
     const shelf = blocky(turn + (rough - 0.5) * 0.02, SHELF.blocks, salt + 21) * 0.5 + rough * 0.5;
-    return layer.height * (SHELF.least + (SHELF.most - SHELF.least) * shelf ** 2) * (0.85 + 0.3 * fine);
+    return layer.height * (SHELF.least + (SHELF.most - SHELF.least) * shelf ** 2) * (0.93 + 0.14 * fine);
   });
   for (const butte of buttes(layer, salt)) {
     const reach = Math.ceil((butte.half + WEAR.broad + (butte.height * SCREE.most) / SCREE.slope) / degrees);
@@ -155,10 +155,10 @@ function treeCrest({ count, width, height, roughness }: SkylineLayer, salt: numb
     for (let offset = -reach; offset <= reach; offset += 1) {
       const column = (((middle + offset) % columns) + columns) % columns;
       const leaf = around(column / columns, roughness * 6, salt + index * 0.37, 3) - 0.5;
-      const away = Math.abs(offset * degrees) / half + leaf * 0.9;
+      const away = Math.abs(offset * degrees) / half + leaf * 0.5;
       if (away < 1) {
-        const crown = pointed ? 1 - 0.75 * Math.max(0, away) : 0.6 + 0.4 * Math.sqrt(1 - Math.max(0, away) ** 2);
-        crest[column] = Math.max(crest[column], tall * crown * (0.94 + leaf * 0.2));
+        const crown = pointed ? 1 - 0.75 * Math.max(0, away) : 0.35 + 0.65 * Math.sqrt(1 - Math.max(0, away) ** 2);
+        crest[column] = Math.max(crest[column], tall * crown * (0.94 + leaf * 0.12));
       }
     }
   }

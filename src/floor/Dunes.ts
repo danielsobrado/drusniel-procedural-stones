@@ -92,6 +92,8 @@ float duneHeight(vec2 point) {
 /** Share of a drift behind the rock, and its length against the windward ramp. */
 const LEE = { height: 0.6, reach: 2.2 } as const;
 const SMOOTHING = 3;
+/** Distance over which rock counts together, in ramp lengths; its weight; and what a pebble counts. */
+const BULK = { reach: 0.3, gain: 1.7, least: 0.12 } as const;
 /** Wind banks more against some stretches of rock than others. */
 const UNEVEN = { least: 0.45, period: 0.55, seed: 2203 } as const;
 /** Share that slips sideways with every cell, which wears thin streaks away. */
@@ -102,7 +104,7 @@ const SPREAD = 0.3;
  * of cells. Sampling between cells spreads it sideways as it goes.
  */
 function carry(
-  rock: Uint8Array,
+  rock: Float32Array,
   resolution: number,
   [stepX, stepZ]: readonly [number, number],
   cells: number
@@ -154,6 +156,27 @@ function blur(values: Float32Array, resolution: number): Float32Array {
   return result;
 }
 
+/** Rock cells, marked by how much rock stands round them: a boulder gathers less sand than a wall. */
+function bulkOf(rock: Uint8Array, resolution: number, reach: number): Float32Array {
+  const averaged = (source: Float32Array, step: number, line: number): Float32Array => {
+    const result = new Float32Array(source.length);
+    for (let row = 0; row < resolution; row += 1) {
+      let sum = 0;
+      for (let at = -reach; at < resolution; at += 1) {
+        const [enter, leave] = [at + reach, at - reach - 1];
+        sum += enter < resolution ? source[row * line + enter * step] : 0;
+        sum -= leave >= 0 ? source[row * line + leave * step] : 0;
+        if (at >= 0) {
+          result[row * line + at * step] = sum / (2 * reach + 1);
+        }
+      }
+    }
+    return result;
+  };
+  const near = averaged(averaged(Float32Array.from(rock), 1, resolution), resolution, 1);
+  return near.map((share, index) => (rock[index] === 0 ? 0 : Math.min(1, share * BULK.gain + BULK.least)));
+}
+
 /** Sand banked against rocks: a ramp up the windward side and a tail in their lee. */
 export function driftHeights(
   rock: Uint8Array,
@@ -162,8 +185,9 @@ export function driftHeights(
 ): Float32Array {
   const wind = windFrom(bearing);
   const cells = (reach * resolution) / (2 * extent);
-  const windward = carry(rock, resolution, [-wind[0], -wind[1]], cells);
-  const lee = carry(rock, resolution, wind, cells * LEE.reach);
+  const bulk = bulkOf(rock, resolution, Math.max(1, Math.round(cells * BULK.reach)));
+  const windward = carry(bulk, resolution, [-wind[0], -wind[1]], cells);
+  const lee = carry(bulk, resolution, wind, cells * LEE.reach);
   let banks: Float32Array = windward.map((value, index) =>
     Math.max(value ** 1.6, lee[index] ** 1.5 * LEE.height)
   );

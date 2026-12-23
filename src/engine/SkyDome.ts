@@ -137,7 +137,7 @@ void main() {
       float lump = landGrain(spot, turns, 0.8, pixel) - landGrain(spot + aside, turns, 0.8, pixel);
       float ledge = landGrain(spot, 7.0, 13.0, pixel) - 0.5;
       float cliff = smoothstep(0.16, 0.3, height + 0.1 * ledge);
-      float tone = shade[layer] + (lump * 1.5 + ledge * 0.34 * (1.0 - leaf)) * mix(0.35, 1.0, cliff);
+      float tone = shade[layer] + (lump * mix(0.75, 0.3, leaf) + ledge * 0.42 * (1.0 - leaf)) * mix(0.35, 1.0, cliff);
       // Trunks show under the crowns.
       float trunk = landGrain(vec2(spot.x, 0.3), 90.0, 1.0, pixel) - 0.5;
       tone += leaf * (trunk * 0.7 * (1.0 - smoothstep(0.2, 0.6, height)) - 0.25 * (1.0 - height));

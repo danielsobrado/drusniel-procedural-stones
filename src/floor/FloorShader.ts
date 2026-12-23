@@ -94,7 +94,7 @@ vec3 floorRipples(vec2 point) {
 float crustHeight(vec2 place) {
   float plates = floorNoise(place) * 0.6 + floorNoise(place * 2.3 + 5.0) * 0.4;
   float low = floorNoise(place * 0.4 + 60.0);
-  return smoothstep(0.0, 0.16, plates - 0.32) * 0.35 + smoothstep(0.0, 0.1, plates - 0.5) * 0.4 + low * 0.25;
+  return smoothstep(0.0, 0.34, plates - 0.25) * 0.4 + smoothstep(0.0, 0.2, plates - 0.45) * 0.3 + low * 0.3;
 }
 
 ${DUNE_SHADER}
