@@ -15,25 +15,26 @@ did not know which was ours.
 
 ## New worlds
 
-Three critics judged each pair in round 1 and all picked the reference.
+Three critics judged every pair in each round. All of them picked the reference, 0 of 3 for ours.
 
-| Preset | Reference | Round 1 | Largest gap |
-|---|---|---|---|
-| `red-basin` | dune-basin-spire | 5.5-8.5, 6-8.5, 6.5-8.5 | Forms look melted; no fracture planes or thin broken slabs |
-| `wind-arches` | dune-arches | 5-9, 4.5-9, 6.5-9 | A fat beam on three equal posts; legs should flare into a thin layered roof |
-| `desert-pillars` | dune-gap-pillars | 4.5-9, 5-8.5, 6-8.5 | No backlight or rim light; towers look turned on a lathe |
-| `mushroom-rocks` | dune-concept-mushrooms | 4.5-8, 4.5-7.5, 5.5-8 | One recipe repeated; no framing wall or shadow masses |
-| `snow-pass` | tsushima-snow | 5-9, 5-9, 4.5-9 | Snow is speckle on steep faces instead of thick patches on ledges |
-| `moss-terrace` | tsushima-moss-terrace | 5-9, 5-9, 5-9 | Moss is flat neon paint without pile or a rolled lip |
-| `amber-valley` | gow-amber-valley | 6-8.5, 6-8.5, 6-8.5 | A heap of rounded lumps instead of one leaning mass; no backlight |
+| Preset | Reference | Round 1 | Round 2 | Largest gap after round 2 |
+|---|---|---|---|---|
+| `amber-valley` | gow-amber-valley | 6-8.5, 6-8.5, 6-8.5 | 7.5-8.5, 6.5-8.5, 7-8 | Diagonal slabs look laid on; one brown mottle everywhere; notch in the cap |
+| `canyon-wall` | dune-basin-fluted | | 6.5-8.5, 6.5-8.5, 6-9 | Separate upright blocks like a toy fort; the arch is a square doorway |
+| `red-basin` | dune-basin-spire | 5.5-8.5, 6-8.5, 6.5-8.5 | 6-8.5, 6-8.5, 6-9 | Ledges float as thin plates; they should step down into a buried mound |
+| `desert-pillars` | dune-gap-pillars | 4.5-9, 5-8.5, 6-8.5 | 5.5-8.5, 5.5-8.5, 6-9 | Sun behind the towers but fronts evenly lit; hard sun disc; hard light wedges on the sand |
+| `mushroom-rocks` | dune-concept-mushrooms | 4.5-8, 4.5-7.5, 5.5-8 | 5.5-8, 5.5-8, 5-8 | No light design; the big wall is small repeated chips; the centre cap is loose plates |
+| `wind-arches` | dune-arches | 5-9, 4.5-9, 6.5-9 | 5-9, 5-9, 5-9 | Three funnels meeting at pinched joints instead of one flowing span; flaky edges |
+| `snow-pass` | tsushima-snow | 5-9, 5-9, 4.5-9 | 5-9, 5.5-8.5, 5-9 | Snow is a cut shell on boulders and speckle on walls; it should thin out over ledges and cracks |
+| `moss-terrace` | tsushima-moss-terrace | 5-9, 5-9, 5-9 | 4.5-9, 4.5-9, 4-9 | Moss lies like a carpet with a black underside; it should hug the stone and feather out |
 
-`canyon-wall` has not been judged. Capture any of them with
-`--preset KEY --size 960x720 --wait 8000`; each scene brings its own camera.
+Capture any of them with `--preset KEY --size 960x720 --wait 8000`; each scene
+brings its own camera.
 
-Shared by all: rounded clay-like forms, detail at one scale, even light, rocks that
-end in a clean line on flat ground, and streaked cut-out silhouettes on the horizon.
-The ripples in shadow show a regular grid. Desert scenes draw 409k to 448k triangles
-at high quality, dunes included.
+Shared after round 2: the same small chips on every face, where broad calm planes
+should set off detail at edges and joints; one saturated red without dusted tops or
+bounced light; rocks standing alone in the middle of an empty plain instead of
+running out of the frame, with foreground and mid-distance rock.
 
 ## Judging shots
 

@@ -12,10 +12,10 @@ The headings below mark stages of the Lab, newest first. They are not npm versio
 
 - **Desert:** bedded sandstone with overhangs, balanced caps, wind pockets and real arches, in five scenes from one basin spire to a pierced canyon wall. Bedding, undercut, overhang, pockets and arches are sliders.
 - **Air and ground:** haze that thickens towards the ground and glows towards the sun, a sun disc, mesas and peaks on the horizon, dunes with wind ripples and drifts, cacti and scrub.
-- **Snow, moss and amber:** a wind-torn snow pass, a moss terrace and a golden valley.
+- **Snow, moss and amber:** a wind-torn snow pass, a moss terrace and a golden valley. Snow and moss are bodies with real thickness, from torn patches to deep pillows.
 - **Worlds shelf:** the library groups every preset by the kind of place it belongs to.
 
-![V0.5: wind arches, a red basin, pillars in a dust storm, a snow pass, a canyon wall and an amber valley](docs/images/v0-5-showcase.jpg)
+![V0.5: wind arches, a red basin, an amber valley, a moss terrace, pillars in a dust storm and a snow pass](docs/images/v0-5-showcase.jpg)
 
 ## V0.4 formations, moss and a touch editor
 
