@@ -127,7 +127,9 @@ export function resolveStoneLayers(
       edges: paint('edges'),
       mottle: paint('mottle'),
       chips: paint('chips'),
-      scratches: paint('scratches')
+      scratches: paint('scratches'),
+      breaks: paint('breaks'),
+      tooling: paint('tooling')
     },
     veins: veins && {
       amount: veins('amount'),

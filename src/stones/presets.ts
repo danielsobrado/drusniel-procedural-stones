@@ -63,14 +63,14 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5, occlusion: 1 },
     light: { azimuth: 306, elevation: 44 },
     seed: 21,
-    valueScale: 1.06,
+    valueScale: 0.84,
     stages: {
       shape: { params: { embedScale: 1.7 } },
       fissures: {
         params: { count: 5, rings: 0, length: 0.7, branches: 0.85, wander: 0.8, width: 0.011, pits: 0.4 }
       },
       paint: {
-        params: { edges: 0.7, gradient: 0.2, warmth: 0.8, brush: 0.2, facets: 0.3, mottle: 1, chips: 0.8, scratches: 0.7 }
+        params: { edges: 0.6, gradient: 0.12, warmth: 0.8, brush: 0.15, facets: 0.8, mottle: 0.9, chips: 0.9, scratches: 0.7, breaks: 0.35 }
       }
     }
   },
@@ -111,7 +111,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     stages: {
       fissures: { params: { count: 1, rings: 0.1, wander: 0.5, width: 0.008, pits: 0.2 } },
       paint: {
-        params: { edges: 0.8, gradient: 0.25, warmth: 0.4, brush: 0.2, facets: 0.4, mottle: 1, chips: 0.9, scratches: 0.7 }
+        params: { edges: 0.45, gradient: 0.2, warmth: 0.4, brush: 0.2, facets: 0.6, mottle: 1, chips: 0.8, scratches: 0.7, breaks: 0.85, tooling: 0.8 }
       }
     }
   },
@@ -152,7 +152,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     seed: 2,
     stages: {
       fissures: { params: { count: 1, rings: 0, width: 0.008, pits: 0.3 } },
-      paint: { params: { edges: 0.5, gradient: 0.6, mottle: 1.1, chips: 1, scratches: 0.5 } }
+      paint: { params: { edges: 0.2, gradient: 0.6, mottle: 1.1, chips: 0.55, breaks: 1, scratches: 0.5 } }
     }
   },
   {

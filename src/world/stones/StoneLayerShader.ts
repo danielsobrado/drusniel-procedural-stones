@@ -53,6 +53,10 @@ export interface StonePaint {
   readonly mottle: number;
   readonly chips: number;
   readonly scratches: number;
+  /** How often the light along an edge is interrupted. */
+  readonly breaks: number;
+  /** Upright tool marks. */
+  readonly tooling: number;
 }
 
 export interface StoneVeins {
@@ -190,6 +194,7 @@ float stoneZigzag(float along, float key) {
 #ifdef STONE_PAINT
 uniform vec4 uStonePaint;
 uniform vec4 uStonePaintWear;
+uniform vec2 uStonePaintMarks;
 varying float vStoneEdge;
 #endif
 #ifdef STONE_TOON
@@ -374,7 +379,14 @@ export const STONE_PAINT_COLOR = `
     // Bevels stay lit along their length; breaks only move the rim of the light.
     float chipLimit = mix(0.55, 0.22, smoothstep(0.25, 0.75, wearMiddle * 0.6 + wearFine * 0.4));
     float chip = smoothstep(chipLimit, chipLimit + 0.22, wearEdge);
+    float edgeBreak = smoothstep(0.4, 0.56, stoneNoise3(wearPoint * 2.7 + 71.0) * 0.7 + wearFine * 0.3);
+    chip *= mix(1.0, edgeBreak, uStonePaintMarks.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.05, chip * uStonePaintWear.y);
+    if (uStonePaintMarks.y > 0.0) {
+      float tooled = stoneNoise3(wearPoint * vec3(15.0, 1.3, 15.0)) - 0.5;
+      float dent = smoothstep(0.6, 0.72, stoneNoise3(wearPoint * vec3(4.2, 2.6, 4.2) + 19.0));
+      diffuseColor.rgb *= 1.0 + (tooled * 0.34 - dent * 0.14) * (1.0 - abs(paintNormal.y)) * uStonePaintMarks.y;
+    }
 
     float pits = smoothstep(0.84, 0.92, stoneNoise3(wearPoint * 17.0 + (wearMiddle - 0.5) * 3.0 + 31.0)) *
       smoothstep(0.45, 0.65, wearBroad);
@@ -551,6 +563,7 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
     }),
     ...(paint && {
       uStonePaint: { value: [paint.gradient, paint.warmth, paint.brush, paint.facets] },
+      uStonePaintMarks: { value: [paint.breaks, paint.tooling] },
       uStonePaintWear: {
         value: [paint.mottle, paint.chips, paint.scratches, 1 / Math.max(paint.edges, 0.05)]
       }

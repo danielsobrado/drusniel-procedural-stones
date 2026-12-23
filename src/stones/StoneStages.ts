@@ -306,7 +306,9 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'facets', label: 'Facet tones' },
       { key: 'mottle', label: 'Painted values' },
       { key: 'chips', label: 'Chipped edges' },
-      { key: 'scratches', label: 'Scratches and pits' }
+      { key: 'scratches', label: 'Scratches and pits' },
+      { key: 'breaks', label: 'Broken edge light' },
+      { key: 'tooling', label: 'Upright tool marks' }
     ]
   },
   grain: {

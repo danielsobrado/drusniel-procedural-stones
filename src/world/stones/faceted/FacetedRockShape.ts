@@ -22,6 +22,10 @@ const LEDGE_CHANCE = 0.65;
 const LEDGE_REACH = [0.55, 0.8] as const;
 const LEDGE_HEIGHT = [0.15, 0.6] as const;
 const CORNER_REACH = [0.6, 0.8] as const;
+/** Rise of a prism wall per metre, and where along a prism it may break. */
+const FISSURE_SLOPE = 0.022;
+const BREAK_LEVELS = [0.12, 0.62] as const;
+const BITE_DEPTH = 0.3;
 const RUBBLE_PLANES = 7;
 const RUBBLE_LIFT = 0.7;
 const RUBBLE_DENSITY = 0.5;
@@ -297,8 +301,8 @@ function bundleMass(
   const towards = random.range(0, TWO_PI);
   const turn = random.range(0, TWO_PI);
   const sites = Array.from({ length: count }, (_, index): Vector3 => {
-    const reach = Math.sqrt((index + 0.5) / count) * random.range(0.75, 1.05);
-    const azimuth = turn + index * GOLDEN_ANGLE + random.signed(0.35);
+    const reach = Math.sqrt((index + 0.5) / count) * random.range(0.55, 1.1);
+    const azimuth = turn + index * GOLDEN_ANGLE + random.signed(0.75);
     return [centre[0] + Math.cos(azimuth) * reach * size[0], 0, centre[2] + Math.sin(azimuth) * reach * size[2]];
   });
   return sites.flatMap((site, index) => {
@@ -308,9 +312,11 @@ function bundleMass(
         return [];
       }
       const apart = subtract(other, site);
-      const normal = normalize(apart);
+      // Walls lean away from each other, so the fissure between them opens upwards.
+      const upright = normalize(apart);
+      const normal = normalize([upright[0], FISSURE_SLOPE * stream.range(0.4, 1.6), upright[2]]);
       const middle = scale(add(site, other), 0.5);
-      return [{ normal, distance: dot(normal, middle) - (gap / 2) * stream.range(0.5, 1.5), isJoint: true }];
+      return [{ normal, distance: dot(normal, [middle[0], foot, middle[2]]) - (gap / 2) * stream.range(0.5, 1.5), isJoint: true }];
     });
     const lean =
       0.5 +
@@ -319,13 +325,13 @@ function bundleMass(
     const top = height * (1 - columnSpread * clamp(0.6 * lean + stream.range(-0.25, 0.65), 0, 1));
     const breaks = Array.from(
       { length: stream.integer(...columnBreaks) },
-      () => foot + top * stream.range(0.12, 0.9)
+      () => foot + top * stream.range(...BREAK_LEVELS)
     ).sort((a, b) => a - b);
     const levels = [...breaks, foot + top];
     let below: HalfSpace | undefined;
     return levels.flatMap((level, order) => {
       const isTop = order === levels.length - 1;
-      const tilt = isTop ? 0.16 : 0.2;
+      const tilt = isTop ? 0.3 : 0.2;
       const normal = normalize([stream.signed(tilt), 1, stream.signed(tilt)]);
       const cut: CutPlane = {
         normal,
@@ -347,8 +353,14 @@ function bundleMass(
       if (block === undefined || Math.min(...block.size) < gap) {
         return [];
       }
-      const steps = isTop && stream.chance(0.2) ? stepPlanes(stream.fork('snap'), block.centre, block.size, 1) : [];
-      return [{ ...block, detail: BLOCK_DETAIL, planes: [...block.planes, ...steps] }];
+      const steps = isTop && stream.chance(0.4) ? stepPlanes(stream.fork('snap'), block.centre, block.size, 1) : [];
+      const bites = damagePlanes(
+        stream.fork('bites'),
+        block.planes,
+        stream.integer(0, isTop ? 3 : 1),
+        Math.min(block.size[0], block.size[2]) * BITE_DEPTH
+      );
+      return [{ ...block, detail: BLOCK_DETAIL, planes: [...block.planes, ...bites, ...steps] }];
     });
   });
 }
