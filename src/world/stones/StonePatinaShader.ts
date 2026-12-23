@@ -282,6 +282,8 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
   float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, clamp(vStoneOcclusion, 0.0, 1.0), stoneLedge, uStoneMossGrowth, uStoneMossHabit) +
     (mossFine - 0.5) * 0.12 + (1.0 - mossGaps) * ((0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y));
+  // A mantle is moss all over; its rim, near the rock, is the thin edge of the pile.
+  mossSignal = mix(mossSignal, 0.6, clamp(vStoneMantle, 0.0, 1.0));
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
   float mossHalo = smoothstep(-MOSS_HALO, 0.02, mossSignal) * (1.0 - mossMask);
   diffuseColor.rgb = mix(

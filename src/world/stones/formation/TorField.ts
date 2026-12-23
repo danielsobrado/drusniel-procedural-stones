@@ -32,6 +32,8 @@ export interface TorMass {
   readonly squareness: number;
   readonly planes: readonly TorPlane[];
   readonly splits: readonly TorSplit[];
+  /** Size of mesh cells as a multiple of the usual one, for rock seen from afar. */
+  readonly coarse?: number;
 }
 
 export interface TorRelief {
@@ -43,6 +45,8 @@ export interface TorRelief {
   readonly block: readonly [number, number];
   readonly splitDepth: number;
   readonly splitWidth: number;
+  /** How ragged fractures run: uneven width, chipped lips and stretches where they close. */
+  readonly splitRagged?: number;
   readonly swell: number;
   readonly swellPeriod: number;
   /** Radius of the edges between flat breaks. */
@@ -53,6 +57,9 @@ const FAR = 1e3;
 /** Smaller masses take proportionally shallower relief. */
 const FULL_RELIEF = 2.6;
 const LEAST_SHARE = 0.16;
+/** Chips along the lips of a ragged fracture, and the lengths over which it opens and closes, in metres. */
+const SPLIT_CHIP = { period: 0.33, reach: 0.24 } as const;
+const SPLIT_RUN = { period: 1.3, rise: 0.6 } as const;
 const SPLIT_WANDER = { period: 1.8, reach: 0.7 } as const;
 
 interface Placed extends TorMass {
@@ -186,11 +193,26 @@ export class TorField implements SolidField<Placed> {
     const pz = dx * part.sin + dz * part.cos;
     const { period, reach } = SPLIT_WANDER;
     const wander = (fieldNoise(x / period, y / period, z / period, part.seed + 3) - 0.5) * reach;
+    const ragged = this.relief.splitRagged ?? 0;
     let depth = 0;
+    if (ragged === 0) {
+      for (const { nx, nz, offset, shift } of part.splits) {
+        const beyond = px * nx + pz * nz - offset + wander;
+        const ramp = Math.min(1, Math.max(0, beyond / splitWidth + 0.5));
+        depth += shift * ramp + splitDepth * part.share * Math.max(0, 1 - Math.abs(beyond) / splitWidth);
+      }
+      return depth;
+    }
+    const chip = (fieldNoise(x / SPLIT_CHIP.period, y / SPLIT_CHIP.period, z / SPLIT_CHIP.period, part.seed + 11) - 0.5) *
+      SPLIT_CHIP.reach * ragged;
+    const run = fieldNoise(x / SPLIT_RUN.period, (y / SPLIT_RUN.period) * SPLIT_RUN.rise, z / SPLIT_RUN.period, part.seed + 17);
+    // Open stretches gape, closed ones leave only the step.
+    const gape = 1 + ragged * Math.max(-0.95, (run - 0.45) * 3);
+    const width = splitWidth * (0.5 + 0.5 * gape);
     for (const { nx, nz, offset, shift } of part.splits) {
-      const beyond = px * nx + pz * nz - offset + wander;
+      const beyond = px * nx + pz * nz - offset + wander + chip;
       const ramp = Math.min(1, Math.max(0, beyond / splitWidth + 0.5));
-      depth += shift * ramp + splitDepth * part.share * Math.max(0, 1 - Math.abs(beyond) / splitWidth);
+      depth += shift * ramp + splitDepth * part.share * Math.min(1, gape) * Math.max(0, 1 - Math.abs(beyond) / width);
     }
     return depth;
   }

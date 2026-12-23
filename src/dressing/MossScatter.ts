@@ -141,10 +141,15 @@ export function* scatterMoss(
     return planting;
   }
   const random = StoneRandom.fromSeed(SEED);
+  const mantled = sources.some(({ geometry }) => geometry.getAttribute('stoneMoss').getX(0) > 1);
   const sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   const growth = (): number => {
     surface.pick(random.next(), random.next(), random.next());
-    if (surface.moss < 0.001) {
+    if (surface.moss > 1) {
+      return 1;
+    }
+    // Where moss has a body of its own, the fronds belong to it.
+    if (surface.moss < 0.001 || mantled) {
       return 0;
     }
     const { x, y, z } = surface.texturePoint;

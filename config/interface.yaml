@@ -83,6 +83,8 @@ labels:
     overhang: Overhang (m)
     pockets: Wind pockets (m)
     arches: Openings
+    cushion: Moss cushion (m)
+    snowpack: Snow depth (m)
     moss: Moss on tops
     detail: Mesh detail
   field:

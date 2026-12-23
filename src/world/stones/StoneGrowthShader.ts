@@ -54,6 +54,7 @@ varying float vStoneGrowthSeed;
 varying vec3 vStoneGrowthPosition;
 varying vec3 vStoneMossColor;
 varying vec3 vStoneLichenColor;
+varying float vStoneMantle;
 `;
 
 const VERTEX_POSITION = `
@@ -62,7 +63,8 @@ vStoneWeathering = stoneWeathering;
 vStoneBedding = stoneBedding;
 vStoneWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vStoneWorldNormal = mat3(modelMatrix) * objectNormal;
-vStoneMoss = stoneMoss;
+vStoneMoss = clamp(stoneMoss, 0.0, 1.0);
+vStoneMantle = stoneMoss - vStoneMoss;
 vStoneOcclusion = stoneOcclusion;
 vStoneLichen = stoneLichen;
 vStoneGrowthSeed = stoneGrowthSeed;
@@ -86,7 +88,7 @@ varying vec3 vStoneLichenColor;
 
 const COARSE_VERTEX_POSITION = `
 vStoneWet = stoneWet;
-vStoneMoss = stoneMoss;
+vStoneMoss = clamp(stoneMoss, 0.0, 1.0);
 vStoneLichen = stoneLichen;
 vStoneMossColor = stoneMossColor;
 vStoneLichenColor = stoneLichenColor;
@@ -131,6 +133,7 @@ varying float vStoneGrowthSeed;
 varying vec3 vStoneGrowthPosition;
 varying vec3 vStoneMossColor;
 varying vec3 vStoneLichenColor;
+varying float vStoneMantle;
 
 float stoneGrowthHash(vec2 p) {
   vec3 p3 = fract(p.xyx * 0.1031);

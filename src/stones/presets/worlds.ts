@@ -19,9 +19,9 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     seed: 3,
     valueScale: 1.15,
     stages: {
-      texture: { enabled: true, params: { strength: 0.8, tint: 0.12, normalStrength: 0.85, size: 2.2, detail: 0.7 } },
-      patina: { enabled: true, params: { stain: 0.55, zones: 0.2, iron: 0.35, streaks: 0.5, crust: 0.15, cavity: 1, grit: 0.7, cracks: 0.6, scale: 1.6 } },
-      snow: { enabled: true, params: { amount: 0.67, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 1.1 } },
+      texture: { enabled: true, params: { strength: 0.6, tint: 0.05, normalStrength: 0.7, size: 3.4, detail: 0.7 } },
+      patina: { enabled: true, params: { stain: 0.25, zones: 0, iron: 0.12, streaks: 0.8, crust: 0.1, cavity: 1, grit: 0.4, cracks: 0.35, scale: 2.4 } },
+      snow: { enabled: true, params: { amount: 0.67, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 0.8 } },
       'moss-lichen': { enabled: false }
     }
   },
@@ -41,11 +41,11 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     seed: 4,
     valueScale: 0.85,
     stages: {
-      texture: { enabled: true, params: { strength: 0.7, tint: 0, normalStrength: 1, size: 2.4, detail: 0.6 } },
-      patina: { enabled: true, params: { stain: 0.4, iron: 0.05, streaks: 0.35, crust: 0.2, cavity: 0.9, grit: 0.45, cracks: 0.3, scale: 1.4 } },
+      texture: { enabled: true, params: { strength: 0.5, tint: 0, normalStrength: 0.45, size: 3.6, detail: 0.6 } },
+      patina: { enabled: true, params: { stain: 0.3, iron: 0.03, streaks: 0.5, crust: 0.1, cavity: 1, grit: 0.25, cracks: 0.2, scale: 2.2 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, mossCoverage: 0.12, lichen: 0.08, thickness: 0.02, patchiness: 0.24, patchSize: 1.6, freshness: 0.45, brightness: 0.34 }
+        params: { moss: 0.45, mossCoverage: 0, lichen: 0.05, thickness: 0.05, patchiness: 0.3, patchSize: 1.2, freshness: 0.1, brightness: 0.3 }
       }
     }
   },

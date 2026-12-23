@@ -63,7 +63,8 @@ function resolveMass(
     splits: (spec.splits ?? []).map(([nx, nz, offset, shift]) => {
       const length = Math.hypot(nx, nz);
       return { nx: nx / length, nz: nz / length, offset: offset * wide, shift };
-    })
+    }),
+    coarse: spec.coarse
   };
 }
 

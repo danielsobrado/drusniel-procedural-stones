@@ -1,5 +1,6 @@
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
+import type { MantleForm } from '../world/stones/formation/MantleField';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
@@ -27,6 +28,9 @@ export const FORMATION_PARTS = ['stack', 'block', 'ledge', 'paving', 'prism', 'r
 
 /** Towers, side blocks, terraces, floor slabs, polygonal columns and loose rock. */
 export type FormationPart = (typeof FORMATION_PARTS)[number];
+
+/** Soft layers that lie on rock with a thickness of their own. */
+export type MantleKind = 'moss' | 'snow';
 
 type Range = readonly [number, number];
 type Vector = readonly [number, number, number];
@@ -71,6 +75,9 @@ export interface FormationControls {
   readonly pockets: number;
   /** Openings worn right through the rock. */
   readonly arches: number;
+  /** Depth of a moss cushion, and of snow, that lies on the rock as a body of its own. */
+  readonly cushion: number;
+  readonly snowpack: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -178,6 +185,8 @@ export interface TorMassSpec {
   readonly planes: readonly (readonly [number, number, number, number])[];
   /** Upright fractures: normal x and z, offset, and how far the rock beyond stands back. */
   readonly splits?: readonly (readonly [number, number, number, number])[];
+  /** Mesh cells this many times larger, for rock seen from afar. */
+  readonly coarse?: number;
 }
 
 export interface TorLayoutConfig {
@@ -335,15 +344,24 @@ export interface FormationConfig {
 }
 
 const authored = data as unknown as FormationConfig;
-const { layouts, kinds: massed } = massings as unknown as {
+const { layouts, mantles, kinds: massed } = massings as unknown as {
+  readonly mantles: Readonly<Record<MantleKind, MantleForm>>;
   readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
 
-export const FORMATION_CONFIG: FormationConfig = {
-  ...authored,
-  kinds: { ...authored.kinds, ...massed }
-};
+/** Rock is bare unless its kind says otherwise. */
+const BARE = { cushion: 0, snowpack: 0 } as const;
+
+const kinds = Object.fromEntries(
+  Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
+    id, { ...spec, defaults: { ...BARE, ...spec.defaults } }
+  ])
+) as Record<FormationId, FormationSpec>;
+
+export const FORMATION_CONFIG: FormationConfig = { ...authored, kinds };
+
+export const MANTLES: Readonly<Record<MantleKind, MantleForm>> = mantles;
 
 /** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
 export function torLayoutOf(id: FormationId): TorLayoutConfig {
