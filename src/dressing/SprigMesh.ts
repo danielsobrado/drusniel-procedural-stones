@@ -182,7 +182,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
   material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
   material.defines = {
     ...material.defines,
-    SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.24' : '0.45',
+    SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.1' : '0.45',
     SPRIG_SHUT_SHADE: physical ? '0.16' : '0.55',
     ...(texture && { SPRIG_CARD: '' }),
     ...(solid && { SPRIG_SOLID: '' }),

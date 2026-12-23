@@ -29,6 +29,8 @@ const MAXIMUM_VERTICES = 65535;
 const UNDERSIDE = -0.7;
 const RESTING_PROBE = 0.1;
 const TONE_SHADE = 0.35;
+/** Bedding of blocks that fell: the shader draws no joints across them. */
+const FALLEN = -1;
 const CAVITY_SHADE = 0.6;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
@@ -134,6 +136,7 @@ interface Surroundings {
   readonly moss: number;
   /** The surface shader alone decides where moss grows. */
   readonly openGround?: boolean;
+  readonly bedding?: number;
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -208,7 +211,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
       materialHeight: height,
       materialFootprintRadius: footprintRadius,
       embed: 0,
-      bedding: 0,
+      bedding: around.bedding ?? 0,
       silhouetteVariant: 'weathered',
       fractureAzimuth: 0,
       contactOffsetX: 0,
@@ -240,7 +243,9 @@ function generateTor(seed: number, controls: FormationControls): Formation {
   const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
   const dressed = pieces.map(({ part, mesh }) => ({
     part,
-    mesh: dress(mesh, 'block', { index, seed, height, moss: controls.moss, openGround: true })
+    mesh: dress(mesh, 'block', {
+      index, seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
+    })
   }));
   return {
     pieces: dressed,

@@ -77,7 +77,7 @@ const FRAME_FILL = 0.85;
 const DEGREE = Math.PI / 180;
 const CAMERA_CLEARANCE = 0.12;
 /** Part of the ground cover that grows on the bank. */
-const BANK_SHARE = 0.55;
+const BANK_SHARE = 0.1;
 
 interface WorldModeResources {
   readonly terrain: TerrainField;

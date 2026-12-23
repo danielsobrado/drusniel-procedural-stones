@@ -330,21 +330,23 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'sandstone',
     textureKey: 'crag',
     floor: {
-      key: 'moss', apron: 'leafLitter', apronWidth: 0, hills: 0.35, tile: 1.6, berm: 0.22, bermWidth: 0.6, relief: 0.6, blendStrength: 0.2, bank: 4.5, shade: 0.72, wear: 0.45, brightness: 0.6
+      key: 'moss', apron: 'leafLitter', apronWidth: 0, hills: 0.35, tile: 1.6, berm: 0.22, bermWidth: 0.6, relief: 0.6, blendStrength: 0.2, bank: 8, shade: 0.72, wear: 0.45, brightness: 0.6
     },
     sky: 'forest',
-    light: { azimuth: 345, elevation: 56, sun: 1.15, sky: 1.5, haze: 0.25, exposure: 1.4 },
+    light: { azimuth: 345, elevation: 56, sun: 0.95, sky: 1.7, haze: 0.25, exposure: 1.05 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 3.3, heightScale: 1.2 } },
+      shape: { params: { embedScale: 2.2, heightScale: 1.15 } },
       strata: { params: { depth: 0.2, foot: 0, detail: 22 } },
-      'fracture-relief': { params: { strength: 0.25 } },
+      indentation: { enabled: false },
+      cuts: { params: { depthScale: 1.4 } },
+      'fracture-relief': { params: { strength: 0.08 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, ledges: 0, mossCoverage: 0.66, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.25 }
+        params: { moss: 1, ledges: 0, mossCoverage: 0.5, lichen: 0.2, thickness: 0.055, freshness: 0.6, patchiness: 0.25 }
       }
     }
   },
@@ -357,8 +359,8 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'limestone',
     textureKey: 'crag',
     mode: 'cluster',
-    floor: { key: 'grass', apron: 'soil', apronWidth: 0.35, berm: 0.5, bermWidth: 1.8, relief: 0.45, tile: 2.4, blendHeight: 0.35, coverSize: 1, cover: 0.75, hills: 0, mound: 5, wear: 0.55, brightness: 0.8 },
-    light: { azimuth: 322, elevation: 44, sun: 1.6, sky: 0.85, haze: 0.3, exposure: 1.35 },
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.35, berm: 0.5, bermWidth: 1.2, relief: 0.45, tile: 2.4, blendHeight: 0.8, coverSize: 1, cover: 1, hills: 0, mound: 5, wear: 0.7, brightness: 0.8 },
+    light: { azimuth: 322, elevation: 44, sun: 1.6, sky: 1.4, haze: 0.3, exposure: 1.35 },
     seed: 4,
     valueScale: 0.8,
     stages: {
@@ -366,13 +368,13 @@ export const STONE_PRESETS: readonly StonePreset[] = [
       texture: { enabled: true, params: { size: 2.6, tint: 0, strength: 0.7, normalStrength: 0.9, detail: 0.6 } },
       patina: {
         enabled: true,
-        params: { stain: 0.5, zones: 0.85, iron: 0, streaks: 0.6, crust: 0.35, cavity: 0.9, grit: 0.55, cracks: 0.35, scale: 1.8 }
+        params: { stain: 0.3, zones: 0.6, iron: 0, streaks: 0.4, crust: 0.12, cavity: 0.7, grit: 0.55, cracks: 0.35, scale: 3 }
       },
       'moss-lichen': {
         enabled: true,
         params: {
-          moss: 0.63, mossCoverage: 0.25, lichen: 0.2, thickness: 0.018, freshness: 0, brightness: 0.62, patchiness: 1.15, patchSize: 2.8,
-          ledges: 0.8, layered: 0.7, rosetteSize: 0.14
+          moss: 0.62, mossCoverage: 0.2, lichen: 0.1, thickness: 0.018, freshness: 0, brightness: 0.52, patchiness: 0.8, patchSize: 4,
+          ledges: 0.8, layered: 0.3, rosetteSize: 0.14
         }
       }
     }

@@ -14,7 +14,7 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray';
 
 export interface CoverLayer {
   readonly shape: SprigShape;

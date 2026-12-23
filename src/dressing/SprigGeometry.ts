@@ -107,6 +107,29 @@ function blades(count: number): Builder {
   return build;
 }
 
+/** Overlapping fronds that lean the same way, the upper ones lying over the lower. */
+function tuft(): Builder {
+  const build = new Builder();
+  const fronds = 5;
+  for (let index = 0; index < fronds; index += 1) {
+    const share = index / (fronds - 1);
+    const start = build.rises.length;
+    card(build, 1, {
+      width: 0.3,
+      arch: 0.35 + 0.35 * vary(index, 12),
+      droop: 0.35,
+      angle: (share - 0.5) * 1.9 + (vary(index, 13) - 0.5) * 0.5,
+      size: 0.65 + 0.4 * vary(index, 14),
+      cup: 0.2
+    });
+    for (let point = start; point < build.rises.length; point += 1) {
+      build.positions[point * 3 + 1] += 0.09 * (index % 3);
+      build.positions[point * 3 + 2] -= 0.16 * (index % 3);
+    }
+  }
+  return build;
+}
+
 /** Arching cards springing from one crown. */
 function crown(cards: number, width: number, arch: number, droop: number): Builder {
   const build = new Builder();
@@ -205,6 +228,7 @@ function pebble(): Builder {
 const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   blades: () => blades(4),
   frond,
+  tuft,
   fern: () => crown(6, 0.19, 1.05, 0.8),
   spray: () => crown(4, 0.36, 1.5, 0.7),
   leaf,

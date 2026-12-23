@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { DRESSING_CONFIG } from '../../config/dressingConfig';
 import { STONE_MOSS_FIELD, type StoneMossGrowth } from './StoneMossField';
 import { STONE_SHEETS_COMMON, type StoneSheeting } from './StoneSheeting';
 
@@ -39,6 +40,7 @@ export interface StoneCarpet extends StoneMossGrowth {
 
 export const STONE_PATINA_COMMON = `
 varying float vStoneOcclusion;
+#define MOSS_CUSHION ${DRESSING_CONFIG.moss.cushionSize.toFixed(4)}
 /** Light left in the gaps between fronds; drawn looks keep them soft. */
 #ifdef STONE_PHYSICAL
   #define MOSS_GAP_SHADE 0.42
@@ -144,24 +146,13 @@ export const STONE_PATINA_COLOR = `
   float sheetWidth = max(0.05, sheetPixel * 1.1);
   float sheetRough = 0.6 + 0.8 * stoneNoise3(sheetPoint * 4.3);
   sheetWidth *= sheetRough;
-  float sheetLine = (1.0 - smoothstep(sheetWidth * 0.3, sheetWidth * 1.3, sheet.w));
-  float sheetShade = (1.0 - smoothstep(0.0, 0.45, sheet.y)) * sheet.z;
-  #ifdef STONE_RICH
-    vec4 fineForm = uStoneSheets * vec4(0.5, 1.3, 1.0, 0.92);
-    vec3 finePoint = sheetPoint * vec3(1.7, 1.0, 1.7) + vec3(37.0, 0.0, 11.0);
-    finePoint.y += (stoneNoise3(sheetPoint * 0.8) - 0.5) * 0.9 + (stoneNoise3(sheetPoint * 3.1) - 0.5) * 0.16;
-    fineForm.z = 0.0;
-    vec4 fine = stoneSheets(finePoint, fineForm);
-    float finePixel = sheetPixel / 0.5;
-    float fineWidth = max(0.06, finePixel * 1.5);
-    float fineLine = (1.0 - smoothstep(fineWidth * 0.2, fineWidth * 1.2, fine.w)) *
-      (1.0 - smoothstep(0.2, 0.6, finePixel));
-    sheetLine = max(sheetLine, fineLine * 0.45);
-    sheetShade = max(sheetShade, (1.0 - smoothstep(0.0, 0.4, fine.y)) * fine.z * 0.35);
-    stoneHeight -= fine.x * 0.02;
-  #endif
-  stoneLedge = clamp(sheet.x * 1.3, 0.0, 1.0);
-  diffuseColor.rgb *= mix(1.0, 0.16, sheetLine) * mix(1.0, 0.66, sheetShade);
+  // Fallen blocks have left their bed; a negative bedding marks them.
+  float sheetBed = step(-0.5, vStoneBedding);
+  float sheetLine = (1.0 - smoothstep(sheetWidth * 0.3, sheetWidth * 1.3, sheet.w)) * sheetBed *
+    smoothstep(0.25, 0.6, stoneNoise3(sheetPoint * vec3(0.9, 2.0, 0.9) + 5.0));
+  float sheetShade = (1.0 - smoothstep(0.0, 0.3, sheet.y)) * sheet.z * sheetBed;
+  stoneLedge = clamp(sheet.x * 1.3, 0.0, 1.0) * sheetBed;
+  diffuseColor.rgb *= mix(1.0, 0.3, sheetLine) * mix(1.0, 0.8, sheetShade);
   stoneOpen *= 1.0 - sheetLine * 0.7;
   stoneHeight -= sheetLine * 0.02;
 }
@@ -195,10 +186,10 @@ export const STONE_PATINA_COLOR = `
 
   if (uStoneZones > 0.0) {
     vec3 zonePoint = vStoneTexturePosition * vec3(1.0, 0.75, 1.0) * uStonePatinaCavity.y;
-    float zoneEdge = (stainFine - 0.5) * 0.22 + (stoneNoise3(zonePoint * 14.0) - 0.5) * 0.14 + grit * 0.16;
-    float zoneLichen = smoothstep(0.52, 0.58,
+    float zoneEdge = (stainFine - 0.5) * 0.12 + (stoneNoise3(zonePoint * 14.0) - 0.5) * 0.14 + grit * 0.16;
+    float zoneLichen = smoothstep(0.5, 0.66,
       stoneNoise3(zonePoint * 0.62 + 83.0) * 0.6 + stoneNoise3(zonePoint * 2.1 + 61.0) * 0.4 + zoneEdge);
-    float zoneWater = smoothstep(0.5, 0.64,
+    float zoneWater = smoothstep(0.52, 0.76,
       stoneNoise3(vec3(zonePoint.x * 0.9, zonePoint.y * 0.28, zonePoint.z * 0.9) + 29.0) * 0.7 +
       stoneNoise3(vec3(zonePoint.x * 3.7, zonePoint.y * 0.7, zonePoint.z * 3.7) + 7.0) * 0.3 +
       zoneEdge * 0.7 + stoneLedge * 0.08);
@@ -206,7 +197,7 @@ export const STONE_PATINA_COLOR = `
     diffuseColor.rgb = mix(
       diffuseColor.rgb, vec3(0.93, 0.98, 0.9) * (zoneLuma * 0.6 + 0.2), zoneLichen * uStoneZones * 0.6
     );
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.35, 0.34), zoneWater * (1.0 - zoneLichen * 0.6) * uStoneZones);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.46, 0.46), zoneWater * (1.0 - zoneLichen * 0.6) * uStoneZones);
   }
 
   float rust = smoothstep(0.52, 0.74, stoneNoise3(stainPoint * 0.9 + 31.0) * 0.65 + stainFine * 0.35);
@@ -301,7 +292,9 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
 
   float mossNear = 1.0 - smoothstep(0.006, 0.03, stonePixel);
   float mossGrain = mix(0.5, stoneNoise3(vStoneTexturePosition * 71.0), mossNear);
-  float mossClump = stoneNoise3(vStoneTexturePosition * 6.3 + 3.0);
+  float mossClump = smoothstep(0.3, 0.68,
+    stoneNoise3(vStoneTexturePosition / MOSS_CUSHION + vec3(3.0, 0.0, 3.0)) * 0.62 +
+    stoneNoise3(vStoneTexturePosition / (MOSS_CUSHION * 0.37) + vec3(11.0, 0.0, 11.0)) * 0.38);
   float mossTone = stoneNoise3(vStoneTexturePosition * 1.1 / uStoneMossGrowth.z + 13.0);
   float mossDepth = smoothstep(0.0, 0.5, mossSignal);
   vec3 mossColor = mix(uStoneMossDeep, uStoneMossMid, clamp(mossGrain * 0.5 + mossClump * 0.7, 0.0, 1.0));
@@ -310,16 +303,17 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
     smoothstep(0.35, 0.8, mossTone * 0.6 + mossClump * 0.3 + mossUp * 0.2) * (0.35 + mossGrain * 0.6)
   );
   // Thick moss is the shaded inside of the pile that the planted fronds stand on.
-  mossColor = mix(mossColor, mossColor * vec3(0.5, 0.38, 0.6), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
+  mossColor = mix(mossColor, mossColor * vec3(0.72, 0.6, 0.7), smoothstep(0.4, 0.75, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
   #ifdef STONE_PHYSICAL
-    mossColor *= mix(mix(0.22, 0.6, mossGaps), 1.05, smoothstep(0.3, 0.68, stoneGrain0));
+    mossColor *= mix(mix(0.6, 0.75, mossGaps), 1.05, smoothstep(0.25, 0.75, stoneGrain0));
+    mossColor *= mix(1.0, mix(0.45, 1.2, mossClump), mossGaps);
   #endif
   mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
   stoneRoughness = mix(stoneRoughness, 1.0, mossMask);
   stoneTilt *= 1.0 - mossMask * 0.85;
   stoneHeight = mix(stoneHeight, 0.0, mossMask) +
-    uStoneMossGrowth.w * (sqrt(mossMask) * 0.35 + mossMask * (mossClump * 0.45 + mossGrain * 0.12 * mossNear));
+    uStoneMossGrowth.w * (sqrt(mossMask) * 0.35 + mossMask * (mossClump * 0.9 + mossGrain * 0.12 * mossNear));
   stoneMossCover = mossMask;
 }
 #endif
@@ -355,7 +349,7 @@ export const STONE_MATTE = `
 /** Baked occlusion holds back sky light fully and sunlight not at all. */
 export const STONE_OCCLUSION = `
 {
-  float ambientOpen = mix(0.12, 1.0, clamp(stoneOpen, 0.0, 1.0));
+  float ambientOpen = mix(0.2, 1.0, clamp(stoneOpen, 0.0, 1.0));
   reflectedLight.indirectDiffuse *= ambientOpen;
   #ifdef STONE_PHYSICAL
     reflectedLight.indirectSpecular *= ambientOpen;

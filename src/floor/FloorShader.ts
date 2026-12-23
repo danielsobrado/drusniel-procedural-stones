@@ -81,6 +81,9 @@ floorColor *= mix(
 // Grazed turf: straw and moss tones in patches, worn through in places.
 float floorPatch = floorNoise(vFloorPosition.xz * 0.55 + 11.0) * 0.5 +
   floorNoise(vFloorPosition.xz * 1.9) * 0.3 + floorNoise(vFloorPosition.xz * 6.7) * 0.2;
+// Cropped tussocks: lit crowns over dark gaps.
+float floorTussock = floorNoise(vFloorPosition.xz * 3.3) * 0.55 + floorNoise(vFloorPosition.xz * 9.1) * 0.45;
+floorColor *= mix(1.0, mix(0.45, 1.3, smoothstep(0.25, 0.65, floorTussock)), uFloorWear);
 float floorTone = dot(floorColor, vec3(0.3, 0.6, 0.1));
 floorColor = mix(
   floorColor,
@@ -96,17 +99,14 @@ floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
 float floorSteep = smoothstep(0.12, 0.4, 1.0 - vFloorNormal.y) * uFloorVariation;
 float floorClump = floorNoise(vFloorPosition.xz * 5.3 + vFloorPosition.y * 4.1);
 if (floorSteep > 0.0) {
-  vec2 floorSide = vec2(
-    abs(vFloorNormal.x) > abs(vFloorNormal.z) ? vFloorPosition.z : vFloorPosition.x, vFloorPosition.y
-  ) / uFloorTile;
-  // Moss gives way to litter and bare soil where the bank is steepest.
-  vec3 floorBank = mix(
-    texture2D(uFloorColor, floorSide).rgb,
-    texture2D(uFloorApronColor, floorSide * 3.3).rgb * 0.6,
-    smoothstep(0.35, 0.65, floorNoise(vFloorPosition.xz * 1.7 + vFloorPosition.y * 1.3))
-  );
-  floorColor = mix(floorColor, floorBank * mix(0.35, 1.1, floorClump), floorSteep);
-  floorArm = mix(floorArm, texture2D(uFloorArm, floorSide).rgb, floorSteep);
+  // The bank is backdrop: soft masses of growth and litter, as if out of focus.
+  float floorMass = floorNoise(vec2(vFloorPosition.x + vFloorPosition.z * 0.4, vFloorPosition.y * 1.6) * 1.1) * 0.6 +
+    floorNoise(vec2(vFloorPosition.x - vFloorPosition.z * 0.6, vFloorPosition.y) * 2.7 + 9.0) * 0.4;
+  vec3 floorLitter = textureLod(uFloorApronColor, floorUv, 9.0).rgb;
+  vec3 floorBank = mix(floorLitter * 0.5, floorMean, 0.35 + 0.4 * floorMass) *
+    mix(0.45, 0.95, smoothstep(0.2, 0.8, floorMass));
+  floorColor = mix(floorColor, floorBank, floorSteep);
+  floorArm = mix(floorArm, vec3(1.0, 1.0, 0.5), floorSteep);
   floorSlope *= 1.0 - floorSteep;
 }
 
@@ -119,7 +119,7 @@ float floorBare = smoothstep(0.62, 0.8, floorLand * 0.5 + floorNoise(vFloorPosit
 float floorApronEdge = max(floorField.b * 1.5, floorBare * 1.6) - 0.35 +
   (floorNoise(vFloorPosition.xz * 2.7) - 0.5) * 0.7 +
   (floorApronArm.b - floorArm.b) * 0.5;
-float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b + floorBare);
+float floorApron = smoothstep(0.0, 0.22 + uFloorWear * 0.5, floorApronEdge) * step(0.001, floorField.b + floorBare);
 floorColor = mix(floorColor, texture2D(uFloorApronColor, floorUv).rgb, floorApron);
 floorArm = mix(floorArm, floorApronArm, floorApron);
 floorSlope = mix(

@@ -94,7 +94,7 @@ function distantHills(x: number, z: number, start: number): number {
   return rise * rise * (3 - 2 * rise) * shape * height * (1 + distance / 420);
 }
 
-const BANK = { gap: 0.95, run: 0.95, wrap: 0.2, roughness: 0.9, period: 0.9 } as const;
+const BANK = { gap: 0.95, run: 0.95, wrap: 0.12, roughness: 0.6, period: 0.9 } as const;
 const MOUND = { start: 0.85, end: 3.2 } as const;
 const SHADE = { start: 1, end: 2.1, darkest: 0.16 } as const;
 

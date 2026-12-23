@@ -3,7 +3,7 @@
     "low": {
       "label": "Low",
       "rockDetail": 0.7,
-      "fronds": 9000,
+      "fronds": 3500,
       "cover": 0.3,
       "rays": 40000,
       "rich": false,
@@ -13,7 +13,7 @@
     "medium": {
       "label": "Medium",
       "rockDetail": 0.85,
-      "fronds": 20000,
+      "fronds": 8000,
       "cover": 0.6,
       "rays": 110000,
       "rich": true,
@@ -23,7 +23,7 @@
     "high": {
       "label": "High",
       "rockDetail": 1,
-      "fronds": 52000,
+      "fronds": 17000,
       "cover": 1,
       "rays": 220000,
       "rich": true,
@@ -50,17 +50,17 @@
       "fresh": "#82982a",
       "dry": "#615c2c"
     },
-    "frondLength": 0.7,
-    "spacing": 0.4,
+    "frondLength": 1.05,
+    "spacing": 0.3,
     "drawnScale": 1.9,
     "maxGrowth": 1.7,
     "sparsest": 0.12,
-    "cushionSize": 0.13,
+    "cushionSize": 0.17,
     "fringe": {
-      "share": 0.16,
-      "amount": 0.72,
-      "up": 0.5,
-      "length": 1.5
+      "share": 0.22,
+      "amount": 0.8,
+      "up": 0.35,
+      "length": 1.1
     },
     "caught": 260,
     "litterThickness": 0.045,
@@ -82,10 +82,10 @@
     "grass": [
       {
         "shape": "blades",
-        "amount": 12500,
+        "amount": 9500,
         "size": [
-          0.08,
-          0.21
+          0.06,
+          0.14
         ],
         "spread": 3,
         "crowd": 0.5,
@@ -131,24 +131,24 @@
     ],
     "moss": [
       {
-        "shape": "frond",
-        "amount": 48000,
+        "shape": "tuft",
+        "amount": 8000,
         "size": [
-          0.035,
-          0.085
+          0.05,
+          0.12
         ],
         "spread": 2,
         "crowd": 0.45,
         "tint": 0,
         "colors": [
-          "#33480f",
-          "#546c1c",
-          "#7d8a30"
+          "#26360b",
+          "#3c5014",
+          "#5d6a26"
         ]
       },
       {
         "shape": "spray",
-        "amount": 1700,
+        "amount": 900,
         "size": [
           0.06,
           0.2
@@ -164,7 +164,7 @@
       },
       {
         "shape": "fern",
-        "amount": 420,
+        "amount": 95,
         "size": [
           0.12,
           0.34
