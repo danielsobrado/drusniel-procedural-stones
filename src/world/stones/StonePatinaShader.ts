@@ -252,9 +252,9 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   );
   // Thick moss is mostly the gaps between its fronds, which are planted on top.
   float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
-  mossColor = mix(mossColor, mossColor * vec3(0.42, 0.36, 0.45), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
+  mossColor = mix(mossColor, mossColor * mix(vec3(0.72, 0.68, 0.66), vec3(0.42, 0.36, 0.45), mossGaps), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
   #ifdef STONE_PHYSICAL
-    mossColor *= mix(0.22, 1.05, smoothstep(0.3, 0.68, stoneGrain0));
+    mossColor *= mix(mix(0.74, 0.22, mossGaps), 1.05, smoothstep(0.3, 0.68, stoneGrain0));
   #endif
   mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);

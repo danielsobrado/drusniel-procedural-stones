@@ -27,8 +27,10 @@ const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
 const UNDERSIDE = -0.7;
 const RESTING_PROBE = 0.1;
-const TONE_SHADE = 0.35;
-const CAVITY_SHADE = 0.6;
+const TONE_SHADE = 0.22;
+const CAVITY_SHADE = 0.38;
+/** Joints between packed columns are gaps too thin to catch light. */
+const JOINT_SHADE = 0.95;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
@@ -169,7 +171,8 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
-    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny), closed) * CAVITY_SHADE);
+    const joint = part === 'prism' ? crease * JOINT_SHADE : 0;
+    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny) * CAVITY_SHADE, closed * CAVITY_SHADE, joint));
 
     const patch = surface.mossPatchSize;
     const broad = fieldNoise(x / patch, y / patch, z / patch, seed + 41);
