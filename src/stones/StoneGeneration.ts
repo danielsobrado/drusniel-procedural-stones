@@ -266,7 +266,10 @@ function shapeControls(stages: readonly StoneStage[]) {
 }
 
 /** Map the stages onto the faceted rock kernel's own terms. */
-export function resolveFacetedRockControls(stages: readonly StoneStage[]): FacetedRockControls {
+export function resolveFacetedRockControls(
+  stages: readonly StoneStage[],
+  detail = 1
+): FacetedRockControls {
   const param = stageReader(stages);
   return {
     ...shapeControls(stages),
@@ -277,7 +280,26 @@ export function resolveFacetedRockControls(stages: readonly StoneStage[]): Facet
     extraMasses: Math.round(param('facets', 'masses', 0)),
     extraLevels: Math.round(param('facets', 'levels', 0)),
     levelHeight: param('facets', 'levelHeight', 1),
-    walkability: param('facets', 'walkability', 0)
+    walkability: param('facets', 'walkability', 0),
+    waistScale: param('facets', 'waist', 1),
+    kinkScale: param('facets', 'kink', 1),
+    curvatureScale: param('facets', 'curvature', 1),
+    extraDamage: Math.round(param('facets', 'damage', 0)),
+    extraBlocks: Math.round(param('facets', 'blocks', 0)),
+    blockGapScale: param('facets', 'blockGap', 1),
+    blockOffsetScale: param('facets', 'blockOffset', 1),
+    cracks: {
+      count: Math.round(param('fissures', 'count', 0)),
+      rings: param('fissures', 'rings', 0),
+      // Coarse meshes belong to small stones, whose cracks must stay readable.
+      width: param('fissures', 'width', 0) / detail,
+      depth: param('fissures', 'depth', 0),
+      length: param('fissures', 'length', 0),
+      wander: param('fissures', 'wander', 0),
+      branches: param('fissures', 'branches', 0),
+      pits: param('fissures', 'pits', 0)
+    },
+    detail: detail * param('facets', 'detail', 1)
   };
 }
 
@@ -313,7 +335,7 @@ export function generateStoneFormMesh(settings: StoneBuildSettings, detail?: num
     return generateFacetedRockMesh(
       settings.archetype,
       settings.seed,
-      resolveFacetedRockControls(settings.stages)
+      resolveFacetedRockControls(settings.stages, detail)
     );
   }
   if (isFormationId(settings.archetype)) {
