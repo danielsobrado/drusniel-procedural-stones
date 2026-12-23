@@ -60,6 +60,10 @@ materials.
 | `stylized-spire.glb`, `stylized-massif.glb`, `stylized-boulder.glb` | [Free Pack - Rocks Stylized](https://sketchfab.com/3d-models/free-pack-rocks-stylized-7c60b4d1b8ab4187965f30c5e0212fc0) | PolyOne Studio |
 | `fence-stone.glb` | [Ruined rock fence](https://sketchfab.com/3d-models/ruined-rock-fence-75e2716c378e4a68bac3577303671921) | VladNeko |
 
+`public/thumbnails/` holds pictures rendered by the Lab with
+`scripts/render-thumbnails.mjs`. Those named `model-*` show the works above.
+The Lab credits the authors under Menu, Credits, from `config/credits.yaml`.
+
 ## Code
 
 The Lab uses [three.js](https://github.com/mrdoob/three.js) and

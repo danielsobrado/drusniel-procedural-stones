@@ -23,7 +23,7 @@ stages:
     topScale: { min: 0.3, max: 1.6, step: 0.01, default: 1 }
     topTiltScale: { min: 0, max: 2.5, step: 0.01, default: 1 }
     leanScale: { min: 0, max: 2.5, step: 0.01, default: 1 }
-    embedScale: { min: 0, max: 2, step: 0.01, default: 1 }
+    embedScale: { min: 0, max: 5, step: 0.01, default: 1 }
   cuts:
     extraCuts: { min: -4, max: 4, step: 1, default: 0 }
     depthScale: { min: 0.2, max: 2.5, step: 0.01, default: 1 }
@@ -80,6 +80,8 @@ stages:
     streaks: { min: 0, max: 1, step: 0.01, default: 0.5 }
     crust: { min: 0, max: 1, step: 0.01, default: 0.35 }
     cavity: { min: 0, max: 1.5, step: 0.01, default: 1 }
+    grit: { min: 0, max: 1.5, step: 0.01, default: 0.7 }
+    cracks: { min: 0, max: 1, step: 0.01, default: 0.5 }
     scale: { min: 0.3, max: 4, step: 0.01, default: 1 }
   weathering:
     strength: { min: 0, max: 2, step: 0.01, default: 1 }
@@ -131,7 +133,7 @@ stages:
 cluster:
   seed: { min: 0, max: 999999, step: 1, default: 11 }
   budget: { min: 1, max: 40, step: 1, default: 12 }
-  radius: { min: 6, max: 30, step: 0.5, default: 14 }
+  radius: { min: 2, max: 30, step: 0.5, default: 14 }
   aspect: { min: 0.4, max: 1, step: 0.01, default: 0.75 }
   formationChance: { min: 0, max: 1, step: 0.01, default: 0.35 }
   tiers: { min: 1, max: 5, step: 1, default: 3 }
@@ -189,6 +191,9 @@ floor:
   cover: { min: 0, max: 1.5, step: 0.01, default: 0 }
   coverSize: { min: 0.3, max: 3, step: 0.01, default: 1 }
   hills: { min: 0, max: 2, step: 0.01, default: 0 }
+  bank: { min: 0, max: 8, step: 0.05, default: 0 }
+  bankBearing: { min: 0, max: 360, step: 1, default: 205 }
+  shade: { min: 0, max: 1, step: 0.01, default: 0 }
 
 light:
   azimuth: { min: 0, max: 360, step: 1, default: 300 }

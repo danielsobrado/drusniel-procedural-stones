@@ -24,19 +24,25 @@ export type StateChangeReason =
   | 'walk'
   | 'arena';
 
+/** A project with its own history, set aside for comparison. */
+export interface ProjectSlot {
+  readonly project: ProjectState;
+  readonly undo: readonly ProjectState[];
+  readonly redo: readonly ProjectState[];
+}
+
 export type StateListener = (state: ProjectState, reason: StateChangeReason) => void;
 
 /**
  * Same pattern as the texture lab: a cloned project snapshot, reasoned
- * notifications, undo/redo with commit coalescing for slider drags, and a
+ * notifications, undo/redo with one step per slider drag, and a
  * debounced localStorage autosave.
  */
 export class AppState {
   private project: ProjectState;
   private readonly listeners = new Set<StateListener>();
-  private readonly undoStack: ProjectState[] = [];
-  private readonly redoStack: ProjectState[] = [];
-  private coalesceTimer: number | null = null;
+  private undoStack: ProjectState[] = [];
+  private redoStack: ProjectState[] = [];
   private pendingHistoryBase: ProjectState | null = null;
   private autosaveTimer: number | null = null;
 
@@ -68,7 +74,7 @@ export class AppState {
       return false;
     }
     this.redoStack.push(structuredClone(this.project));
-    this.project = previous;
+    this.project = this.keepTools(previous);
     this.emit('project');
     return true;
   }
@@ -80,14 +86,14 @@ export class AppState {
       return false;
     }
     this.undoStack.push(structuredClone(this.project));
-    this.project = next;
+    this.project = this.keepTools(next);
     this.emit('project');
     return true;
   }
 
   /**
-   * Apply a mutation. Consecutive edits inside the coalescing window share one
-   * undo entry, so slider drags stay a single step.
+   * Apply a mutation. Coalesced edits share one undo entry with the committed
+   * edit that follows them, so a drag stays a single step however long it takes.
    */
   public update(
     reason: StateChangeReason,
@@ -100,12 +106,7 @@ export class AppState {
     const draft = structuredClone(this.project);
     mutate(draft);
     this.project = normalizeProject(draft);
-    if (options.coalesce === true) {
-      if (this.coalesceTimer !== null) {
-        window.clearTimeout(this.coalesceTimer);
-      }
-      this.coalesceTimer = window.setTimeout(() => this.flushHistory(), 350);
-    } else {
+    if (options.coalesce !== true) {
       this.flushHistory();
     }
     this.emit(reason);
@@ -117,6 +118,45 @@ export class AppState {
     this.redoStack.length = 0;
     this.project = normalizeProject(raw);
     this.emit('project');
+  }
+
+  /** Apply a change to tools or the view, which undo passes over. */
+  public adjust(reason: StateChangeReason, mutate: (draft: ProjectState) => void): void {
+    this.flushHistory();
+    const draft = structuredClone(this.project);
+    mutate(draft);
+    this.project = normalizeProject(draft);
+    this.emit(reason);
+  }
+
+  /** History restores the work, not the brush in hand or the way it is viewed. */
+  private keepTools(restored: ProjectState): ProjectState {
+    const { sculpt, brush, turntable, wireframe, views } = this.project;
+    return {
+      ...restored,
+      sculpt,
+      brush: { ...brush, resolution: restored.brush.resolution },
+      turntable,
+      wireframe,
+      views
+    };
+  }
+
+  /** A copy of the present state to compare against, with an empty history. */
+  public park(): ProjectSlot {
+    this.flushHistory();
+    return { project: structuredClone(this.project), undo: [], redo: [] };
+  }
+
+  /** Bring a parked project on stage and return the one it replaces. */
+  public exchange(slot: ProjectSlot): ProjectSlot {
+    this.flushHistory();
+    const parked = { project: this.project, undo: this.undoStack, redo: this.redoStack };
+    this.project = slot.project;
+    this.undoStack = [...slot.undo];
+    this.redoStack = [...slot.redo];
+    this.emit('project');
+    return parked;
   }
 
   public resetProject(): void {
@@ -132,10 +172,6 @@ export class AppState {
   }
 
   private flushHistory(): void {
-    if (this.coalesceTimer !== null) {
-      window.clearTimeout(this.coalesceTimer);
-      this.coalesceTimer = null;
-    }
     const base = this.pendingHistoryBase;
     if (base === null) {
       return;

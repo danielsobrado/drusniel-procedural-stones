@@ -1,0 +1,570 @@
+import type { StateChangeReason } from '../app/AppState';
+import { applyLook, startingPoint } from '../app/PresetDraft';
+import type { ProjectState } from '../app/ProjectState';
+import { isFacetedRockId } from '../config/facetedRockConfig';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
+import { isFormationId } from '../config/formationConfig';
+import { isFracturedRockId } from '../config/fracturedRockConfig';
+import {
+  humanise,
+  INTERFACE_CONFIG,
+  settingLabel,
+  type InspectorTab,
+  type StoneFamily
+} from '../config/interfaceConfig';
+import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
+import { LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import {
+  STONE_STAGE_DEFINITIONS,
+  STONE_STAGE_ORDER,
+  stageParamRange,
+  type StoneStage,
+  type StoneStageKind
+} from '../stones/StoneStages';
+import {
+  isPhysicalStyle,
+  STONE_DEBUG_VIEWS,
+  STONE_STYLES,
+  type StoneStyle
+} from '../world/stones/StoneLayerShader';
+import { STONE_PALETTES, type StoneLinearColor, type StonePalette } from '../world/stones/StonePalette';
+
+/** Ranges with more steps than this are picked by number, not by dragging. */
+const DRAGGABLE_STEPS = 5000;
+
+export type ControlValue = number | string | boolean;
+
+export interface ControlOption {
+  readonly id: string;
+  readonly label: string;
+  /** CSS colour or gradient shown beside the label. */
+  readonly swatch?: string;
+}
+
+interface ControlBase<T extends ControlValue> {
+  readonly id: string;
+  readonly label: string;
+  readonly reason: StateChangeReason;
+  readonly read: (state: ProjectState) => T;
+  readonly write: (draft: ProjectState, value: T) => void;
+  /** Left alone by Randomise. */
+  readonly fixed?: boolean;
+}
+
+export interface RangeControl extends ControlBase<number> {
+  readonly type: 'range' | 'number';
+  readonly range: ControlRange;
+}
+
+export interface ChoiceControl extends ControlBase<string> {
+  readonly type: 'select' | 'chips';
+  readonly options: readonly ControlOption[];
+}
+
+export interface ToggleControl extends ControlBase<boolean> {
+  readonly type: 'toggle';
+}
+
+export type Control = RangeControl | ChoiceControl | ToggleControl;
+
+export interface ControlGroup {
+  readonly id: string;
+  readonly tab: InspectorTab;
+  readonly label: string;
+  readonly note?: string;
+  readonly controls: readonly Control[];
+  /** The pipeline stage this group edits, which can be switched on and off. */
+  readonly stage?: StoneStageKind;
+}
+
+type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'walk' | 'brush';
+
+/** Controls that trade speed for detail rather than change the design. */
+const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
+
+const REASONS: Record<NumberSection, StateChangeReason> = {
+  cluster: 'cluster',
+  formation: 'formation',
+  field: 'field',
+  floor: 'floor',
+  light: 'light',
+  walk: 'walk',
+  brush: 'viewport'
+};
+
+function rangeType({ min, max, step }: ControlRange): RangeControl['type'] {
+  return (max - min) / step > DRAGGABLE_STEPS ? 'number' : 'range';
+}
+
+/** One control per entry of a lab.yaml table. */
+function sectionControls(section: NumberSection, table: string = section): RangeControl[] {
+  const ranges = LAB_CONFIG[table as 'floor'];
+  return Object.entries(ranges).map(([key, range]) => ({
+    id: `${section}.${key}`,
+    type: rangeType(range),
+    label: settingLabel(table, key),
+    reason: REASONS[section],
+    range,
+    fixed: COST_KEYS.has(`${section}.${key}`),
+    read: (state) => (state[section] as unknown as Record<string, number>)[key],
+    write: (draft, value) => {
+      (draft[section] as unknown as Record<string, number>)[key] = value;
+    }
+  }));
+}
+
+function stoneControl(key: 'seed' | 'scale' | 'valueScale'): RangeControl {
+  const range = LAB_CONFIG.stone[key];
+  return {
+    id: `stone.${key}`,
+    type: rangeType(range),
+    label: settingLabel('stone', key),
+    reason: 'stone',
+    range,
+    fixed: key === 'scale',
+    read: (state) => state[key],
+    write: (draft, value) => {
+      draft[key] = value;
+    }
+  };
+}
+
+function toggle(
+  id: string,
+  label: string,
+  reason: StateChangeReason,
+  key: 'quality' | 'formationPair' | 'wireframe'
+): ToggleControl {
+  return {
+    id,
+    type: 'toggle',
+    label,
+    reason,
+    fixed: true,
+    read: (state) => state[key],
+    write: (draft, value) => {
+      draft[key] = value;
+    }
+  };
+}
+
+const labelled = (table: Readonly<Record<string, { readonly label: string }>>): ControlOption[] =>
+  Object.entries(table).map(([id, { label }]) => ({ id, label }));
+
+const skySwatch = ({ top, middle, horizon }: GradientBackdrop): string =>
+  `linear-gradient(${top}, ${middle}, ${horizon})`;
+
+const BACKDROP_OPTIONS: readonly ControlOption[] = Object.entries(LOOKS_CONFIG.backdrops).map(
+  ([id, { label, color, gradient }]) => ({
+    id,
+    label,
+    swatch: gradient === undefined ? color : skySwatch(gradient)
+  })
+);
+
+const named = (table: Readonly<Record<string, string>>): ControlOption[] =>
+  Object.entries(table).map(([id, label]) => ({ id, label }));
+
+function cssColor({ r, g, b }: StoneLinearColor): string {
+  return `color(srgb-linear ${r.toFixed(4)} ${g.toFixed(4)} ${b.toFixed(4)})`;
+}
+
+const PALETTE_OPTIONS: readonly ControlOption[] = Object.entries(
+  STONE_PALETTES as Readonly<Record<string, StonePalette>>
+).map(([id, { shadow, mid, light }]) => ({
+  id,
+  label: INTERFACE_CONFIG.palettes[id] ?? humanise(id),
+  swatch: `linear-gradient(135deg, ${cssColor(light)} 25%, ${cssColor(mid)} 25% 70%, ${cssColor(shadow)} 70%)`
+}));
+
+function choice(
+  type: ChoiceControl['type'],
+  id: string,
+  label: string,
+  options: readonly ControlOption[],
+  reason: StateChangeReason,
+  read: (state: ProjectState) => string,
+  write: (draft: ProjectState, value: string) => void,
+  fixed = true
+): ChoiceControl {
+  return { id, type, label, options, reason, read, write, fixed };
+}
+
+const surfaceChoice = (
+  type: ChoiceControl['type'],
+  key: 'backdrop' | 'debugView' | 'sky' | 'quality',
+  label: string,
+  options: readonly ControlOption[]
+): ChoiceControl =>
+  choice(
+    type,
+    `surface.${key}`,
+    label,
+    options,
+    'surface',
+    (state) => state.surface[key],
+    (draft, value) => {
+      (draft.surface as unknown as Record<string, string>)[key] = value;
+    }
+  );
+
+const floorChoice = (key: 'key' | 'apron', label: string): ChoiceControl =>
+  choice(
+    'select',
+    `floor.${key}`,
+    label,
+    labelled(ROCK_TEXTURE_CONFIG.grounds),
+    'floor',
+    (state) => state.floor[key],
+    (draft, value) => {
+      draft.floor[key] = value;
+    },
+    false
+  );
+
+function findStage(state: ProjectState, kind: StoneStageKind): StoneStage | undefined {
+  return state.stages.find((stage) => stage.kind === kind);
+}
+
+export function isStageOn(state: ProjectState, kind: StoneStageKind): boolean {
+  return findStage(state, kind)?.enabled ?? false;
+}
+
+export function setStage(draft: ProjectState, kind: StoneStageKind, enabled: boolean): void {
+  const stage = findStage(draft, kind);
+  if (stage !== undefined && STONE_STAGE_DEFINITIONS[kind].locked !== true) {
+    stage.enabled = enabled;
+  }
+}
+
+function stageTab(kind: StoneStageKind): InspectorTab {
+  return INTERFACE_CONFIG.tabs.find(({ stages }) => stages?.includes(kind))?.id ?? 'surface';
+}
+
+function stageGroup(kind: StoneStageKind): ControlGroup {
+  const { label, description, params } = STONE_STAGE_DEFINITIONS[kind];
+  const ranges = params.map(({ key, label: name }): RangeControl => {
+    const range = stageParamRange(kind, key);
+    return {
+      id: `${kind}.${key}`,
+      type: rangeType(range),
+      label: name,
+      reason: 'stages',
+      range,
+      fixed: COST_KEYS.has(`${kind}.${key}`),
+      read: (state) => findStage(state, kind)?.params[key] ?? range.default,
+      write: (draft, value) => {
+        const stage = findStage(draft, kind);
+        if (stage !== undefined) {
+          stage.params[key] = value;
+          stage.enabled = true;
+        }
+      }
+    };
+  });
+  const scan = choice(
+    'select',
+    'texture.key',
+    'Scan',
+    labelled(ROCK_TEXTURE_CONFIG.surfaces),
+    'stages',
+    (state) => state.textureKey,
+    (draft, value) => {
+      draft.textureKey = value as ProjectState['textureKey'];
+      setStage(draft, 'texture', true);
+    },
+    false
+  );
+  return {
+    id: kind,
+    tab: stageTab(kind),
+    label,
+    note: description,
+    stage: kind,
+    controls: kind === 'texture' ? [scan, ...ranges] : ranges
+  };
+}
+
+const STAGE_GROUPS = STONE_STAGE_ORDER.map(stageGroup);
+
+function lookGroups(state: ProjectState): ControlGroup[] {
+  const style = choice(
+    'chips',
+    'surface.style',
+    'Style',
+    STONE_STYLES.map((id) => ({ id, label: LOOKS_CONFIG.looks[id].label })),
+    'project',
+    ({ surface }) => surface.style,
+    (draft, value) => applyLook(draft, value as StoneStyle)
+  );
+  const palette = choice(
+    'chips',
+    'stone.palette',
+    'Palette',
+    PALETTE_OPTIONS,
+    'stone',
+    ({ paletteKey }) => paletteKey,
+    (draft, value) => {
+      draft.paletteKey = value as ProjectState['paletteKey'];
+    },
+    false
+  );
+  return [
+    {
+      id: 'style',
+      tab: 'look',
+      label: 'Style',
+      controls: [style, surfaceChoice('chips', 'backdrop', 'Backdrop', BACKDROP_OPTIONS)]
+    },
+    ...(state.mode === 'field'
+      ? []
+      : [
+          {
+            id: 'palette',
+            tab: 'look',
+            label: 'Colour',
+            controls: [palette, stoneControl('valueScale')]
+          } as const
+        ]),
+    {
+      id: 'inspect',
+      tab: 'look',
+      label: 'Display',
+      note: 'How much fine detail is drawn, and single ingredients of the shading.',
+      controls: [
+        surfaceChoice('select', 'quality', 'Quality', [
+          { id: 'auto', label: 'Automatic' },
+          ...labelled(DRESSING_CONFIG.quality)
+        ]),
+        surfaceChoice('select', 'debugView', 'View', STONE_DEBUG_VIEWS),
+        toggle('viewport.wireframe', 'Wireframe', 'viewport', 'wireframe')
+      ]
+    }
+  ];
+}
+
+const MESH_CONTROL: RangeControl = {
+  id: 'brush.resolution',
+  type: 'range',
+  label: settingLabel('sculpt', 'resolution'),
+  reason: 'sculpt',
+  range: LAB_CONFIG.sculpt.resolution,
+  fixed: true,
+  read: ({ brush }) => brush.resolution,
+  write: (draft, value) => {
+    draft.brush.resolution = value;
+    draft.sculptLayer = null;
+  }
+};
+
+/** Brush sliders shown over the viewport while sculpting. */
+export const BRUSH_CONTROLS: readonly RangeControl[] = sectionControls('brush', 'sculpt').filter(
+  ({ id }) => id !== MESH_CONTROL.id
+);
+
+function stoneGroups(state: ProjectState, family: StoneFamily): ControlGroup[] {
+  if (state.mode !== 'single') {
+    return [];
+  }
+  const generated: Control[] = [
+    toggle('stone.quality', 'Best-of-N silhouette', 'stone', 'quality'),
+    toggle('stone.formationPair', 'Split into a pair', 'stone', 'formationPair')
+  ];
+  return [
+    {
+      id: 'stone',
+      tab: 'shape',
+      label: 'Stone',
+      controls: [
+        ...(family === 'model' || family === 'formation' ? [] : [stoneControl('seed')]),
+        stoneControl('scale'),
+        ...(family === 'clipped' ? generated : [])
+      ]
+    },
+    {
+      id: 'mesh',
+      tab: 'shape',
+      label: 'Sculpting mesh',
+      note: 'How finely the stone is divided for brushes. Changing it clears sculpted edits.',
+      controls: [MESH_CONTROL]
+    }
+  ];
+}
+
+const FIGURE_CONTROL: ToggleControl = {
+  id: 'surface.figure',
+  type: 'toggle',
+  label: 'Figure for scale',
+  reason: 'surface',
+  fixed: true,
+  read: ({ surface }) => surface.figure,
+  write: (draft, value) => {
+    draft.surface.figure = value;
+  }
+};
+
+const FORMATION_GROUP: ControlGroup = {
+  id: 'formation',
+  tab: 'shape',
+  label: 'Formation',
+  note: 'Columns, ledges and paving grown from one seed. Moss also needs the Moss stage.',
+  controls: [stoneControl('seed'), ...sectionControls('formation'), FIGURE_CONTROL]
+};
+
+function lightGroups({ surface }: ProjectState): ControlGroup[] {
+  const environment = choice(
+    'select',
+    'viewport.environment',
+    'Light colours',
+    named(INTERFACE_CONFIG.environments),
+    'light',
+    (state) => state.environment,
+    (draft, value) => {
+      draft.environment = value as ProjectState['environment'];
+    }
+  );
+  const sky = surfaceChoice('select', 'sky', 'Sky', labelled(ROCK_TEXTURE_CONFIG.skies));
+  const skyShows = isPhysicalStyle(surface.style) || surface.backdrop === 'sky';
+  return [
+    { id: 'light', tab: 'light', label: 'Sun and sky', controls: sectionControls('light') },
+    {
+      id: 'ambience',
+      tab: 'light',
+      label: 'Surroundings',
+      controls: skyShows ? [sky, environment] : [environment]
+    }
+  ];
+}
+
+function sceneGroups(state: ProjectState): ControlGroup[] {
+  const cluster: ControlGroup = {
+    id: 'cluster',
+    tab: 'scene',
+    label: 'Cluster',
+    note: 'Large, middle and small stones composed as one family.',
+    controls: sectionControls('cluster')
+  };
+  const formation = isFormationId(state.archetype);
+  if (state.mode === 'cluster') {
+    return formation ? [] : [cluster];
+  }
+  if (state.mode === 'field') {
+    return [
+      {
+        id: 'field',
+        tab: 'scene',
+        label: 'Stone field',
+        note: 'Streamed in chunks with distance detail, as a game world renders it.',
+        controls: sectionControls('field')
+      }
+    ];
+  }
+  if (state.mode !== 'walk') {
+    return [];
+  }
+  const place = choice(
+    'chips',
+    'arena.place',
+    'Walk on',
+    named(INTERFACE_CONFIG.walkPlaces),
+    'arena',
+    ({ arena }) => arena.place,
+    (draft, value) => {
+      draft.arena.place = value as ProjectState['arena']['place'];
+    }
+  );
+  return [
+    {
+      id: 'walk',
+      tab: 'scene',
+      label: 'Course and walker',
+      note: 'Platforms are cut from the current stone; the rock scene is the one in Cluster.',
+      controls: [place, ...sectionControls('walk').map((control) => ({ ...control, fixed: true }))]
+    },
+    ...(state.arena.place === 'scene' && !formation ? [cluster] : [])
+  ];
+}
+
+function stoneFamily(state: ProjectState): StoneFamily {
+  if (state.modelKey !== null && state.mode === 'single') {
+    return 'model';
+  }
+  if (isFacetedRockId(state.archetype)) {
+    return 'faceted';
+  }
+  if (isFormationId(state.archetype)) {
+    return 'formation';
+  }
+  return isFracturedRockId(state.archetype) ? 'fractured' : 'clipped';
+}
+
+/** Every control that has an effect on what is on stage, in display order. */
+export function controlGroups(state: ProjectState): readonly ControlGroup[] {
+  const family = stoneFamily(state);
+  const stages = STAGE_GROUPS.filter(({ stage }) => {
+    const families = INTERFACE_CONFIG.stageFamilies[stage as string];
+    return families === undefined || families.includes(family);
+  }).filter(({ tab }) => state.mode !== 'field' || tab !== 'shape');
+  const [stone, ...mesh] = stoneGroups(state, family);
+  return [
+    ...lookGroups(state),
+    ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
+    ...(stone === undefined ? [] : [stone]),
+    ...stages,
+    ...mesh,
+    {
+      id: 'floor',
+      tab: 'floor',
+      label: 'Ground',
+      controls: [
+        floorChoice('key', 'Surface'),
+        floorChoice('apron', 'Around the stones'),
+        ...sectionControls('floor')
+      ]
+    },
+    ...lightGroups(state),
+    ...sceneGroups(state)
+  ];
+}
+
+export function writeControl(draft: ProjectState, control: Control, value: ControlValue): void {
+  (control.write as (draft: ProjectState, value: ControlValue) => void)(draft, value);
+}
+
+/** Whether a control differs from the preset the project started from. */
+export function isChanged(state: ProjectState, control: Control): boolean {
+  return control.read(state) !== control.read(startingPoint(state));
+}
+
+export function isGroupChanged(state: ProjectState, group: ControlGroup): boolean {
+  const { stage } = group;
+  return (
+    (stage !== undefined && isStageOn(state, stage) !== isStageOn(startingPoint(state), stage)) ||
+    group.controls.some((control) => isChanged(state, control))
+  );
+}
+
+/** Return a whole group to the project's starting point. */
+export function resetGroup(draft: ProjectState, group: ControlGroup): void {
+  const start = startingPoint(draft);
+  for (const control of group.controls) {
+    if (isChanged(draft, control)) {
+      writeControl(draft, control, control.read(start));
+    }
+  }
+  if (group.stage !== undefined) {
+    setStage(draft, group.stage, isStageOn(start, group.stage));
+  }
+}
+
+/** Round to the control's step and keep it inside its range. */
+export function snapToRange(value: number, { min, max, step }: ControlRange): number {
+  const snapped = min + Math.round((value - min) / step) * step;
+  return Number(Math.min(max, Math.max(min, snapped)).toFixed(6));
+}
+
+export function formatValue(value: number, { step }: ControlRange): string {
+  const decimals = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9));
+  return value.toFixed(decimals);
+}

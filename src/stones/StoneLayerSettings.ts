@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
-import type { StoneDebugView, StoneLayers, StoneSnow, StoneStyle } from '../world/stones/StoneLayerShader';
+import {
+  isPhysicalStyle,
+  type StoneDebugView,
+  type StoneLayers,
+  type StoneSnow,
+  type StoneStyle
+} from '../world/stones/StoneLayerShader';
 import { findStage } from './StoneGeneration';
 import { stageParam, type StoneStage, type StoneStageKind } from './StoneStages';
 
@@ -62,10 +68,12 @@ export function resolveCarpet(
     patchiness: growth('patchiness'),
     patchSize: growth('patchSize'),
     thickness: growth('thickness'),
+    frondScale: isPhysicalStyle(style) ? 1 : DRESSING_CONFIG.moss.drawnScale,
     mossColors: {
       deep: aged(colors.deep, 0.35),
       mid: aged(colors.mid, 0.8),
-      fresh: aged(colors.fresh, 1)
+      fresh: aged(colors.fresh, 1),
+      dry
     },
     lichen: growth('lichen'),
     rosetteSize: growth('rosetteSize'),
@@ -92,6 +100,8 @@ export function resolveStoneLayers(
       streaks: patina('streaks'),
       crust: patina('crust'),
       cavity: patina('cavity'),
+      grit: patina('grit'),
+      cracks: patina('cracks'),
       scale: patina('scale')
     },
     fissures: fissures && {

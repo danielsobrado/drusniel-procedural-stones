@@ -10,9 +10,13 @@ import { scatterMoss } from '../src/dressing/MossScatter';
 import { bakeOcclusion } from '../src/dressing/RockOcclusion';
 import { sprigGeometry } from '../src/dressing/SprigGeometry';
 import { STONE_PRESETS } from '../src/stones/presets';
+import { composeTor } from '../src/stones/TorComposition';
+import { generateStoneFromAssetRecipe, normalizeStoneAssetRecipe } from '../src/library/index';
 import { resolveCarpet } from '../src/stones/StoneLayerSettings';
 import { createDefaultStages } from '../src/stones/StoneStages';
 import { mossAmount } from '../src/world/stones/StoneMossField';
+
+const BUDGET = 4000;
 
 function finish<T>(work: Generator<void, T>): T {
   for (;;) {
@@ -60,20 +64,53 @@ describe('moss', () => {
   });
 
   it('plants the same fronds each time, within budget and on the stone', () => {
-    const first = finish(scatterMoss([sphere(1)], carpet(), 500));
-    const second = finish(scatterMoss([sphere(1)], carpet(), 500));
-    expect(first.count).toBeGreaterThan(100);
-    expect(first.count).toBeLessThanOrEqual(500);
-    expect(second.roots).toEqual(first.roots);
-    for (let index = 0; index < first.count; index += 1) {
-      const [x, y, z] = first.roots.slice(index * 4, index * 4 + 3);
+    const first = finish(scatterMoss([sphere(1)], carpet(), BUDGET));
+    const second = finish(scatterMoss([sphere(1)], carpet(), BUDGET));
+    const { count, roots } = first.cushion;
+    expect(count).toBeGreaterThan(100);
+    expect(count + first.fringe.count).toBeLessThanOrEqual(BUDGET);
+    expect(second.cushion.roots).toEqual(roots);
+    expect(second.fringe.roots).toEqual(first.fringe.roots);
+    for (let index = 0; index < count; index += 1) {
+      const [x, y, z] = roots.slice(index * 4, index * 4 + 3);
       expect(Math.hypot(x, y - 1.5, z)).toBeGreaterThan(0.95);
-      expect(Math.hypot(x, y - 1.5, z)).toBeLessThan(1.05);
+      expect(Math.hypot(x, y - 1.5, z)).toBeLessThan(1.1);
     }
   });
 
   it('leaves a stone without moss bare', () => {
-    expect(finish(scatterMoss([sphere(0)], carpet(), 500)).count).toBe(0);
+    expect(finish(scatterMoss([sphere(0)], carpet(), BUDGET)).cushion.count).toBe(0);
+  });
+
+  it('plants nothing when the budget could only sprinkle', () => {
+    expect(finish(scatterMoss([sphere(1)], carpet(), 20)).cushion.count).toBe(0);
+  });
+});
+
+describe('outcrop', () => {
+  const settings = { seed: 4, budget: 20, radius: 10, aspect: 0.75 };
+
+  it('keeps its ruling mass and adds rubble by budget', () => {
+    const stones = composeTor('tor-dome', settings);
+    expect(stones).toEqual(composeTor('tor-dome', settings));
+    const masses = stones.filter(({ debris }) => !debris);
+    expect(stones.length - masses.length).toBe(settings.budget);
+    expect(masses[0].rock).toBe('tor-dome');
+    expect(Math.max(...stones.map(({ scale }) => scale))).toBe(masses[0].scale);
+  });
+
+  it('cuts deeper joints when the strata stage asks for them', () => {
+    const shape = (depth: number): number => {
+      const { mesh } = generateStoneFromAssetRecipe(
+        normalizeStoneAssetRecipe({
+          archetype: 'tor-stack',
+          seed: 1,
+          stages: [{ kind: 'strata', enabled: true, params: { depth } }]
+        })
+      );
+      return mesh.metrics.fingerprint;
+    };
+    expect(shape(0.5)).not.toBe(shape(2));
   });
 });
 
@@ -85,7 +122,7 @@ describe('ground cover', () => {
         {
           reach: 1,
           heightAt: () => 0,
-          landAt: () => 0,
+          lightAt: () => 1,
           clearanceAt: (x, z) => Math.max(0, Math.hypot(x, z) - 1)
         },
         { amount: 0.1, size: 1 },

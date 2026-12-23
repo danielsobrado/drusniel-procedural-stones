@@ -1,8 +1,41 @@
 # Procedural Stone Lab
 
-A deterministic rock generator (the library) and a realtime authoring app for it (the Lab).
+A deterministic rock generator (the library) and a realtime Three.js workshop for authoring with it (the Lab): boulders, carved stylised rocks, tors, cliffs, spires and basalt columns, with sculpting, growth, ground and a walking test.
 
-The Lab has four rock kernels (clipped, fractured, carved and whole formations of columns, ledges and paving), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`.
+**Live demo:** [danielsobrado.github.io/drusniel-procedural-stones](https://danielsobrado.github.io/drusniel-procedural-stones/)
+
+**npm library:** [`@drusniel/procedural-stone`](#install-the-library), renderer-neutral geometry with an optional Three.js entry.
+
+The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
+
+## V0.4 formations, moss and a touch editor
+
+- **Formations:** hero cliffs, spire groups, basalt columns and mossy ledges grown from one seed, with real clefts, ledges you can walk on and paving. Columns, heights, cleft depth, crown, erosion, ledge levels and more are sliders.
+- **Growth and ground:** moss with thickness, lichen, stains, baked contact shade, grass, ferns and litter.
+- **Carved rocks:** rolled bevels, cracks cut into the mesh, waists, leans and split blocks.
+- **Editor:** rebuilt around touch, with sheets on phones, search, locks and randomise, compare, picture export and share links.
+
+![V0.4: hero cliff in the editor, a mossy boulder and a carved collection](docs/images/v0-4-showcase.jpg)
+
+<p align="center"><img src="docs/images/phone.jpg" alt="The Lab on a phone: hero cliff full screen, and a tor with its Shape sheet open" width="520"></p>
+
+## V0.3 the rock workshop
+
+Carved rock kernel, six looks (realistic, stylised, hand-painted, toon, low poly, clay), manual sculpting, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen.
+
+![V0.3: the cracked rock collection in the editor, granite and a blue rock pile](docs/images/v0-3-showcase.jpg)
+
+## V0.2 fractured rocks
+
+Eleven fractured rock families and scanned surfaces from [drusniel-world-builder](https://github.com/danielsobrado/drusniel-world-builder), and tors composed from them.
+
+![V0.2: alpine granite in the editor, a limestone tor and a sandstone ledge](docs/images/v0-2-showcase.jpg)
+
+## V0.1 convex clipping
+
+Six archetypes cut from convex solids through a fixed-order stage pipeline.
+
+![V0.1: a mossy boulder in the editor, an outcrop and a cluster](docs/images/v0-1-showcase.jpg)
 
 ## Run
 
@@ -99,27 +132,26 @@ Use `npm run build:app` for the Lab, `npm run build:lib` for `package-dist/`, an
 
 ## What you can do
 
-- **Stone** mode: one body with a fixed-order pipeline (Shape → Cuts → Chips → Indent → Relief → Texture → Weathering → Moss → Wetness → Grain). Toggle stages in the bottom dock; inspect parameters on the right.
-- **Cluster** mode: an anchor / secondary / debris family composed with the world cluster grammar.
-- **Cluster** mode with a fractured rock selected composes a tor of that rock's family: keystones, crowding stones and scree.
-- **Field** mode: streamed chunk batches over rolling ground, with the same LOD split the world uses.
+- **Stone** mode: one rock. Pick a clipped, fractured or carved form, or an imported model, then adjust its shape and surface stages.
+- **Cluster** mode: a family of rocks. Carved rocks compose a collection in size tiers, fractured rocks a tor, and formations a whole scene.
+- **Field** mode: streamed chunks of the original stones over rolling ground, with the same LOD split the world uses.
+- **Walk** mode: walk and jump over the scene, or over platforms cut from the current rock. **Analyse** sends a pilot along the course and reports what it passed.
+- **Sculpt:** grab, move vertices, inflate, carve, crack, smooth, flatten and chip, stored as a layer over the generated mesh.
+- **Looks:** realistic, stylised, hand-painted, toon, low poly and clay.
+- **Performance:** frame statistics, scene inventory and a benchmark that adds one feature at a time.
 
-The **Texture** stage projects a scanned rock surface over the palette, so the palette keeps the colour and the scan adds the detail and relief. Files saved before this stage existed open with it off.
-
-Library presets cover alpine granite, sandstone, limestone, basalt, meadow boulders, river moss, granite shards, desert slabs, and quarry blocks. Open / Save writes `procedural-stone-lab.json`. Export GLB keeps vertex colours and, while the Texture stage is on, embeds the scan as a colour and normal map with box-projected UVs; the GLSL moss/grain shading is a Lambert approximation in the file. PNG snapshots the viewport.
-
-Autosave lives in `localStorage` under `procedural-stone-lab.project.v1`. Undo / redo coalesces slider drags. `R` rerolls the seed; `W` toggles wireframe.
+Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, veins, moss fronds and the looks are shader or scene effects and are not baked into the file. Autosave lives in `localStorage`; Save and Open use project files.
 
 ## Architecture
 
-- UI and state: `src/ui/*`, `src/app/AppState.ts` (pub/sub, history, autosave)
-- Public npm boundary: `src/library/*` (core, recipes, presets, Three adapter)
-- Lab mapping: `src/stones/StoneStages.ts`, `StoneGeneration.ts`, `StoneSurface.ts`, `StonePipeline.ts`, `StonePreview.ts`
-- Generation / shading: `src/world/stones/*` (ported from FluffyGrass)
-- Fractured rocks: `src/world/stones/fractured/*` (ported from drusniel-world-builder)
-- Controls: `config/lab.yaml`; rock families, shapes and tors: `config/fractured-rocks.yaml`; scans: `config/rock-textures.yaml`
-
-License: MIT. See `LICENSE`. The rock scans are CC0; see `THIRD_PARTY_NOTICES.md`.
+- UI and state: `src/ui/*`, `src/app/*`, `src/engine/*`
+- Public npm boundary: `src/library/*`
+- Rock kernels, free of Three.js: `src/world/stones/` (clipped), `fractured/`, `faceted/` (carved) and `formation/`
+- Stages, materials and compositions: `src/stones/*`
+- Shaders: `src/world/stones/*Shader.ts`; ground: `src/floor/*`; moss, plants and litter: `src/dressing/*`
+- Sculpting: `src/sculpt/*`; walking test: `src/walk/*`; profiler: `src/performance/*`
+- Settings: `config/*.yaml`. Run `npm run generate:config` after editing them.
+- Library pictures: `scripts/render-thumbnails.mjs`
 
 ## Licences
 

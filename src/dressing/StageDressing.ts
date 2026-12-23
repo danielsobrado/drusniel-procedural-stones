@@ -68,8 +68,14 @@ export class StageDressing {
     this.timer = window.setTimeout(() => this.run(work), ready ? 0 : SETTLE_MS);
   }
 
+  /** Whether everything asked for is on stage. */
+  public get settled(): boolean {
+    return this.timer === 0;
+  }
+
   public cancel(): void {
     window.clearTimeout(this.timer);
+    this.timer = 0;
   }
 
   public clear(): void {
@@ -78,6 +84,7 @@ export class StageDressing {
       if (child instanceof THREE.Mesh) {
         child.geometry.dispose();
         (child.material as THREE.Material).dispose();
+        child.customDepthMaterial?.dispose();
       }
     }
   }
@@ -91,6 +98,7 @@ export class StageDressing {
     const end = performance.now() + Math.max(SLICE_MS, waited * SLICE_SHARE);
     while (performance.now() < end) {
       if (work.next().done) {
+        this.timer = 0;
         return;
       }
     }
@@ -115,8 +123,14 @@ export class StageDressing {
     const planted: { list: SprigList; style: SprigStyle; parent: THREE.Group }[] = [];
     if (carpet && carpet.cover > 0 && carpet.thickness >= DRESSING_CONFIG.moss.frondThreshold) {
       const bodies = stones.map(({ geometry, matrix }) => ({ geometry, matrix }));
-      const list = yield* scatterMoss(bodies, carpet, tier.fronds);
-      planted.push({ list, style: { shape: 'frond', physical }, parent: this.growth });
+      const { cushion, fringe, leaves, twigs } = yield* scatterMoss(bodies, carpet, tier.fronds);
+      const parent = this.growth;
+      planted.push(
+        { list: cushion, style: { shape: 'frond', physical }, parent },
+        { list: fringe, style: { shape: 'frond', physical, castShadow: true }, parent },
+        { list: leaves, style: { shape: 'leaf', physical, castShadow: true }, parent },
+        { list: twigs, style: { shape: 'twig', physical, castShadow: true }, parent }
+      );
     }
     const layers = plan.cover > 0 ? (DRESSING_CONFIG.cover[plan.groundKey] ?? []) : [];
     for (const [index, layer] of layers.entries()) {

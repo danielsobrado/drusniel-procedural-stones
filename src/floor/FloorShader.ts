@@ -26,6 +26,8 @@ uniform float uFloorOcclusion;
 uniform float uFloorSnow;
 uniform float uFloorVariation;
 uniform float uFloorBrightness;
+/** Amount, start and end radius, and the darkest share of light. */
+uniform vec4 uFloorShade;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -79,11 +81,23 @@ float floorMacro = floorNoise(vFloorPosition.xz * 0.23) * 0.6 +
   floorNoise(vFloorPosition.xz * 0.71 + 7.3) * 0.4;
 floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
 
+// Banks are seen face on, where a map laid from above would smear.
+float floorSteep = smoothstep(0.12, 0.4, 1.0 - vFloorNormal.y) * uFloorVariation;
+float floorClump = floorNoise(vFloorPosition.xz * 5.3 + vFloorPosition.y * 4.1);
+floorColor = mix(floorColor, floorMean * mix(0.25, 1.0, floorClump), floorSteep);
+floorArm = mix(floorArm, vec3(1.0, 0.95, 0.5), floorSteep);
+floorSlope *= 1.0 - floorSteep;
+
+// Under dense shaded growth the map is only the gaps between plants.
+floorColor = mix(floorColor, floorMean * mix(0.3, 1.05, floorClump), uFloorShade.x * 0.8 * (1.0 - floorSteep));
+
 vec3 floorApronArm = texture2D(uFloorApronArm, floorUv).rgb;
-float floorApronEdge = floorField.b * 1.5 - 0.35 +
+float floorBare = smoothstep(0.62, 0.8, floorLand * 0.5 + floorNoise(vFloorPosition.xz * 0.9) * 0.5) *
+  0.45 * uFloorVariation * step(0.01, uFloorShade.x);
+float floorApronEdge = max(floorField.b * 1.5, floorBare * 1.6) - 0.35 +
   (floorNoise(vFloorPosition.xz * 2.7) - 0.5) * 0.7 +
   (floorApronArm.b - floorArm.b) * 0.5;
-float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b);
+float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b + floorBare);
 floorColor = mix(floorColor, texture2D(uFloorApronColor, floorUv).rgb, floorApron);
 floorArm = mix(floorArm, floorApronArm, floorApron);
 floorSlope = mix(
@@ -114,11 +128,23 @@ floorSlope *= 1.0 - floorSnow * 0.8;
 floorColor *= mix(1.0, floorArm.r, 0.85 * (1.0 - floorSnow));
 floorColor *= 1.0 - floorField.g * uFloorOcclusion * 0.75;
 floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength;
-diffuseColor.rgb = floorColor * uFloorBrightness;
+float floorAway = smoothstep(uFloorShade.y, uFloorShade.z, length(vFloorPosition.xz));
+diffuseColor.rgb = floorColor * uFloorBrightness *
+  (1.0 - uFloorShade.x * floorAway * (1.0 - uFloorShade.w));
 `;
 
 export const FLOOR_NORMAL = `
 normal = normalize(normal + (viewMatrix * vec4(floorTilt, 0.0)).xyz);
+`;
+
+/** Dry ground does not mirror the sky; puddles and wet soil do. */
+export const FLOOR_MATTE = `
+{
+  float floorSheen = clamp(0.15 + uFloorWetness + floorPuddle, 0.0, 1.0);
+  material.specularColor *= floorSheen;
+  material.specularColorBlended *= floorSheen;
+  material.specularF90 *= floorSheen;
+}
 `;
 
 export const FLOOR_ROUGHNESS = `

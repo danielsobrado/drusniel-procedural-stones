@@ -15,15 +15,13 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'bush' | 'trunk';
+export type SprigShape = 'blades' | 'frond' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray';
 
 export interface CoverLayer {
   readonly shape: SprigShape;
   readonly amount: number;
   readonly size: readonly [number, number];
   readonly spread: number;
-  /** Clear radius round the stage, in metres. */
-  readonly inner?: number;
   readonly crowd: number;
   readonly tint: number;
   readonly colors: readonly string[];
@@ -41,8 +39,24 @@ interface DressingConfig {
     readonly colors: Readonly<Record<'deep' | 'mid' | 'fresh' | 'dry', string>>;
     readonly frondLength: number;
     readonly spacing: number;
+    /** Frond size in the drawn looks. */
+    readonly drawnScale: number;
     readonly maxGrowth: number;
+    readonly sparsest: number;
     readonly frondThreshold: number;
+    /** Width of one cushion in metres. */
+    readonly cushionSize: number;
+    readonly fringe: {
+      readonly share: number;
+      readonly amount: number;
+      readonly up: number;
+      readonly length: number;
+    };
+    /** Leaves and twigs lying on the moss at full budget. */
+    readonly caught: number;
+    /** Thinnest moss that holds litter, in metres. */
+    readonly litterThickness: number;
+    readonly litter: readonly string[];
   };
   readonly lichen: Readonly<Record<'pale' | 'grey' | 'ochre' | 'dark', string>>;
   readonly cover: Readonly<Record<string, readonly CoverLayer[]>>;
