@@ -35,6 +35,8 @@ export interface BackdropAir {
   readonly sunward: string;
   readonly away: string;
   readonly land: string;
+  /** Snow on the upper slopes of the land; bare when absent. */
+  readonly cap?: string;
   /** Key of the skyline this backdrop comes with. */
   readonly skyline: string;
 }

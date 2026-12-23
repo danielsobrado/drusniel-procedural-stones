@@ -83,7 +83,7 @@ skylines:
       - { shape: peaks, distance: 12, haze: 0.3, height: 4, count: 22, width: [0, 0], roughness: 44 }
 
 # Backdrops used instead of a sky. `air` colours the haze towards the sun and
-# away from it, and the land on the horizon.
+# away from it, and the land on the horizon; `cap` is snow on its heights.
 backdrops:
   sky: { label: Sky }
   teal: { label: Teal, color: "#3f7d80" }
@@ -113,7 +113,7 @@ backdrops:
     label: Overcast snow
     color: "#97a3b4"
     gradient: { horizon: "#a5b0bf", middle: "#8c98aa", top: "#6a778b", cloud: "#bcc5d1", cover: 0.75 }
-    air: { sunward: "#bac4d0", away: "#8f9bad", land: "#414c5e", skyline: peaks }
+    air: { sunward: "#bac4d0", away: "#a0abba", land: "#414c5e", cap: "#b3bdcb", skyline: peaks }
   amber-evening:
     label: Amber evening
     color: "#d3ae78"
