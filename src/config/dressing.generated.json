@@ -52,7 +52,7 @@
     },
     "frondLength": 1.05,
     "spacing": 0.3,
-    "drawnScale": 1.9,
+    "drawnScale": 1.15,
     "maxGrowth": 1.7,
     "sparsest": 0.12,
     "cushionSize": 0.17,
