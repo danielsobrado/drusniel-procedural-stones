@@ -44,6 +44,12 @@ export interface FacetedRockSpec {
   readonly upright: number;
 }
 
+export interface CollectionFamily {
+  readonly heroes: readonly FacetedRockId[];
+  readonly middle: readonly FacetedRockId[];
+  readonly small: readonly FacetedRockId[];
+}
+
 export interface FacetedRockConfig {
   readonly mesh: {
     readonly embed: number;
@@ -83,9 +89,8 @@ export interface FacetedRockConfig {
     /** Mesh density lost per size tier. */
     readonly tierDetail: number;
     readonly ringStart: number;
-    readonly heroRocks: readonly FacetedRockId[];
-    readonly middleRocks: readonly FacetedRockId[];
-    readonly smallRocks: readonly FacetedRockId[];
+    /** Rocks that belong together; the hero decides which family is shown. */
+    readonly families: Readonly<Record<string, CollectionFamily>>;
   };
 }
 

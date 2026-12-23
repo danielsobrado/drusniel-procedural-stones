@@ -4,6 +4,8 @@ export type Vector3 = readonly [number, number, number];
 export interface CutPlane {
   readonly normal: Vector3;
   readonly distance: number;
+  /** Parts two blocks of one body. */
+  readonly isJoint?: boolean;
 }
 
 export interface CutFace {

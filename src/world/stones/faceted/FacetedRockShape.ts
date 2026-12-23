@@ -16,8 +16,12 @@ const TOP_HEIGHT = 0.88;
 const FLAT_TOP_HEIGHT = 0.72;
 const VARIATION = 0.12;
 const DAMAGE_DEPTH = 0.13;
+/** Smaller bodies carry fewer cracks and pits. */
+const FULL_DETAIL_EXTENT = 1;
 const LEVEL_TOP = 0.75;
-const SEAM_SHADE = 1.6;
+/** How far block tops may sink, relative to their slip. */
+const BLOCK_DROP = 10;
+const SEAM_SHADE = 2;
 const SIDE_DETAIL = 0.34;
 /** Softness of the bend, relative to the height. */
 const KINK_SOFTNESS = 0.05;
@@ -197,6 +201,7 @@ function buildMass(
   const extent = Math.cbrt(size[0] * size[1] * size[2]);
   return {
     ...finish,
+    detail: finish.detail * Math.min(1, extent / FULL_DETAIL_EXTENT),
     curvature: finish.curvature / extent,
     planes: [...body, ...damagePlanes(random.fork('damage'), body, damage, extent * DAMAGE_DEPTH)],
     centre,
@@ -236,7 +241,7 @@ function splitMass(
     const volume = ({ size }: Mass): number => size[0] * size[1] * size[2];
     const target = blocks.reduce((largest, block) => (volume(block) > volume(largest) ? block : largest));
     const { size, centre } = target;
-    const isTall = size[1] > Math.max(size[0], size[2]) * (1 + upright);
+    const isTall = size[1] > Math.max(size[0], size[2]) * (1 + upright * 1.3);
     const turn = stream.range(0, TWO_PI);
     const alongX = size[0] >= size[2];
     const normal = normalize(
@@ -246,17 +251,18 @@ function splitMass(
     );
     const reach = Math.abs(normal[0]) * size[0] + Math.abs(normal[1]) * size[1] + Math.abs(normal[2]) * size[2];
     const distance = dot(normal, centre) + stream.signed(0.22) * reach;
+    const isCovered = target.planes.some(({ normal: up, isJoint }) => isJoint && up[1] > LEVEL_TOP);
     const parts = [1, -1].flatMap((side) => {
       const slip: Vector3 = [stream.signed(offset), 0, stream.signed(offset)];
       const along = subtract(slip, scale(normal, dot(slip, normal)));
-      const drop = isTall ? 0 : stream.next() * offset * 5;
+      const drop = isTall || isCovered ? 0 : stream.next() * offset * BLOCK_DROP;
       const planes = [
         ...target.planes.map((plane) => ({
-          normal: plane.normal,
+          ...plane,
           distance:
             plane.distance + dot(plane.normal, along) - (plane.normal[1] > LEVEL_TOP ? drop : 0)
         })),
-        { normal: scale(normal, side), distance: distance * side - gap / 2 }
+        { normal: scale(normal, side), distance: distance * side - gap / 2, isJoint: true }
       ];
       return fitted({ ...target, planes, shell: whole.planes, creaseReach: gap * SEAM_SHADE }) ?? [];
     });

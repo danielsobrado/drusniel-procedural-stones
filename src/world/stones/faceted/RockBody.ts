@@ -1,4 +1,4 @@
-import { dot, type CutPlane, type Vector3 } from './ConvexCut';
+import { bodyDistance, dot, type CutPlane, type Vector3 } from './ConvexCut';
 
 /** One rounded part of a rock, described by the planes that carve it. */
 export interface Mass {
@@ -23,6 +23,8 @@ export interface SurfaceSample {
   readonly normal: Vector3;
   /** 0 on a plane, 1 in the middle of a rounded edge. */
   readonly edge: number;
+  /** Clearance to the nearest bevel in bevel radii; negative inside one. */
+  readonly clearance: number;
   /** Steady value per plane in -1..1, blended across edges. */
   readonly tint: number;
 }
@@ -71,6 +73,7 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
   const heights = new Float64Array(count);
   const shares = new Float64Array(count);
   const pulls = new Float64Array(count);
+  let clearance = 0;
   let gradient: [number, number, number] = [0, 0, 0];
 
   const evaluate = (point: Vector3): number => {
@@ -88,11 +91,17 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     }
     const highest = heights[top];
     let sum = 0;
+    let second = -Infinity;
     for (let index = 0; index < count; index += 1) {
-      const over = Math.max(0, highest + (heights[index] - highest) * tighten[top][index] + radius);
+      const height = highest + (heights[index] - highest) * tighten[top][index];
+      if (index !== top) {
+        second = Math.max(second, height);
+      }
+      const over = Math.max(0, height + radius);
       shares[index] = over;
       sum += over * over;
     }
+    clearance = -second / radius - 1;
     if (sum === 0) {
       return highest;
     }
@@ -120,7 +129,11 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
   };
 
   return {
-    distance: evaluate,
+    distance(point) {
+      // The rounded surface lies inside the planes, so far points need no more.
+      const rough = bodyDistance(planes, point);
+      return rough > bevel * 2 ? rough : evaluate(point);
+    },
     project(towards) {
       const ray = [towards[0] - centre[0], towards[1] - centre[1], towards[2] - centre[2]];
       const at = (t: number): Vector3 => [
@@ -162,6 +175,7 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
       return {
         point,
         normal: [gradient[0] / length, gradient[1] / length, gradient[2] / length],
+        clearance,
         edge: Math.min(1, (1 - evenness) * EDGE_GAIN),
         tint
       };

@@ -59,6 +59,8 @@ export function composeCollection(
   footprintOf: (rock: FacetedRockId, seed: number, tier: number) => number
 ): readonly CollectionStone[] {
   const { collection } = FACETED_ROCK_CONFIG;
+  const families = Object.values(collection.families);
+  const family = families.find(({ heroes }) => heroes.includes(hero)) ?? families[0];
   const random = StoneRandom.fromSeed(settings.seed).fork('collection');
   const tiers = Math.round(settings.tiers);
   const heroes = random.integer(...collection.heroes);
@@ -67,10 +69,10 @@ export function composeCollection(
   tierCounts(Math.round(settings.budget), tiers, heroes).forEach((count, tier) => {
     const pool =
       tier === 0
-        ? collection.heroRocks
+        ? family.heroes
         : tier < tiers - 1 || tiers === 2
-          ? collection.middleRocks
-          : collection.smallRocks;
+          ? family.middle
+          : family.small;
     const inner = tier === 0 ? 0 : collection.ringStart + ((tier - 1) / Math.max(1, tiers - 1)) * 0.35;
     const outer = tier === 0 ? collection.ringStart : 1;
     for (let index = 0; index < count; index += 1) {

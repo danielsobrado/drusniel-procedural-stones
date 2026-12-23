@@ -35,8 +35,10 @@ const LIP_DEPTH = 0.12;
 const LIP_TILT = 0.75;
 const LIP_WEAR = 0.55;
 const PIT_CAVITY = 0.5;
+/** Lines cut into each bevel, in bevel radii from its rim. */
+const BEVEL_OUTLINES = [0, 0.55] as const;
 const SHALLOWEST_CROSSING = 0.25;
-const BURIED_BLOCK = 0.16;
+const BURIED_JOINTS = 4;
 
 interface Vertex {
   readonly point: Vector3;
@@ -58,6 +60,15 @@ function creaseAt(point: Vector3, mass: Mass, others: readonly RockBody[]): numb
     const distance = body.distance(point);
     return Math.max(crease, clamp01(1 - Math.abs(distance) / mass.creaseReach));
   }, 0);
+}
+
+/** Walls deep between two blocks are never seen. */
+function isInsideJoint(point: Vector3, { shell, creaseReach }: Mass, others: readonly RockBody[]): boolean {
+  return (
+    shell !== undefined &&
+    bodyDistance(shell, point) < -BURIED_JOINTS * creaseReach &&
+    others.some((other) => other.distance(point) < creaseReach)
+  );
 }
 
 /** Half width of a groove measured along the surface. */
@@ -130,8 +141,7 @@ function carvedSurface(
   const bend = Math.max(mass.bevel * mesh.bevelLength, extent * mesh.shortestLength) / detail;
   const turnLimit = Math.cos((mesh.bendAngle * Math.PI) / 180);
   const isBuried = ({ point }: SurfaceSample): boolean =>
-    others.some((other) => other.distance(point) < -mass.creaseReach) ||
-    (mass.shell !== undefined && bodyDistance(mass.shell, point) < -extent * BURIED_BLOCK);
+    others.some((other) => other.distance(point) < -mass.creaseReach) || isInsideJoint(point, mass, others);
 
   surface.refine((from, to) => {
     if (isBuried(from) && isBuried(to)) {
@@ -159,6 +169,10 @@ function carvedSurface(
     return wanted;
   }, REFINE_PASSES);
 
+  // Outline the bevels, so planes stay clean right up to them.
+  for (const inset of BEVEL_OUTLINES) {
+    surface.cut(({ clearance }) => clearance + inset, () => true);
+  }
   for (const groove of grooves) {
     for (const width of [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP]) {
       for (const side of [-1, 1]) {
@@ -177,7 +191,8 @@ function carvedSurface(
       );
     }
   }
-  for (const other of others) {
+  // Blocks of one body keep apart; other parts overlap and need a clean seam.
+  for (const other of mass.shell === undefined ? others : []) {
     surface.cut(
       ({ point }) => other.distance(point) + GROUND_BAND,
       () => true
@@ -198,7 +213,6 @@ function emitMass(
   const mass = shape.masses[index];
   const others = bodies.filter((_, other) => other !== index);
   const surface = carvedSurface(mass, bodies[index], others, carving, detail);
-  const extent = Math.cbrt(mass.size[0] * mass.size[1] * mass.size[2]);
   const known = new Map<number, number>();
   const vertexOf = (sampleIndex: number): number => {
     let target = known.get(sampleIndex);
@@ -226,7 +240,7 @@ function emitMass(
     );
     const isHidden =
       others.some((other) => other.distance(middle) < -GROUND_BAND) ||
-      (mass.shell !== undefined && bodyDistance(mass.shell, middle) < -extent * BURIED_BLOCK);
+      isInsideJoint(middle, mass, others);
     if (!isHidden) {
       indices.push(vertexOf(a), vertexOf(b), vertexOf(c));
     }
