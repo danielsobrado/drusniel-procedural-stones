@@ -410,8 +410,9 @@
       },
       "air": {
         "sunward": "#bac4d0",
-        "away": "#8f9bad",
+        "away": "#a0abba",
         "land": "#414c5e",
+        "cap": "#b3bdcb",
         "skyline": "peaks"
       }
     },

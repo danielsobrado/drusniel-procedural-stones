@@ -384,6 +384,7 @@ export class LabRenderer {
       skyline: chosen ?? '',
       layers: chosen === undefined ? [] : LOOKS_CONFIG.skylines[chosen].layers,
       land: air?.land ?? gradient.ridges?.at(-1)?.color ?? horizon,
+      cap: air?.cap,
       landHeight: skylineHeight,
       reach,
       sun: air?.sunward ?? this.sun.color,

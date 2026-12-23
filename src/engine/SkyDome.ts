@@ -13,6 +13,7 @@ export interface SkyDomeSettings {
   readonly skyline: string;
   readonly layers: readonly SkylineLayer[];
   readonly land: string;
+  readonly cap?: string;
   /** Multiple of the configured heights. */
   readonly landHeight: number;
   /** Radius of the scene in metres. */
@@ -39,6 +40,8 @@ uniform sampler2D uLand;
 uniform vec4 uLandHaze;
 uniform vec4 uLandDistance;
 uniform vec3 uLandColor;
+/** Colour of snow on the heights, and whether there is any. */
+uniform vec4 uLandCap;
 uniform float uLandHeight;
 uniform vec3 uSun;
 uniform vec2 uSunShape;
@@ -77,7 +80,10 @@ void main() {
       float height = clamp(degreesUp / max(crest[layer], 0.01), 0.0, 1.0);
       // Cliffs catch less light than the scree below them.
       float tone = shade[layer] * mix(1.12, 0.92, smoothstep(0.3, 0.4, height));
-      vec3 rock = mix(uLandColor * tone, horizon, clamp(uLandHaze[layer] * (1.15 - 0.3 * height), 0.0, 1.0));
+      vec3 rock = uLandColor * tone;
+      float cap = smoothstep(0.45, 0.85, height + (shade[layer] - 1.0) * 1.1);
+      rock = mix(rock, uLandCap.rgb * mix(1.0, tone, 0.5), cap * uLandCap.a);
+      rock = mix(rock, horizon, clamp(uLandHaze[layer] * (1.15 - 0.3 * height), 0.0, 1.0));
       rock = mix(rock, air, airShare(direction * uLandDistance[layer], uLandDistance[layer]));
       color = mix(color, rock, cover[layer]);
     }
@@ -108,6 +114,7 @@ export class SkyDome {
         uLandHaze: { value: new THREE.Vector4() },
         uLandDistance: { value: new THREE.Vector4() },
         uLandColor: { value: new THREE.Color() },
+        uLandCap: { value: new THREE.Vector4() },
         uLandHeight: { value: 0 },
         uSun: { value: new THREE.Color() },
         uSunShape: { value: new THREE.Vector2() }
@@ -123,7 +130,7 @@ export class SkyDome {
   }
 
   public show(settings: SkyDomeSettings): void {
-    const { layers, sky, skyline, land, landHeight, reach, sun, disc, glow } = settings;
+    const { layers, sky, skyline, land, cap, landHeight, reach, sun, disc, glow } = settings;
     const { uniforms } = this.mesh.material;
     const onScreen = (color: THREE.Color, value: THREE.ColorRepresentation): void => {
       color.set(value).getRGB(color, THREE.SRGBColorSpace);
@@ -138,6 +145,8 @@ export class SkyDome {
       });
     }
     onScreen(uniforms.uLandColor.value as THREE.Color, land);
+    const { r, g, b } = new THREE.Color(cap).getRGB(new THREE.Color(), THREE.SRGBColorSpace);
+    (uniforms.uLandCap.value as THREE.Vector4).set(r, g, b, cap === undefined ? 0 : 1);
     onScreen(uniforms.uSun.value as THREE.Color, sun);
     (uniforms.uSunShape.value as THREE.Vector2).set(disc, glow);
     this.mesh.visible = true;
