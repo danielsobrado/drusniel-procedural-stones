@@ -194,7 +194,7 @@ export function* scatterMoss(
 
     const crown = smoothstep(...CROWN_TILT, normal.y) * (1 - surface.occlusion);
     const light = THREE.MathUtils.clamp(
-      0.2 + crown * 0.62 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
+      0.16 + crown * 0.78 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
       0,
       1
     );
@@ -228,7 +228,7 @@ export function* scatterMoss(
       roll,
       color
     );
-    if (normal.y > 0.45 && swell > 0.4 && random.chance(caught / budget)) {
+    if (normal.y > 0.7 && swell > 0.3 && random.chance(caught / budget)) {
       const twig = random.chance(0.35);
       const size = twig ? random.range(0.12, 0.4) : random.range(0.035, 0.08);
       point.addScaledVector(normal, length * 0.45);

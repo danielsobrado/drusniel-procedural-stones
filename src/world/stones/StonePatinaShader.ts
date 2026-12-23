@@ -8,6 +8,10 @@ export interface StonePatina {
   readonly streaks: number;
   readonly crust: number;
   readonly cavity: number;
+  /** Crystals and pits, kept sharp at every distance. */
+  readonly grit: number;
+  /** Hairline cracks at two sizes. */
+  readonly cracks: number;
   /** Size of the broadest stains, relative to two metres. */
   readonly scale: number;
 }
@@ -38,8 +42,31 @@ float stoneMossCover = 0.0;
 
 #ifdef STONE_PATINA
 uniform vec4 uStonePatina;
-uniform vec2 uStonePatinaCavity;
+uniform vec4 uStonePatinaCavity;
+
+/** Grain a few pixels wide whatever the distance, blended between octaves. */
+float stoneGrit(vec3 point) {
+  float level = max(log2(max(stonePixel, 1e-5) * 3.2), -8.5);
+  float frequency = exp2(-floor(level));
+  float fine = stoneNoise3(point * frequency);
+  float middle = stoneNoise3(point * frequency * 0.5 + 7.0);
+  float broad = stoneNoise3(point * frequency * 0.25 + 13.0);
+  float share = fract(level);
+  return mix(fine * 0.55 + middle * 0.45, middle * 0.55 + broad * 0.45, share);
+}
+
+/** Thin broken lines, longer than high; 1 in the crack. */
+float stoneHairline(vec3 point, float scale) {
+  vec3 p = point * scale * vec3(0.55, 1.9, 0.55);
+  float bend = stoneNoise3(p * 2.1 + 5.0) * 0.55;
+  float ridge = abs(stoneNoise3(p + bend) - 0.5);
+  float width = 0.018 + stonePixel * scale * 0.9;
+  float broken = smoothstep(0.45, 0.62, stoneNoise3(p * 0.7 + 31.0));
+  return (1.0 - smoothstep(width * 0.4, width, ridge)) * broken *
+    (1.0 - smoothstep(0.12, 0.4, stonePixel * scale));
+}
 #endif
+float stoneGrain0 = 0.5;
 #ifdef STONE_CARPET
 uniform vec4 uStoneMossGrowth;
 uniform vec3 uStoneMossDeep;
@@ -91,10 +118,26 @@ export const STONE_PATINA_COLOR = `
   float stainSteep = 1.0 - abs(stoneUp);
   float stainBroad = stoneNoise3(stainPoint * 0.5) * 0.6 + stoneNoise3(stainPoint * 1.7 + 5.0) * 0.4;
   float stainFine = stoneNoise3(stainPoint * 6.1 + 11.0);
-  float stainMix = stainBroad * 0.75 + stainFine * 0.25;
+  stoneGrain0 = stoneGrit(vStoneTexturePosition);
+  float grit = (stoneGrain0 - 0.5) * uStonePatinaCavity.z;
+  float stainMix = stainBroad * 0.75 + stainFine * 0.25 + grit * 0.3;
 
   vec3 stainTone = mix(vec3(0.44, 0.41, 0.38), vec3(1.3, 1.25, 1.14), smoothstep(0.28, 0.72, stainMix));
   diffuseColor.rgb *= mix(vec3(1.0), stainTone, uStonePatina.x);
+
+  diffuseColor.rgb *= clamp(1.0 + grit * 1.9, 0.3, 1.7);
+  float pits = smoothstep(0.16, 0.3, -grit);
+  diffuseColor.rgb *= 1.0 - pits * 0.35;
+  stoneHeight += grit * clamp(stonePixel * 1.6, 0.0006, 0.012);
+  stoneRoughness = mix(stoneRoughness, 0.96, uStonePatinaCavity.z);
+  if (uStonePatinaCavity.w > 0.0) {
+    float hairline = max(
+      stoneHairline(vStoneTexturePosition, 1.3 * uStonePatinaCavity.y),
+      stoneHairline(vStoneTexturePosition + 9.0, 3.9 * uStonePatinaCavity.y) * 0.8
+    ) * uStonePatinaCavity.w;
+    diffuseColor.rgb *= 1.0 - hairline * 0.8;
+    stoneHeight -= hairline * 0.004;
+  }
 
   float rust = smoothstep(0.52, 0.74, stoneNoise3(stainPoint * 0.9 + 31.0) * 0.65 + stainFine * 0.35);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 0.78, 0.5), rust * uStonePatina.y);
@@ -102,7 +145,7 @@ export const STONE_PATINA_COLOR = `
   float crust = smoothstep(
     0.0, 0.1,
     stoneNoise3(stainPoint * 1.3 + 53.0) * 0.55 + stainFine * 0.25 +
-      stoneNoise3(stainPoint * 17.0) * 0.2 - 0.74 + uStonePatina.w * 0.3 + max(stoneUp, 0.0) * 0.06
+      stoneNoise3(stainPoint * 17.0) * 0.2 - 0.74 + uStonePatina.w * 0.3 + max(stoneUp, 0.0) * 0.06 + grit * 0.35
   ) * step(0.001, uStonePatina.w);
   float crustLuma = dot(diffuseColor.rgb, STONE_LUMA);
   diffuseColor.rgb = mix(
@@ -114,7 +157,7 @@ export const STONE_PATINA_COLOR = `
 
   float dripPath = stoneNoise3(vec3(stainPoint.x * 5.3, stainPoint.y * 0.45, stainPoint.z * 5.3));
   float dripFine = stoneNoise3(vec3(stainPoint.x * 17.0, stainPoint.y * 0.9, stainPoint.z * 17.0));
-  float drip = smoothstep(0.5, 0.8, dripPath * 0.68 + dripFine * 0.32 + (stainBroad - 0.5) * 0.7);
+  float drip = smoothstep(0.5, 0.8, dripPath * 0.68 + dripFine * 0.32 + (stainBroad - 0.5) * 0.7 + grit * 0.4);
   drip *= smoothstep(0.35, 0.8, stainSteep) * uStonePatina.z;
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.3, 0.29, 0.28), drip);
 
@@ -130,7 +173,7 @@ export const STONE_CARPET_COLOR = `
 if (uStoneLichen.x > 0.0) {
   vec3 lichenPoint = vStoneTexturePosition / uStoneLichen.y;
   float lichenSharp = 1.0 - smoothstep(0.12, 0.5, stonePixel / uStoneLichen.y);
-  float lichenLobes = (stoneNoise3(lichenPoint * 5.0) - 0.5) * 0.75;
+  float lichenLobes = (stoneNoise3(lichenPoint * 4.0) - 0.5) * 1.1 + (stoneNoise3(lichenPoint * 11.0) - 0.5) * 0.6;
   float lichenColony = smoothstep(
     0.62 - uStoneLichen.x * 0.5, 0.85 - uStoneLichen.x * 0.4, stoneNoise3(lichenPoint * 0.23 + 71.0)
   );
@@ -164,8 +207,8 @@ if (uStoneLichen.x > 0.0) {
 
   #ifdef STONE_RICH
     vec3 dotPoint = lichenPoint * 4.3 + 40.0;
-    float dotColony = smoothstep(0.55, 0.75, stoneNoise3(lichenPoint * 0.55 + 23.0));
-    vec3 dots = stoneRosettes(dotPoint, dotColony * uStoneLichen.x * 0.8, (stoneNoise3(dotPoint * 3.1) - 0.5) * 1.5);
+    float dotColony = smoothstep(0.66, 0.82, stoneNoise3(lichenPoint * 0.55 + 23.0));
+    vec3 dots = stoneRosettes(dotPoint, dotColony * uStoneLichen.x * 0.6, (stoneNoise3(dotPoint * 3.1) - 0.5) * 1.5);
     float dotMask = (1.0 - smoothstep(0.8, 1.15, dots.x)) * lichenLight *
       (1.0 - smoothstep(0.1, 0.4, stonePixel * 4.3 / uStoneLichen.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, uStoneLichenColors[2] * (0.75 + dots.y * 0.5), dotMask);
@@ -176,10 +219,14 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
   float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, 1.0 - stoneOpen, uStoneMossGrowth) +
-    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * 0.1;
+    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * 0.25 + (stoneGrain0 - 0.5) * 0.55;
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
-  float mossHalo = smoothstep(-0.3, 0.02, mossSignal) * (1.0 - mossMask);
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.6, 0.45), mossHalo * 0.7);
+  float mossHalo = smoothstep(-0.55, 0.02, mossSignal) * (1.0 - mossMask);
+  diffuseColor.rgb = mix(
+    diffuseColor.rgb,
+    mix(diffuseColor.rgb * vec3(0.55, 0.52, 0.36), uStoneMossDeep, 0.35),
+    mossHalo * 0.85
+  );
 
   float mossNear = 1.0 - smoothstep(0.006, 0.03, stonePixel);
   float mossGrain = mix(0.5, stoneNoise3(vStoneTexturePosition * 71.0), mossNear);
@@ -249,7 +296,7 @@ export function stonePatinaUniforms(
   return {
     ...(patina && {
       uStonePatina: { value: [patina.stain, patina.iron, patina.streaks, patina.crust] },
-      uStonePatinaCavity: { value: [patina.cavity, 1 / patina.scale] }
+      uStonePatinaCavity: { value: [patina.cavity, 1 / patina.scale, patina.grit, patina.cracks] }
     }),
     ...(carpet && {
       uStoneMossGrowth: {

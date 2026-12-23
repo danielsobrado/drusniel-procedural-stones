@@ -81,11 +81,20 @@ float floorMacro = floorNoise(vFloorPosition.xz * 0.23) * 0.6 +
   floorNoise(vFloorPosition.xz * 0.71 + 7.3) * 0.4;
 floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
 
+// Banks are seen face on, where a map laid from above would smear.
+float floorSteep = smoothstep(0.12, 0.4, 1.0 - vFloorNormal.y) * uFloorVariation;
+float floorClump = floorNoise(vFloorPosition.xz * 5.3 + vFloorPosition.y * 4.1);
+floorColor = mix(floorColor, floorMean * mix(0.25, 1.0, floorClump), floorSteep);
+floorArm = mix(floorArm, vec3(1.0, 0.95, 0.5), floorSteep);
+floorSlope *= 1.0 - floorSteep;
+
 vec3 floorApronArm = texture2D(uFloorApronArm, floorUv).rgb;
-float floorApronEdge = floorField.b * 1.5 - 0.35 +
+float floorBare = smoothstep(0.62, 0.8, floorLand * 0.5 + floorNoise(vFloorPosition.xz * 0.9) * 0.5) *
+  0.45 * uFloorVariation * step(0.01, uFloorShade.x);
+float floorApronEdge = max(floorField.b * 1.5, floorBare * 1.6) - 0.35 +
   (floorNoise(vFloorPosition.xz * 2.7) - 0.5) * 0.7 +
   (floorApronArm.b - floorArm.b) * 0.5;
-float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b);
+float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b + floorBare);
 floorColor = mix(floorColor, texture2D(uFloorApronColor, floorUv).rgb, floorApron);
 floorArm = mix(floorArm, floorApronArm, floorApron);
 floorSlope = mix(

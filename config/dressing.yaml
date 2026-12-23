@@ -31,8 +31,8 @@ moss:
   # The hanging lower edge: share of all fronds, the coverage that counts as edge,
   # the steepest tilt it still grows on, and its extra length.
   fringe: { share: 0.16, amount: 0.72, up: 0.5, length: 1.5 }
-  caught: 130
-  litter: ["#7a5534", "#5b3d25", "#97744a", "#4b3a2a"]
+  caught: 260
+  litter: ["#6a4629", "#4d331f", "#7c5b38", "#3d2e20"]
   # Below this thickness in metres moss stays a flat carpet.
   frondThreshold: 0.012
 
@@ -51,7 +51,7 @@ cover:
     - { shape: blades, amount: 1600, size: [0.18, 0.36], spread: 2.2, crowd: 0.9, tint: 0.1, colors: ["#6d7c2f", "#a39a58", "#54702a"] }
     - { shape: pebble, amount: 160, size: [0.02, 0.09], spread: 1.7, crowd: 0.8, tint: 0, colors: ["#77736a", "#5d5a54", "#8c8475"] }
   moss:
-    - { shape: frond, amount: 22000, size: [0.05, 0.13], spread: 2.7, crowd: 0.1, tint: 0.1, colors: ["#2b3d0c", "#4a6114", "#6c7f22"] }
+    - { shape: frond, amount: 26000, size: [0.045, 0.12], spread: 2.7, crowd: 0.1, tint: 0.1, colors: ["#3a5210", "#5d7a1a", "#86982c"] }
     - { shape: fern, amount: 170, size: [0.12, 0.42], spread: 2.7, crowd: 0.1, tint: 0, colors: ["#263b0c", "#3f5a18", "#5c7a2c"] }
     - { shape: spray, amount: 700, size: [0.08, 0.22], spread: 2.6, crowd: 0.2, tint: 0, colors: ["#2c4212", "#46602a", "#5f7a3a"] }
     - { shape: blades, amount: 900, size: [0.08, 0.24], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#4b6321", "#77833b"] }

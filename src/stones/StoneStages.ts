@@ -192,6 +192,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'streaks', label: 'Drip lines' },
       { key: 'crust', label: 'Pale crust' },
       { key: 'cavity', label: 'Cavities' },
+      { key: 'grit', label: 'Grit' },
+      { key: 'cracks', label: 'Hairline cracks' },
       { key: 'scale', label: 'Stain size' }
     ]
   },

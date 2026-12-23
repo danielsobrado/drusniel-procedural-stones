@@ -93,6 +93,8 @@ export function resolveStoneLayers(
       streaks: patina('streaks'),
       crust: patina('crust'),
       cavity: patina('cavity'),
+      grit: patina('grit'),
+      cracks: patina('cracks'),
       scale: patina('scale')
     },
     fissures: fissures && {

@@ -60,6 +60,35 @@ families:
     textureKey: caveRock
     beddingSeam: 0.04
     strataBanding: 0.15
+  sheetedGranite:
+    label: Tor granite
+    glyph: "◓"
+    paletteKey: graniteGrey
+    textureKey: crag
+    beddingSeam: 0
+    strataBanding: 0.1
+
+# A moorland outcrop: positions and scales are shares of the main mass, which
+# looks towards +z. Rubble counts come from the scene's stone budget.
+outcrop:
+  family: sheetedGranite
+  size: 0.55
+  jitter: 0.03
+  masses:
+    - { rock: tor-dome, x: 0.22, z: -0.15, yaw: 0, scale: 1, sink: 0.12 }
+    - { rock: tor-shoulder, x: -0.98, z: 0.42, yaw: 12, scale: 0.86, sink: 0.24 }
+    - { rock: tor-shoulder, x: 0.98, z: 0.62, yaw: 205, scale: 0.5, sink: 0.3 }
+    - { rock: tor-stack, x: -1.75, z: -0.55, yaw: 40, scale: 0.92, sink: 0.12 }
+    - { rock: tor-stack, x: -2.35, z: 0.1, yaw: 150, scale: 0.66, sink: 0.14 }
+    - { rock: tor-boulder, x: 0.12, z: 0.96, yaw: 70, scale: 0.17, sink: 0.25 }
+    - { rock: tor-boulder, x: 0.33, z: 1, yaw: 160, scale: 0.13, sink: 0.25 }
+    - { rock: tor-slab, x: 1.45, z: 1.02, yaw: 20, scale: 0.42, sink: 0.45 }
+  rubble:
+    rocks: [tor-slab, tor-boulder, tor-slab]
+    reach: [1.02, 2.1]
+    arc: [0, 95]
+    scale: [0.05, 0.26]
+    sink: [0.35, 0.62]
 
 # Tors: one to three keystones with smaller stones crowding round them and
 # shattered scree at the foot. Scales multiply the authored rock size.
@@ -325,3 +354,104 @@ rocks:
       - [-0.3, 0.36, -0.88, 0.86]
     cracks:
       - [0.62, 0.3, -0.72, 0.05, 0.055, 0.085]
+  tor-dome:
+    label: Tor dome
+    family: sheetedGranite
+    detail: 48
+    seed: 1201
+    scale: 1
+    size: [1.0, 1.0, 0.86]
+    shatter: 0.2
+    strataFreq: 5
+    strataDepth: 0
+    strataTilt: [0, 0]
+    baseFlare: 0
+    cleaveSmooth: 0.35
+    chipDepth: 0.035
+    lobeShift: [0.02, 0.0, 0.03]
+    planes:
+      - [0.86, 0.42, 0.28, 0.92]
+      - [-0.93, 0.2, 0.3, 0.93]
+    cracks:
+      - [0.92, 0.12, 0.36, -0.33, 0.022, 0.07]
+      - [0.55, -0.05, -0.83, 0.35, 0.02, 0.05]
+    sheets: { thickness: 0.115, width: 0.1, depth: 0.06, shift: 0.075, bulge: 0.012, sag: 0.16, wander: 0.2, tilt: [0.05, 0.03], squareness: 2.35 }
+  tor-shoulder:
+    label: Tor shoulder
+    family: sheetedGranite
+    detail: 34
+    seed: 1303
+    scale: 1
+    size: [1.0, 0.72, 0.8]
+    shatter: 0.26
+    strataFreq: 5
+    strataDepth: 0
+    strataTilt: [0, 0]
+    baseFlare: 0
+    cleaveSmooth: 0.35
+    chipDepth: 0.04
+    lobeShift: [0.12, 0, 0.05]
+    planes:
+      - [-0.7, 0.65, 0.3, 0.86]
+    cracks:
+      - [0.94, 0.1, -0.3, 0.1, 0.03, 0.09]
+    sheets: { thickness: 0.1, width: 0.11, depth: 0.05, shift: 0.07, bulge: 0.014, sag: 0.3, wander: 0.22, tilt: [-0.1, 0.1], squareness: 2.2 }
+  tor-stack:
+    label: Tor stack
+    family: sheetedGranite
+    detail: 30
+    seed: 1409
+    scale: 1
+    size: [0.62, 1.0, 0.6]
+    shatter: 0.24
+    strataFreq: 5
+    strataDepth: 0
+    strataTilt: [0, 0]
+    baseFlare: 0
+    cleaveSmooth: 0.35
+    chipDepth: 0.04
+    lobeShift: [0.04, 0, -0.04]
+    planes: []
+    cracks:
+      - [0.9, 0.05, 0.43, 0.05, 0.025, 0.06]
+    sheets: { thickness: 0.2, width: 0.09, depth: 0.1, shift: 0.15, bulge: 0.035, sag: 0.14, wander: 0.16, tilt: [0.08, -0.05], squareness: 2.9 }
+  tor-slab:
+    label: Tor slab
+    family: sheetedGranite
+    detail: 11
+    seed: 1511
+    scale: 1
+    size: [1.0, 0.36, 0.74]
+    shatter: 0.3
+    strataFreq: 5
+    strataDepth: 0
+    strataTilt: [0, 0]
+    baseFlare: 0
+    cleaveSmooth: 0.35
+    chipDepth: 0.06
+    lobeShift: [0.08, 0, 0.08]
+    planes:
+      - [0.1, 0.98, 0.12, 0.86]
+    cracks:
+      - [0.8, 0.1, 0.6, 0.2, 0.04, 0.08]
+    sheets: { thickness: 0.13, width: 0.12, depth: 0.05, shift: 0.09, bulge: 0.02, sag: 0.05, wander: 0.1, tilt: [0.06, 0.1], squareness: 2.8 }
+  tor-boulder:
+    label: Tor boulder
+    family: sheetedGranite
+    detail: 11
+    seed: 1613
+    scale: 1
+    size: [0.9, 0.72, 0.8]
+    shatter: 0.34
+    strataFreq: 5
+    strataDepth: 0
+    strataTilt: [0, 0]
+    baseFlare: 0
+    cleaveSmooth: 0.35
+    chipDepth: 0.06
+    lobeShift: [0.06, 0, 0.06]
+    planes:
+      - [0.6, 0.7, 0.4, 0.86]
+    cracks:
+      - [0.7, 0.2, -0.68, 0.1, 0.05, 0.09]
+    sheets: { thickness: 0.27, width: 0.11, depth: 0.06, shift: 0.1, bulge: 0.04, sag: 0.1, wander: 0.14, tilt: [0.1, 0.1], squareness: 2.6 }
