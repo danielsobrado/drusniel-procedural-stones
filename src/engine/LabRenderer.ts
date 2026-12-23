@@ -15,6 +15,7 @@ import {
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import type { EnvironmentPreset, LightSettings, SurfaceSettings } from '../app/ProjectState';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import type { FormationView } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
@@ -23,6 +24,8 @@ import { DRESSING_NAME } from '../dressing/SprigMesh';
 import { StageDressing } from '../dressing/StageDressing';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { GpuTimer } from './GpuTimer';
+import { createGradientSky } from './GradientSky';
+import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
 import { TerrainField } from '../world/TerrainField';
 import { StoneField } from '../world/stones/StoneField';
@@ -128,7 +131,8 @@ export class LabRenderer {
   private readonly gpuTimer: GpuTimer;
   private readonly skies = new Map<string, Promise<THREE.DataTexture>>();
   private skyKey = '';
-  private plainBackdrop: THREE.Color | null = null;
+  private plainBackdrop: THREE.Color | THREE.Texture | null = null;
+  private readonly paintedSkies = new Map<string, THREE.Texture>();
   private frameListener: ((sample: FrameSample) => void) | null = null;
   private gpuListener: ((milliseconds: number) => void) | null = null;
   private updateListener: ((elapsed: number) => void) | null = null;
@@ -247,7 +251,7 @@ export class LabRenderer {
       light.sky * ROCK_TEXTURE_CONFIG.skies[surface.sky].intensity;
     this.scene.backgroundBlurriness = look.backgroundBlur ?? DEFAULT_SKY_BLUR;
 
-    const { color } = LOOKS_CONFIG.backdrops[surface.backdrop];
+    const { color, gradient } = LOOKS_CONFIG.backdrops[surface.backdrop];
     const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
     const reach = Math.max(radius, 3);
     const haze = physical ? THREE.MathUtils.lerp(...HAZE_REACH, light.haze) : 1;
@@ -256,7 +260,13 @@ export class LabRenderer {
       reach * FOG_START + 12,
       (reach * FOG_END + 40) * haze
     );
-    this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    if (gradient === undefined) {
+      this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    } else {
+      this.plainBackdrop = this.paintedSkies.get(surface.backdrop) ?? createGradientSky(gradient);
+      this.paintedSkies.set(surface.backdrop, this.plainBackdrop);
+      this.scene.backgroundBlurriness = 0;
+    }
     this.useSky(surface.sky, physical, horizon);
   }
 
@@ -315,6 +325,18 @@ export class LabRenderer {
       .normalize()
       .multiplyScalar(distance)
       .add(new THREE.Vector3(0, this.controls.target.y, 0));
+    this.controls.update();
+  }
+
+  /** Place the camera by bearing, height angle and distance from a target. */
+  public frameView({ azimuth, elevation, distance, target }: FormationView): void {
+    const bearing = azimuth * DEGREE;
+    const rise = elevation * DEGREE;
+    this.controls.target.set(...target);
+    this.camera.position
+      .set(Math.sin(bearing) * Math.cos(rise), Math.sin(rise), Math.cos(bearing) * Math.cos(rise))
+      .multiplyScalar(distance)
+      .add(this.controls.target);
     this.controls.update();
   }
 
@@ -475,6 +497,7 @@ export class LabRenderer {
           object !== this.floor.mesh &&
           object.name !== OUTLINE_NAME &&
           object.name !== DRESSING_NAME &&
+          object.name !== FIGURE_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);

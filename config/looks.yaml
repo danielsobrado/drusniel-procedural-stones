@@ -64,5 +64,13 @@ backdrops:
   teal: { label: Teal, color: "#3f7d80" }
   brown: { label: Brown, color: "#544943" }
   ice: { label: Ice blue, color: "#d5deea" }
+  dusk:
+    label: Dusk clouds
+    color: "#a98a86"
+    gradient: { horizon: "#edbd86", middle: "#e3a9b4", top: "#b49cc4", cloud: "#75607f", cover: 0.62 }
+  haze:
+    label: Blue haze
+    color: "#8f96b8"
+    gradient: { horizon: "#a9adc9", middle: "#8a93bb", top: "#6b78a8", cloud: "#b9bcd2", cover: 0.3 }
   charcoal: { label: Charcoal, color: "#2b2b2c" }
   white: { label: White, color: "#eef1f3" }

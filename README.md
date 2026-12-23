@@ -2,7 +2,7 @@
 
 A deterministic rock generator (the library) and a realtime authoring app for it (the Lab).
 
-The Lab has three rock kernels (clipped, fractured and carved), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`.
+The Lab has four rock kernels (clipped, fractured, carved and whole formations of columns, ledges and paving), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`.
 
 ## Run
 

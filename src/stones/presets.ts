@@ -1,3 +1,4 @@
+import type { FormationControls } from '../config/formationConfig';
 import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import type { StoneFormId } from './StoneForm';
@@ -28,10 +29,22 @@ export interface StonePreset {
   /** Sun and camera settings that suit the scene. */
   readonly light?: Readonly<Record<string, number>>;
   readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  readonly sky?: string;
+  /** Sun, fill and exposure; anything left out returns to its default. */
+  readonly light?: Readonly<Record<string, number>>;
+  /** Overrides of a formation's own values. */
+  readonly formation?: Readonly<Partial<FormationControls>>;
   readonly mode?: 'single' | 'cluster';
   readonly cluster?: Readonly<Record<string, number>>;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
 }
+
+/** Formations carry their own moss mask, so the shader's colonies stay in the background. */
+const FORMATION_STAGES: StonePreset['stages'] = {
+  texture: { enabled: true, params: { strength: 0.36, tint: 0.08, normalStrength: 0.75, size: 2 } },
+  'moss-lichen': { enabled: true, params: { moss: 1, mossCoverage: 0, lichen: 0 } },
+  grain: { enabled: true, params: { growthDetail: 0.25 } }
+};
 
 export const STONE_PRESETS: readonly StonePreset[] = [
   {
@@ -105,6 +118,69 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     mode: 'single',
     floor: { key: 'grass', apron: 'soil' },
     seed: 2
+  },
+  {
+    id: 'hero-cliff',
+    name: 'Hero cliff',
+    description: 'Fluted columns over mossy ledges and cracked paving at sunset.',
+    tags: ['formation', 'cliff', 'moss', 'walkable', 'scene'],
+    archetype: 'hero-cliff',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'crag',
+    mode: 'cluster',
+    sky: 'sky',
+    backdrop: 'dusk',
+    valueScale: 0.85,
+    light: { azimuth: 312, elevation: 42, sun: 0.62, sky: 1.25, exposure: 0.76 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
+    seed: 34,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'spire-group',
+    name: 'Spire group',
+    description: 'Tall tapering pinnacles on a broken base.',
+    tags: ['formation', 'spire', 'scene'],
+    archetype: 'spire-group',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'basalt',
+    mode: 'cluster',
+    sky: 'sky',
+    backdrop: 'haze',
+    light: { azimuth: 62, elevation: 32 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.5, blendHeight: 0.07 },
+    seed: 5,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'basalt-columns',
+    name: 'Basalt columns',
+    description: 'Packed polygonal columns broken off at stepped heights.',
+    tags: ['formation', 'columns', 'basalt', 'walkable', 'scene'],
+    archetype: 'basalt-columns',
+    paletteKey: 'basalt',
+    textureKey: 'basalt',
+    mode: 'cluster',
+    backdrop: 'haze',
+    light: { azimuth: 306, elevation: 30, sun: 1.15 },
+    floor: { key: 'riverPebbles', apron: 'gravel', relief: 0, brightness: 0.45, blendHeight: 0.07 },
+    seed: 7,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'mossy-ledges',
+    name: 'Mossy ledges',
+    description: 'Low walkable terraces with thick moss on every top.',
+    tags: ['formation', 'levels', 'moss', 'walkable', 'scene'],
+    archetype: 'mossy-ledges',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'crag',
+    mode: 'cluster',
+    backdrop: 'charcoal',
+    light: { azimuth: 306, elevation: 42 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.3, blendHeight: 0.07 },
+    seed: 4,
+    stages: FORMATION_STAGES
   },
   {
     id: 'alpine-granite-block',

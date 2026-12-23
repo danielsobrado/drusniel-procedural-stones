@@ -15,6 +15,7 @@ export type StateChangeReason =
   | 'mode'
   | 'viewport'
   | 'cluster'
+  | 'formation'
   | 'field'
   | 'floor'
   | 'light'
