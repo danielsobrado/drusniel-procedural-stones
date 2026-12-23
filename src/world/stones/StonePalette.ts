@@ -244,9 +244,9 @@ export const STONE_PALETTES = {
   ),
   weatheredTaupe: palette(
     "weathered-taupe",
-    "#3a3533",
-    "#6c635e",
-    "#968c83",
+    "#3d3636",
+    "#70645f",
+    "#9b8f89",
     "#c4bdb0",
     "#67601c",
     "#a8a47c",

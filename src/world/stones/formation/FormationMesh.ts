@@ -170,7 +170,7 @@ function dress(net: NetMesh, part: FormationPart, around: Surroundings): StoneMe
     const growth = broad * (1 - surface.mossFrayed) + fine * surface.mossFrayed;
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
-    mosses[vertex] = level * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    mosses[vertex] = level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
   }
 
   return {

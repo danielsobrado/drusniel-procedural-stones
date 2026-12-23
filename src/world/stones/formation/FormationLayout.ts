@@ -177,7 +177,7 @@ class FormationPlanner {
         x: shaft.x,
         y,
         z: shaft.z,
-        reach: shaft.radius * random.range(0.9, 1.6),
+        reach: shaft.radius * random.range(0.7, 1.2),
         width: random.range(0.09, 0.15),
         depth: random.range(0.05, 0.13)
       };
@@ -223,7 +223,7 @@ class FormationPlanner {
         size * stream.range(0.85, 1.1)
       ),
       radius: size * 1.5,
-      taper: taper * stream.range(0.8, 1.15) * (0.45 + 0.55 * (top / height)),
+      taper: taper * stream.range(0.8, 1.15) * (0.25 + 0.75 * (top / height)),
       leanX,
       leanZ,
       tiltX: stream.signed(0.7 * (1 - walkability * 0.4)),

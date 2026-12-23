@@ -14,7 +14,7 @@ import { WalkerBody } from '../src/walk/WalkerBody';
 import { generateFormation, generateFormationPiece, type Formation } from '../src/world/stones/formation/FormationMesh';
 import { planFormation } from '../src/world/stones/formation/FormationLayout';
 
-const NEAR_BUDGET = 290000;
+const NEAR_BUDGET = 250000;
 const SEED = 3;
 const FAR = FORMATION_CONFIG.mesh.farDetail;
 
