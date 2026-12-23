@@ -22,7 +22,7 @@ import {
 import { createRockBody, type Mass, type RockBody, type SurfaceSample } from './RockBody';
 
 const MAXIMUM_EMBED = 0.6;
-const FACE_TINT = 0.1;
+const FACE_TINT = 0.13;
 const EDGE_LIGHT = [0.45, 1] as const;
 const GROUND_BAND = 0.02;
 const SEAM_EDGE = 1e-3;
@@ -33,10 +33,14 @@ const GROOVE_FLOOR = 0.5;
 const GROOVE_WALL = 1;
 const GROOVE_LIP = 2.3;
 const GROOVE_OUTLINES = [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP].flatMap((width) => [-width, width]);
-const HOLLOW_SHADE = 0.4;
+const HOLLOW_SHADE = 0.25;
+/** Half height of the strip in which a kinked body turns, relative to the body. */
+const RIDGE_WIDTH = 0.022;
+/** Wear on the upper wall of a crack compared with the lower one, which faces the light. */
+const UPPER_LIP = 0.25;
 const LIP_DEPTH = 0.12;
 const LIP_TILT = 0.75;
-const LIP_WEAR = 0.55;
+const LIP_WEAR = 0.5;
 const PIT_CAVITY = 0.5;
 /** Lines cut along each bevel, in bevel radii outside its rim. */
 const BEVEL_OUTLINES = [0] as const;
@@ -119,7 +123,7 @@ function carve(sample: SurfaceSample, { grooves, pits }: Carving) {
     depth = Math.max(depth, full * (1 - wall * (1 - LIP_DEPTH)) * (1 - worn));
     cavity = Math.max(cavity, 1 - wall);
     const rim = wall * (1 - worn) * strength;
-    lip = Math.max(lip, rim);
+    lip = Math.max(lip, rim * (line * groove.across[1] < 0 ? 1 : UPPER_LIP));
     tilt = add(tilt, scale(groove.across, -Math.sign(line) * rim * LIP_TILT));
   }
   for (const pit of pits) {
@@ -197,7 +201,8 @@ function carvedSurface(
   surface.cutCrests();
   surface.cut(({ clearance }) => ({ value: clearance, scale: 1 }), BEVEL_OUTLINES);
   if (seamHeight !== undefined) {
-    surface.cut(({ point }) => ({ value: point[1] - seamHeight, scale: 1 }), [0]);
+    // The ridge turns within one narrow strip, so both sides stay flat up to it.
+    surface.cut(({ point }) => ({ value: point[1] - seamHeight, scale: extent * RIDGE_WIDTH }), [-1, 1]);
   }
   for (const groove of grooves) {
     surface.cut(

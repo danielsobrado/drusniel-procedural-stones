@@ -152,14 +152,16 @@ export function carveMass(
         origin.point,
         across,
         controls.wander * length * (isRing ? 0.13 : 0.12),
-        length * (isRing ? 0.5 : 0.36)
+        length * (isRing ? 0.5 : 0.24)
       );
       const width = controls.width * (isRing ? 1 : DEAD_END_WIDTH) * stream.range(0.85, 1.15);
       const beat = stream.range(0, TWO_PI);
       const openness = stream.chance(OPEN_RING_CHANCE) ? stream.range(-0.1, 0.7) : Infinity;
       const chip = stream.range(5, 8) / extent;
       const ragged = ([x, y, z]: Vector3): number =>
-        1 + 1.1 * smoothstep(Math.sin(x * chip + beat) * Math.sin(z * chip * 1.2 + y * chip), 0.5, 0.9);
+        0.75 +
+        0.5 * Math.sin(beat + (x + y * 1.3 - z) * chip * 0.45) +
+        1.5 * smoothstep(Math.sin(x * chip * 1.6 + beat) * Math.sin(z * chip * 1.9 + y * chip * 1.7), 0.45, 0.8);
       const groove: Groove = {
         depth,
         across,
