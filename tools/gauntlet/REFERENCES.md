@@ -43,3 +43,15 @@ rocks on a checkerboard. Crop them again from the owner's screenshots.
 - user-fab-pack-closeup.png | Closer view of similar pale rocks (blurry thumbnail) | stylised-collection | screenshot B, source label not visible | Edge highlights trace plane changes; near-flat faces with subtle tone variation.
 - user-unity-demo-collection.png | Blue-grey faceted rocks on snow-like ground | stylised-collection | screenshot B, Unity Asset Store, "Stylized Rocks Free Dem..." | Many medium facets with little texture; clusters formed by intersecting rocks.
 - user-mossy-boulder-trio.png | Three dark boulders with green-gold rim light (right side cropped to avoid an app icon) | boulder | screenshot B, source label not visible | Large bevelled planes, green tint on lit planes, dark grounded base.
+
+## Game environments
+
+Screenshots and concept art published by the artists who made them. All rights
+belong to their owners: look at them, never commit or publish them, and crop out
+characters and logos before judging. Presets that follow them carry neutral names.
+
+- dune-*.png | Dune: Awakening, in-game biomes | desert | https://micaolsson.artstation.com/projects/mARnKd | Bedded sandstone with hard lips over eaten beds; leaning spires on broken shelves; arches on thick legs; haze separates every distance; rust rock against cream sand.
+- dune-concept-*.png, wadi-rum-*.png | Dune: Awakening, concept art and location photographs | desert | https://metaforge.app/dune-awakening/dune-awakenings-first-developer-update | Mushroom rocks, honeycomb wind pockets, sand banked against the walls.
+- tsushima-*.png | Ghost of Tsushima, rocks by Blake Mead | snow, moss, water | https://blakeovitch.artstation.com/projects/0nl2mE | Snow caught in ragged patches on ledges and cracks; thick moss rolling over pale blocky steps; wet warm boulders in pale water.
+- gow-amber-valley.png | God of War Ragnarok, Jotunheim by Liz Reddington | autumn | https://lizred.artstation.com/projects/ZagxKN | Tilted stratified blocks in warm backlight, amber grass at the foot.
+- pandora-layered-overhang.png | Avatar: Frontiers of Pandora, cliffs by Shray Khanna | layered cliff | https://shray.artstation.com/projects/39XWwo | Hundreds of thin beds stepping out over a dark cave, plants on every shelf.
