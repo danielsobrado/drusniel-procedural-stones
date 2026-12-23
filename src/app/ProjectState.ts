@@ -4,7 +4,7 @@ import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
 import { QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
-import { LOOKS_CONFIG } from '../config/looksConfig';
+import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import {
@@ -60,6 +60,16 @@ export interface LightSettings {
   exposure: number;
   /** Thickness of the air between the stage and the horizon. */
   haze: number;
+  /** Haze that gathers near the ground and takes the sun's colour; 0 is off. */
+  air: number;
+  /** Clear distance before that haze, in scene radii. */
+  airStart: number;
+  airGround: number;
+  airGlow: number;
+  /** Radius of the sun in a painted sky, in degrees. */
+  sunDisc: number;
+  sunGlow: number;
+  skylineHeight: number;
 }
 
 export interface BrushSettings {
@@ -87,6 +97,8 @@ export interface SurfaceSettings {
   style: StoneStyle;
   /** Plain backdrop colour, or `sky`. */
   backdrop: string;
+  /** Land on the horizon of a painted sky, or `backdrop` for the one it comes with. */
+  skyline: string;
   debugView: StoneDebugView;
   sky: string;
   /** How much fine detail to draw. */
@@ -204,7 +216,7 @@ export function createDefaultProject(): ProjectState {
     },
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
-    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', quality: 'auto', figure: true },
+    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', ...tableDefaults<Omit<FloorSettings, 'key' | 'apron'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
     sculpt: { active: false, tool: 'grab', symmetry: false },
@@ -281,6 +293,11 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
     base.surface = {
       style: choice(raw.surface.style, LOOKS_CONFIG.looks, base.surface.style),
       backdrop: choice(raw.surface.backdrop, LOOKS_CONFIG.backdrops, base.surface.backdrop),
+      skyline: choice(
+        raw.surface.skyline,
+        { ...LOOKS_CONFIG.skylines, [BACKDROP_SKYLINE]: true },
+        base.surface.skyline
+      ),
       debugView: choice(raw.surface.debugView, byId(STONE_DEBUG_VIEWS), base.surface.debugView),
       sky: choice(raw.surface.sky, skies, base.surface.sky),
       quality: choice(

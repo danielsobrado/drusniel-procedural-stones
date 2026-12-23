@@ -16,7 +16,7 @@ import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import type { EnvironmentPreset, LightSettings, SurfaceSettings } from '../app/ProjectState';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import type { FormationView } from '../config/formationConfig';
-import { LOOKS_CONFIG } from '../config/looksConfig';
+import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
 import { DRESSING_CONFIG, type QualityLevel, type QualityTier } from '../config/dressingConfig';
@@ -27,6 +27,8 @@ import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
+import { installAir, setAir } from './Air';
+import { SKY_NAME, SkyDome } from './SkyDome';
 import { createGradientSky } from './GradientSky';
 import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
@@ -81,6 +83,9 @@ const TURN_RATE = 0.00024;
 const LONGEST_STEP = 100;
 const RETIRE_FRAMES = 2;
 const DEGREE = Math.PI / 180;
+/** Thickest haze and its steepest thinning with height, over one scene radius. */
+const AIR_DENSITY = 0.3;
+const AIR_FALLOFF = 5;
 const CAMERA_CLEARANCE = 0.12;
 /** Part of the ground cover that grows on the bank. */
 const BANK_SHARE = 0.1;
@@ -155,6 +160,7 @@ export class LabRenderer {
   private skyKey = '';
   private plainBackdrop: THREE.Color | THREE.Texture | null = null;
   private readonly paintedSkies = new Map<string, THREE.Texture>();
+  private readonly skyDome = new SkyDome();
   private frameListener: ((sample: FrameSample) => void) | null = null;
   private gpuListener: ((milliseconds: number) => void) | null = null;
   private updateListener: ((elapsed: number) => void) | null = null;
@@ -182,6 +188,7 @@ export class LabRenderer {
 
   public constructor(host: HTMLElement) {
     this.host = host;
+    installAir();
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'lab-canvas';
     host.prepend(this.canvas);
@@ -219,6 +226,7 @@ export class LabRenderer {
     this.scene.add(this.sun.target);
 
     this.scene.add(this.floor.mesh);
+    this.scene.add(this.skyDome.mesh);
     this.gpuTimer = new GpuTimer(
       this.renderer.getContext() as WebGL2RenderingContext,
       (milliseconds) => this.gpuListener?.(milliseconds)
@@ -310,7 +318,7 @@ export class LabRenderer {
       light.sky * ROCK_TEXTURE_CONFIG.skies[surface.sky].intensity;
     this.scene.backgroundBlurriness = look.backgroundBlur ?? DEFAULT_SKY_BLUR;
 
-    const { color, gradient } = LOOKS_CONFIG.backdrops[surface.backdrop];
+    const { color, gradient, air } = LOOKS_CONFIG.backdrops[surface.backdrop];
     const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
     const reach = Math.max(radius, 3);
     const near = physical ? THREE.MathUtils.lerp(...HAZE_START, light.haze) : 1;
@@ -320,14 +328,66 @@ export class LabRenderer {
       (reach * FOG_START + 12) * near,
       (reach * FOG_END + 40) * haze
     );
+    setAir({
+      sunward: air?.sunward ?? new THREE.Color(horizon).lerp(this.sun.color, 0.5),
+      away: air?.away ?? horizon,
+      glow: light.airGlow,
+      density: (light.air ** 2 * AIR_DENSITY) / reach,
+      falloff: (light.airGround ** 2 * AIR_FALLOFF) / reach,
+      start: light.airStart * reach,
+      sun: this.sun.position.clone().sub(this.sun.target.position)
+    });
+    this.skyDome.hide();
     if (gradient === undefined) {
       this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    } else if (
+      air !== undefined ||
+      surface.skyline !== BACKDROP_SKYLINE ||
+      light.air + light.sunDisc + light.sunGlow > 0
+    ) {
+      this.plainBackdrop = new THREE.Color(horizon);
+      this.showDome(surface, light, horizon);
     } else {
       this.plainBackdrop = this.paintedSkies.get(surface.backdrop) ?? createGradientSky(gradient);
       this.paintedSkies.set(surface.backdrop, this.plainBackdrop);
       this.scene.backgroundBlurriness = 0;
     }
     this.useSky(surface.sky, physical, horizon);
+  }
+
+  /** A painted sky with live sun, haze and land. */
+  private showDome(
+    { backdrop, skyline }: SurfaceSettings,
+    { sunDisc, sunGlow, skylineHeight }: LightSettings,
+    horizon: string
+  ): void {
+    const { gradient, air } = LOOKS_CONFIG.backdrops[backdrop];
+    if (gradient === undefined) {
+      return;
+    }
+    const own = skyline === BACKDROP_SKYLINE;
+    const key = `dome:${backdrop}:${own}`;
+    let sky = this.paintedSkies.get(key);
+    if (sky === undefined) {
+      sky = createGradientSky(own ? gradient : { ...gradient, ridges: [] });
+      sky.colorSpace = THREE.NoColorSpace;
+      sky.mapping = THREE.UVMapping;
+      sky.wrapS = THREE.RepeatWrapping;
+      sky.generateMipmaps = false;
+      sky.minFilter = THREE.LinearFilter;
+      this.paintedSkies.set(key, sky);
+    }
+    const chosen = own ? air?.skyline : skyline;
+    this.skyDome.show({
+      sky,
+      skyline: chosen ?? '',
+      layers: chosen === undefined ? [] : LOOKS_CONFIG.skylines[chosen].layers,
+      land: air?.land ?? gradient.ridges?.at(-1)?.color ?? horizon,
+      landHeight: skylineHeight,
+      sun: air?.sunward ?? this.sun.color,
+      disc: sunDisc,
+      glow: sunGlow
+    });
   }
 
   private useSky(key: string, lights: boolean, horizon: string): void {
@@ -369,7 +429,7 @@ export class LabRenderer {
 
   public setWireframe(active: boolean): void {
     this.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
+      if (object instanceof THREE.Mesh && object.name !== SKY_NAME) {
         const materials = Array.isArray(object.material)
           ? object.material
           : [object.material];
@@ -619,6 +679,7 @@ export class LabRenderer {
           object.name !== OUTLINE_NAME &&
           object.name !== DRESSING_NAME &&
           object.name !== FIGURE_NAME &&
+          object.name !== SKY_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);
@@ -658,6 +719,7 @@ export class LabRenderer {
     this.controls.dispose();
     this.dressing.dispose();
     this.floor.dispose();
+    this.skyDome.dispose();
     this.renderer.dispose();
   }
 

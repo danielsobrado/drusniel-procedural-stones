@@ -13,7 +13,7 @@ import {
   type StoneFamily
 } from '../config/interfaceConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
-import { LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
+import { BACKDROP_SKYLINE, LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import {
   STONE_STAGE_DEFINITIONS,
@@ -163,6 +163,11 @@ const BACKDROP_OPTIONS: readonly ControlOption[] = Object.entries(LOOKS_CONFIG.b
   })
 );
 
+const SKYLINE_OPTIONS: readonly ControlOption[] = [
+  { id: BACKDROP_SKYLINE, label: 'As the backdrop' },
+  ...labelled(LOOKS_CONFIG.skylines)
+];
+
 const named = (table: Readonly<Record<string, string>>): ControlOption[] =>
   Object.entries(table).map(([id, label]) => ({ id, label }));
 
@@ -193,7 +198,7 @@ function choice(
 
 const surfaceChoice = (
   type: ChoiceControl['type'],
-  key: 'backdrop' | 'debugView' | 'sky' | 'quality',
+  key: 'backdrop' | 'skyline' | 'debugView' | 'sky' | 'quality',
   label: string,
   options: readonly ControlOption[]
 ): ChoiceControl =>
@@ -315,7 +320,13 @@ function lookGroups(state: ProjectState): ControlGroup[] {
       id: 'style',
       tab: 'look',
       label: 'Style',
-      controls: [style, surfaceChoice('chips', 'backdrop', 'Backdrop', BACKDROP_OPTIONS)]
+      controls: [
+        style,
+        surfaceChoice('chips', 'backdrop', 'Backdrop', BACKDROP_OPTIONS),
+        ...(LOOKS_CONFIG.backdrops[state.surface.backdrop].gradient === undefined
+          ? []
+          : [surfaceChoice('chips', 'skyline', 'Skyline', SKYLINE_OPTIONS)])
+      ]
     },
     ...(state.mode === 'field'
       ? []

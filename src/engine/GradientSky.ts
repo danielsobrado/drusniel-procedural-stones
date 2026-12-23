@@ -36,7 +36,7 @@ function ridgeAt(column: number, index: number): number {
 }
 
 /** Paint a dusk sky: three colour bands from the horizon up, crossed by soft clouds. */
-export function createGradientSky({ horizon, middle, top, cloud, cover, ridges = [] }: GradientBackdrop): THREE.Texture {
+export function createGradientSky({ horizon, middle, top, cloud, cover, ridges = [] }: GradientBackdrop): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;

@@ -30,11 +30,51 @@ export interface GradientBackdrop {
   readonly ridges?: readonly { readonly color: string; readonly height: number }[];
 }
 
+/** Haze and distant land of a painted sky; colours are as shown on screen. */
+export interface BackdropAir {
+  readonly sunward: string;
+  readonly away: string;
+  readonly land: string;
+  /** Key of the skyline this backdrop comes with. */
+  readonly skyline: string;
+}
+
+export type SkylineShape = 'rocks' | 'peaks';
+
+/** One layer of land on the horizon. */
+export interface SkylineLayer {
+  readonly shape: SkylineShape;
+  /** Metres away, which sets how much of the air lies in front. */
+  readonly distance: number;
+  /** Share of haze it has even in clear air. */
+  readonly haze: number;
+  /** Tallest point in degrees. */
+  readonly height: number;
+  /** Rocks, or major peaks, in a full turn. */
+  readonly count: number;
+  /** Narrowest and widest rock in degrees. */
+  readonly width: readonly [number, number];
+  /** Fineness of the broken outline. */
+  readonly roughness: number;
+}
+
+interface Skyline {
+  readonly label: string;
+  /** From the farthest to the nearest, at most SKYLINE_LAYERS. */
+  readonly layers: readonly SkylineLayer[];
+}
+
+/** Layers that fit the channels of one texture. */
+export const SKYLINE_LAYERS = 4;
+/** Skyline choice that follows the backdrop. */
+export const BACKDROP_SKYLINE = 'backdrop';
+
 interface Backdrop {
   readonly label: string;
   /** Plain colour; under a gradient, the colour of distant haze. */
   readonly color?: string;
   readonly gradient?: GradientBackdrop;
+  readonly air?: BackdropAir;
 }
 
 interface LooksConfig {
@@ -44,6 +84,7 @@ interface LooksConfig {
     readonly outlineWidth: number;
     readonly outlineColor: string;
   };
+  readonly skylines: Readonly<Record<string, Skyline>>;
   readonly backdrops: Readonly<Record<string, Backdrop>>;
 }
 

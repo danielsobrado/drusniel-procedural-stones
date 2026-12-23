@@ -1,5 +1,5 @@
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
-import { LOOKS_CONFIG } from '../config/looksConfig';
+import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -27,6 +27,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
     draft.textureKey = preset.textureKey;
   }
   draft.surface.backdrop = preset.backdrop ?? 'sky';
+  draft.surface.skyline = preset.skyline ?? BACKDROP_SKYLINE;
   draft.environment = preset.environment ?? 'gallery';
   const defaults = createDefaultProject();
   draft.surface.sky = preset.sky ?? defaults.surface.sky;
