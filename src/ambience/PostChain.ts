@@ -263,7 +263,7 @@ export class PostChain {
     uniforms.uBlur.value = plan.blur ? post.blur : 0;
     uniforms.uBloom.value = plan.bloomLevels > 0 ? post.bloom : 0;
     uniforms.uShafts.value.set(light.r, light.g, light.b, 1).multiplyScalar(sun);
-    uniforms.uAberration.value = plan.aberration ? post.aberration * AMBIENCE_CONFIG.post.aberration * 8 : 0;
+    uniforms.uAberration.value = plan.aberration ? post.aberration * AMBIENCE_CONFIG.post.aberration : 0;
     uniforms.uGraded.value = plan.graded ? 1 : 0;
     uniforms.uGrade.value.set(post.contrast, post.saturation, post.temperature);
     tintOf(post.shadowHue, post.shadowTint * 0.3, uniforms.uShadowTint.value);

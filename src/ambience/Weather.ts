@@ -27,6 +27,7 @@ uniform float uTime;
 varying vec2 vCorner;
 varying vec3 vRay;
 varying float vShow;
+varying float vTone;
 
 void main() {
   float pace = 0.65 + 0.7 * seed.w;
@@ -46,6 +47,7 @@ void main() {
   vShow *= smoothstep(0.012, 0.04, away / uBox) * (1.0 - smoothstep(0.36, 0.5, length(cell)));
 
   vCorner = position.xy * 2.0;
+  vTone = mix(0.72, 1.4, seed.x);
   vec2 corner = position.xy;
   if (uStretch > 1.0) {
     vec2 along = (mat3(viewMatrix) * uWind).xy;
@@ -69,12 +71,14 @@ uniform float uSoft;
 varying vec2 vCorner;
 varying vec3 vRay;
 varying float vShow;
+/** Some dust is brighter than the haze and some darker, or none would show. */
+varying float vTone;
 ${AIR_COMMON}
 
 void main() {
   float span = length(vRay);
   vec3 air = airColor(vRay / span);
-  vec3 color = mix(air * 1.12, mix(uColor.rgb, air, 0.16), uColor.a);
+  vec3 color = mix(air * vTone, mix(uColor.rgb, air, 0.16), uColor.a);
   float haze = airShare(vRay, span);
   float shape = mix(1.0, exp(-2.6 * dot(vCorner, vCorner)) - 0.005, uSoft);
   shape *= mix(1.0, 1.0 - smoothstep(0.75, 1.0, max(abs(vCorner.x), abs(vCorner.y))), uSoft);

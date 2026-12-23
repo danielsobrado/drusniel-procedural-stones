@@ -119,13 +119,13 @@ vec3 auroraLight(float turn, float degreesUp) {
 }
 
 float starLight(vec3 direction, float pixel) {
-  vec3 spot = direction * 70.0;
+  vec3 spot = direction * 110.0;
   vec3 cell = floor(spot);
   float chance = rand(cell.xy + cell.z * 1.37);
   vec3 place = cell + 0.5 + 0.5 * (vec3(chance, rand(cell.yz + 3.1), rand(cell.zx + 7.7)) - 0.5);
-  float wide = max(0.0011, pixel * 0.8);
+  float wide = max(0.0009, pixel * 0.55);
   float away = length(normalize(place) - direction) / wide;
-  return step(0.86, chance) * exp(-away * away) * mix(0.35, 1.0, fract(chance * 91.7));
+  return step(0.93, chance) * exp(-away * away) * mix(0.3, 1.0, pow(fract(chance * 91.7), 2.0));
 }
 
 void main() {

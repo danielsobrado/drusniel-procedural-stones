@@ -49,6 +49,7 @@ environments:
   studio: Studio
   cold: Cold storm
   golden: Golden hour
+  frost: Low sun on snow
   gallery: Gallery
 
 walkPlaces:

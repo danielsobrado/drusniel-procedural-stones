@@ -58,6 +58,8 @@ export interface SkylineLayer {
   readonly count: number;
   /** Narrowest and widest rock in degrees. */
   readonly width: readonly [number, number];
+  /** Share of trees with pointed crowns. */
+  readonly pointed?: number;
   /** Fineness of the broken outline. */
   readonly roughness: number;
 }

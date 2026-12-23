@@ -28,7 +28,7 @@ export interface StonePreset {
   readonly backdrop?: string;
   /** Land on the horizon; the backdrop's own when absent. */
   readonly skyline?: string;
-  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden';
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost';
   /** Sky map behind and over the stone. */
   readonly sky?: string;
   /** Named sky, light, weather and picture effects; whatever else the preset sets goes on top. */

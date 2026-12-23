@@ -88,6 +88,13 @@ skylines:
       - { shape: trees, distance: 9, haze: 0.38, height: 10, count: 60, width: [4, 10], roughness: 46 }
       - { shape: trees, distance: 5, haze: 0.18, height: 5.5, count: 70, width: [3, 8], roughness: 60 }
 
+  firs:
+    label: Snowy firs
+    layers:
+      - { shape: trees, distance: 16, haze: 0.6, height: 15, count: 150, width: [3, 5], roughness: 60, pointed: 1 }
+      - { shape: trees, distance: 9, haze: 0.36, height: 14, count: 80, width: [3.4, 6], roughness: 70, pointed: 1 }
+      - { shape: trees, distance: 5, haze: 0.16, height: 9, count: 46, width: [2.6, 5.4], roughness: 80, pointed: 1 }
+
 # Backdrops used instead of a sky. `air` colours the haze towards the sun and
 # away from it, and the land on the horizon; `cap` is snow on its heights.
 backdrops:
@@ -145,18 +152,18 @@ backdrops:
   north-gold:
     label: Northern gold
     color: "#dc9c90"
-    gradient: { horizon: "#ffc476", middle: "#f3ad78", top: "#cf9196", cloud: "#ffdc9c", cover: 0.3 }
-    air: { sunward: "#ffcb74", away: "#d2929c", land: "#8a5356", ground: "#c9b6c8", skyline: treeline }
+    gradient: { horizon: "#ffb765", middle: "#f79f62", top: "#dc8b84", cloud: "#ffdc9c", cover: 0.3 }
+    air: { sunward: "#ffa95c", away: "#e28a88", land: "#8a5356", ground: "#c9b6c8", skyline: firs }
   north-night:
     label: Northern night
     color: "#2b5b8a"
-    gradient: { horizon: "#5287b0", middle: "#235f98", top: "#103764", cloud: "#4c8fbc", cover: 0.42 }
-    air: { sunward: "#b48fb4", away: "#2f6796", land: "#1b3a5a", ground: "#7f9cc0", cap: "#7ea6cb", skyline: peaks }
+    gradient: { horizon: "#5a9ab8", middle: "#246f98", top: "#12456c", cloud: "#4c8fbc", cover: 0.42 }
+    air: { sunward: "#cc92b4", away: "#2f7498", land: "#1b3a5a", ground: "#7f9cc0", cap: "#7ea6cb", skyline: peaks }
   frost-dusk:
     label: Frost dusk
     color: "#6f9dbb"
-    gradient: { horizon: "#a3a6c4", middle: "#5f9fc0", top: "#2f7ba4", cloud: "#d8aac2", cover: 0.35 }
-    air: { sunward: "#f29fb6", away: "#3d93b8", land: "#1d4f69", ground: "#a5b6d2", skyline: treeline }
+    gradient: { horizon: "#a3a6c4", middle: "#5f9fc0", top: "#2f86a6", cloud: "#e0a8c0", cover: 0.35 }
+    air: { sunward: "#ff96ae", away: "#3d93b8", land: "#1d4f69", ground: "#a5b6d2", skyline: firs }
   blue-hour:
     label: Blue hour
     color: "#5a6a96"

@@ -48,7 +48,7 @@ describe('parameter catalog', () => {
         expect(ids).toContain(`${kind}.${key}`);
       }
     }
-    for (const section of ['cluster', 'formation', 'field', 'floor', 'light', 'walk'] as const) {
+    for (const section of ['cluster', 'formation', 'field', 'floor', 'light', 'weather', 'post', 'walk'] as const) {
       for (const key of Object.keys(LAB_CONFIG[section])) {
         expect(ids).toContain(`${section}.${key}`);
       }

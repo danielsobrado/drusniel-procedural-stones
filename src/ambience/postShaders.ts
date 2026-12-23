@@ -178,7 +178,7 @@ float fineNoise(vec2 pixel) {
 }
 
 vec3 grade(vec3 color) {
-  color *= 1.0 + vec3(0.16, 0.02, -0.18) * uGrade.z;
+  color *= 1.0 + vec3(0.3, 0.02, -0.3) * uGrade.z;
   color = clamp(color, 0.0, 1.0);
   color = uGrade.x < 1.0
     ? (color - 0.5) * uGrade.x + 0.5
@@ -188,7 +188,7 @@ vec3 grade(vec3 color) {
   float dark = 1.0 - smoothstep(0.15, 0.95, light);
   // Black stays nearly black, white nearly white.
   color += uShadowTint * dark * (0.15 + 0.85 * smoothstep(0.0, 0.3, light));
-  color += uHighlightTint * smoothstep(0.4, 0.95, light) * (1.0 - 0.6 * smoothstep(0.85, 1.0, light));
+  color += uHighlightTint * smoothstep(0.55, 0.95, light) * (1.0 - 0.6 * smoothstep(0.85, 1.0, light));
   return color;
 }
 
@@ -216,7 +216,7 @@ void main() {
   if (uVignette > 0.0) {
     float edge = length(middle * vec2(mix(1.0, uAspect, 0.35), 1.0));
     float shade = smoothstep(0.28, 0.85, edge) * uVignette;
-    color *= 1.0 - shade * vec3(0.86, 0.8, 0.74);
+    color *= 1.0 - shade * vec3(0.9, 0.8, 0.68);
   }
   float speck = fineNoise(gl_FragCoord.xy + uMoment) - 0.5;
   if (uGrain > 0.0) {
