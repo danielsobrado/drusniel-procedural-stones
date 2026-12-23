@@ -19,8 +19,9 @@ import { computeSmoothNormals } from '../world/stones/MeshSignals';
 const DAB_SPACING = 0.25;
 const RING_SEGMENTS = 48;
 const RING_LIFT = 0.01;
-/** A second finger this soon after the first means a camera gesture, not a stroke. */
+/** A second finger this soon after the first, or before it has moved, starts a camera gesture. */
 const GESTURE_MS = 180;
+const GESTURE_TRAVEL = 8;
 
 export interface BrushState {
   readonly tool: SculptTool;
@@ -37,6 +38,8 @@ interface Stroke {
   readonly last: THREE.Vector3;
   readonly normal: Vector;
   readonly selections: readonly ReadonlyMap<number, number>[];
+  /** Furthest the pointer has been from where it went down, in pixels. */
+  travel: number;
 }
 
 interface Editing extends SculptTarget {
@@ -182,6 +185,7 @@ export class SculptController {
     const centres = brush.symmetry ? [local, local.clone().setX(-local.x)] : [local];
     this.stroke = {
       pointer: event,
+      travel: 0,
       before: editing.positions.slice(),
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(
         this.camera.getWorldDirection(new THREE.Vector3()).negate(),
@@ -216,6 +220,10 @@ export class SculptController {
     if (event.pointerId !== stroke.pointer.pointerId) {
       return;
     }
+    stroke.travel = Math.max(
+      stroke.travel,
+      Math.hypot(event.clientX - stroke.pointer.clientX, event.clientY - stroke.pointer.clientY)
+    );
     this.aim(event);
     if (isDragTool(brush.tool)) {
       this.drag(editing, brush, stroke);
@@ -258,7 +266,7 @@ export class SculptController {
     if (editing === null) {
       return;
     }
-    if (second.timeStamp - stroke.pointer.timeStamp < GESTURE_MS) {
+    if (second.timeStamp - stroke.pointer.timeStamp < GESTURE_MS || stroke.travel < GESTURE_TRAVEL) {
       editing.positions.set(stroke.before);
       this.refresh(editing);
     } else {

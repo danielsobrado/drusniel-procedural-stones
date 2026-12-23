@@ -353,3 +353,7 @@
   .segmented { padding: 2px; }
   .segmented button { min-height: var(--target); padding: 0 6px; }
 }
+
+/* A seed has no more or less, so its bar shows no level. */
+.number-field .value-bar { background: var(--raised); }
+.number-field .value-bar::after, .number-field .value-base { display: none; }

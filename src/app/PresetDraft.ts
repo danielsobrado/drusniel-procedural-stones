@@ -2,7 +2,7 @@ import { createDefaultStages } from '../stones/StoneStages';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
-import { createDefaultProject, type ProjectState } from './ProjectState';
+import { createDefaultProject, normalizeProject, type ProjectState } from './ProjectState';
 
 /** Switch the shading style and tune the stages and floor that support it. */
 export function applyLook(draft: ProjectState, style: StoneStyle): void {
@@ -70,6 +70,8 @@ export function startingPoint({ presetId }: ProjectState): ProjectState {
     if (preset !== undefined) {
       applyPresetToDraft(start, preset);
     }
+    // Projects hold values inside their ranges, so the comparison must too.
+    start = normalizeProject(start);
     startingPoints.set(presetId, start);
   }
   return start;
