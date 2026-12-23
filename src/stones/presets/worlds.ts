@@ -8,20 +8,20 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     description: 'Dark cleaved crag in a mountain pass, with wind-torn snow on its ledges and drifts at its feet.',
     tags: ['formation', 'snow', 'alpine', 'scene', 'world'],
     archetype: 'cleft-crag',
-    paletteKey: 'graniteGrey',
+    paletteKey: 'alpineSlate',
     textureKey: 'crag',
     mode: 'cluster',
     backdrop: 'overcast-snow',
     environment: 'cold',
     sky: 'night',
-    light: { azimuth: 300, elevation: 26, sun: 1.5, ambient: 1.6, sky: 1.2, exposure: 1.05, air: 0.5, airStart: 0.9, airGround: 0.5, airGlow: 0.3, veil: 0.35, veilStart: 1.1, veilGround: 0.4, rim: 0.4 },
+    light: { azimuth: 326, elevation: 32, sun: 1.4, ambient: 2.1, sky: 1.2, exposure: 1.05, air: 0.5, airStart: 0.9, airGround: 0.5, airGlow: 0.3, veil: 0.35, veilStart: 1.1, veilGround: 0.4, rim: 0.4 },
     floor: { key: 'snow', apron: 'snow', relief: 0.5, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, blendStrength: 0.95, occlusion: 0.4, brightness: 0.72, cover: 0.9, growth: 'frost', hills: 0, windBearing: 318, drift: 0.7, driftReach: 2.5, scoop: 0.35, scoopWidth: 0.7, crust: 0.8 },
     seed: 3,
-    valueScale: 1.15,
+    valueScale: 1.3,
     stages: {
-      texture: { enabled: true, params: { strength: 0.8, tint: 0.12, normalStrength: 0.85, size: 2.2, detail: 0.7 } },
-      patina: { enabled: true, params: { stain: 0.55, zones: 0.2, iron: 0.35, streaks: 0.5, crust: 0.15, cavity: 1, grit: 0.7, cracks: 0.6, scale: 1.6 } },
-      snow: { enabled: true, params: { amount: 0.67, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 1.1 } },
+      texture: { enabled: true, params: { strength: 0.45, tint: 0.2, normalStrength: 0.7, size: 3.4, detail: 0.7 } },
+      patina: { enabled: true, params: { stain: 0.12, zones: 0, iron: 0.08, streaks: 0.8, crust: 0.1, cavity: 1, grit: 0.4, cracks: 0.35, scale: 2.4 } },
+      snow: { enabled: true, params: { amount: 0.76, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.75, patchSize: 1.9, cling: 0.8 } },
       'moss-lichen': { enabled: false }
     }
   },
@@ -31,22 +31,22 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     description: 'Broad pale stones stacked in steps, each under a thick moss cushion that rolls over the edge.',
     tags: ['formation', 'moss', 'levels', 'walkable', 'scene', 'world'],
     archetype: 'stepped-blocks',
-    paletteKey: 'limestone',
+    paletteKey: 'weatheredTaupe',
     textureKey: 'crag',
     mode: 'cluster',
     backdrop: 'woodland',
     skyline: 'treeline',
     environment: 'overcast',
-    light: { azimuth: 330, elevation: 58, sun: 0.7, ambient: 1.4, sky: 1.2, exposure: 1.7, haze: 0.6, veil: 0.75, veilStart: 1.3, veilGround: 0.15 },
+    light: { azimuth: 330, elevation: 42, sun: 1.3, ambient: 1.05, sky: 1.1, exposure: 1.7, haze: 0.6, veil: 0.75, veilStart: 1.3, veilGround: 0.15 },
     floor: { key: 'grass', apron: 'grass', relief: 0.4, berm: 0.25, bermWidth: 0.9, blendHeight: 0.2, brightness: 0.17, cover: 1, growth: 'meadow', hills: 0 },
     seed: 4,
-    valueScale: 0.85,
+    valueScale: 0.7,
     stages: {
-      texture: { enabled: true, params: { strength: 0.7, tint: 0, normalStrength: 1, size: 2.4, detail: 0.6 } },
-      patina: { enabled: true, params: { stain: 0.4, iron: 0.05, streaks: 0.35, crust: 0.2, cavity: 0.9, grit: 0.45, cracks: 0.3, scale: 1.4 } },
+      texture: { enabled: true, params: { strength: 0.5, tint: 0, normalStrength: 0.45, size: 3.6, detail: 0.6 } },
+      patina: { enabled: true, params: { stain: 0.3, iron: 0.03, streaks: 0.5, crust: 0.1, cavity: 1, grit: 0.25, cracks: 0.2, scale: 2.2 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, mossCoverage: 0.12, lichen: 0.08, thickness: 0.02, patchiness: 0.24, patchSize: 1.6, freshness: 0.45, brightness: 0.34 }
+        params: { moss: 0.45, mossCoverage: 0, lichen: 0.05, thickness: 0.06, patchiness: 0.3, patchSize: 1.2, freshness: 0.3, brightness: 0.4 }
       }
     }
   },
@@ -68,7 +68,7 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     valueScale: 0.85,
     stages: {
       texture: { enabled: true, params: { strength: 0.8, tint: 0.25, normalStrength: 1.2, size: 3, detail: 0.7 } },
-      patina: { enabled: true, params: { stain: 0.5, zones: 0, iron: 0.35, streaks: 0.4, crust: 0.1, cavity: 0.9, grit: 0.6, cracks: 0.4, scale: 1.8 } },
+      patina: { enabled: true, params: { stain: 0.5, zones: 0, iron: 0.35, streaks: 0.4, crust: 0.1, cavity: 0.9, grit: 0.6, cracks: 0.12, scale: 2.4 } },
       'moss-lichen': { enabled: true, params: { moss: 0.25, mossCoverage: 0, lichen: 0, thickness: 0.01, freshness: 0, brightness: 0.5 } }
     }
   }

@@ -38,6 +38,8 @@ moss:
   caught: 260
   litterThickness: 0.045
   litter: ["#6a4629", "#4d331f", "#7c5b38", "#3d2e20"]
+  # Share of the frond budget spent on moss that has a body of its own.
+  nap: 0.42
   # Below this thickness in metres moss stays a flat carpet.
   frondThreshold: 0.012
 

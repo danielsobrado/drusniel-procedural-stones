@@ -95,9 +95,14 @@ export function buildStoneSurfaceData(
   const seedValue = (settings.seed % 104729) / 104729;
 
   for (let vertex = 0; vertex < vertexCount; vertex += 1) {
-    moss[vertex] = mossOn
+    const grown = mesh.mosses[vertex];
+    // Moss without growth is bare; snow has its own stage.
+    const marked = grown < 0 || (grown > 1 && mossOn);
+    moss[vertex] = marked
+      ? grown
+      : mossOn
       ? Math.max(
-          Math.min(1, mesh.mosses[vertex] * (1.5 + mossAmount)) * mossAmount,
+          Math.min(1, grown * (1.5 + mossAmount)) * mossAmount,
           mossCoverage * mossAmount * 0.82
         )
       : 0;

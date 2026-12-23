@@ -918,6 +918,24 @@
       "step": 1,
       "default": 0
     },
+    "cushion": {
+      "min": 0,
+      "max": 0.4,
+      "step": 0.01,
+      "default": 0
+    },
+    "snowpack": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "snowPillow": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

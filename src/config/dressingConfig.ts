@@ -57,6 +57,8 @@ interface DressingConfig {
     readonly drawnScale: number;
     readonly maxGrowth: number;
     readonly sparsest: number;
+    /** Share of the budget for moss that has a body of its own. */
+    readonly nap: number;
     readonly frondThreshold: number;
     /** Width of one cushion in metres. */
     readonly cushionSize: number;

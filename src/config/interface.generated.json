@@ -129,6 +129,9 @@
       "jointSpacing": "Fractured block width (m)",
       "jointHeight": "Fractured block height (m)",
       "arches": "Openings",
+      "cushion": "Moss cushion (m)",
+      "snowpack": "Snow depth (m)",
+      "snowPillow": "Rounded snow",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
     },

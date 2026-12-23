@@ -279,9 +279,12 @@ if (uStoneLichen.x > 0.0) {
 if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
-  float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
+  // A mantle already has the height of its pile, so its gaps stay shallow.
+  float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w) * (1.0 - 0.75 * clamp(vStoneMantle, 0.0, 1.0));
   float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, clamp(vStoneOcclusion, 0.0, 1.0), stoneLedge, uStoneMossGrowth, uStoneMossHabit) +
     (mossFine - 0.5) * 0.12 + (1.0 - mossGaps) * ((0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y));
+  // A mantle is moss all over; its rim, near the rock, is the thin edge of the pile.
+  mossSignal = mix(mossSignal, 0.6, clamp(vStoneMantle, 0.0, 1.0));
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
   float mossHalo = smoothstep(-MOSS_HALO, 0.02, mossSignal) * (1.0 - mossMask);
   diffuseColor.rgb = mix(
@@ -307,6 +310,15 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   #ifdef STONE_PHYSICAL
     mossColor *= mix(0.75, 1.05, smoothstep(0.25, 0.75, stoneGrain0)) * mix(1.0, mix(0.45, 1.2, mossClump), mossGaps);
   #endif
+  float mossMantle = clamp(vStoneMantle, 0.0, 1.0);
+  if (mossMantle > 0.0) {
+    // Fine pile: short fibres near by, soft clumps from afar, and shade below the lip.
+    float mossFibre = stoneNoise3(vStoneTexturePosition * vec3(190.0, 120.0, 190.0)) - 0.5;
+    float mossFibreNear = 1.0 - smoothstep(0.002, 0.012, stonePixel);
+    float mossNap = stoneNoise3(vStoneTexturePosition * 34.0) - 0.5;
+    mossColor *= 1.0 + mossFibre * 0.9 * mossFibreNear + mossNap * 0.5 * mossNear;
+    mossColor *= mix(0.4, 1.15, smoothstep(-0.35, 0.75, mossUp));
+  }
   mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
   stoneRoughness = mix(stoneRoughness, 1.0, mossMask);
