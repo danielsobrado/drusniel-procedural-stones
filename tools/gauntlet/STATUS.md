@@ -13,6 +13,28 @@ did not know which was ours.
 | Moss boulder | `moss-blanket` | photo-moss-boulder-gullmarsskogen | 4.5-9, 5-9.3, 5.5-9.5, 5.5-9.5 | Behind a photograph |
 | Spires | `spire-group` | photo-spires-old-man-of-storr | 4-9.5, 4-9.5 | Changed since, not judged again |
 
+## New worlds
+
+Three critics judged each pair in round 1 and all picked the reference.
+
+| Preset | Reference | Round 1 | Largest gap |
+|---|---|---|---|
+| `red-basin` | dune-basin-spire | 5.5-8.5, 6-8.5, 6.5-8.5 | Forms look melted; no fracture planes or thin broken slabs |
+| `wind-arches` | dune-arches | 5-9, 4.5-9, 6.5-9 | A fat beam on three equal posts; legs should flare into a thin layered roof |
+| `desert-pillars` | dune-gap-pillars | 4.5-9, 5-8.5, 6-8.5 | No backlight or rim light; towers look turned on a lathe |
+| `mushroom-rocks` | dune-concept-mushrooms | 4.5-8, 4.5-7.5, 5.5-8 | One recipe repeated; no framing wall or shadow masses |
+| `snow-pass` | tsushima-snow | 5-9, 5-9, 4.5-9 | Snow is speckle on steep faces instead of thick patches on ledges |
+| `moss-terrace` | tsushima-moss-terrace | 5-9, 5-9, 5-9 | Moss is flat neon paint without pile or a rolled lip |
+| `amber-valley` | gow-amber-valley | 6-8.5, 6-8.5, 6-8.5 | A heap of rounded lumps instead of one leaning mass; no backlight |
+
+`canyon-wall` has not been judged. Capture any of them with
+`--preset KEY --size 960x720 --wait 8000`; each scene brings its own camera.
+
+Shared by all: rounded clay-like forms, detail at one scale, even light, rocks that
+end in a clean line on flat ground, and streaked cut-out silhouettes on the horizon.
+The ripples in shadow show a regular grid. Desert scenes draw 409k to 448k triangles
+at high quality, dunes included.
+
 ## Judging shots
 
 ```

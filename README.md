@@ -8,6 +8,15 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
+## V0.5 worlds
+
+- **Desert:** bedded sandstone with overhangs, balanced caps, wind pockets and real arches, in five scenes from one basin spire to a pierced canyon wall. Bedding, undercut, overhang, pockets and arches are sliders.
+- **Air and ground:** haze that thickens towards the ground and glows towards the sun, a sun disc, mesas and peaks on the horizon, dunes with wind ripples and drifts, cacti and scrub.
+- **Snow, moss and amber:** a wind-torn snow pass, a moss terrace and a golden valley.
+- **Worlds shelf:** the library groups every preset by the kind of place it belongs to.
+
+![V0.5: wind arches, a red basin, pillars in a dust storm, a snow pass, a canyon wall and an amber valley](docs/images/v0-5-showcase.jpg)
+
 ## V0.4 formations, moss and a touch editor
 
 - **Formations:** hero cliffs, spire groups, basalt columns and mossy ledges grown from one seed, with real clefts, ledges you can walk on and paving. Columns, heights, cleft depth, crown, erosion, ledge levels and more are sliders.
