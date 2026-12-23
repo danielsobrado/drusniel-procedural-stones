@@ -1,4 +1,5 @@
 {
+  "starter": "hero-cliff",
   "limits": {
     "snapshotLongEdge": 2400,
     "shareLink": 24000,

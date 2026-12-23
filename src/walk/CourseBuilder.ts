@@ -16,11 +16,16 @@ export interface BuiltPlatform {
   readonly mesh: StoneMeshData;
 }
 
-export interface BuiltCourse {
-  readonly platforms: readonly BuiltPlatform[];
+/** What a walker needs of a course. */
+export interface WalkableCourse {
+  readonly platforms: readonly { readonly platform: PlacedPlatform }[];
   /** World-space triangles of the platforms and the floor. */
   readonly collision: THREE.BufferGeometry;
   readonly spawn: THREE.Vector3;
+}
+
+export interface BuiltCourse extends WalkableCourse {
+  readonly platforms: readonly BuiltPlatform[];
 }
 
 export function platformMatrix({ x, z, heading }: PlacedPlatform): THREE.Matrix4 {

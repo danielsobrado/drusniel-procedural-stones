@@ -1,0 +1,40 @@
+import type { ProjectState } from '../app/ProjectState';
+import { isFacetedRockId } from '../config/facetedRockConfig';
+import type { StoneStageKind } from '../stones/StoneStages';
+
+/** Stages that only change the shader. Any other stage is taken to change the mesh. */
+const SHADER_STAGES: ReadonlySet<StoneStageKind> = new Set([
+  'texture',
+  'patina',
+  'minerals',
+  'dust',
+  'snow',
+  'paint',
+  'grain'
+]);
+
+function isShaped({ archetype, modelKey }: ProjectState, kind: StoneStageKind): boolean {
+  return kind === 'fissures'
+    ? modelKey === null && isFacetedRockId(archetype)
+    : !SHADER_STAGES.has(kind);
+}
+
+/** Identity of the meshes a project asks for, whatever their material. */
+export function geometryKey(state: ProjectState, draft: boolean): string {
+  const { mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey } = state;
+  const sculpted = state.sculpt.active || state.sculptLayer !== null;
+  return JSON.stringify([
+    [mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey, draft],
+    state.stages.filter(({ kind, enabled }) => enabled && isShaped(state, kind)),
+    mode === 'single'
+      ? [state.formationPair, sculpted && [state.brush.resolution, state.sculptLayer]]
+      : [state.cluster, state.floor.relief],
+    state.formation,
+    mode === 'walk' && [state.walk, state.arena]
+  ]);
+}
+
+/** Identity of the ground's shape around those meshes. */
+export function groundKey({ floor }: ProjectState): string {
+  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth]);
+}

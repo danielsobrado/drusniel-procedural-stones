@@ -2,6 +2,9 @@
 # lab.yaml and the stage definitions; anything not listed here still appears,
 # with a label derived from its key.
 
+# Preset a first visit opens with.
+starter: hero-cliff
+
 limits:
   snapshotLongEdge: 2400
   # Characters of project data a link may hold before messengers cut it off.

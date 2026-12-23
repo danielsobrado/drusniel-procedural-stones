@@ -81,7 +81,7 @@ export interface PreviewBounds {
 /** What brushes need to edit the previewed stone. */
 export interface SculptTarget {
   readonly mesh: THREE.Mesh;
-  readonly base: StoneMeshData;
+  readonly base: Pick<StoneMeshData, 'positions' | 'indices'>;
   readonly key: string;
 }
 

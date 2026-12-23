@@ -23,7 +23,9 @@ import { DRESSING_CONFIG, type QualityLevel, type QualityTier } from '../config/
 import { DRESSING_NAME } from '../dressing/SprigMesh';
 import { StageDressing } from '../dressing/StageDressing';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
+import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
+import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
 import { createGradientSky } from './GradientSky';
 import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
@@ -73,6 +75,10 @@ const PHYSICAL_HEMISPHERE = 0.25;
 const PHYSICAL_SUN = 1.05;
 /** Most of the open view that a framed subject may span. */
 const FRAME_FILL = 0.85;
+/** Turntable speed in radians per millisecond, and the longest step it takes at once. */
+const TURN_RATE = 0.00024;
+const LONGEST_STEP = 100;
+const RETIRE_FRAMES = 2;
 const DEGREE = Math.PI / 180;
 const CAMERA_CLEARANCE = 0.12;
 /** Part of the ground cover that grows on the bank. */
@@ -153,6 +159,17 @@ export class LabRenderer {
   private updateListener: ((elapsed: number) => void) | null = null;
   private world: WorldModeResources | null = null;
   private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+  private readonly governor = new FrameGovernor(PERFORMANCE_CONFIG.governor);
+  private strainListener: (() => void) | null = null;
+  private automaticQuality: Exclude<QualityLevel, 'auto'> = window.matchMedia('(pointer: coarse)')
+    .matches
+    ? 'low'
+    : 'high';
+  private fullPixelRatio = 1;
+  private steering = false;
+  private awakeUntil = 0;
+  private asleep = false;
+  private retired: { readonly material: THREE.Material; frames: number }[] = [];
   private turntable = false;
   private followTarget = false;
   private disposed = false;
@@ -172,7 +189,8 @@ export class LabRenderer {
       antialias: true,
       preserveDrawingBuffer: true
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.fullPixelRatio = Math.min(window.devicePixelRatio, 2);
+    this.renderer.setPixelRatio(this.fullPixelRatio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = WORLD_TONE_MAPPING;
     this.renderer.toneMappingExposure = WORLD_DEFAULT_EXPOSURE;
@@ -210,7 +228,16 @@ export class LabRenderer {
 
     this.resize();
     this.resizeObserver.observe(host);
-    this.renderer.setAnimationLoop(this.tick);
+    this.controls.addEventListener('start', () => {
+      this.steering = true;
+      this.governor.restart();
+    });
+    this.controls.addEventListener('end', () => {
+      this.steering = false;
+    });
+    this.controls.addEventListener('change', () => this.wake());
+    this.canvas.addEventListener('pointermove', () => this.wake());
+    this.renderer.setAnimationLoop(this.loop);
   }
 
   public onStats(listener: (stats: RendererStats) => void): void {
@@ -223,6 +250,11 @@ export class LabRenderer {
 
   public onGpuTime(listener: ((milliseconds: number) => void) | null): void {
     this.gpuListener = listener;
+  }
+
+  /** Called when even the lowest resolution is too slow. */
+  public onStrain(listener: () => void): void {
+    this.strainListener = listener;
   }
 
   /** Called with the elapsed seconds before each frame is drawn. */
@@ -300,6 +332,11 @@ export class LabRenderer {
       .catch((error: unknown) => console.error(`Sky "${key}" could not be loaded.`, error));
   }
 
+  /** Resolves once a sky can be shown, or has failed to load. */
+  public async skyReady(key: string): Promise<void> {
+    await this.loadSky(key).catch(() => undefined);
+  }
+
   private loadSky(key: string): Promise<THREE.DataTexture> {
     let sky = this.skies.get(key);
     if (sky === undefined) {
@@ -315,6 +352,7 @@ export class LabRenderer {
   }
 
   public setTurntable(active: boolean): void {
+    this.wake();
     this.turntable = active;
   }
 
@@ -377,25 +415,6 @@ export class LabRenderer {
     this.stoneGroup.visible = true;
   }
 
-  /** Settle the floor around the stones on stage. */
-  public settleFloor(settings: FloorSettings, reach: number): void {
-    this.stoneGroup.updateMatrixWorld(true);
-    const sources = this.stoneGroup.children.flatMap((child) => {
-      if (!(child instanceof THREE.Mesh) || child.name === OUTLINE_NAME) {
-        return [];
-      }
-      const geometry = child.geometry as THREE.BufferGeometry;
-      return [
-        {
-          positions: geometry.getAttribute('position').array,
-          indices: geometry.getIndex()?.array ?? [],
-          matrix: child.matrixWorld.elements
-        }
-      ];
-    });
-    this.floor.settle(sources, reach, settings);
-  }
-
   /** Bake occlusion and plant moss and ground cover round the stones on stage. */
   public dressStage(
     settings: FloorSettings,
@@ -432,15 +451,24 @@ export class LabRenderer {
     return this.dressing.settled;
   }
 
-  /** Touch devices get the light tier unless a level is chosen. */
+  /** Touch devices start on the light tier unless a level is chosen. */
   public qualityTier(level: QualityLevel): QualityTier {
-    const automatic = window.matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
-    return DRESSING_CONFIG.quality[level === 'auto' ? automatic : level];
+    return DRESSING_CONFIG.quality[level === 'auto' ? this.automaticQuality : level];
+  }
+
+  /** Take automatic quality down a level; false when it is already the lowest. */
+  public lowerAutomaticQuality(): boolean {
+    if (this.automaticQuality === 'low') {
+      return false;
+    }
+    this.automaticQuality = this.automaticQuality === 'high' ? 'medium' : 'low';
+    return true;
   }
 
   public setQuality({ shadowMap, pixelRatio }: QualityTier): void {
     const ratio = Math.min(window.devicePixelRatio, pixelRatio);
-    if (this.renderer.getPixelRatio() !== ratio) {
+    if (this.fullPixelRatio !== ratio) {
+      this.fullPixelRatio = ratio;
       this.renderer.setPixelRatio(ratio);
     }
     const { shadow } = this.sun;
@@ -502,6 +530,46 @@ export class LabRenderer {
         child.geometry.dispose();
       }
     }
+  }
+
+  /** Give the stones on stage another material without rebuilding them. */
+  public restyleStones(material: THREE.Material, outline?: THREE.Material): void {
+    for (const child of [...this.stoneGroup.children]) {
+      if (child instanceof THREE.Mesh) {
+        this.stoneGroup.remove(child);
+        if (child.name !== OUTLINE_NAME) {
+          child.material = material;
+          this.addStoneMesh(child, outline);
+        }
+      }
+    }
+  }
+
+  /** Compile what these stones need for a look, without holding up the page. */
+  public async precompile(
+    stones: readonly THREE.Mesh[],
+    material: THREE.Material,
+    { style, sky }: SurfaceSettings
+  ): Promise<void> {
+    const group = new THREE.Group();
+    group.add(...stones.map(({ geometry }) => new THREE.Mesh(geometry, material)));
+    const environment = isPhysicalStyle(style) ? await this.loadSky(sky).catch(() => null) : null;
+    // Lighting and tone mapping are part of the program, so borrow the look's own.
+    const present = { toneMapping: this.renderer.toneMapping, environment: this.scene.environment };
+    this.renderer.toneMapping = TONE_MAPPINGS[LOOKS_CONFIG.looks[style].toneMapping ?? 'neutral'];
+    this.scene.environment = environment;
+    const compiled = this.renderer.compileAsync(group, this.camera, this.scene);
+    this.renderer.toneMapping = present.toneMapping;
+    this.scene.environment = present.environment;
+    await compiled;
+  }
+
+  /**
+   * Dispose a replaced material once its successor has been drawn. Until then it
+   * keeps their shared program alive, which saves compiling it again.
+   */
+  public retire(material: THREE.Material): void {
+    this.retired.push({ material, frames: 0 });
   }
 
   public addStoneMesh(mesh: THREE.Mesh, outline?: THREE.Material): void {
@@ -656,12 +724,43 @@ export class LabRenderer {
     };
   }
 
+  /** Keep drawing at full pace for a while; anything that changes the picture calls this. */
+  public wake(): void {
+    this.awakeUntil = performance.now() + PERFORMANCE_CONFIG.idle.afterMs;
+  }
+
+  /** Decides when to draw and how sharply; `tick` draws. */
+  private readonly loop = (): void => {
+    const now = performance.now();
+    const elapsed = now - this.lastFrameStart;
+    const moving = this.steering || this.turntable || this.updateListener !== null;
+    const active = moving || this.world !== null || this.frameListener !== null;
+    const asleep = !active && now > this.awakeUntil;
+    if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
+      return;
+    }
+    if (asleep !== this.asleep) {
+      this.asleep = asleep;
+      this.frameCount = 0;
+      this.statsWindowStart = now;
+      this.governor.restart();
+    }
+    if (moving && !asleep && this.governor.sample(elapsed)) {
+      this.strainListener?.();
+    }
+    const ratio = this.fullPixelRatio * (moving ? this.governor.scale : 1);
+    if (Math.abs(this.renderer.getPixelRatio() - ratio) > 1e-3) {
+      this.renderer.setPixelRatio(ratio);
+    }
+    this.tick();
+  };
+
   private readonly tick = (): void => {
     const frameStart = performance.now();
     const elapsed = frameStart - this.lastFrameStart;
     this.lastFrameStart = frameStart;
     if (this.turntable) {
-      this.stoneGroup.rotation.y += 0.004;
+      this.stoneGroup.rotation.y += TURN_RATE * Math.min(elapsed, LONGEST_STEP);
     }
     this.updateListener?.(elapsed / 1000);
     this.controls.update();
@@ -675,6 +774,7 @@ export class LabRenderer {
     this.renderer.render(this.scene, this.camera);
     this.gpuTimer.end();
     const finished = performance.now();
+    this.disposeRetired();
 
     const { calls, triangles } = this.renderer.info.render;
     this.frameListener?.({
@@ -686,7 +786,7 @@ export class LabRenderer {
     });
 
     this.frameCount += 1;
-    if (finished - this.statsWindowStart >= 500 && this.statsListener !== null) {
+    if (!this.asleep && finished - this.statsWindowStart >= 500 && this.statsListener !== null) {
       this.statsListener({
         fps: (this.frameCount * 1000) / (finished - this.statsWindowStart),
         frameMs: finished - frameStart,
@@ -697,6 +797,16 @@ export class LabRenderer {
       this.statsWindowStart = finished;
     }
   };
+
+  private disposeRetired(): void {
+    for (const entry of this.retired) {
+      entry.frames += 1;
+      if (entry.frames > RETIRE_FRAMES) {
+        entry.material.dispose();
+      }
+    }
+    this.retired = this.retired.filter(({ frames }) => frames <= RETIRE_FRAMES);
+  }
 
   private keepAboveGround(): void {
     if (this.world === null) {

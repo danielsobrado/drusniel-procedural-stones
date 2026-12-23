@@ -31,6 +31,7 @@ async function start(host: HTMLElement): Promise<void> {
   if (import.meta.env.DEV) {
     Object.assign(window, { stoneLab: app });
   }
+  await app.ready;
 }
 
 try {

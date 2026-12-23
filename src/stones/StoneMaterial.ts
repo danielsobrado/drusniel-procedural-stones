@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadRepeatingTexture } from '../render/TextureLoading';
 import type { RockTextureKey } from '../config/rockTextureConfig';
 import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
 import { applyStoneSurfaceShader, type StoneMaterial } from '../world/stones/StoneGrowthShader';
@@ -49,12 +50,10 @@ let sharedGrainTexture: THREE.Texture | null = null;
 
 export function labGrainTexture(): THREE.Texture {
   if (sharedGrainTexture === null) {
-    const texture = new THREE.TextureLoader().load('./perlinnoise.webp');
-    texture.name = 'stone-lab-grain';
-    texture.colorSpace = THREE.NoColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    sharedGrainTexture = texture;
+    sharedGrainTexture = loadRepeatingTexture('./perlinnoise.webp', {
+      colorSpace: THREE.NoColorSpace,
+      name: 'stone-lab-grain'
+    });
   }
   return sharedGrainTexture;
 }

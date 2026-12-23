@@ -12,6 +12,7 @@ interface TabConfig {
 }
 
 interface InterfaceConfig {
+  readonly starter: string;
   readonly limits: {
     readonly snapshotLongEdge: number;
     readonly shareLink: number;

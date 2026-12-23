@@ -294,6 +294,12 @@ export class Shell {
     this.shell.classList.toggle('is-sculpting', active);
   }
 
+  /** Show that the next scene is being built; brief waits stay unseen. */
+  public setBusy(busy: boolean): void {
+    this.shell.classList.toggle('is-busy', busy);
+    this.shell.setAttribute('aria-busy', String(busy));
+  }
+
   public setPressed(command: string, pressed: boolean): void {
     for (const button of this.shell.querySelectorAll(`[data-command="${command}"]`)) {
       button.setAttribute('aria-pressed', String(pressed));

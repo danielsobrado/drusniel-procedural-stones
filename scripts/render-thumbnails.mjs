@@ -84,7 +84,7 @@ for (const { preset, archetype, model } of tiles) {
   );
   await page.waitForTimeout(SETTLE_MS);
   await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));
-  await page.waitForFunction('window.stoneLab.renderer.settled');
+  await page.waitForFunction('window.stoneLab.settled');
   const image = await page.evaluate(capture, { size: SIZE, quality: QUALITY, closer: CLOSER });
   await writeFile(resolve(output, `${id}.webp`), Buffer.from(image.split(',')[1], 'base64'));
   console.log(id);
