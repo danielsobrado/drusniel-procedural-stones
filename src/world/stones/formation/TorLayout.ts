@@ -142,9 +142,11 @@ export function planTor(
     );
   const solid = new TorField(masses, form);
   const loose = scatterRubble(random, controls.rubble, wide, layout.rubble, (x, z) => solid.shape(x, 0.1, z));
+  const flowing = layout.blend === undefined ? [] : masses.filter(({ coarse }) => coarse === undefined);
   return {
     bodies: [
-      ...masses.map((mass) => ({ field: new TorField([mass], form), loose: false })),
+      ...(flowing.length > 0 ? [{ field: new TorField(flowing, { ...form, blend: layout.blend }), loose: false }] : []),
+      ...masses.filter((mass) => !flowing.includes(mass)).map((mass) => ({ field: new TorField([mass], form), loose: false })),
       ...(loose.length > 0 ? [{ field: new TorField(loose, { ...form, step: 0 }), loose: true }] : [])
     ],
     stand: { x: 0, y: 0, z: rubbleEdge(solid) }

@@ -9,7 +9,7 @@ worlds:
     presets: [moss-terrace, amber-valley, hero-cliff, mossy-ledges, moorland-tor, moss-blanket, mossy-river-boulder, lichen-garden, capstone-outcrop]
   - label: Alpine and snow
     description: Frost-split granite under snow and cold light.
-    presets: [snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
+    presets: [frozen-shore, glacier-field, high-country, snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
   - label: Volcanic
     description: Basalt columns and dark crystal rock.
     presets: [basalt-columns, mossy-basalt, umbral-crystal]

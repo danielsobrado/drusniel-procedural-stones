@@ -29,6 +29,8 @@ export interface CoverGround {
   readonly bank?: { readonly bearing: number; readonly share: number };
   /** Radius of the stones on stage. */
   readonly reach: number;
+  /** Height below which water keeps the ground bare. */
+  readonly shoreAt?: number;
   heightAt(x: number, z: number): number;
   /** Daylight reaching a spot, 1 on stage and less in shaded surroundings. */
   lightAt(x: number, z: number): number;
@@ -104,6 +106,9 @@ export function* scatterCover(
       (band === undefined ? 1 : 0.35 + 0.65 * Math.exp(-clearance / band)) *
       (flat ? 1 : 0.75 + foot * 0.55);
     const height = ground.heightAt(x, z);
+    if (ground.shoreAt !== undefined && height < ground.shoreAt) {
+      continue;
+    }
     normal
       .set(
         ground.heightAt(x - SLOPE_STEP, z) - ground.heightAt(x + SLOPE_STEP, z),

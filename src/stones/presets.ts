@@ -5,6 +5,7 @@ import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
+import { SNOW_PRESETS } from './presets/snow';
 import { WORLD_PRESETS } from './presets/worlds';
 
 export interface StonePresetStageOverride {
@@ -568,5 +569,6 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     }
   },
   ...DESERT_PRESETS,
-  ...WORLD_PRESETS
+  ...WORLD_PRESETS,
+  ...SNOW_PRESETS
 ];

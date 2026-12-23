@@ -14,7 +14,7 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume' | 'fir' | 'farFir';
 
 /** Plant choice that follows the ground's surface. */
 export const GROUND_GROWTH = 'ground';
@@ -78,6 +78,14 @@ interface DressingConfig {
   readonly cover: Readonly<Record<string, readonly CoverLayer[]>>;
   /** Plants that can be chosen for any ground. */
   readonly growths: Readonly<Record<string, Growth>>;
+  readonly trees: {
+    readonly count: number;
+    readonly size: readonly [number, number];
+    readonly span: number;
+    readonly spacing: number;
+    readonly nearby: number;
+    readonly colors: readonly [string, string];
+  };
   readonly coverEdge: number;
   readonly coverDensity: number;
   readonly coverReach: number;

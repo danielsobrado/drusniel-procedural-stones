@@ -37,6 +37,8 @@ uniform vec4 uFloorTint;
 uniform vec4 uFloorRipples;
 /** Depth of the crust the wind carves. */
 uniform float uFloorCrust;
+/** Whether there is water, and its level. */
+uniform vec2 uFloorShore;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -235,6 +237,15 @@ floorColor = mix(floorColor, dot(floorColor, vec3(0.2126, 0.7152, 0.0722)) * uFl
 
 floorColor *= mix(1.0, floorArm.r, 0.85 * (1.0 - floorSnow));
 floorColor *= 1.0 - floorField.g * uFloorOcclusion * 0.75;
+if (uFloorShore.x > 0.0) {
+  // Water keeps a dark band of the bank bare.
+  float shoreRise = vFloorPosition.y - uFloorShore.y + (floorNoise(vFloorPosition.xz * 1.7) - 0.5) * 0.16 +
+    (floorNoise(vFloorPosition.xz * 7.0) - 0.5) * 0.06;
+  float shoreWet = 1.0 - smoothstep(0.05, 0.17, shoreRise);
+  vec3 shoreBed = vec3(0.05, 0.06, 0.065) * (0.6 + 0.8 * floorNoise(vFloorPosition.xz * vec2(9.0, 14.0)));
+  floorColor = mix(floorColor, shoreBed, shoreWet * 0.92);
+  floorRoughness = mix(floorRoughness, 0.45, shoreWet);
+}
 floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength + floorRipple;
 float floorAway = smoothstep(uFloorShade.y, uFloorShade.z, length(vFloorPosition.xz));
 diffuseColor.rgb = floorColor * uFloorBrightness *

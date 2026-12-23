@@ -342,6 +342,62 @@ function flake({ sides, thickness: [thin, thick], top: [narrow, wide], ragged, s
   return build;
 }
 
+/** Whorls of drooping boughs round a trunk; each bough is a card folded along its spine. */
+function conifer(whorls: number, boughs: number, segments: number): Builder {
+  const build = new Builder();
+  const normals: number[] = [];
+  const place = (x: number, y: number, z: number, rise: number, u: number, v: number): number => {
+    const out = Math.hypot(x, z) || 1;
+    normals.push(x / out, 0.75, z / out);
+    return build.point(x, y, z, rise, u, v);
+  };
+  const sides = 5;
+  const ring = Array.from({ length: sides }, (_, side) => {
+    const turn = (side / sides) * Math.PI * 2;
+    return place(Math.cos(turn) * 0.017, 0, Math.sin(turn) * 0.017, 0.35, 0.5, 0.01);
+  });
+  const tip = place(0, 0.95, 0, 0.35, 0.5, 0.01);
+  ring.forEach((point, side) => build.face(point, tip, ring[(side + 1) % sides]));
+
+  for (let whorl = 0; whorl < whorls; whorl += 1) {
+    const level = whorl / (whorls - 1);
+    const height = 0.13 + 0.84 * level ** 0.92;
+    const count = Math.max(3, Math.round(boughs * (1 - 0.45 * level)));
+    for (let bough = 0; bough < count; bough += 1) {
+      const salt = whorl * 13 + bough;
+      const angle = ((bough + 0.8 * vary(salt, 91)) / count + whorl * 0.38) * Math.PI * 2;
+      const length = (0.03 + 0.2 * (1 - level) ** 0.8) * (0.72 + 0.5 * vary(salt, 92));
+      const half = (length * 0.46 + 0.014) * (whorls < 9 ? 1.35 : 1);
+      const lift = -0.15 + 0.6 * level;
+      const droop = 0.62 + 0.35 * vary(salt, 93);
+      const root = height + (vary(salt, 94) - 0.5) * 0.03;
+      const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+      let previous: number[] = [];
+      for (let step = 0; step <= segments; step += 1) {
+        const t = step / segments;
+        const spine = root + length * (lift * t - droop * t * t);
+        const row = [-1, 0, 1].map((side) =>
+          place(
+            dx * length * t + dz * half * side,
+            spine - Math.abs(side) * half * 0.6,
+            dz * length * t - dx * half * side,
+            (0.3 + 0.7 * t) * (0.7 + 0.3 * level),
+            (side + 1) / 2,
+            t
+          )
+        );
+        if (step > 0) {
+          build.face(row[0], row[1], previous[1], previous[0]);
+          build.face(row[1], row[2], previous[2], previous[1]);
+        }
+        previous = row;
+      }
+    }
+  }
+  build.normals = normals;
+  return build;
+}
+
 const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   blades: () => blades(4),
   frond,
@@ -357,7 +413,9 @@ const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   slab: () => flake({ sides: 7, thickness: [0.13, 0.19], top: [0.9, 0.9], ragged: 0.2, salt: 41 }),
   block: () => flake({ sides: 6, thickness: [0.22, 0.6], top: [0.4, 0.95], ragged: 0.32, salt: 71 }),
   sward,
-  plume: () => crown(6, 0.13, 1.45, 0.45, 0.5)
+  plume: () => crown(6, 0.13, 1.45, 0.45, 0.5),
+  fir: () => conifer(15, 8, 2),
+  farFir: () => conifer(8, 6, 1)
 };
 
 export function sprigGeometry(shape: SprigShape): SprigGeometry {

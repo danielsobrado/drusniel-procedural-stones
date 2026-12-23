@@ -54,6 +54,18 @@ export interface StoneVeins {
   readonly color: THREE.Color;
 }
 
+export interface StoneIce {
+  readonly amount: number;
+  /** How far the eye reaches into the block. */
+  readonly depth: number;
+  readonly cracks: number;
+  /** Paleness of thin edges. */
+  readonly rim: number;
+  /** Share of dark rock frozen in. */
+  readonly rock: number;
+  readonly color: THREE.Color;
+}
+
 export interface StoneDust {
   readonly amount: number;
   readonly coverage: number;
@@ -90,6 +102,7 @@ export interface StoneLayers {
   readonly fissures?: StoneFissures;
   readonly paint?: StonePaint;
   readonly veins?: StoneVeins;
+  readonly ice?: StoneIce;
   readonly dust?: StoneDust;
   readonly snow?: StoneSnow;
   /** Uniforms shared with the floor the stone stands on. */
@@ -200,6 +213,12 @@ uniform float uStoneVeinWidth;
 uniform float uStoneVeinGlow;
 uniform vec3 uStoneVeinColor;
 #endif
+#ifdef STONE_ICE
+/** Amount, depth, cracks and rim. */
+uniform vec4 uStoneIce;
+uniform float uStoneIceRock;
+uniform vec3 uStoneIceColor;
+#endif
 #ifdef STONE_DUST
 uniform float uStoneDustAmount;
 uniform float uStoneDustCoverage;
@@ -267,6 +286,49 @@ export const STONE_VEIN_COLOR = `
   diffuseColor.rgb = mix(diffuseColor.rgb, uStoneVeinColor, vein * 0.9);
   stoneRoughness = mix(stoneRoughness, 0.32, vein);
   stoneGlow = uStoneVeinColor * uStoneVeinGlow * vein;
+}
+#endif
+`;
+
+/** Ice is lit from within: what lies behind a face shifts as the eye moves past it. */
+export const STONE_ICE_COLOR = `
+#ifdef STONE_ICE
+{
+  vec3 iceNormal = normalize(vStoneWorldNormal);
+  vec3 iceView = normalize(cameraPosition - vStoneWorldPosition);
+  float iceFacing = clamp(dot(iceNormal, iceView), 0.0, 1.0);
+  vec3 iceRay = refract(-iceView, iceNormal, 0.76);
+  float icePixel = length(fwidth(vStoneWorldPosition));
+  float iceMilk = stoneNoise3(vStoneTexturePosition * vec3(0.9, 0.5, 0.9) + 5.0) * 0.6 +
+    stoneNoise3(vStoneTexturePosition * vec3(2.6, 1.4, 2.6) + 17.0) * 0.4;
+  float iceCrack = 0.0;
+  float iceDark = 0.0;
+  for (int layer = 1; layer <= 3; layer += 1) {
+    float level = float(layer);
+    vec3 inner = vStoneTexturePosition + iceRay * uStoneIce.y * 0.3 * level;
+    vec3 bent = inner + (vec3(stoneNoise3(inner * 1.7 + 3.0), stoneNoise3(inner * 1.7 + 11.0), stoneNoise3(inner * 1.7 + 29.0)) - 0.5) * 0.7;
+    float sheet = abs(stoneNoise3(bent * vec3(0.75, 0.42, 0.75) + level * 7.0) - 0.5);
+    float line = 1.0 - smoothstep(0.004, 0.012 + 0.006 * level + icePixel * 0.8, sheet);
+    iceCrack = max(iceCrack, line * (1.0 - 0.27 * level) * smoothstep(0.35, 0.6, stoneNoise3(inner * 0.8 + 43.0)));
+    iceDark += (stoneNoise3(inner * vec3(0.8, 0.55, 0.8) + 71.0) - 0.5) * 0.6;
+  }
+  float iceThin = pow(1.0 - iceFacing, 2.0);
+  vec3 icePale = mix(uStoneIceColor, vec3(0.82, 0.93, 0.98), 0.72);
+  // Faces differ in tone as a whole, and air trapped near the top whitens them.
+  float iceFace = dot(iceNormal, vec3(0.42, 0.3, 0.24)) * 0.5;
+  float iceTone = clamp(0.36 + iceFace + iceDark * 0.6 + (iceMilk - 0.5) * 0.4 + 0.16 * vStoneGrowthPosition.y, 0.0, 1.0);
+  vec3 iceBody = mix(uStoneIceColor * vec3(0.16, 0.3, 0.42), uStoneIceColor, smoothstep(0.1, 0.6, iceTone));
+  iceBody = mix(iceBody, icePale, smoothstep(0.55, 1.0, iceTone) * 0.7);
+  iceBody = mix(iceBody, icePale, iceThin * uStoneIce.w);
+  iceBody = mix(iceBody, vec3(0.86, 0.95, 1.0), iceCrack * uStoneIce.z);
+  float iceGrain = clamp(dot(diffuseColor.rgb, STONE_LUMA) * 2.4 + 0.45, 0.6, 1.35);
+  float frozen = smoothstep(uStoneIceRock - 0.06, uStoneIceRock + 0.05,
+    stoneNoise3(vStoneTexturePosition * vec3(0.55, 0.8, 0.55) + 91.0) * 0.75 + iceMilk * 0.25 + 0.12) + step(uStoneIceRock, 0.001);
+  float iceShare = uStoneIce.x * clamp(frozen, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, iceBody * iceGrain, iceShare);
+  stoneRoughness = mix(stoneRoughness, mix(0.16, 0.5, iceMilk), iceShare);
+  // Light that entered elsewhere leaves through the thin parts.
+  stoneGlow += uStoneIceColor * (0.05 + 0.2 * iceThin + 0.12 * iceTone) * iceShare * 0.55;
 }
 #endif
 `;
@@ -465,7 +527,8 @@ export const STONE_COVER_COLOR = `
     float streaks = stoneNoise3(patchPoint * 9.0 + 5.0) * 0.6 + stoneNoise3(patchPoint * 21.0 + 11.0) * 0.4;
     // Detail finer than a few pixels would only sparkle.
     float near = 1.0 - smoothstep(0.012, 0.05, stonePixel * uStoneSnowHabit.y);
-    float rough = snowHollow * 0.12 * uStoneSnowHabit.z;
+    float crisp = 1.0 - smoothstep(0.003, 0.012, stonePixel);
+    float rough = snowHollow * 0.12 * uStoneSnowHabit.z * crisp;
     float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.16) * uStoneSnowHabit.z;
     float torn = smoothstep(-0.05, 1.0, stoneUp) + snowScour * 0.06 - snowLee * 0.04 +
       (rough + hold) * smoothstep(0.0, 0.4, stoneUp) +
@@ -473,6 +536,9 @@ export const STONE_COVER_COLOR = `
     float tornEdge = mix(1.5, 0.45, uStoneSnowAmount);
     float inside = torn - tornEdge;
     float soft = mix(0.09, 0.035, near);
+    // Grain may fray a patch, but scatters no specks beyond it.
+    float calm = torn - rough * smoothstep(0.0, 0.4, stoneUp) - (streaks - 0.5) * 0.3 * near * uStoneSnowHabit.x;
+    inside = min(inside, calm - tornEdge);
     float lying = smoothstep(0.02, 0.22, stoneUp);
     snowCap = smoothstep(-soft, soft, inside) * lying;
     // Thin rime lets the rock show through round every patch.
@@ -480,7 +546,7 @@ export const STONE_COVER_COLOR = `
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.
     snowShade = smoothstep(0.0, soft, inside) * (1.0 - smoothstep(soft, 0.24, inside));
     diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.14, -soft, inside) * lying;
-    stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * smoothstep(-soft, 0.2, inside) * lying *
+    stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * mix(0.4, 1.0, crisp) * smoothstep(-soft, 0.2, inside) * lying *
       (0.75 + 0.25 * stoneNoise3(vStoneWorldPosition * 3.1));
     float mantle = clamp(-vStoneMantle, 0.0, 1.0);
     snowCap = mix(snowCap, 1.0, mantle);
@@ -582,6 +648,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.carpet ? '#define STONE_CARPET' : '',
     layers.paint ? '#define STONE_PAINT' : '',
     layers.veins ? '#define STONE_VEINS' : '',
+    layers.ice ? '#define STONE_ICE' : '',
     layers.dust ? '#define STONE_DUST' : '',
     layers.snow ? '#define STONE_SNOW' : '',
     layers.snow && layers.snow.tatter > 0 ? '#define STONE_SNOW_TATTER' : '',
@@ -592,7 +659,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
 }
 
 export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
-  const { fissures, paint, veins, dust, snow, floor, patina, carpet, sheets } = layers;
+  const { fissures, paint, veins, ice, dust, snow, floor, patina, carpet, sheets } = layers;
   return {
     ...stonePatinaUniforms(patina, carpet, sheets),
     uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
@@ -619,6 +686,11 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneVeinWidth: { value: veins.width },
       uStoneVeinGlow: { value: veins.glow },
       uStoneVeinColor: { value: veins.color }
+    }),
+    ...(ice && {
+      uStoneIce: { value: [ice.amount, ice.depth, ice.cracks, ice.rim] },
+      uStoneIceRock: { value: ice.rock },
+      uStoneIceColor: { value: ice.color }
     }),
     ...(dust && {
       uStoneDustAmount: { value: dust.amount },

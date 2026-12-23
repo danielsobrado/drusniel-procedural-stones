@@ -26,6 +26,7 @@ import {
   STONE_LAYER_VERTEX_LIFT,
   STONE_FISSURE_COLOR,
   STONE_PAINT_COLOR,
+  STONE_ICE_COLOR,
   STONE_VEIN_COLOR,
   isPhysicalStyle,
   stoneLayerDefines,
@@ -699,6 +700,7 @@ export function applyStoneSurfaceShader(
       STONE_FISSURE_COLOR +
       STONE_PAINT_COLOR +
       STONE_VEIN_COLOR +
+      STONE_ICE_COLOR +
       STONE_PATINA_COLOR +
       colorFragment +
       STONE_COVER_COLOR;

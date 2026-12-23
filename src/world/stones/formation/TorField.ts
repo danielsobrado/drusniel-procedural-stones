@@ -51,12 +51,16 @@ export interface TorRelief {
   readonly swellPeriod: number;
   /** Radius of the edges between flat breaks. */
   readonly round: number;
+  /** Reach over which masses flow into each other; 0 leaves a crease between them. */
+  readonly blend?: number;
 }
 
 const FAR = 1e3;
 /** Smaller masses take proportionally shallower relief. */
 const FULL_RELIEF = 2.6;
 const LEAST_SHARE = 0.16;
+/** Inside this share of its radii a mass counts as solid throughout. */
+const HEART = 0.05;
 /** Chips along the lips of a ragged fracture, and the lengths over which it opens and closes, in metres. */
 const SPLIT_CHIP = { period: 0.33, reach: 0.24 } as const;
 const SPLIT_RUN = { period: 1.3, rise: 0.6 } as const;
@@ -74,11 +78,19 @@ function roundMax(a: number, b: number, radius: number): number {
   return overlap <= 0 ? larger : larger + (overlap * overlap) / (4 * radius);
 }
 
+function smoothMin(a: number, b: number, radius: number): number {
+  return radius === 0 ? Math.min(a, b) : -roundMax(-a, -b, radius);
+}
+
 /** Distance field of one or more masses joined into a solid. */
 export class TorField implements SolidField<Placed> {
   public readonly parts: readonly Placed[];
   public readonly bounds: Bounds;
   public readonly slack: number;
+  /** Relief cuts inwards; only the swell reaches out. */
+  public readonly proud: number;
+  private readonly blend: number;
+  private readonly local: [number, number, number] = [0, 0, 0];
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
@@ -96,7 +108,9 @@ export class TorField implements SolidField<Placed> {
       0,
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
-    this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift;
+    this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.blend = relief.blend ?? 0;
+    this.proud = relief.swell + this.blend / 4;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
     const end = (side: 0 | 1, axis: 0 | 1 | 2): number =>
       boxes.reduce(
@@ -124,7 +138,7 @@ export class TorField implements SolidField<Placed> {
   public shape(x: number, y: number, z: number, parts: readonly Placed[] = this.parts): number {
     let distance = FAR;
     for (const part of parts) {
-      distance = Math.min(distance, this.massDistance(part, x, y, z));
+      distance = smoothMin(distance, this.quickDistance(part, x, y, z), this.blend);
     }
     return distance;
   }
@@ -144,27 +158,25 @@ export class TorField implements SolidField<Placed> {
         (fieldNoise(x / relief.swellPeriod, y / relief.swellPeriod, z / relief.swellPeriod, part.seed) - 0.5) *
         2 *
         relief.swell;
-      distance = Math.min(
+      distance = smoothMin(
         distance,
-        this.massDistance(part, x, y, z) + (back + swell) * part.share + this.splitDepth(part, x, y, z)
+        this.massDistance(part, x, y, z) + (back + swell) * part.share + this.splitDepth(part, x, y, z),
+        this.blend
       );
     }
     return distance;
   }
 
+  /** Distance to a carved mass. Its rounding is part of the shape of saved rocks. */
   private massDistance(part: Placed, x: number, y: number, z: number): number {
-    const { cos, sin, radii, squareness, planes } = part;
-    const dx = x - part.x;
-    const dz = z - part.z;
-    const px = dx * cos - dz * sin;
-    const py = y - part.y;
-    const pz = dx * sin + dz * cos;
-    const ax = Math.abs(px) / radii[0];
-    const ay = Math.abs(py) / radii[1];
-    const az = Math.abs(pz) / radii[2];
+    const { radii, squareness } = part;
+    const local = this.toLocal(part, x, y, z);
+    const ax = Math.abs(local[0]) / radii[0];
+    const ay = Math.abs(local[1]) / radii[1];
+    const az = Math.abs(local[2]) / radii[2];
     const level = (ax ** squareness + ay ** squareness + az ** squareness) ** (1 / squareness);
     let distance: number;
-    if (level < 0.05) {
+    if (level < HEART) {
       distance = -Math.min(...radii);
     } else {
       const power = squareness - 1;
@@ -175,8 +187,40 @@ export class TorField implements SolidField<Placed> {
       );
       distance = (level - 1) / slope;
     }
+    return this.breakOff(part, distance, local);
+  }
+
+  /** The same distance to within rounding, at half the cost, for the many questions about nearby rock. */
+  private quickDistance(part: Placed, x: number, y: number, z: number): number {
+    const { radii: [rx, ry, rz], squareness } = part;
+    const local = this.toLocal(part, x, y, z);
+    const ax = Math.abs(local[0]) / rx;
+    const ay = Math.abs(local[1]) / ry;
+    const az = Math.abs(local[2]) / rz;
+    const power = squareness - 1;
+    const [wx, wy, wz] = [ax ** power, ay ** power, az ** power];
+    const sum = wx * ax + wy * ay + wz * az;
+    const level = sum ** (1 / squareness);
+    if (level < HEART) {
+      return this.breakOff(part, -Math.min(rx, ry, rz), local);
+    }
+    const [gx, gy, gz] = [wx / rx, wy / ry, wz / rz];
+    return this.breakOff(part, ((level - 1) * sum) / (level * Math.sqrt(gx * gx + gy * gy + gz * gz)), local);
+  }
+
+  /** A point in the frame of a mass; the array is used again by the next call. */
+  private toLocal({ x, y, z, cos, sin }: Placed, px: number, py: number, pz: number): readonly [number, number, number] {
+    const dx = px - x;
+    const dz = pz - z;
+    this.local[0] = dx * cos - dz * sin;
+    this.local[1] = py - y;
+    this.local[2] = dx * sin + dz * cos;
+    return this.local;
+  }
+
+  private breakOff(part: Placed, distance: number, [px, py, pz]: readonly [number, number, number]): number {
     const round = this.relief.round * part.share;
-    for (const { nx, ny, nz, reach } of planes) {
+    for (const { nx, ny, nz, reach } of part.planes) {
       distance = roundMax(distance, px * nx + py * ny + pz * nz - reach, round);
     }
     return distance;

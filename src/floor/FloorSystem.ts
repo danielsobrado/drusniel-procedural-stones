@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { duneHeight, windFrom } from './Dunes';
+import { shoreDepth, type ShoreSettings } from './Shore';
+import { WaterSurface } from './WaterSurface';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { surfaceMaps } from '../stones/SurfaceMaps';
@@ -64,6 +66,8 @@ export interface FloorSettings {
   /** Height and spacing of long dunes beyond the stage, in metres. */
   readonly dunes: number;
   readonly duneLength: number;
+  /** 0 keeps crests sharp as in sand, 1 rolls them over as in deep snow. */
+  readonly duneSoftness: number;
   /** Direction the wind comes from, in degrees. */
   readonly windBearing: number;
   /** Depth of wind ripples and the distance between them, in metres. */
@@ -81,11 +85,31 @@ export interface FloorSettings {
   readonly tintHue: number;
   readonly tintDepth: number;
   readonly tint: number;
+  /** Depth of the hollow that holds water, in metres; its bearing and the distance of the shore. */
+  readonly water: number;
+  readonly waterLevel: number;
+  readonly waterBearing: number;
+  readonly waterStart: number;
+  /** 0 is open water, 1 a frozen sheet. */
+  readonly waterIce: number;
+  readonly waterHue: number;
+  readonly waterTone: number;
+  /** Trees round the stage: amount, size, distance in scene radii, and the arc they fill. */
+  readonly trees: number;
+  readonly treeSize: number;
+  readonly treeStart: number;
+  readonly treeBearing: number;
+  readonly treeArc: number;
+  readonly treeSnow: number;
   /** Kind of plants, or `ground` for those that suit the surface. */
   readonly growth: string;
 }
 
 const DEGREE = Math.PI / 180;
+
+function shoreOf({ water, waterBearing, waterStart }: FloorSettings): ShoreSettings {
+  return { depth: water, bearing: waterBearing * DEGREE, start: waterStart };
+}
 
 function createFieldTexture(): THREE.DataTexture {
   const texture = new THREE.DataTexture(
@@ -150,7 +174,10 @@ function bankHeight(x: number, z: number, reach: number, height: number, bearing
 
 /** How the ground is shaped around stones that reach this far. */
 export function groundFieldOptions(settings: FloorSettings, reach: number): GroundFieldOptions {
+  const shore = shoreOf(settings);
   return {
+    heightAt:
+      shore.depth > 0 ? (x, z) => floorRelief(x, z, settings.relief) - shoreDepth(x, z, shore) : undefined,
     extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
     resolution: FIELD_RESOLUTION,
     relief: settings.relief,
@@ -195,6 +222,8 @@ export class FloorSystem {
     uFloorStage: { value: 1 },
     uFloorRipples: { value: new THREE.Vector4(0, 1, 1, 0) },
     uFloorCrust: { value: 0 },
+    uFloorDuneSoftness: { value: 0 },
+    uFloorShore: { value: new THREE.Vector2() },
     uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
   };
   private field: GroundField | null = null;
@@ -205,13 +234,18 @@ export class FloorSystem {
   private bank = 0;
   private mound = 0;
   private bankBearing = 0;
-  private dunes = { height: 0, length: 1, bearing: 0 };
+  private dunes = { height: 0, length: 1, bearing: 0, softness: 0 };
+  private shore: ShoreSettings = { depth: 0, bearing: 0, start: 0 };
+  private readonly water: WaterSurface;
 
   public constructor() {
     this.mesh = new THREE.Mesh(createGrid(GRID_SEGMENTS), this.createMaterial());
     this.mesh.name = 'lab-floor';
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    const { uFloorField, uFloorExtent } = this.uniforms;
+    this.water = new WaterSurface({ uFloorField, uFloorExtent });
+    this.mesh.add(this.water.mesh);
   }
 
   /** Shared by reference, so stones follow every floor change without a rebuild. */
@@ -267,6 +301,10 @@ export class FloorSystem {
     for (const [name, value] of Object.entries(values)) {
       this.uniforms[name].value = value;
     }
+    this.water.show(settings.water > 0, {
+      level: settings.waterLevel, ice: settings.waterIce, hue: settings.waterHue, tone: settings.waterTone
+    });
+    (this.uniforms.uFloorShore.value as THREE.Vector2).set(settings.water > 0 ? 1 : 0, settings.waterLevel);
     const cast = new THREE.Color().setHSL(settings.tintHue / 360, settings.tintDepth, 0.5);
     // Brought to the brightness of white, so that only the hue changes.
     cast.multiplyScalar(1 / (cast.r * 0.2126 + cast.g * 0.7152 + cast.b * 0.0722));
@@ -296,8 +334,11 @@ export class FloorSystem {
     this.dunes = {
       height: settings.dunes,
       length: settings.duneLength,
-      bearing: settings.windBearing * DEGREE
+      bearing: settings.windBearing * DEGREE,
+      softness: settings.duneSoftness
     };
+    this.uniforms.uFloorDuneSoftness.value = settings.duneSoftness;
+    this.shore = shoreOf(settings);
     (this.uniforms.uFloorDunes.value as THREE.Vector4).set(
       settings.dunes,
       settings.duneLength,
@@ -329,9 +370,8 @@ export class FloorSystem {
   }
 
   public heightAt(x: number, z: number): number {
-    return this.field === null
-      ? floorRelief(x, z, this.relief)
-      : groundHeightAt(this.field, x, z, this.relief);
+    const beyond = (px: number, pz: number): number => floorRelief(px, pz, this.relief) - shoreDepth(px, pz, this.shore);
+    return this.field === null ? beyond(x, z) : groundHeightAt(this.field, x, z, beyond);
   }
 
   /** Height including the distant land, which nothing on stage stands on. */
@@ -372,6 +412,7 @@ export class FloorSystem {
   public dispose(): void {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.water.dispose();
     this.fieldTexture.dispose();
   }
 

@@ -22,6 +22,7 @@ export type StoneStageKind =
   | 'moss-lichen'
   | 'wetness'
   | 'minerals'
+  | 'ice'
   | 'dust'
   | 'snow'
   | 'paint'
@@ -42,6 +43,7 @@ export const STONE_STAGE_ORDER: readonly StoneStageKind[] = [
   'moss-lichen',
   'wetness',
   'minerals',
+  'ice',
   'dust',
   'snow',
   'paint',
@@ -266,6 +268,21 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'saturation', label: 'Saturation' },
       { key: 'lightness', label: 'Lightness' },
       { key: 'glow', label: 'Glow' }
+    ]
+  },
+  ice: {
+    kind: 'ice',
+    label: 'Ice',
+    icon: '◇',
+    description: 'Glacier ice: deep colour behind clear faces, cracks inside the block, pale thin edges and rock frozen in.',
+    defaultEnabled: false,
+    params: [
+      { key: 'amount', label: 'Amount' },
+      { key: 'depth', label: 'Seen depth' },
+      { key: 'cracks', label: 'Inner cracks' },
+      { key: 'rim', label: 'Pale edges' },
+      { key: 'rock', label: 'Rock frozen in' },
+      { key: 'hue', label: 'Hue' }
     ]
   },
   dust: {

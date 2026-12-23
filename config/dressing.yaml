@@ -113,6 +113,18 @@ growths:
       - { shape: scrub, amount: 750, size: [0.14, 0.5], spread: 2.4, crowd: 0.7, tint: 0, groups: 2.2, castShadow: true, colors: ["#e4ecf8", "#ffffff", "#ccd6e6"] }
       - { shape: straw, amount: 420, size: [0.1, 0.28], spread: 2.3, crowd: 0.7, tint: 0, groups: 1.8, colors: ["#d8e0ec", "#b8c2d2", "#f0f4fa"] }
 
+  winter:
+    label: Dead grass and scrub
+    layers:
+      - { shape: straw, amount: 1100, size: [0.16, 0.5], spread: 2.5, crowd: 0.6, tint: 0, groups: 2.6, castShadow: true, colors: ["#8f7647", "#a78d5a", "#6f5a36"] }
+      - { shape: scrub, amount: 420, size: [0.25, 0.9], spread: 2.5, crowd: 0.7, tint: 0, groups: 3.4, castShadow: true, colors: ["#4f3d2c", "#66503a", "#7b684e"] }
+      - { shape: block, amount: 110, size: [0.12, 0.6], spread: 1.7, crowd: 0.8, tint: 0, foot: 1.4, sink: 0.6, castShadow: true, colors: ["#6d675f", "#57524c", "#827a70"] }
+
+# Conifers round the stage. count: trees at full amount; size: height in metres; span: depth of the
+# belt in metres; spacing: share of its height that a tree keeps clear; nearby: metres beyond the
+# rocks within which trees get all of their boughs.
+trees: { count: 130, size: [4.5, 10.5], span: 48, spacing: 0.34, nearby: 16, colors: ["#1f2f2a", "#33433a"] }
+
 # Plants thin out to this share of their size at the rim of the cover.
 coverEdge: 0.35
 # Ground cover is at least this dense, in instances per square metre, or it grows larger.

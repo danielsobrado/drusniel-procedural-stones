@@ -133,6 +133,7 @@
       "cushion": "Moss cushion (m)",
       "snowpack": "Snow depth (m)",
       "snowPillow": "Rounded snow",
+      "snowSlip": "Bare steep sides",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
     },
@@ -161,6 +162,7 @@
       "shade": "Shaded surroundings",
       "dunes": "Dune height (m)",
       "duneLength": "Dune spacing (m)",
+      "duneSoftness": "Soft crests",
       "windBearing": "Wind from (°)",
       "ripples": "Wind ripples",
       "rippleSize": "Ripple spacing (m)",
@@ -171,7 +173,19 @@
       "crust": "Wind-carved crust",
       "tint": "Ground tint",
       "tintHue": "Tint hue (°)",
-      "tintDepth": "Tint depth"
+      "tintDepth": "Tint depth",
+      "water": "Water hollow (m)",
+      "waterLevel": "Water level (m)",
+      "waterBearing": "Water bearing (°)",
+      "waterStart": "Distance to shore (m)",
+      "waterIce": "Frozen over",
+      "waterHue": "Water hue (°)",
+      "waterTone": "Water brightness",
+      "trees": "Trees",
+      "treeStart": "Trees begin (scene radii)",
+      "treeBearing": "Trees bearing (°)",
+      "treeArc": "Trees arc (°)",
+      "treeSnow": "Snow on trees"
     },
     "light": {
       "azimuth": "Sun bearing (°)",

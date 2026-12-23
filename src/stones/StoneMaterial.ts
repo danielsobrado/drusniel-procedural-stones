@@ -13,7 +13,7 @@ import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 /** Preview distances keep detail alive across the whole lab viewport. */
 const GRAIN_FADE = 90;
 const GROWTH_FADE = 140;
-const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'minerals', 'dust', 'snow', 'fissures', 'paint']);
+const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'minerals', 'ice', 'dust', 'snow', 'fissures', 'paint']);
 
 export interface StoneAppearance extends LayerContext {
   readonly stages: readonly StoneStage[];

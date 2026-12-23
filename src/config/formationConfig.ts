@@ -19,7 +19,9 @@ export const FORMATION_IDS = [
   'mushroom-rocks',
   'cleft-crag',
   'leaning-stack',
-  'stepped-blocks'
+  'stepped-blocks',
+  'snowy-knolls',
+  'ice-blocks'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -84,6 +86,8 @@ export interface FormationControls {
   readonly snowpack: number;
   /** 0 leaves snow in wind-torn patches, 1 lets it settle into rounded pillows that overhang edges. */
   readonly snowPillow: number;
+  /** How much less steep rock must be before snow stays on it. */
+  readonly snowSlip: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -224,6 +228,8 @@ export interface TorLayoutConfig {
   /** Depth the masses reach below the floor, for uneven ground. */
   readonly buried: number;
   readonly jitter: number;
+  /** Reach over which near masses flow into one body, in metres; they stay apart when absent. */
+  readonly blend?: number;
   /** Depth inside lower rock from which an underside is left out. */
   readonly resting?: number;
   readonly sheeting: Omit<StoneSheeting, 'thickness' | 'open'>;
@@ -382,7 +388,7 @@ const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
 };
 
 /** Rock is bare unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [

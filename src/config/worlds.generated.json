@@ -32,6 +32,9 @@
       "label": "Alpine and snow",
       "description": "Frost-split granite under snow and cold light.",
       "presets": [
+        "frozen-shore",
+        "glacier-field",
+        "high-country",
         "snow-pass",
         "winter-crag",
         "frost-massif",
