@@ -120,9 +120,9 @@ function rangeOf(table: RangeTable, key: string) {
 
 function ranged(value: unknown, table: RangeTable, key: string, fallback?: number): number {
   const range = rangeOf(table, key);
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(range.max, Math.max(range.min, value))
-    : (fallback ?? range.default);
+  const wanted =
+    typeof value === 'number' && Number.isFinite(value) ? value : (fallback ?? range.default);
+  return Math.min(range.max, Math.max(range.min, wanted));
 }
 
 function choice<T extends string>(value: unknown, options: object, fallback: T): T {
