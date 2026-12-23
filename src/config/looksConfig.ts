@@ -44,7 +44,7 @@ export type SkylineShape = 'rocks' | 'peaks';
 /** One layer of land on the horizon. */
 export interface SkylineLayer {
   readonly shape: SkylineShape;
-  /** Metres away, which sets how much of the air lies in front. */
+  /** Scene radii away, which sets how much of the air lies in front. */
   readonly distance: number;
   /** Share of haze it has even in clear air. */
   readonly haze: number;

@@ -1,0 +1,69 @@
+{
+  "worlds": [
+    {
+      "label": "Desert",
+      "description": "Banded sandstone, dry slabs and blown sand.",
+      "presets": [
+        "sandstone-ledge",
+        "desert-slab",
+        "capstone-outcrop"
+      ]
+    },
+    {
+      "label": "Highland",
+      "description": "Moss-covered cliffs, terraces and moorland tors.",
+      "presets": [
+        "hero-cliff",
+        "mossy-ledges",
+        "moorland-tor",
+        "moss-blanket",
+        "mossy-river-boulder",
+        "lichen-garden"
+      ]
+    },
+    {
+      "label": "Alpine and snow",
+      "description": "Frost-split granite under snow and cold light.",
+      "presets": [
+        "winter-crag",
+        "frost-massif",
+        "alpine-granite-block",
+        "spire-group",
+        "quartz-granite",
+        "granite-shard"
+      ]
+    },
+    {
+      "label": "Volcanic",
+      "description": "Basalt columns and dark crystal rock.",
+      "presets": [
+        "basalt-columns",
+        "mossy-basalt",
+        "umbral-crystal"
+      ]
+    },
+    {
+      "label": "Painted",
+      "description": "Hand-painted rocks with bright edges and carved cracks.",
+      "presets": [
+        "cracked-collection",
+        "painted-boulder",
+        "split-columns",
+        "blue-rock-pile",
+        "dusk-trio",
+        "walkable-terrace"
+      ]
+    },
+    {
+      "label": "Meadow and quarry",
+      "description": "Single boulders, pebbles and cut stone for open ground.",
+      "presets": [
+        "meadow-boulder",
+        "limestone-kopje",
+        "garden-pebble",
+        "quarry-block",
+        "lichen-block"
+      ]
+    }
+  ]
+}

@@ -15,6 +15,8 @@ export interface SkyDomeSettings {
   readonly land: string;
   /** Multiple of the configured heights. */
   readonly landHeight: number;
+  /** Radius of the scene in metres. */
+  readonly reach: number;
   readonly sun: THREE.ColorRepresentation;
   /** Apparent radius in degrees; 0 hides the disc. */
   readonly disc: number;
@@ -52,6 +54,12 @@ void main() {
   float degreesUp = degrees(elevation);
   vec3 color = texture2D(uSky, place).rgb;
 
+  // Clear air tints far land with the sky low behind it.
+  vec3 horizon = texture2D(uSky, vec2(place.x, 0.5 + 2.0 / 180.0)).rgb;
+  vec3 air = airColor(direction);
+  color = mix(color, air, airShare(vec3(direction.x, max(direction.y, 0.0), direction.z) * FAR, FAR));
+
+  // Bright enough to show through the haze in front of it.
   float away = degrees(acos(clamp(dot(direction, labAir[2].xyz), -1.0, 1.0)));
   float halo = (0.55 * exp(-away / 4.0) + 0.45 * exp(-away / 17.0)) * uSunShape.y;
   color = mix(color, uSun, min(halo, 1.0));
@@ -60,10 +68,6 @@ void main() {
     color = mix(color, mix(uSun, vec3(1.0), 0.8), disc);
   }
 
-  // Clear air tints far land with the sky low behind it.
-  vec3 horizon = texture2D(uSky, vec2(place.x, 0.5 + 2.0 / 180.0)).rgb;
-  vec3 air = airColor(direction);
-  color = mix(color, air, airShare(vec3(direction.x, max(direction.y, 0.0), direction.z) * FAR, FAR));
   if (uLandHeight > 0.0) {
     vec4 crest = texture2D(uLand, vec2(place.x, 0.25)) * uLandHeight;
     vec4 shade = texture2D(uLand, vec2(place.x, 0.75));
@@ -119,7 +123,7 @@ export class SkyDome {
   }
 
   public show(settings: SkyDomeSettings): void {
-    const { layers, sky, skyline, land, landHeight, sun, disc, glow } = settings;
+    const { layers, sky, skyline, land, landHeight, reach, sun, disc, glow } = settings;
     const { uniforms } = this.mesh.material;
     const onScreen = (color: THREE.Color, value: THREE.ColorRepresentation): void => {
       color.set(value).getRGB(color, THREE.SRGBColorSpace);
@@ -130,7 +134,7 @@ export class SkyDome {
       uniforms.uLand.value = this.landTexture(skyline, layers);
       layers.forEach(({ haze, distance }, index) => {
         (uniforms.uLandHaze.value as THREE.Vector4).setComponent(index, haze);
-        (uniforms.uLandDistance.value as THREE.Vector4).setComponent(index, distance);
+        (uniforms.uLandDistance.value as THREE.Vector4).setComponent(index, distance * reach);
       });
     }
     onScreen(uniforms.uLandColor.value as THREE.Color, land);

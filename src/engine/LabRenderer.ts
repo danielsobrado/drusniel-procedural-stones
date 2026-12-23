@@ -346,7 +346,7 @@ export class LabRenderer {
       light.air + light.sunDisc + light.sunGlow > 0
     ) {
       this.plainBackdrop = new THREE.Color(horizon);
-      this.showDome(surface, light, horizon);
+      this.showDome(surface, light, horizon, reach);
     } else {
       this.plainBackdrop = this.paintedSkies.get(surface.backdrop) ?? createGradientSky(gradient);
       this.paintedSkies.set(surface.backdrop, this.plainBackdrop);
@@ -359,7 +359,8 @@ export class LabRenderer {
   private showDome(
     { backdrop, skyline }: SurfaceSettings,
     { sunDisc, sunGlow, skylineHeight }: LightSettings,
-    horizon: string
+    horizon: string,
+    reach: number
   ): void {
     const { gradient, air } = LOOKS_CONFIG.backdrops[backdrop];
     if (gradient === undefined) {
@@ -384,6 +385,7 @@ export class LabRenderer {
       layers: chosen === undefined ? [] : LOOKS_CONFIG.skylines[chosen].layers,
       land: air?.land ?? gradient.ridges?.at(-1)?.color ?? horizon,
       landHeight: skylineHeight,
+      reach,
       sun: air?.sunward ?? this.sun.color,
       disc: sunDisc,
       glow: sunGlow
