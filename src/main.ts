@@ -13,7 +13,10 @@ if (root === null) {
   throw new Error('Application root was not found.');
 }
 
-new App(root);
+const app = new App(root);
+if (import.meta.env.DEV) {
+  Object.assign(window, { stoneLab: app });
+}
 
 const splash = document.getElementById('boot-splash');
 if (splash !== null) {
