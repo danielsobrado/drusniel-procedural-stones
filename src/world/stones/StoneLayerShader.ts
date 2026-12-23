@@ -359,34 +359,30 @@ export const STONE_PAINT_COLOR = `
   if (uStonePaintWear.x + uStonePaintWear.y + uStonePaintWear.z > 0.0) {
     vec3 wearPoint = vStoneTexturePosition;
     float wearEdge = clamp(vStoneEdge * uStonePaintWear.w, 0.0, 1.0);
-    // Strokes run along each plane, in a direction of its own.
-    vec3 strokeAlong = normalize(cross(paintNormal, vec3(0.43, 0.82, 0.37)));
-    vec3 strokeAcross = cross(paintNormal, strokeAlong);
-    vec2 strokePoint = vec2(dot(wearPoint, strokeAlong), dot(wearPoint, strokeAcross));
-    float wearBroad = stoneNoise3(wearPoint * 1.3 + 11.0);
-    float wearMiddle = stoneNoise3(wearPoint * 5.1 + 3.0);
-    float strokes = stoneNoise3(vec3(strokePoint * vec2(1.9, 10.0), dot(paintNormal, vec3(4.0, 7.0, 5.0))));
+    float wearBroad = stoneNoise3(wearPoint * 1.1 + 11.0);
+    float wearMiddle = stoneNoise3(wearPoint * 3.4 + 3.0);
     #ifdef STONE_RICH
-      float wearFine = stoneNoise3(wearPoint * 19.0);
-      strokes = mix(strokes, stoneNoise3(vec3(strokePoint.yx * vec2(27.0, 3.7) + 5.0, 2.0)), 0.35);
+      float wearFine = stoneNoise3(wearPoint * 13.0);
     #else
       float wearFine = wearMiddle;
     #endif
-    float mottle = (smoothstep(0.2, 0.8, wearBroad) - 0.5) * 0.34 + (wearMiddle - 0.5) * 0.2 +
-      (strokes - 0.5) * mix(0.24, 0.6, wearEdge) + (wearFine - 0.5) * 0.1;
+    float mottle = (smoothstep(0.2, 0.8, wearBroad) - 0.5) * 0.3 + (wearMiddle - 0.5) * 0.2 +
+      (wearFine - 0.5) * 0.09;
     diffuseColor.rgb *= 1.0 + mottle * uStonePaintWear.x;
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.97, 1.0, 1.03), vec3(1.02, 1.0, 0.97), wearMiddle), uStonePaintWear.x);
 
-    float chipLimit = mix(1.02, 0.3, smoothstep(0.25, 0.75, wearBroad * 0.35 + wearMiddle * 0.35 + wearFine * 0.3));
-    float chip = smoothstep(chipLimit, chipLimit + 0.1, wearEdge);
-    float chipRim = smoothstep(chipLimit - 0.2, chipLimit, wearEdge) * (1.0 - chip) * step(0.02, wearEdge);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.05, chip * uStonePaintWear.y);
-    diffuseColor.rgb *= 1.0 - chipRim * 0.16 * uStonePaintWear.y;
+    // Bevels stay lit along their length; breaks only move the rim of the light.
+    float chipLimit = mix(0.55, 0.22, smoothstep(0.25, 0.75, wearMiddle * 0.6 + wearFine * 0.4));
+    float chip = smoothstep(chipLimit, chipLimit + 0.22, wearEdge);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.05, chip * uStonePaintWear.y);
 
-    float pits = smoothstep(0.82, 0.92, stoneNoise3(wearPoint * 24.0 + (wearMiddle - 0.5) * 3.0 + 31.0)) * smoothstep(0.4, 0.65, wearMiddle);
-    float scratchGate = smoothstep(0.55, 0.7, stoneNoise3(wearPoint * 2.1 + 47.0));
-    float scratch = smoothstep(0.8, 0.88, stoneNoise3(vec3(strokePoint * vec2(1.5, 31.0) + 9.0, 7.0))) * scratchGate;
-    diffuseColor.rgb *= 1.0 - max(pits * 0.38, scratch * 0.3) * uStonePaintWear.z;
+    float pits = smoothstep(0.84, 0.92, stoneNoise3(wearPoint * 17.0 + (wearMiddle - 0.5) * 3.0 + 31.0)) *
+      smoothstep(0.45, 0.65, wearBroad);
+    vec3 scratchAlong = normalize(cross(paintNormal, vec3(0.43, 0.82, 0.37)));
+    vec3 scratchPoint = vec3(dot(wearPoint, scratchAlong) * 2.2, dot(wearPoint, cross(paintNormal, scratchAlong)) * 26.0, 7.0);
+    float scratch = smoothstep(0.86, 0.92, stoneNoise3(scratchPoint)) *
+      smoothstep(0.68, 0.78, stoneNoise3(wearPoint * 2.1 + 47.0));
+    diffuseColor.rgb *= 1.0 - max(pits * 0.35, scratch * 0.25) * uStonePaintWear.z;
   }
 }
 #endif

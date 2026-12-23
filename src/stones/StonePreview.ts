@@ -38,6 +38,9 @@ import { buildModelMesh } from './ImportedModels';
 import { stoneShaderConfig } from './StoneMaterial';
 import { stageParam } from './StoneStages';
 
+/** Stones from this size step down are too small for cracks and pits. */
+const PLAIN_TIER = 2;
+
 export function settingsFromProject(state: ProjectState): StoneBuildSettings {
   return {
     archetype: state.archetype,
@@ -321,7 +324,9 @@ function buildCollectionPreview(
     const key = `${rock}:${seed}:${tier}`;
     let mesh = built.get(key);
     if (mesh === undefined) {
-      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed }, tierDetail(tier) * meshDetail);
+      const stages =
+        tier < PLAIN_TIER ? settings.stages : settings.stages.filter(({ kind }) => kind !== 'fissures');
+      mesh = generateStoneFormMesh({ ...settings, stages, archetype: rock, seed }, tierDetail(tier) * meshDetail);
       built.set(key, mesh);
     }
     return mesh;
