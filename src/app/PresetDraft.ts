@@ -1,20 +1,15 @@
-import { createDefaultStages } from '../stones/StoneStages';
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
+import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { createDefaultProject, normalizeProject, type ProjectState } from './ProjectState';
 
 /** Switch the shading style and tune the stages and floor that support it. */
 export function applyLook(draft: ProjectState, style: StoneStyle): void {
-  const { stages, floor } = LOOKS_CONFIG.looks[style];
   draft.surface.style = style;
-  Object.assign(draft.floor, floor);
-  for (const stage of draft.stages) {
-    const tuning = stages[stage.kind];
-    stage.enabled = tuning?.enabled ?? stage.enabled;
-    Object.assign(stage.params, tuning?.params);
-  }
+  Object.assign(draft.floor, LOOKS_CONFIG.looks[style].floor);
+  draft.stages = tuneStagesForLook(draft.stages, style);
 }
 
 /** Load a preset with its floor, light and sky over a project. */
@@ -31,7 +26,6 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   if (preset.textureKey !== undefined) {
     draft.textureKey = preset.textureKey;
   }
-  draft.stages = createDefaultStages();
   draft.surface.backdrop = preset.backdrop ?? 'sky';
   draft.environment = preset.environment ?? 'gallery';
   const defaults = createDefaultProject();
@@ -42,28 +36,10 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   }
   Object.assign(draft.floor, defaults.floor);
   applyLook(draft, preset.look ?? 'realistic');
+  draft.stages = presetStages(preset);
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
   Object.assign(draft.cluster, preset.cluster);
-  if (preset.stages === undefined) {
-    return;
-  }
-  for (const [kind, override] of Object.entries(preset.stages)) {
-    const stage = draft.stages.find((entry) => entry.kind === kind);
-    if (stage === undefined || override === undefined) {
-      continue;
-    }
-    if (override.enabled !== undefined) {
-      stage.enabled = override.enabled;
-    }
-    if (override.params !== undefined) {
-      for (const [key, value] of Object.entries(override.params)) {
-        if (key in stage.params && Number.isFinite(value)) {
-          stage.params[key] = value;
-        }
-      }
-    }
-  }
 }
 
 const startingPoints = new Map<string, ProjectState>();

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
+import type { FormationControls } from '../config/formationConfig';
+import { torSheeting } from '../world/stones/formation/TorLayout';
+import type { StoneFormId } from './StoneForm';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import {
@@ -84,6 +87,14 @@ export function resolveCarpet(
     rosetteSize: growth('rosetteSize'),
     lichenColors: [pale, grey, ochre, dark].map((color) => new THREE.Color(color))
   };
+}
+
+/** Joints the material draws, for the one formation that is cut along them. */
+export function resolveSheeting(
+  archetype: StoneFormId,
+  formation: FormationControls
+): StoneSheeting | undefined {
+  return archetype === 'granite-tor' ? torSheeting(formation) : undefined;
 }
 
 /** Translate the enabled stages into shader layers. */

@@ -1,0 +1,198 @@
+# Using the rocks in another game
+
+`@drusniel/procedural-stone` rebuilds what the Procedural Stone Lab authors: a single rock, a
+collection, a tor, a meadow cluster or a whole formation, with its look, moss and levels of detail.
+The Lab uses the same modules, so there is one implementation.
+
+> Status: beta. The recipe format is versioned separately from the package.
+
+```text
+Procedural Stone Lab
+        |  Export recipe for games (JSON)
+        v
+   rock.stone.json
+        |
+        v
+@drusniel/procedural-stone
+        +-- .            recipes and typed-array geometry, no three.js, no DOM
+        +-- ./presets    the Lab's presets as recipes
+        +-- ./collision  merged triangles, places to stand
+        +-- ./three      objects, materials, levels of detail, moss
+        +-- ./worker     geometry off the main thread
+```
+
+## Install
+
+```bash
+npm install @drusniel/procedural-stone three
+```
+
+three.js `>=0.185` is an optional peer dependency: only `./three` needs it. Materials patch the GLSL of
+three's own materials, so they need `WebGLRenderer`. `WebGPURenderer` is not supported.
+
+## Quick start
+
+```ts
+import { createRockRecipe } from '@drusniel/procedural-stone/presets';
+import { createRock } from '@drusniel/procedural-stone/three';
+
+const rock = await createRock(createRockRecipe('moss-blanket'));
+scene.add(rock.object);
+
+// Later
+rock.dispose();
+```
+
+A recipe exported by the Lab works the same way:
+
+```ts
+const recipe = await (await fetch('/rocks/cliff.stone.json')).json();
+const rock = await createRock(recipe, { position: { x: 40, z: -12 } });
+```
+
+[`examples/three-rocks`](../examples/three-rocks/main.ts) is a complete scene with terrain, a worker
+and optional scans. Run `npm run build:lib` in the repository, then `npm install` and `npm run dev` there.
+
+## createRock options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `position` | origin | World `x` and `z`; the height follows the ground |
+| `ground` | level at 0 | `heightAt(x, z)`, and a colour `map` with its `tile` in metres to blend with |
+| `textures` | made in code | Where scans come from |
+| `quality` | `medium` | `low`, `medium` or `high`: fronds, occlusion rays, finest shader layers |
+| `levels` | three | `{ detail, reach }`, nearest first; `reach` is a distance in multiples of the rock's size |
+| `builder` | calling thread | A shared `RockBuilder` with a worker |
+| `dressing` | `true` | Bake occlusion and grow moss fronds |
+| `cover` | `false` | Plant ferns, grass and litter around the rock; needs `ground.map` |
+| `model` | none | Geometry for a recipe made from an outside model |
+
+The result has `object`, `levels` (the generated data), `ready` and `dispose()`. The rock can be shown
+at once; `ready` settles when occlusion and plants are in place. That work runs on the calling thread
+in slices of a few milliseconds.
+
+Light, sky, fog and tone mapping belong to the host. The `realistic` and `clay` looks expect
+`scene.environment`; without one they look dark. The Lab shows `realistic` with ACES tone mapping at
+an exposure of about 0.6.
+
+Set the ground when you create the rock. If you move or turn `object` afterwards, its blend with the
+ground stays behind.
+
+## Recipes
+
+A recipe is plain JSON with `format: "procedural-stone"` and `version: 2`.
+
+```ts
+import {
+  createRockRecipe,
+  normalizeRockRecipe,
+  serializeRockRecipe
+} from '@drusniel/procedural-stone';
+
+const variant = createRockRecipe('cracked-collection', {
+  look: 'toon',
+  cluster: { seed: 12, budget: 9 },
+  stages: { fissures: { params: { count: 5 } } }
+});
+const safe = normalizeRockRecipe(JSON.parse(text));
+```
+
+- Every entry point normalises its recipe: missing fields get defaults, numbers are held to the Lab's
+  ranges, unknown fields are dropped.
+- Version 1 recipes still load and keep their mesh and colours. They render in the `stylised` look.
+- A newer version, another format or a saved Lab project is refused with an error.
+- Light, sky, camera, the walking course and stone fields are not part of a recipe.
+- A sculpted rock keeps its edits at every level of detail, because they fit one mesh only.
+
+## Geometry without three.js
+
+```ts
+import { generateRockLevels, generateRockScene } from '@drusniel/procedural-stone';
+
+const scene = generateRockScene(recipe);
+for (const { mesh, surface, position, yaw, scale } of scene.parts) {
+  // mesh.positions, mesh.normals, mesh.indices, surface.colors, ...
+}
+const [near, middle, far] = generateRockLevels(recipe, [1, 0.5, 0.25]);
+```
+
+Levels share one layout, so switching moves nothing. Small pieces of a formation may be missing from
+its coarse levels.
+
+`createRockGeometry(part)`, `createRockMeshes(scene, material)` and `createRockMaterial(recipe, options)`
+in `./three` are the pieces `createRock` is made of. Materials can be shared by rocks with the same
+look, stages, scan and ground.
+
+## Physics and walking
+
+```ts
+import { analyseRockWalkability, createRockCollision } from '@drusniel/procedural-stone/collision';
+
+const shape = rock.levels[rock.levels.length - 1];
+const { positions, indices } = createRockCollision(shape); // relative to rock.object
+const { area, levels } = analyseRockWalkability(shape, 45);
+```
+
+## Workers
+
+```ts
+const builder = new RockBuilder(
+  () => new Worker(new URL('@drusniel/procedural-stone/worker', import.meta.url), { type: 'module' })
+);
+const rock = await createRock(recipe, { builder });
+```
+
+The host starts the worker, because only its bundler knows where the file ends up. The line above is
+tested with Vite. If the worker cannot start, or fails to load, the same geometry is built on the
+calling thread; `builder.threaded` tells which. Share one builder, and `dispose()` it when done.
+
+## Textures and licences
+
+The package contains no images. Without `textures`, the scan is replaced by a small rock surface made in
+code: the shape, colours and layers are the same, but the pattern of the scan is not.
+
+For the Lab's own look, host a copy of its `public/textures` folder and `public/perlinnoise.webp`:
+
+```ts
+const textures = new UrlTextures('/lab-assets');
+const rock = await createRock(recipe, { textures });
+await textures.ready();
+```
+
+Those files keep their own licences, listed in
+[THIRD_PARTY_NOTICES.md](https://github.com/danielsobrado/drusniel-procedural-stones/blob/main/THIRD_PARTY_NOTICES.md).
+To load them another way, implement `StoneTextureSource`:
+
+```ts
+const textures: StoneTextureSource = {
+  texture: (path) => loaded.get(path) // e.g. 'textures/rocks/basalt-color.webp'
+};
+```
+
+Return textures that repeat, with `SRGBColorSpace` for `-color` maps and `NoColorSpace` for the others.
+`-arm` packs occlusion, roughness and height. If any of a scan's three maps is undefined, the made
+surface is used.
+
+The code is MIT. It includes parts of three-mesh-bvh, also MIT; see
+`package-dist/THIRD_PARTY_LICENSES.txt`.
+
+## Disposal
+
+`rock.dispose()` removes the object and frees its geometry, materials and ground data. Textures belong
+to whoever supplied them: call `textures.dispose()` after the last rock that uses them. The made
+surface is shared and stays for the life of the page.
+
+## Versioning
+
+The same package version and recipe give the same geometry. A new package version may improve a
+generator and change its shapes, so pin the version if exact shapes matter, for example for saved
+player positions. `StoneMeshMetrics.fingerprint` helps to detect a change. The recipe version changes
+only when the format does.
+
+## Limits
+
+- The material does not support `InstancedMesh`. `rock.object.clone()` shares geometry and material
+  between copies, but each part is still a draw call.
+- Fronds and cover are drawn at the nearest level only.
+- Ground blending bakes a height map per rock and needs a ground colour map.
+- Large formations take seconds to build on a slow machine. Use a worker.

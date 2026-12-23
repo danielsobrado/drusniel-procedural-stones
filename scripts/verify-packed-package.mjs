@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { build } from 'vite';
 
 const execFileAsync = promisify(execFile);
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -80,10 +81,16 @@ try {
   const smokeSource = `
 import {
   createDefaultStoneAssetRecipe,
+  createRockRecipe,
+  generateRockLevels,
+  normalizeRockRecipe,
+  serializeRockRecipe,
   generateStone,
   generateStoneFromAssetRecipe
 } from '@drusniel/procedural-stone';
+import { createRockCollision } from '@drusniel/procedural-stone/collision';
 import {
+  createRock,
   createStoneAssetGeometry,
   createStoneGeometry
 } from '@drusniel/procedural-stone/three';
@@ -101,6 +108,15 @@ const assetGeometry = createStoneAssetGeometry(asset);
 if (!assetGeometry.getAttribute('color')) throw new Error('Three asset geometry is missing color.');
 coreGeometry.dispose();
 assetGeometry.dispose();
+const recipe = normalizeRockRecipe(JSON.parse(serializeRockRecipe(createRockRecipe('moss-blanket'))));
+const [near, far] = generateRockLevels(recipe, [1, 0.4]);
+if (createRockCollision(far).indices.length >= createRockCollision(near).indices.length) {
+  throw new Error('Levels of detail do not get lighter.');
+}
+const rock = await createRock(recipe, { quality: 'low' });
+await rock.ready;
+if (rock.object.children.length === 0) throw new Error('The rock object is empty.');
+rock.dispose();
 `;
   await writeFile(join(consumerDirectory, 'smoke.mjs'), smokeSource.trimStart(), 'utf8');
   await run(process.execPath, [join(consumerDirectory, 'smoke.mjs')], consumerDirectory);
@@ -145,6 +161,32 @@ void surface;
     [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.json'],
     consumerDirectory
   );
+
+  // Nothing under public/ may travel with the code.
+  const packaged = await readdir(join(consumerNodeModules, '@drusniel/procedural-stone'), {
+    recursive: true
+  });
+  const assets = packaged.filter((name) => /\.(webp|png|jpe?g|exr|glb|ktx2)$/u.test(name));
+  if (assets.length > 0) {
+    throw new Error(`The package contains assets: ${assets.join(', ')}`);
+  }
+
+  const exampleDirectory = join(consumerDirectory, 'example');
+  await cp(resolve(repositoryRoot, 'examples/three-rocks'), exampleDirectory, {
+    recursive: true,
+    filter: (source) => !source.includes('node_modules')
+  });
+  await run(
+    process.execPath,
+    [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.json'],
+    exampleDirectory
+  );
+  await build({ root: exampleDirectory, configFile: false, logLevel: 'error' });
+  const bundled = await readdir(join(exampleDirectory, 'dist/assets'));
+  if (!bundled.some((name) => name.startsWith('worker-'))) {
+    throw new Error('The example was bundled without the worker.');
+  }
+  console.log('The packed package works in a separate project.');
 } finally {
   await rm(temporaryRoot, { recursive: true, force: true });
 }

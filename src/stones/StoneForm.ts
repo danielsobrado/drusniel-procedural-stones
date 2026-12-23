@@ -27,6 +27,23 @@ export function isStoneFormId(value: unknown): value is StoneFormId {
   return (STONE_FORM_IDS as readonly unknown[]).includes(value);
 }
 
+/** Single rocks that the granite tor formation replaces in saved work. */
+const RETIRED_TOR_ROCKS: ReadonlySet<unknown> = new Set([
+  'tor-dome',
+  'tor-shoulder',
+  'tor-stack',
+  'tor-slab',
+  'tor-boulder'
+]);
+
+/** The form a saved name stands for, or undefined when there is none. */
+export function savedStoneForm(value: unknown): StoneFormId | undefined {
+  if (RETIRED_TOR_ROCKS.has(value)) {
+    return 'granite-tor';
+  }
+  return isStoneFormId(value) ? value : undefined;
+}
+
 export function stoneFormLabel(id: StoneFormId): string {
   if (isFacetedRockId(id)) {
     return FACETED_ROCK_CONFIG.rocks[id].label;

@@ -1,6 +1,9 @@
 import type * as THREE from 'three';
 import type { StoneSheeting } from './StoneSheeting';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
+import { isPhysicalStyle, type StoneStyle } from './StoneStyle';
+
+export { isPhysicalStyle, STONE_STYLES, type StoneStyle } from './StoneStyle';
 
 export const STONE_DEBUG_VIEWS = [
   { id: 'none', label: 'Final' },
@@ -16,22 +19,6 @@ export const STONE_DEBUG_VIEWS = [
 ] as const;
 
 export type StoneDebugView = (typeof STONE_DEBUG_VIEWS)[number]['id'];
-
-export const STONE_STYLES = [
-  'realistic',
-  'stylised',
-  'painted',
-  'toon',
-  'lowpoly',
-  'clay'
-] as const;
-
-export type StoneStyle = (typeof STONE_STYLES)[number];
-
-/** Styles lit by the sky through roughness instead of the stylised terms. */
-export function isPhysicalStyle(style: StoneStyle): boolean {
-  return style === 'realistic' || style === 'clay';
-}
 
 export interface StoneFissures {
   readonly count: number;
@@ -216,6 +203,7 @@ const vec3 STONE_SNOW_COLOR = vec3(0.82, 0.87, 0.92);
 uniform sampler2D uFloorField;
 uniform sampler2D uFloorColor;
 uniform float uFloorExtent;
+uniform vec2 uFloorOrigin;
 uniform float uFloorTile;
 uniform float uFloorBlendHeight;
 uniform float uFloorBlendStrength;
@@ -409,7 +397,7 @@ export const STONE_COVER_COLOR = `
 
 #ifdef STONE_FLOOR
 {
-  vec2 floorUv = vStoneWorldPosition.xz / (2.0 * uFloorExtent) + 0.5;
+  vec2 floorUv = (vStoneWorldPosition.xz - uFloorOrigin) / (2.0 * uFloorExtent) + 0.5;
   vec4 floorSample = texture2D(uFloorField, floorUv);
   float floorInside = step(max(abs(floorUv.x - 0.5), abs(floorUv.y - 0.5)), 0.49);
   float floorAbove = vStoneWorldPosition.y - floorSample.r;

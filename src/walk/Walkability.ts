@@ -1,5 +1,3 @@
-import type { IndexedPositions } from '../world/stones/MeshSignals';
-
 const WELD_PRECISION = 1e3;
 const MINIMUM_PATCH = 0.08;
 const LEVEL_GAP = 0.2;
@@ -13,7 +11,10 @@ export interface WalkabilityReport {
 
 /** Find the standable patches of a stone and group them into levels. */
 export function analyseWalkability(
-  { positions, indices }: IndexedPositions,
+  {
+    positions,
+    indices
+  }: { readonly positions: ArrayLike<number>; readonly indices: ArrayLike<number> },
   scale: number,
   maxSlope: number
 ): WalkabilityReport {
