@@ -40,10 +40,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 11, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 8, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
     environment: 'gallery',
-    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0 },
-    seed: 3
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
+    seed: 8,
+    valueScale: 1.06,
+    stages: {
+      fissures: { params: { count: 3, rings: 0.25, wander: 0.75, width: 0.012, pits: 0.3 } },
+      paint: { params: { edges: 1.15, gradient: 0.15, warmth: 0.8, brush: 0.3, facets: 0.15 } }
+    }
   },
   {
     id: 'painted-boulder',

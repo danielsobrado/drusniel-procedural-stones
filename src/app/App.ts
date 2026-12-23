@@ -334,8 +334,12 @@ export class App {
   }
 
   private appearance(state: ProjectState): StoneAppearance {
+    const hasCarvedCracks =
+      state.mode !== 'field' && state.modelKey === null && isFacetedRockId(state.archetype);
     return {
-      stages: state.stages,
+      stages: hasCarvedCracks
+        ? state.stages.filter(({ kind }) => kind !== 'fissures')
+        : state.stages,
       textureKey: state.textureKey,
       style: state.surface.style,
       bands: LOOKS_CONFIG.toon.bands,

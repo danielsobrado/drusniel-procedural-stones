@@ -1,9 +1,15 @@
 {
   "mesh": {
     "embed": 0.12,
-    "glowWidth": 0.13,
     "creaseReach": 0.13,
-    "maxPlanes": 40
+    "maxPlanes": 40,
+    "faceLength": 0.42,
+    "bevelLength": 0.9,
+    "shortestLength": 0.03,
+    "bendAngle": 11,
+    "crackLength": 9,
+    "footHeight": 0.3,
+    "footStain": 0.55
   },
   "controls": {
     "planeSpread": 0.55,
@@ -21,7 +27,10 @@
       0.8
     ],
     "levelRise": 0.62,
-    "topTilt": 0.32
+    "topTilt": 0.32,
+    "blockGap": 0.022,
+    "blockOffset": 0.035,
+    "maxBlocks": 14
   },
   "palette": "chalk",
   "rocks": {
@@ -30,48 +39,66 @@
       "seed": 11,
       "size": [
         1,
-        0.86,
+        0.95,
         0.92
       ],
-      "planes": 23,
-      "bevel": 0.036,
+      "planes": 12,
+      "bevel": 0.055,
       "masses": 1,
       "levels": 1,
-      "walkability": 0.35,
-      "taper": 0.12,
-      "lean": 0.04
+      "walkability": 0.15,
+      "taper": 0.14,
+      "lean": 0.04,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.07,
+      "damage": 2,
+      "blocks": 1,
+      "upright": 0
     },
     "carved-monolith": {
       "label": "Monolith",
       "seed": 23,
       "size": [
-        0.72,
+        0.8,
         1.75,
-        0.58
+        0.6
       ],
-      "planes": 20,
-      "bevel": 0.043,
+      "planes": 10,
+      "bevel": 0.055,
       "masses": 1,
       "levels": 1,
-      "walkability": 0.2,
-      "taper": 0.16,
-      "lean": 0.12
+      "walkability": 0.15,
+      "taper": 0.04,
+      "lean": 0.08,
+      "waist": 0.22,
+      "kink": 0.34,
+      "curvature": 0.06,
+      "damage": 2,
+      "blocks": 1,
+      "upright": 0.2
     },
     "carved-tooth": {
       "label": "Leaning tooth",
       "seed": 37,
       "size": [
-        0.9,
-        1.45,
-        0.62
+        0.95,
+        1.35,
+        0.7
       ],
-      "planes": 19,
-      "bevel": 0.04,
-      "masses": 3,
+      "planes": 10,
+      "bevel": 0.055,
+      "masses": 2,
       "levels": 1,
       "walkability": 0.1,
-      "taper": 0.24,
-      "lean": 0.18
+      "taper": 0.2,
+      "lean": 0.16,
+      "waist": 0.06,
+      "kink": 0.1,
+      "curvature": 0.06,
+      "damage": 2,
+      "blocks": 1,
+      "upright": 0.1
     },
     "carved-slab": {
       "label": "Flat slab",
@@ -81,13 +108,19 @@
         0.42,
         0.95
       ],
-      "planes": 20,
-      "bevel": 0.036,
+      "planes": 10,
+      "bevel": 0.045,
       "masses": 1,
       "levels": 1,
       "walkability": 0.9,
       "taper": 0.08,
-      "lean": 0
+      "lean": 0,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.05,
+      "damage": 2,
+      "blocks": 1,
+      "upright": 0
     },
     "carved-pile": {
       "label": "Merged pile",
@@ -97,13 +130,19 @@
         0.8,
         1
       ],
-      "planes": 19,
-      "bevel": 0.036,
+      "planes": 11,
+      "bevel": 0.05,
       "masses": 5,
       "levels": 1,
       "walkability": 0.4,
       "taper": 0.16,
-      "lean": 0
+      "lean": 0,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.07,
+      "damage": 1,
+      "blocks": 1,
+      "upright": 0
     },
     "carved-terrace": {
       "label": "Terrace",
@@ -113,29 +152,85 @@
         0.62,
         1.15
       ],
-      "planes": 18,
-      "bevel": 0.036,
+      "planes": 12,
+      "bevel": 0.045,
       "masses": 2,
       "levels": 3,
       "walkability": 1,
       "taper": 0.06,
-      "lean": 0
+      "lean": 0,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.05,
+      "damage": 1,
+      "blocks": 1,
+      "upright": 0
     },
     "carved-pebble": {
       "label": "Cut pebble",
       "seed": 71,
       "size": [
         0.62,
-        0.42,
-        0.52
+        0.46,
+        0.54
       ],
-      "planes": 15,
-      "bevel": 0.036,
+      "planes": 10,
+      "bevel": 0.045,
       "masses": 1,
       "levels": 1,
-      "walkability": 0.3,
+      "walkability": 0.2,
       "taper": 0.1,
-      "lean": 0
+      "lean": 0,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.08,
+      "damage": 1,
+      "blocks": 1,
+      "upright": 0
+    },
+    "carved-block": {
+      "label": "Split block",
+      "seed": 83,
+      "size": [
+        1.1,
+        1.15,
+        0.9
+      ],
+      "planes": 10,
+      "bevel": 0.035,
+      "masses": 1,
+      "levels": 1,
+      "walkability": 0.75,
+      "taper": 0.06,
+      "lean": 0,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.02,
+      "damage": 2,
+      "blocks": 8,
+      "upright": 0.7
+    },
+    "carved-column": {
+      "label": "Split column",
+      "seed": 97,
+      "size": [
+        0.62,
+        1.55,
+        0.58
+      ],
+      "planes": 8,
+      "bevel": 0.03,
+      "masses": 1,
+      "levels": 1,
+      "walkability": 0.8,
+      "taper": 0.03,
+      "lean": 0.03,
+      "waist": 0,
+      "kink": 0,
+      "curvature": 0.015,
+      "damage": 2,
+      "blocks": 6,
+      "upright": 0.95
     }
   },
   "collection": {
@@ -145,6 +240,7 @@
     ],
     "heroScale": 1.7,
     "attempts": 60,
+    "tierDetail": 0.65,
     "ringStart": 0.4,
     "heroRocks": [
       "carved-monolith",

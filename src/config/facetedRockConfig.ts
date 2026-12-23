@@ -8,7 +8,9 @@ export const FACETED_ROCK_IDS = [
   'carved-slab',
   'carved-pile',
   'carved-terrace',
-  'carved-pebble'
+  'carved-pebble',
+  'carved-block',
+  'carved-column'
 ] as const;
 
 export type FacetedRockId = (typeof FACETED_ROCK_IDS)[number];
@@ -28,14 +30,37 @@ export interface FacetedRockSpec {
   readonly walkability: number;
   readonly taper: number;
   readonly lean: number;
+  /** Girth lost at the seam, relative to the ends; negative values bulge. */
+  readonly waist: number;
+  /** Sideways lean that turns back at the seam. */
+  readonly kink: number;
+  /** Bulge of the carved planes. */
+  readonly curvature: number;
+  /** Corners broken off per mass. */
+  readonly damage: number;
+  /** Parts the body is split into along crack planes. */
+  readonly blocks: number;
+  /** 0 spreads planes all round, 1 stands them upright like a column. */
+  readonly upright: number;
 }
 
 export interface FacetedRockConfig {
   readonly mesh: {
     readonly embed: number;
-    readonly glowWidth: number;
     readonly creaseReach: number;
     readonly maxPlanes: number;
+    /** Longest edge on a flat plane, relative to the body. */
+    readonly faceLength: number;
+    /** Longest edge across a bevel, in bevel radii. */
+    readonly bevelLength: number;
+    /** Shortest edge worth adding, relative to the body. */
+    readonly shortestLength: number;
+    /** Turn between two corners, in degrees, that asks for a finer mesh. */
+    readonly bendAngle: number;
+    /** Longest edge beside a crack, in crack half widths. */
+    readonly crackLength: number;
+    readonly footHeight: number;
+    readonly footStain: number;
   };
   readonly controls: {
     readonly planeSpread: number;
@@ -45,6 +70,9 @@ export interface FacetedRockConfig {
     readonly levelShrink: Range;
     readonly levelRise: number;
     readonly topTilt: number;
+    readonly blockGap: number;
+    readonly blockOffset: number;
+    readonly maxBlocks: number;
   };
   readonly palette: StonePaletteKey;
   readonly rocks: Readonly<Record<FacetedRockId, FacetedRockSpec>>;
@@ -52,6 +80,8 @@ export interface FacetedRockConfig {
     readonly heroes: Range;
     readonly heroScale: number;
     readonly attempts: number;
+    /** Mesh density lost per size tier. */
+    readonly tierDetail: number;
     readonly ringStart: number;
     readonly heroRocks: readonly FacetedRockId[];
     readonly middleRocks: readonly FacetedRockId[];

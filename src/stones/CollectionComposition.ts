@@ -47,11 +47,16 @@ export function tierCounts(budget: number, tiers: number, heroes: number): numbe
   return rest.length === 0 ? [budget] : [first, ...counts];
 }
 
+/** Mesh density of a tier: small stones need fewer triangles. */
+export function tierDetail(tier: number): number {
+  return FACETED_ROCK_CONFIG.collection.tierDetail ** tier;
+}
+
 /** Lay stones out by size: heroes in the middle, smaller tiers around them. */
 export function composeCollection(
   hero: FacetedRockId,
   settings: CollectionSettings,
-  footprintOf: (rock: FacetedRockId, seed: number) => number
+  footprintOf: (rock: FacetedRockId, seed: number, tier: number) => number
 ): readonly CollectionStone[] {
   const { collection } = FACETED_ROCK_CONFIG;
   const random = StoneRandom.fromSeed(settings.seed).fork('collection');
@@ -74,7 +79,7 @@ export function composeCollection(
       const seed = stream.integer(0, SEED_LIMIT);
       const scale =
         collection.heroScale * settings.tierRatio ** tier * (1 + stream.signed(SIZE_JITTER));
-      const reach = footprintOf(rock, seed) * scale;
+      const reach = footprintOf(rock, seed, tier) * scale;
       const yaw = stream.range(0, TWO_PI);
 
       let best: Placed | undefined;
