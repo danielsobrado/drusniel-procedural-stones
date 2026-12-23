@@ -46,6 +46,8 @@ const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
 const OCCLUSION_REACH = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([reach]) => reach));
+/** Depth inside a carved neighbour at which a face cannot show. */
+const CARVED_COVER = 0.2;
 const MOSS_FINE_SHARE = 0.16;
 
 export interface FormationPiece {
@@ -121,7 +123,7 @@ function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: nu
 }
 
 /** `cover` is the depth below the uncarved rock at which nothing can show. */
-function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number, cover: number): CreasedMesh {
+function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: number, cover: number): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
@@ -309,14 +311,16 @@ export function generateFormation(
     return generateTor(seed, controls);
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
-  const cover = bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0);
+  const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
+  const around = wind === undefined ? index : carvedRock(bodies, index);
+  // Wind carves too deep to tell from the uncarved rock what stays hidden.
+  const cover =
+    wind === undefined ? bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0) : CARVED_COVER;
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail, cover) })),
+    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, around, controls.detail, cover) })),
     ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
-  const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
-  const around = wind === undefined ? index : carvedRock(bodies, index);
   const pieces = meshes.map(({ part, mesh }) => ({
     part,
     mesh: dress(mesh, part, { index: around, wind: part === 'rubble' ? undefined : wind, seed, height, moss: controls.moss })

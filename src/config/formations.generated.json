@@ -1452,7 +1452,7 @@
         "overhang": 0.8,
         "pockets": 0,
         "arches": 1,
-        "detail": 1
+        "detail": 0.9
       },
       "view": {
         "azimuth": -24,
