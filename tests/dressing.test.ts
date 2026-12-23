@@ -174,6 +174,12 @@ describe('scene settings', () => {
     expect(stages.find(({ kind }) => kind === 'patina')?.enabled).toBe(false);
   });
 
+  it('opens projects saved with the retired tor rocks as the granite tor', () => {
+    const project = normalizeProject({ archetype: 'tor-dome', mode: 'cluster' });
+    expect(project.archetype).toBe('granite-tor');
+    expect(project.formation.height).toBe(FORMATION_CONFIG.kinds['granite-tor'].defaults.height);
+  });
+
   it('only names known skies and controls in presets', () => {
     for (const preset of STONE_PRESETS) {
       const draft = createDefaultProject();
