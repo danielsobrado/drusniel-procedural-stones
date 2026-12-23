@@ -1,10 +1,10 @@
 {
   "mesh": {
     "cells": {
-      "stack": 0.12,
-      "block": 0.135,
-      "ledge": 0.11,
-      "paving": 0.105,
+      "stack": 0.13,
+      "block": 0.14,
+      "ledge": 0.115,
+      "paving": 0.11,
       "prism": 0.09
     },
     "farDetail": 0.45,
@@ -38,12 +38,12 @@
       0.86
     ],
     "mossPatchSize": 0.85,
-    "mossFrayed": 0.34,
+    "mossFrayed": 0.42,
     "mossShare": {
       "stack": 0.8,
       "block": 1,
       "ledge": 1.05,
-      "paving": 0.62,
+      "paving": 0.68,
       "prism": 0.7
     }
   },
@@ -58,11 +58,11 @@
         0.86
       ],
       "radius": [
-        0.42,
-        0.68
+        0.46,
+        0.7
       ],
       "height": [
-        0.14,
+        0.2,
         0.96
       ]
     },
@@ -96,10 +96,10 @@
       "gap": 0.035,
       "seal": 0.2,
       "height": [
-        0.04,
-        0.24
+        0.1,
+        0.3
       ],
-      "layer": 0.45,
+      "layer": 0.5,
       "tilt": 0.04,
       "round": 0.035
     },

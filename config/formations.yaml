@@ -6,7 +6,7 @@
 
 mesh:
   # Cell size of each part at detail 1. Detail divides it.
-  cells: { stack: 0.12, block: 0.135, ledge: 0.11, paving: 0.105, prism: 0.09 }
+  cells: { stack: 0.13, block: 0.14, ledge: 0.115, paving: 0.11, prism: 0.09 }
   # Detail for distant views.
   farDetail: 0.45
   growOnOverflow: 1.2
@@ -25,19 +25,19 @@ surface:
   occlusionStrength: 1.15
   mossSlope: [0.62, 0.86]
   mossPatchSize: 0.85
-  mossFrayed: 0.34
-  mossShare: { stack: 0.8, block: 1, ledge: 1.05, paving: 0.62, prism: 0.7 }
+  mossFrayed: 0.42
+  mossShare: { stack: 0.8, block: 1, ledge: 1.05, paving: 0.68, prism: 0.7 }
 
 layout:
   # Shafts leaning on the main one of each stack: count, distance and size as
   # shares of the main radius, height as a share of the main height.
-  companions: { count: [7, 9], reach: [0.5, 0.86], radius: [0.42, 0.68], height: [0.14, 0.96] }
+  companions: { count: [7, 9], reach: [0.5, 0.86], radius: [0.46, 0.7], height: [0.2, 0.96] }
   backRow: { share: 0.4, offset: 0.95, height: 1.12 }
   stackSides: [5, 7]
   # Side blocks beside the columns, sized by the column height.
   shoulder: { height: 0.43, width: 0.44, depth: 0.36, step: 0.68 }
   ledge: { width: 3.1, jitter: 0.72, gap: 0.05, seal: 0.55, heightJitter: 0.34, tilt: 0.05, round: 0.07 }
-  paving: { size: 1.75, jitter: 0.8, gap: 0.035, seal: 0.2, height: [0.04, 0.24], layer: 0.45, tilt: 0.04, round: 0.035 }
+  paving: { size: 1.75, jitter: 0.8, gap: 0.035, seal: 0.2, height: [0.1, 0.3], layer: 0.5, tilt: 0.04, round: 0.035 }
   prism: { jitter: 0.42, gap: 0.03, seal: 0.22, round: 0.06, perColumn: 14, fall: 0.86, step: 0.32 }
 
 kinds:

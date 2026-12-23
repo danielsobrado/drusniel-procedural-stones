@@ -14,6 +14,8 @@ const MERGE = [0.6, 0.04] as const;
 const EROSION_DEPTH = 0.42;
 /** Terraces step down faster at the ends than in front. */
 const SIDE_STEP = 0.6;
+/** How far paving runs in under the lowest terrace, in metres. */
+const PAVING_OVERLAP = 2.6;
 const PRISM_SECTORS = 4;
 
 type Range = readonly [number, number];
@@ -221,11 +223,11 @@ class FormationPlanner {
         size * stream.range(0.85, 1.1)
       ),
       radius: size * 1.5,
-      taper: taper * stream.range(0.8, 1.15),
+      taper: taper * stream.range(0.8, 1.15) * (0.45 + 0.55 * (top / height)),
       leanX,
       leanZ,
-      tiltX: stream.signed(0.95 * (1 - walkability * 0.4)),
-      tiltZ: stream.signed(0.7 * (1 - walkability * 0.4)),
+      tiltX: stream.signed(0.7 * (1 - walkability * 0.4)),
+      tiltZ: stream.signed(0.55 * (1 - walkability * 0.4)),
       seal: 0,
       gap: 0,
       edgeRound: size * 0.24,
@@ -418,7 +420,7 @@ class FormationPlanner {
         const { random } = cell;
         const away = stepsAway(cell.x, cell.z) - levels;
         const share = (away * ledgeDepth) / paving;
-        if (share < -0.45 || share > 1.02 || random.chance(Math.max(0, share - 0.55))) {
+        if (away * ledgeDepth < -PAVING_OVERLAP || share > 1.02 || random.chance(Math.max(0, share - 0.7))) {
           return [];
         }
         const top = lerp(slab.height, random.next() * (1 - Math.max(0, share) * 0.6));

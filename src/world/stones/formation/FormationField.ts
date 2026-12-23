@@ -70,6 +70,8 @@ export interface Bounds {
 
 const FAR = 1e3;
 const SEAL_OVERLAP = 1.5;
+/** Slimmer shafts take proportionally shallower relief. */
+const FULL_RELIEF_RADIUS = 1.5;
 const TAPER_POWER = 1.35;
 const FLUTE_STRETCH = 0.05;
 const FINE_FLUTE = { frequency: 2.35, depth: 0.42 } as const;
@@ -188,7 +190,8 @@ export class BodyField {
       const rise = y > shaft.foot ? y - shaft.foot : 0;
       const away = Math.hypot(x - shaft.x - shaft.leanX * rise, z - shaft.z - shaft.leanZ * rise);
       if (away - shaft.radius + side < distance + merge) {
-        distance = roundMin(distance, shaftDistance(shaft, x, y, z, side, top), merge);
+        const carved = side * Math.min(1, shaft.radius / FULL_RELIEF_RADIUS);
+        distance = roundMin(distance, shaftDistance(shaft, x, y, z, carved, top), merge);
       }
     }
     for (const joint of joints) {

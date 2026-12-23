@@ -248,7 +248,7 @@ export const STONE_PALETTES = {
     "#66625e",
     "#8d8880",
     "#c4bdb0",
-    "#6b6d1e",
+    "#5e5a1c",
     "#a8a47c",
     0.6,
     "#a09489",
