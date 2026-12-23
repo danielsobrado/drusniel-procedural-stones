@@ -103,13 +103,13 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 9, budget: 16, radius: 9, aspect: 0.7, tiers: 4, tierRatio: 0.45, spacing: 0.6 },
+    cluster: { seed: 9, budget: 16, radius: 8.5, aspect: 0.65, tiers: 4, tierRatio: 0.45, spacing: 0.6 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
     light: { azimuth: 306, elevation: 42, ambient: 1.7, sky: 1 },
     seed: 9,
     stages: {
-      fissures: { params: { count: 2, rings: 0.1, wander: 0.5, width: 0.007, pits: 0.2 } },
+      fissures: { params: { count: 1, rings: 0.1, wander: 0.5, width: 0.008, pits: 0.2 } },
       paint: {
         params: { edges: 0.8, gradient: 0.25, warmth: 0.4, brush: 0.2, facets: 0.4, mottle: 1, chips: 0.9, scratches: 0.7 }
       }

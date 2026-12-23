@@ -45,7 +45,7 @@ rocks:
   carved-terrace: { label: Terrace, seed: 67, size: [1.35, 0.62, 1.15], planes: 12, bevel: 0.045, masses: 2, levels: 3, walkability: 1, taper: 0.06, lean: 0, waist: 0, kink: 0, curvature: 0.05, damage: 1, blocks: 1, upright: 0.45, steps: 0, rubble: 3 }
   carved-pebble: { label: Cut pebble, seed: 71, size: [0.62, 0.46, 0.54], planes: 8, bevel: 0.055, masses: 1, levels: 1, walkability: 0.2, taper: 0.1, lean: 0, waist: 0, kink: 0, curvature: 0.08, damage: 0, blocks: 1, upright: 0.2, steps: 0, rubble: 0 }
   carved-block: { label: Split block, seed: 83, size: [1.1, 1.3, 0.9], planes: 10, bevel: 0.035, masses: 1, levels: 1, walkability: 0.75, taper: 0.06, lean: 0, waist: 0, kink: 0, curvature: 0.02, damage: 2, blocks: 8, upright: 0.7, steps: 1, rubble: 3 }
-  carved-column: { label: Split column, seed: 97, isBundle: true, size: [0.95, 1.9, 0.8], planes: 8, bevel: 0.022, masses: 1, levels: 1, walkability: 0.8, taper: 0.03, lean: 0.03, waist: 0, kink: 0, curvature: 0.015, damage: 0, blocks: 6, upright: 0.95, steps: 0, rubble: 5 }
+  carved-column: { label: Split column, seed: 97, isBundle: true, size: [0.95, 1.9, 0.8], planes: 8, bevel: 0.022, masses: 1, levels: 1, walkability: 0.8, taper: 0.03, lean: 0.03, waist: 0, kink: 0, curvature: 0.015, damage: 0, blocks: 6, upright: 0.95, steps: 0, rubble: 8 }
 
 # A collection shows one family by size: heroes in the middle, then rings of
 # smaller stones. families name the rocks each size tier picks from.
