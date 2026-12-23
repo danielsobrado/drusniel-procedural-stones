@@ -1,5 +1,6 @@
 import {
   FORMATION_CONFIG,
+  type FormationConfig,
   type FormationControls,
   type FormationId,
   type FormationPart,
@@ -12,7 +13,7 @@ import type { CrownCut, FormationBody, Segment, Shaft } from './FormationField';
 import { jointPlan } from './JointPlan';
 import { planCells, type PlanCell, type PlanSide } from './PlanCells';
 import { ShaftIndex } from './ShaftIndex';
-import { windBodies, windRelief, windWaist } from './WindLayout';
+import { fractureRelief, windBodies, windRelief, windWaist } from './WindLayout';
 import type { WindHole, WindRelief } from './WindRelief';
 
 const TWO_PI = Math.PI * 2;
@@ -107,6 +108,8 @@ function translated(shaft: Omit<Shaft, 'radius'>, plan: number): Shaft {
   return { ...shaft, radius: plan + shift + shaft.flare };
 }
 
+type ScreeForm = FormationConfig['layout']['scree'] & { readonly flat?: Range; readonly bevel?: number };
+
 /** Turn formation controls into bodies and blocks, front towards positive z. */
 class FormationPlanner {
   private readonly random: StoneRandom;
@@ -152,6 +155,8 @@ class FormationPlanner {
     const { controls } = this;
     const { relief, slab } = FORMATION_CONFIG.layout.wind;
     const random = this.random.fork('weathered');
+    // Joints take the place of the rounded relief.
+    const soft = 1 - controls.fracture;
     this.bodies.push(
       ...windBodies(
         spec,
@@ -160,15 +165,16 @@ class FormationPlanner {
           seed: random.integer(0, SEED_LIMIT),
           fluting: controls.fluting,
           fluteFrequency: controls.fluteFrequency,
-          breaks: controls.erosion * relief.breaks,
+          breaks: controls.erosion * relief.breaks * soft,
           blockWidth: relief.block[0],
           blockHeight: relief.block[1],
-          crackDepth: controls.cracks > 0 ? relief.crack : 0,
+          crackDepth: controls.cracks > 0 ? relief.crack * soft : 0,
           crackShare: controls.cracks * 0.55,
           topRelief: relief.top * (1 - controls.walkability * 0.7),
-          warp: relief.warp,
-          swell: controls.erosion * relief.swell,
-          wind: this.wind
+          warp: relief.warp * (1 - controls.fracture * 0.75),
+          swell: controls.erosion * relief.swell * soft,
+          wind: this.wind,
+          fracture: fractureRelief(controls, this.random.fork('fracture'))
         },
         random
       )
@@ -178,7 +184,9 @@ class FormationPlanner {
     const reachOf = (axis: 'x' | 'z'): number => Math.max(...shafts.map((shaft) => Math.abs(shaft[axis]) + shaft.radius));
     const [halfX, halfZ] = [reachOf('x'), reachOf('z')];
     const stand = this.standNear(index, halfX * 0.3, halfZ);
-    this.rubble(index, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, slab.flat, slab.bevel);
+    // Slabs gather round rock that stands on the sand, not below roofs.
+    const grounded = this.index(({ foot }) => foot <= 0);
+    this.rubble(grounded, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, { ...FORMATION_CONFIG.layout.scree, ...slab });
     return this.plan(index, stand);
   }
 
@@ -329,10 +337,10 @@ class FormationPlanner {
     this.groups.push({ part: 'prism', blocks });
   }
 
-  private index(): ShaftIndex {
+  private index(keep: (shaft: Shaft) => boolean = () => true): ShaftIndex {
     const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
     const packed = this.prismShafts.length > 0 ? [this.prismShafts] : [];
-    return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts), ...packed], reach);
+    return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts.filter(keep)), ...packed], reach);
   }
 
   /** The nearest low, level place to a wanted spot. */
@@ -716,9 +724,9 @@ class FormationPlanner {
   }
 
   /** Broken rock: chips in the joints, blocks at the foot of every drop. */
-  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number, flat: Range = LOOSE_FLAT, bevel = LOOSE_BEVEL): void {
+  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number, scree: ScreeForm = FORMATION_CONFIG.layout.scree): void {
     const { rubble } = this.controls;
-    const { scree } = FORMATION_CONFIG.layout;
+    const { flat = LOOSE_FLAT, bevel = LOOSE_BEVEL } = scree;
     const random = this.random.fork('rubble');
     const wanted = Math.round(scree.count * rubble);
     // Loose rock settles on terraces, never on the towers.

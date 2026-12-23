@@ -131,7 +131,9 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
   // A bed that rests on others has no foot in the floor of its own.
   const lowest = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity);
   const loose = body.relief.wind === undefined ? lowest + LOOSE_RISE : 0;
-  const smooth = body.relief.wind && Math.cos((FORMATION_CONFIG.layout.wind.smooth * Math.PI) / 180);
+  const { wind } = FORMATION_CONFIG.layout;
+  const widest = body.relief.fracture === undefined ? wind.smooth : wind.fracture.smooth;
+  const smooth = body.relief.wind && Math.cos((widest * Math.PI) / 180);
   let cell = (body.cell ?? cells[body.part]) / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
     const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));

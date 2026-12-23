@@ -82,6 +82,9 @@ labels:
     undercut: Undercut foot (m)
     overhang: Overhang (m)
     pockets: Wind pockets (m)
+    fracture: Upright fractures
+    jointSpacing: Fractured block width (m)
+    jointHeight: Fractured block height (m)
     arches: Openings
     moss: Moss on tops
     detail: Mesh detail

@@ -2,6 +2,7 @@ import type { FormationPart } from '../../../config/formationConfig';
 import type { SolidField } from './DualContour';
 import { sampleBlocks, type BlockSample } from './BlockRelief';
 import { fieldNoise } from './FieldNoise';
+import { foldFacets, FractureField, type FractureRelief } from './Fracture';
 import type { PlanSide } from './PlanCells';
 import { holeDistance, windDepth, windReach, type WindHole, type WindRelief } from './WindRelief';
 
@@ -62,6 +63,12 @@ export interface Shaft {
   readonly core?: number;
   /** Radius of the edge round the underside of a shaft that hangs over open air. */
   readonly footRound?: number;
+  /** Extra width where the shaft runs into the rock it carries, in metres. */
+  readonly bloom?: number;
+  /** Height over which the crown is broken into splinters. */
+  readonly crest?: number;
+  /** Share of the bedding that shows on the sides. */
+  readonly bedded?: number;
 }
 
 export interface Relief {
@@ -82,6 +89,7 @@ export interface Relief {
   /** Depth of broad, smooth hollows, in metres. */
   readonly swell?: number;
   readonly wind?: WindRelief;
+  readonly fracture?: FractureRelief;
 }
 
 /** One body of a formation: shafts joined together and carved as one. */
@@ -129,6 +137,11 @@ const WORN_PERIOD = 3.4;
 /** Depth of the steps across a top, as a share of the breaks in the sides. */
 const PLATE_SHARE = 0.45;
 const HOLE_ROUND = 0.5;
+/** How fast a shaft narrows below the rock it carries, and how deep splinters reach into a cut crown. */
+const BLOOM_FALL = 0.32;
+const CUT_SPLINTER = 0.6;
+/** Most that is broken off a crest, in crest heights. */
+const CREST_MOST = 1.5;
 const BLOCK_TURN = [0.86, 0.51] as const;
 
 /** Larger of two distances with a rounded corner of the given radius. */
@@ -153,6 +166,16 @@ function waistDepth({ undercut, undercutTo, overhang, headFrom }: WindWaist, y: 
   return depth;
 }
 
+/** Depth of carving that levels off towards the most a slim shaft can lose. */
+function levelled(inset: number, most: number): number {
+  return inset > 0 && most !== Infinity ? (inset * most) / (inset + most) : inset;
+}
+
+
+/** Turned faces stand out by no more than this, and splinters by this share of their crest. */
+const PROUD = 0.45;
+const CREST_PROUD = 0.5;
+
 /** Signed distance estimate to one shaft, with relief added to its sides and top. */
 export function shaftDistance(
   shaft: Shaft,
@@ -161,7 +184,10 @@ export function shaftDistance(
   z: number,
   side: number,
   top: number,
-  worn = 1
+  worn = 1,
+  broken?: FractureField,
+  share = 1,
+  limit = FAR
 ): number {
   const { foot, sides, edgeRound, segments } = shaft;
   const rise = y > foot ? y - foot : 0;
@@ -192,22 +218,46 @@ export function shaftDistance(
     const height = Math.max(0, y - shaft.rootLevel);
     inset -= shaft.flare / (1 + height * height * 1.3);
   }
+  if (shaft.bloom !== undefined) {
+    const below = Math.max(0, -over);
+    inset -= shaft.bloom / (1 + below * below * BLOOM_FALL);
+  }
   if (shaft.waist !== undefined) {
     inset += waistDepth(shaft.waist, y) * worn;
   }
-  if (shaft.core !== undefined && inset > 0) {
-    const most = shaft.core * size;
-    inset = (inset * most) / (inset + most);
+  const most = shaft.core === undefined ? Infinity : shaft.core * size;
+  if (broken === undefined) {
+    inset = levelled(inset, most);
   }
   let distance = -FAR;
   for (const { nx, nz, reach } of sides) {
     distance = roundMax(distance, localX * nx + localZ * nz - reach * size, edgeRound);
   }
-  distance = roundMax(
-    distance + inset,
-    over + top - localX * shaft.tiltX - localZ * shaft.tiltZ,
-    shaft.crownRound
-  );
+  const above = over + top - localX * shaft.tiltX - localZ * shaft.tiltZ;
+  if (broken !== undefined) {
+    const { bedded = 1, crest = 0 } = shaft;
+    const least = Math.max(distance + levelled(inset, most) - PROUD, above - crest * CREST_PROUD, foot - y - crest * CREST_PROUD);
+    if (least > limit) {
+      return least;
+    }
+    broken.settle();
+    const carved = share * size;
+    const hangs = foot > 0;
+    // Undersides follow the tilt of the top and break along the same blocks.
+    const under = foot - y + localX * shaft.tiltX + localZ * shaft.tiltZ;
+    let cut = -FAR;
+    for (const { nx, ny, nz, reach } of shaft.cuts) {
+      cut = Math.max(cut, localX * nx + over * ny + localZ * nz - reach);
+    }
+    const edge = shaft.footRound ?? 0;
+    return foldFacets(broken, (facet) => {
+      const splinter = crest * facet.crest;
+      const wall = distance + levelled(inset + (facet.joint + facet.bed * bedded) * carved, most);
+      const face = Math.max(roundMax(wall, above + splinter, shaft.crownRound), cut + splinter * CUT_SPLINTER);
+      return hangs ? roundMax(face, under + splinter, edge) : Math.max(face, foot - y);
+    });
+  }
+  distance = roundMax(distance + inset, above, shaft.crownRound);
   for (const { nx, ny, nz, reach } of shaft.cuts) {
     const cut = localX * nx + over * ny + localZ * nz - reach;
     distance = shaft.core === undefined ? Math.max(distance, cut) : roundMax(distance, cut + top, shaft.crownRound);
@@ -226,14 +276,19 @@ export class BodyField implements SolidField<Shaft> {
   public readonly bounds: Bounds;
   /** Most that relief can move the surface. */
   public readonly slack: number;
+  public readonly proud: number | undefined;
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
+  private readonly broken: FractureField | undefined;
 
   public constructor(public readonly body: FormationBody) {
     const { fluting, breaks, crackDepth, topRelief, warp } = body.relief;
-    const { swell = 0, wind } = body.relief;
-    this.slack =
+    const { swell = 0, wind, fracture } = body.relief;
+    const broken = fracture === undefined ? 0 : FractureField.reachOf(fracture, wind) + crestOf(body.shafts);
+    this.slack = broken +
       fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + warp * 1.4 + body.merge * 0.25 +
       swell + (wind === undefined ? 0 : windReach(wind));
+    this.proud = fracture && this.slack - broken + PROUD + crestOf(body.shafts) * CREST_PROUD;
+    this.broken = fracture && new FractureField(fracture, wind);
     this.bounds = shaftBounds(body.shafts, breaks * 0.3 + warp * 1.4 + 0.1);
   }
 
@@ -300,7 +355,7 @@ export class BodyField implements SolidField<Shaft> {
       side += fieldNoise(x / SWELL_PERIOD, y / SWELL_PERIOD, z / SWELL_PERIOD, seed + 31) * relief.swell;
     }
     if (relief.wind !== undefined) {
-      side += windDepth(x, y, z, relief.wind);
+      side += windDepth(x, y, z, relief.wind, this.broken === undefined ? relief.wind.bedding : 0);
     }
     const top =
       topRelief > 0
@@ -310,14 +365,15 @@ export class BodyField implements SolidField<Shaft> {
     // One side of a rock faces the wind more than the other.
     const worn =
       relief.wind === undefined ? 1 : 0.3 + 1.4 * fieldNoise(x / WORN_PERIOD, 0.5, z / WORN_PERIOD, seed + 37);
-    let distance = this.join(x, y, z, side, top + plates, shafts, worn);
+    this.broken?.moveTo(x, y, z);
+    let distance = this.join(x, y, z, side, top + plates, shafts, worn, this.broken);
     for (const hole of this.body.holes ?? []) {
       distance = roundMax(distance, -holeDistance(x, y, z, hole, seed), HOLE_ROUND);
     }
     return distance;
   }
 
-  private join(x: number, y: number, z: number, side: number, top: number, shafts: readonly Shaft[], worn = 1): number {
+  private join(x: number, y: number, z: number, side: number, top: number, shafts: readonly Shaft[], worn = 1, broken?: FractureField): number {
     const { merge } = this.body;
     let distance = FAR;
     for (const shaft of shafts) {
@@ -325,11 +381,16 @@ export class BodyField implements SolidField<Shaft> {
       const away = Math.hypot(x - shaft.x - shaft.leanX * rise, z - shaft.z - shaft.leanZ * rise);
       if (away - shaft.radius < distance + merge) {
         const share = Math.min(1, shaft.radius / FULL_RELIEF_RADIUS);
-        distance = -roundMax(-distance, -shaftDistance(shaft, x, y, z, side * share, top, worn), merge);
+        distance = -roundMax(-distance, -shaftDistance(shaft, x, y, z, side * share, top, worn, broken, share, distance + merge), merge);
       }
     }
     return distance;
   }
+}
+
+/** Most that splinters take off or add to a crown. */
+function crestOf(shafts: readonly Shaft[]): number {
+  return Math.max(...shafts.map(({ crest = 0 }) => crest)) * CREST_MOST;
 }
 
 function shaftBounds(shafts: readonly Shaft[], margin: number): Bounds {

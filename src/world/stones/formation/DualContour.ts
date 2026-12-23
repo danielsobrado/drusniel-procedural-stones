@@ -27,6 +27,8 @@ export interface SolidField<Part> {
   readonly bounds: Bounds;
   /** Most that relief can move the surface. */
   readonly slack: number;
+  /** Most that relief adds outside the plain shape, where that is less. */
+  readonly proud?: number;
   /** Box around everything a part can touch, grown by a margin. */
   boxOf(part: Part, margin: number): readonly [Corner, Corner];
   /** Distance without relief, for coarse tests. */
@@ -68,6 +70,7 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
 
   const half = (cell * BLOCK) / 2;
   const reach = (half * Math.sqrt(3) + cell) * STEEPEST + slack;
+  const outer = reach - slack + (field.proud ?? slack);
   const boxes = parts.map((part) => field.boxOf(part, reach));
   const nearby: (readonly Part[] | undefined)[] = new Array(blocks[0] * blocks[1] * blocks[2]);
   /** Parts that can reach the block around a lattice point. */
@@ -191,15 +194,13 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
         const away =
           near.length === 0
             ? Infinity
-            : Math.abs(
-                field.shape(
-                  origin[0] + x * cell + half,
-                  origin[1] + y * cell + half,
-                  origin[2] + z * cell + half,
-                  near
-                )
+            : field.shape(
+                origin[0] + x * cell + half,
+                origin[1] + y * cell + half,
+                origin[2] + z * cell + half,
+                near
               );
-        if (away >= reach) {
+        if (away <= -reach || away >= outer) {
           continue;
         }
         for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
