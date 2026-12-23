@@ -177,6 +177,8 @@ formation:
   undercut: { min: 0, max: 3, step: 0.05, default: 0 }
   overhang: { min: 0, max: 3, step: 0.05, default: 0 }
   pockets: { min: 0, max: 1, step: 0.01, default: 0 }
+  fracture: { min: 0, max: 1, step: 0.01, default: 0 }
+  jointSpacing: { min: 0.6, max: 5, step: 0.05, default: 1.6 }
   arches: { min: 0, max: 6, step: 1, default: 0 }
   detail: { min: 0.3, max: 1.4, step: 0.05, default: 1 }
 

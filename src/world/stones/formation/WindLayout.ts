@@ -8,6 +8,7 @@ import {
 import type { StoneRandom } from '../StoneRandom';
 import type { CrownCut, FormationBody, Relief, Shaft, WindWaist } from './FormationField';
 import type { PlanSide } from './PlanCells';
+import type { FractureRelief } from './Fracture';
 import type { WindHole, WindRelief } from './WindRelief';
 
 const RADIANS = Math.PI / 180;
@@ -33,6 +34,13 @@ export function windRelief(controls: FormationControls, random: StoneRandom): Wi
     pockets,
     pocketSize
   };
+}
+
+/** Upright joints asked for by the controls, or nothing when they are off. */
+export function fractureRelief({ fracture, jointSpacing }: FormationControls, random: StoneRandom): FractureRelief | undefined {
+  return fracture <= 0
+    ? undefined
+    : { seed: random.integer(0, SEED_LIMIT), depth: fracture * FORMATION_CONFIG.layout.wind.fracture.depth, spacing: jointSpacing };
 }
 
 /** Undercut and overhang of a shaft of a given half width. */
@@ -112,6 +120,8 @@ function massShaft(
   const [tiltX, tiltZ] = mass.tilt ?? [0, 0];
   const uneven = wind.tilt * (1 - controls.walkability);
   const cut = mass.cut;
+  // Fractured rock keeps its corners.
+  const kept = 1 - controls.fracture * (1 - wind.fracture.round);
   return {
     x: mass.at[0] * apart,
     z: mass.at[1] * apart,
@@ -119,7 +129,7 @@ function massShaft(
     top,
     sides: ovalSides(random, mass.sides ?? wind.sides, radii, (mass.yaw ?? 0) * RADIANS),
     // An oval of rough sides stays within its corners, a little past the longer radius.
-    radius: Math.max(...radii) * wind.corner * (1 + Math.max(0, -taper)),
+    radius: Math.max(...radii) * wind.corner * (1 + Math.max(0, -taper)) + (mass.bloom ?? 0) * wide,
     taper,
     flare: (mass.flare ?? 0) * wide,
     rootLevel: 0,
@@ -127,8 +137,8 @@ function massShaft(
     leanZ: leanZ + random.signed(lean),
     tiltX: tiltX + random.signed(uneven),
     tiltZ: tiltZ + random.signed(uneven),
-    edgeRound: width * (wind.edgeRound + controls.crown * (1 - wind.edgeRound)),
-    crownRound: Math.min(wind.crownRound, width * 0.5) * (0.5 + controls.crown),
+    edgeRound: width * (wind.edgeRound + controls.crown * (1 - wind.edgeRound)) * kept,
+    crownRound: Math.min(wind.crownRound, width * 0.5) * (0.5 + controls.crown) * kept,
     segments: [],
     cuts: [
       ...(cut === undefined ? [] : [{ nx: cut[0], ny: cut[1], nz: cut[2], reach: cut[3] * wide }]),
@@ -138,7 +148,10 @@ function massShaft(
     gap: 0,
     waist: hangs ? undefined : windWaist(controls, top, width, (mass.head ?? 0) * high),
     core: width * wind.core,
-    footRound: hangs ? Math.min(wind.footRound, (top - foot * high) * 0.45, width) : undefined
+    footRound: hangs ? Math.min(wind.footRound, (top - foot * high) * 0.45, width) * kept : undefined,
+    bloom: mass.bloom === undefined ? undefined : mass.bloom * wide,
+    crest: controls.fracture * (mass.crest ?? wind.fracture.crest) * high,
+    bedded: mass.bedded
   };
 }
 
@@ -167,13 +180,14 @@ export function windBodies(
   const chosen = masses.slice(0, Math.max(1, Math.round((masses.length * controls.columns) / defaults.columns)));
   const open = holes.slice(0, Math.round(controls.arches));
   const [soft, sharp] = wind.merge;
+  const melt = soft + (sharp - soft) * controls.cleft;
   return [...new Set(chosen.map(({ body = 0 }) => body))].map((body) => ({
     part: 'stack' as const,
     shafts: chosen
       .map((mass, index) => ({ mass, shaft: massShaft(mass, controls, stretch, random.fork(`mass:${index}`)) }))
       .filter(({ mass }) => (mass.body ?? 0) === body)
       .map(({ shaft }) => shaft),
-    merge: soft + (sharp - soft) * controls.cleft,
+    merge: melt + (wind.fracture.merge - melt) * controls.fracture,
     relief,
     cell: wind.cell,
     holes: open.filter((hole) => (hole.body ?? 0) === body).map((hole) => windHole(hole, stretch))

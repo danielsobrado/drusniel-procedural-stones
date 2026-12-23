@@ -46,7 +46,7 @@ const POCKET_WALL = [0.06, 0.62] as const;
 const POCKET_STRETCH = 1.45;
 const HOLE_WANDER = { period: 2.2, reach: 0.5 } as const;
 
-function bedHash(bed: number, seed: number): number {
+export function bedHash(bed: number, seed: number): number {
   let value = Math.imul(bed, 374761393) ^ Math.imul(seed, 668265263);
   value = Math.imul(value ^ (value >>> 13), 1274126177);
   value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
@@ -70,10 +70,11 @@ export function bedLevel(x: number, y: number, z: number, { seed, dipX, dipZ }: 
   );
 }
 
-const edgeOf = (bed: number, seed: number): number => bed + (bedHash(bed, seed) - 0.5) * UNEVEN;
+/** Lower boundary of a bed, in mean bed thicknesses. */
+export const edgeOf = (bed: number, seed: number): number => bed + (bedHash(bed, seed) - 0.5) * UNEVEN;
 
 /** The bed at a level given in mean bed thicknesses. */
-function bedAt(level: number, seed: number): number {
+export function bedAt(level: number, seed: number): number {
   const near = Math.floor(level);
   if (level < edgeOf(near, seed)) {
     return near - 1;
@@ -81,11 +82,12 @@ function bedAt(level: number, seed: number): number {
   return level >= edgeOf(near + 1, seed) ? near + 1 : near;
 }
 
-/** How weak a bed is: 0 for the beds that stand out, up to 1 for the softest. */
-function weakness(bed: number, seed: number): number {
-  const share = bedHash(bed, seed + 19);
+/** How weak a bed with a random share of 0..1 is: 0 for the beds that stand out, up to 1 for the softest. */
+export function weaknessOf(share: number): number {
   return share < HARD_BEDS ? 0 : SOFT_LEAST + ((1 - SOFT_LEAST) * (share - HARD_BEDS)) / (1 - HARD_BEDS);
 }
+
+const weakness = (bed: number, seed: number): number => weaknessOf(bedHash(bed, seed + 19));
 
 /** Depth in 0..1.3 to which a stack of beds is eaten at a level. */
 function stackDepth(level: number, thickness: number, seed: number): number {
@@ -110,8 +112,8 @@ export function windReach({ bedding, pockets: depth }: WindRelief): number {
 }
 
 /** Depth that bedding and wind pockets take off the sides of a body at a point. */
-export function windDepth(x: number, y: number, z: number, wind: WindRelief): number {
-  const { seed, bedding, bedThickness, pocketSize } = wind;
+export function windDepth(x: number, y: number, z: number, wind: WindRelief, bedding = wind.bedding): number {
+  const { seed, bedThickness, pocketSize } = wind;
   let depth = 0;
   if (bedding > 0) {
     const level = bedLevel(x, y, z, wind);

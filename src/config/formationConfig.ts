@@ -69,6 +69,9 @@ export interface FormationControls {
   readonly overhang: number;
   /** Depth of rounded wind hollows. */
   readonly pockets: number;
+  /** How sharply upright joints part the rock into blocks, and the mean width of a block. */
+  readonly fracture: number;
+  readonly jointSpacing: number;
   /** Openings worn right through the rock. */
   readonly arches: number;
   /** Mesh density: 1 for near views, less for distant ones. */
@@ -113,6 +116,12 @@ export interface WindMassSpec {
   /** Thickness of the head that juts out over the waist. */
   readonly head?: number;
   readonly flare?: number;
+  /** Extra width where the mass runs into the rock it carries. */
+  readonly bloom?: number;
+  /** Height over which the crown is broken into splinters. */
+  readonly crest?: number;
+  /** Share of the bedding that shows; 0 leaves sheer walls. */
+  readonly bedded?: number;
   readonly sides?: number;
   /** Break across the crown: normal, and distance from the middle of the top. */
   readonly cut?: readonly [number, number, number, number];
@@ -147,6 +156,13 @@ export interface WindLayoutConfig {
   readonly core: number;
   /** Slanting breaks across a crown: how many, their rise per metre, and distance from its middle in half widths. */
   readonly crownBreaks: { readonly count: Range; readonly rise: Range; readonly reach: Range };
+  /** Fractured rock: deepest step between blocks, crest of masses without their own, share of edge rounding kept, and fillet between masses. */
+  readonly fracture: {
+    readonly depth: number;
+    readonly crest: number;
+    readonly round: number;
+    readonly merge: number;
+  };
   readonly undercutHeight: number;
   readonly pocketSize: number;
   /** Fillet between masses at cleft 0 and at cleft 1. */

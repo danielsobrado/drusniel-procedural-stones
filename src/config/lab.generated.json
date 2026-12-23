@@ -894,6 +894,18 @@
       "step": 0.01,
       "default": 0
     },
+    "fracture": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "jointSpacing": {
+      "min": 0.6,
+      "max": 5,
+      "step": 0.05,
+      "default": 1.6
+    },
     "arches": {
       "min": 0,
       "max": 6,

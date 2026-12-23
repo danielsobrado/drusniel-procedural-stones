@@ -12,7 +12,7 @@ import type { CrownCut, FormationBody, Segment, Shaft } from './FormationField';
 import { jointPlan } from './JointPlan';
 import { planCells, type PlanCell, type PlanSide } from './PlanCells';
 import { ShaftIndex } from './ShaftIndex';
-import { windBodies, windRelief, windWaist } from './WindLayout';
+import { fractureRelief, windBodies, windRelief, windWaist } from './WindLayout';
 import type { WindHole, WindRelief } from './WindRelief';
 
 const TWO_PI = Math.PI * 2;
@@ -152,6 +152,8 @@ class FormationPlanner {
     const { controls } = this;
     const { relief, slab } = FORMATION_CONFIG.layout.wind;
     const random = this.random.fork('weathered');
+    // Joints take the place of the rounded relief.
+    const soft = 1 - controls.fracture;
     this.bodies.push(
       ...windBodies(
         spec,
@@ -160,15 +162,16 @@ class FormationPlanner {
           seed: random.integer(0, SEED_LIMIT),
           fluting: controls.fluting,
           fluteFrequency: controls.fluteFrequency,
-          breaks: controls.erosion * relief.breaks,
+          breaks: controls.erosion * relief.breaks * soft,
           blockWidth: relief.block[0],
           blockHeight: relief.block[1],
           crackDepth: controls.cracks > 0 ? relief.crack : 0,
           crackShare: controls.cracks * 0.55,
           topRelief: relief.top * (1 - controls.walkability * 0.7),
-          warp: relief.warp,
-          swell: controls.erosion * relief.swell,
-          wind: this.wind
+          warp: relief.warp * (1 - controls.fracture * 0.75),
+          swell: controls.erosion * relief.swell * soft,
+          wind: this.wind,
+          fracture: fractureRelief(controls, this.random.fork('fracture'))
         },
         random
       )
