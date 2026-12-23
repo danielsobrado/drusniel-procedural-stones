@@ -20,7 +20,7 @@ const MOST_EATEN = 0.62;
 
 /** Bedding and wind pockets asked for by the controls, or nothing when both are off. */
 export function windRelief(controls: FormationControls, random: StoneRandom): WindRelief | undefined {
-  const { bedding, bedThickness, pockets } = controls;
+  const { bedding, bedThickness, bedRound, pockets } = controls;
   if (bedding <= 0 && pockets <= 0) {
     return undefined;
   }
@@ -29,6 +29,7 @@ export function windRelief(controls: FormationControls, random: StoneRandom): Wi
     seed: random.integer(0, SEED_LIMIT),
     bedding,
     bedThickness,
+    round: bedRound,
     dipX: random.signed(dip),
     dipZ: random.signed(dip),
     pockets,
@@ -37,16 +38,18 @@ export function windRelief(controls: FormationControls, random: StoneRandom): Wi
 }
 
 /** Upright joints asked for by the controls, or nothing when they are off. */
-export function fractureRelief({ fracture, jointSpacing, jointHeight, cracks }: FormationControls, random: StoneRandom): FractureRelief | undefined {
+export function fractureRelief({ fracture, jointSpacing, jointHeight, cracks, calm }: FormationControls, random: StoneRandom): FractureRelief | undefined {
   if (fracture <= 0) {
     return undefined;
   }
+  const { patch, crown, foot, fade } = FORMATION_CONFIG.layout.wind.calm;
   return {
     seed: random.integer(0, SEED_LIMIT),
     depth: fracture * FORMATION_CONFIG.layout.wind.fracture.depth,
     spacing: jointSpacing,
     height: jointHeight,
     turn: fracture,
+    calm: calm > 0 ? { amount: calm, patch, crown, foot, fade } : undefined,
     firm: FORMATION_CONFIG.layout.wind.fracture.firm * (1 - cracks)
   };
 }
@@ -128,8 +131,10 @@ function massShaft(
   const [tiltX, tiltZ] = mass.tilt ?? [0, 0];
   const uneven = wind.tilt * (1 - controls.walkability);
   const cut = mass.cut;
-  // Fractured rock keeps its corners.
-  const kept = 1 - controls.fracture * (1 - wind.fracture.round);
+  // Fractured rock keeps its corners, except where wind has worn it calm.
+  const calm = controls.calm * (mass.calm ?? 1);
+  const sharp = 1 - controls.fracture * (1 - wind.fracture.round);
+  const kept = sharp + (wind.calm.round - sharp) * calm;
   return {
     x: mass.at[0] * apart,
     z: mass.at[1] * apart,
@@ -159,11 +164,12 @@ function massShaft(
     footRound: hangs ? Math.min(wind.footRound, (top - foot * high) * 0.45, width) * kept : undefined,
     bloom: mass.bloom === undefined ? undefined : mass.bloom * wide,
     crest: controls.fracture * (mass.crest ?? wind.fracture.crest) * high,
-    bedded: mass.bedded
+    bedded: mass.bedded,
+    calm: mass.calm
   };
 }
 
-function windHole({ at, yaw = 0, size }: WindHoleSpec, { wide, high, apart }: Stretch): WindHole {
+function windHole({ at, yaw = 0, size, flare }: WindHoleSpec, { wide, high, apart }: Stretch): WindHole {
   const turn = yaw * RADIANS;
   return {
     x: at[0] * apart,
@@ -172,7 +178,8 @@ function windHole({ at, yaw = 0, size }: WindHoleSpec, { wide, high, apart }: St
     alongX: Math.sin(turn),
     alongZ: Math.cos(turn),
     halfWidth: size[0] * wide,
-    halfHeight: size[1] * high
+    halfHeight: size[1] * high,
+    flare
   };
 }
 
@@ -189,15 +196,17 @@ export function windBodies(
   const open = holes.slice(0, Math.round(controls.arches));
   const [soft, sharp] = wind.merge;
   const melt = soft + (sharp - soft) * controls.cleft;
+  const broken = wind.fracture.merge + (wind.calm.merge - wind.fracture.merge) * controls.calm * (1 - controls.cleft);
   return [...new Set(chosen.map(({ body = 0 }) => body))].map((body) => ({
     part: 'stack' as const,
     shafts: chosen
       .map((mass, index) => ({ mass, shaft: massShaft(mass, controls, stretch, random.fork(`mass:${index}`)) }))
       .filter(({ mass }) => (mass.body ?? 0) === body)
       .map(({ shaft }) => shaft),
-    merge: melt + (wind.fracture.merge - melt) * controls.fracture,
+    merge: melt + (broken - melt) * controls.fracture,
     relief,
-    cell: wind.cell,
+    cell: wind.cell * Math.max(...chosen.map(({ body: own = 0, coarse = 1 }) => (own === body ? coarse : 1))),
+    distant: chosen.some(({ body: own = 0, coarse = 1 }) => own === body && coarse >= wind.distant),
     holes: open.filter((hole) => (hole.body ?? 0) === body).map((hole) => windHole(hole, stretch))
   }));
 }

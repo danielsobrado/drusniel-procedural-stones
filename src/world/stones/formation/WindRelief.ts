@@ -7,6 +7,8 @@ export interface WindRelief {
   /** Depth to which soft beds are eaten back, and the mean thickness of a bed. */
   readonly bedding: number;
   readonly bedThickness: number;
+  /** 0 parts beds by steps, 1 wears them into bulges with grooves between. */
+  readonly round?: number;
   /** Rise of the beds per metre along x and z. */
   readonly dipX: number;
   readonly dipZ: number;
@@ -25,9 +27,13 @@ export interface WindHole {
   readonly alongZ: number;
   readonly halfWidth: number;
   readonly halfHeight: number;
+  /** Share by which the opening widens per half width of depth. */
+  readonly flare?: number;
 }
 
 const UNIT = 1 / 4294967296;
+/** Share of a bed over which its colour turns into that of the next. */
+const TINT_BLEND = 0.25;
 /** How unevenly bed boundaries are spaced: 0 is regular, 1 lets two of them meet. */
 const UNEVEN = 0.82;
 const BED_WANDER = { period: 6.5, reach: 0.55, finePeriod: 1.5, fineReach: 0.13 } as const;
@@ -38,6 +44,8 @@ const SOFT_LEAST = 0.4;
 const BED_RAMP = 0.17;
 /** How far the middle of a bed bulges past its edges, as a share of the depth. */
 const BED_BULGE = 0.3;
+/** The same for fully rounded beds, and how sharply their edges fall away. */
+const ROUND_BULGE = 0.85;
 /** Beds pinch out sideways over this distance. */
 const PINCH = { period: 4.2, least: 0.3 } as const;
 const LAMINAE = { share: 0.23, depth: 0.3, period: 3.4 } as const;
@@ -90,7 +98,7 @@ export function weaknessOf(share: number): number {
 const weakness = (bed: number, seed: number): number => weaknessOf(bedHash(bed, seed + 19));
 
 /** Depth in 0..1.3 to which a stack of beds is eaten at a level. */
-function stackDepth(level: number, thickness: number, seed: number): number {
+function stackDepth(level: number, thickness: number, seed: number, round = 0): number {
   const at = level / thickness;
   const bed = bedAt(at, seed);
   const from = edgeOf(bed, seed);
@@ -101,31 +109,40 @@ function stackDepth(level: number, thickness: number, seed: number): number {
   const beside = above < below ? weakness(bed + 1, seed) : weakness(bed - 1, seed);
   const step = own + (beside - own) * 0.5 * (1 - Math.min(1, Math.min(above, below) / (BED_RAMP / 2)));
   const middle = (2 * (at - from)) / (to - from) - 1;
-  return step + BED_BULGE * middle * middle;
+  const square = middle * middle;
+  return step * (1 - round * 0.35) + (BED_BULGE + (ROUND_BULGE * square - BED_BULGE) * round) * square;
 }
 
 const pockets: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
 /** Most that the wind takes off a side. */
-export function windReach({ bedding, pockets: depth }: WindRelief): number {
-  return bedding * (1 + BED_BULGE * (1 + LAMINAE.depth) + LAMINAE.depth) + depth;
+export function windReach({ bedding, round = 0, pockets: depth }: WindRelief): number {
+  const bulge = BED_BULGE + (ROUND_BULGE - BED_BULGE) * round;
+  return bedding * (1 + bulge * (1 + LAMINAE.depth) + LAMINAE.depth) + depth;
 }
 
-/** Depth that bedding and wind pockets take off the sides of a body at a point. */
-export function windDepth(x: number, y: number, z: number, wind: WindRelief, bedding = wind.bedding): number {
-  const { seed, bedThickness, pocketSize } = wind;
+/** Depth to which soft beds are eaten back at a point. */
+export function beddingDepth(x: number, y: number, z: number, wind: WindRelief): number {
+  const { seed, bedding, bedThickness, round } = wind;
   let depth = 0;
   if (bedding > 0) {
     const level = bedLevel(x, y, z, wind);
     const { period, least } = PINCH;
     const pinch = least + (1 - least) * ramp(fieldNoise(x / period, y / 2.6, z / period, seed + 77), 0.25, 0.6);
-    depth += stackDepth(level, bedThickness, seed) * pinch;
+    depth += stackDepth(level, bedThickness, seed, round) * pinch;
     const thin = ramp(fieldNoise(x / LAMINAE.period, y / 1.9, z / LAMINAE.period, seed + 79), 0.4, 0.62);
     if (thin > 0) {
-      depth += stackDepth(level, Math.max(bedThickness * LAMINAE.share, BED_RAMP * 1.6), seed + 5) * thin * LAMINAE.depth;
+      depth += stackDepth(level, Math.max(bedThickness * LAMINAE.share, BED_RAMP * 1.6), seed + 5, round) * thin * LAMINAE.depth;
     }
     depth *= bedding;
   }
+  return depth;
+}
+
+/** Depth that bedding and wind pockets take off the sides of a body at a point. */
+export function windDepth(x: number, y: number, z: number, wind: WindRelief, bedded = true): number {
+  const { seed, pocketSize } = wind;
+  let depth = bedded ? beddingDepth(x, y, z, wind) : 0;
   if (wind.pockets > 0) {
     const { period, from, to } = POCKET_ZONE;
     const zone = ramp(fieldNoise(x / period, y / period, z / period, seed + 83), from, to);
@@ -145,6 +162,17 @@ export function bedShade(x: number, y: number, z: number, wind: WindRelief): num
   return broad * 1.2 + fine * 0.8 - 1;
 }
 
+/** Mineral of the bed at a point: iron at 0, pale lime at 1. */
+export function bedMineral(x: number, y: number, z: number, wind: WindRelief): number {
+  const level = bedLevel(x, y, z, wind) / wind.bedThickness;
+  const bed = bedAt(level, wind.seed);
+  const own = bedHash(bed, wind.seed + 41);
+  // Colours run into each other where two beds meet.
+  const above = edgeOf(bed + 1, wind.seed) - level;
+  const next = bedHash(bed + 1, wind.seed + 41);
+  return above >= TINT_BLEND ? own : next + (own - next) * (above / TINT_BLEND);
+}
+
 /** Distance outside an opening; negative within it. */
 export function holeDistance(x: number, y: number, z: number, hole: WindHole, seed: number): number {
   const { period, reach } = HOLE_WANDER;
@@ -152,7 +180,9 @@ export function holeDistance(x: number, y: number, z: number, hole: WindHole, se
   const dz = z - hole.z;
   const across = dx * hole.alongZ - dz * hole.alongX;
   const rise = y - hole.y;
-  const away = Math.hypot(across / hole.halfWidth, rise / hole.halfHeight);
+  const deep = (dx * hole.alongX + dz * hole.alongZ) / hole.halfWidth;
+  const wide = 1 + (hole.flare ?? 0) * deep * deep;
+  const away = Math.hypot(across / hole.halfWidth, rise / hole.halfHeight) / wide;
   const uneven = (fieldNoise(x / period, y / period, z / period, seed + 97) - 0.5) * 2 * reach;
   return (away - 1) * Math.min(hole.halfWidth, hole.halfHeight) + uneven;
 }

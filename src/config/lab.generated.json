@@ -912,6 +912,24 @@
       "step": 0.1,
       "default": 5.4
     },
+    "calm": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "bedRound": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "bedTint": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "arches": {
       "min": 0,
       "max": 6,

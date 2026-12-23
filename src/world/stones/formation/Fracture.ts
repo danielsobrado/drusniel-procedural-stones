@@ -1,4 +1,5 @@
-import { bedAt, bedHash, bedLevel, edgeOf, weaknessOf, type WindRelief } from './WindRelief';
+import { fieldNoise } from './FieldNoise';
+import { bedAt, bedHash, beddingDepth, bedLevel, edgeOf, weaknessOf, type WindRelief } from './WindRelief';
 
 /** Rock parted by upright joints into blocks that stand back by different depths. Lengths are in metres. */
 export interface FractureRelief {
@@ -13,7 +14,23 @@ export interface FractureRelief {
   readonly turn: number;
   /** Share of blocks that hold their place. */
   readonly firm: number;
+  readonly calm?: Calm;
 }
+
+/** Where wind keeps faces whole. Heights are in metres, each with the weight it has beside the noise. */
+export interface Calm {
+  /** 0 breaks every face alike, 1 leaves breaks only where something calls for them. */
+  readonly amount: number;
+  /** Size of the patches that breaks gather in. */
+  readonly patch: number;
+  readonly crown: readonly [number, number];
+  readonly foot: readonly [number, number];
+  /** Noise range over which breaks fade out. */
+  readonly fade: number;
+}
+
+/** Threshold at which nothing breaks but crowns and feet. */
+const CALMEST = 0.85;
 
 const UNIT = 1 / 4294967296;
 const JITTER = 0.84;
@@ -219,6 +236,8 @@ export class FractureField {
   private mainPart: Part = NOTHING;
   private minorPart: Part = NOTHING;
   private level = 0;
+  private patch = -1;
+  private smooth = -1;
   private x = 0;
   private y = 0;
   private z = 0;
@@ -245,6 +264,37 @@ export class FractureField {
     this.y = y;
     this.z = z;
     this.count = 0;
+    this.patch = -1;
+    this.smooth = -1;
+  }
+
+  /** How broken the rock is, from 0 to 1, at a depth below a crown and a height over the foot. */
+  public brokenness(kept: number, below: number, over: number): number {
+    const { calm } = this.relief;
+    if (calm === undefined || calm.amount * kept <= 0) {
+      return 1;
+    }
+    const { crown, foot, fade } = calm;
+    const near = (away: number, [reach, weight]: readonly [number, number]): number =>
+      Math.min(1, Math.max(0, 1 - away / reach)) * weight;
+    const least = calm.amount * kept * (CALMEST + fade) - fade;
+    const share = (this.patchAt(calm.patch) + near(below, crown) + near(over, foot) - least) / fade;
+    return share <= 0 ? 0 : share >= 1 ? 1 : share * share * (3 - 2 * share);
+  }
+
+  private patchAt(size: number): number {
+    if (this.patch < 0) {
+      this.patch = fieldNoise(this.x / size, this.y / size, this.z / size, this.relief.seed + 11);
+    }
+    return this.patch;
+  }
+
+  /** Depth to which wind has eaten the beds where no joint breaks them. */
+  public wornBeds(): number {
+    if (this.smooth < 0) {
+      this.smooth = this.wind === undefined ? 0 : beddingDepth(this.x, this.y, this.z, this.wind);
+    }
+    return this.smooth;
   }
 
   public settle(): void {

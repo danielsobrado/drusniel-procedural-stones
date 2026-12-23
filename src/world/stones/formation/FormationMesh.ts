@@ -19,6 +19,7 @@ import {
   resolveCornerWeathering,
   smoothstep
 } from '../StoneVertexShading';
+import { latticeOf } from './DistanceLattice';
 import { fieldNoise } from './FieldNoise';
 import { BodyField, type FormationBody } from './FormationField';
 import { planFormation, type FormationStand } from './FormationLayout';
@@ -30,7 +31,7 @@ import { MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
 import type { TorField } from './TorField';
 import { planTor, torDistance } from './TorLayout';
-import { bedShade, type WindRelief } from './WindRelief';
+import { bedMineral, bedShade, type WindRelief } from './WindRelief';
 
 const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
@@ -50,6 +51,10 @@ const FALLEN = -1;
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
 const MINIMUM_DETAIL = 0.2;
+/** Cells grow this much more than a mesh that is too fine asks for. */
+const OVERFLOW_ROOM = 1.04;
+/** Distance between the points at which carved rock is measured for its shade, in metres. */
+const SHADE_PITCH = 0.42;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
 const OCCLUSION_REACH = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([reach]) => reach));
@@ -72,6 +77,11 @@ export interface Formation {
 
 /** Answers how far a point is from rock, optionally leaving out one body. */
 type NearbyRock = Pick<ShaftIndex, 'distance'>;
+
+/** Carved rock, and a quick smooth reading of it for shade. */
+interface CarvedRock extends NearbyRock {
+  readonly soft: NearbyRock;
+}
 
 /** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
 function withoutLoose(net: FacetNet, floor: number): FacetNet {
@@ -147,7 +157,7 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return mesh;
     }
-    cell *= growOnOverflow;
+    cell *= Math.max(growOnOverflow, Math.sqrt(mesh.positions.length / 3 / MAXIMUM_VERTICES) * OVERFLOW_ROOM);
   }
 }
 
@@ -160,12 +170,14 @@ interface Surroundings {
   readonly openGround?: boolean;
   readonly bedding?: number;
   readonly wind?: WindRelief;
+  /** Contrast of colour between beds. */
+  readonly bedTint?: number;
 }
 
 /** Nearby rock as the wind has carved it, so that beds shade each other. */
-function carvedRock(bodies: readonly FormationBody[], index: ShaftIndex): NearbyRock {
+function carvedRock(bodies: readonly FormationBody[], index: ShaftIndex): CarvedRock {
   const fields = bodies.map((body) => new BodyField(body));
-  return {
+  const carved: NearbyRock = {
     distance: (x, y, z, except = -1) => {
       const coarse = index.distance(x, y, z, except);
       const reach = OCCLUSION_REACH;
@@ -181,6 +193,7 @@ function carvedRock(bodies: readonly FormationBody[], index: ShaftIndex): Nearby
       }, reach);
     }
   };
+  return { ...carved, soft: { distance: latticeOf((x, y, z) => carved.distance(x, y, z), SHADE_PITCH) } };
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -230,7 +243,9 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     tones[vertex] = clamp01(bed * resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
     wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - (packed ? 0 : TOP_CALM) * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
-    minerals[vertex] = resolveCornerMineral(x, y, z, extent);
+    const mineral = resolveCornerMineral(x, y, z, extent);
+    const tint = around.wind === undefined ? 0 : around.bedTint ?? 0;
+    minerals[vertex] = tint > 0 ? clamp01(mineral + (bedMineral(x, y, z, around.wind!) - mineral) * tint) : mineral;
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
     const joint = packed ? crease * JOINT_SHADE : 0;
     cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny) * CAVITY_SHADE, closed * CAVITY_SHADE, joint));
@@ -393,15 +408,18 @@ export function generateFormation(
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
   const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
-  const around = wind === undefined ? index : carvedRock(bodies, index);
+  const carved = wind === undefined ? undefined : carvedRock(bodies, index);
+  const around: NearbyRock = carved ?? index;
+  const shade = carved?.soft ?? index;
   // Wind carves too deep to tell from the uncarved rock what stays hidden.
   const cover =
     wind === undefined ? bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0) : CARVED_COVER;
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, around, controls.detail, cover) })),
-    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
+    ...bodies.map((body, at) => ({ part: body.part, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover) })),
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, distant: false, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
-  const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
+  const subject = meshes.filter(({ distant }) => !distant);
+  const height = Math.max(1, ...subject.map(({ mesh }) => measureBody(mesh.positions).height));
   const mantled = layMantles(
     bodies.map((body, at) => ({
       field: new BodyField(body),
@@ -418,7 +436,9 @@ export function generateFormation(
   const pieces = [
     ...meshes.map(({ part, mesh }) => ({
       part,
-      mesh: dress(mesh, part, { index: around, wind: part === 'rubble' ? undefined : wind, seed, height, moss: controls.moss })
+      mesh: dress(mesh, part, {
+        index: shade, wind: part === 'rubble' ? undefined : wind, bedTint: controls.bedTint, seed, height, moss: controls.moss
+      })
     })),
     ...mantled
   ];
@@ -426,7 +446,7 @@ export function generateFormation(
     pieces,
     stand,
     height,
-    radius: Math.max(1, ...pieces.map(({ mesh }) => mesh.metrics.footprintRadius))
+    radius: Math.max(1, ...pieces.filter((_, at) => !meshes[at]?.distant).map(({ mesh }) => mesh.metrics.footprintRadius))
   };
 }
 

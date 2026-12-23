@@ -77,6 +77,12 @@ export interface FormationControls {
   readonly fracture: number;
   readonly jointSpacing: number;
   readonly jointHeight: number;
+  /** 0 breaks every face alike; 1 keeps faces whole and gathers the breaks at crowns, feet and in patches. */
+  readonly calm: number;
+  /** 0 parts beds by steps, 1 wears them into bulges with grooves between. */
+  readonly bedRound: number;
+  /** Contrast of colour from bed to bed. */
+  readonly bedTint: number;
   /** Openings worn right through the rock. */
   readonly arches: number;
   /** Depth of a moss cushion, and of snow, that lies on the rock as a body of its own. */
@@ -135,6 +141,10 @@ export interface WindMassSpec {
   readonly sides?: number;
   /** Break across the crown: normal, and distance from the middle of the top. */
   readonly cut?: readonly [number, number, number, number];
+  /** Share of the calm that the mass keeps; 0 breaks it all over. */
+  readonly calm?: number;
+  /** Mesh cells this many times larger for the whole body, for rock seen from afar. */
+  readonly coarse?: number;
   /** Masses with the same number melt together. */
   readonly body?: number;
 }
@@ -146,11 +156,15 @@ export interface WindHoleSpec {
   /** Half width and half height. */
   readonly size: Range;
   readonly body?: number;
+  /** How far the opening widens from its middle outwards: share gained per half width of depth. */
+  readonly flare?: number;
 }
 
 /** Shared form of rock worn by wind. Lengths are in metres. */
 export interface WindLayoutConfig {
   readonly cell: number;
+  /** Bodies with cells this many times larger are far scenery. */
+  readonly distant: number;
   readonly jitter: number;
   /** Steepest that beds dip, per metre. */
   readonly dip: number;
@@ -176,6 +190,17 @@ export interface WindLayoutConfig {
     readonly smooth: number;
   };
   readonly undercutHeight: number;
+  /** Calm rock: broad bulges, where breaks gather, their softness, and the fillet between masses. */
+  readonly calm: {
+    readonly swell: number;
+    readonly swellPeriod: number;
+    readonly patch: number;
+    readonly crown: Range;
+    readonly foot: Range;
+    readonly fade: number;
+    readonly merge: number;
+    readonly round: number;
+  };
   readonly pocketSize: number;
   /** Fillet between masses at cleft 0 and at cleft 1. */
   readonly merge: Range;
@@ -381,8 +406,8 @@ const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
 
-/** Rock is bare unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0 } as const;
+/** Rock is bare and evenly broken unless its kind says otherwise. */
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, calm: 0, bedRound: 0, bedTint: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
