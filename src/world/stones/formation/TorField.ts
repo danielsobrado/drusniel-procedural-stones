@@ -79,6 +79,8 @@ export class TorField implements SolidField<Placed> {
   public readonly parts: readonly Placed[];
   public readonly bounds: Bounds;
   public readonly slack: number;
+  /** Relief cuts inwards; only the swell reaches out. */
+  public readonly proud: number;
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
@@ -97,6 +99,7 @@ export class TorField implements SolidField<Placed> {
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
     this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift;
+    this.proud = relief.swell;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
     const end = (side: 0 | 1, axis: 0 | 1 | 2): number =>
       boxes.reduce(
@@ -162,18 +165,16 @@ export class TorField implements SolidField<Placed> {
     const ax = Math.abs(px) / radii[0];
     const ay = Math.abs(py) / radii[1];
     const az = Math.abs(pz) / radii[2];
-    const level = (ax ** squareness + ay ** squareness + az ** squareness) ** (1 / squareness);
+    const power = squareness - 1;
+    const [wx, wy, wz] = [ax ** power, ay ** power, az ** power];
+    const sum = wx * ax + wy * ay + wz * az;
+    const level = sum ** (1 / squareness);
     let distance: number;
     if (level < 0.05) {
-      distance = -Math.min(...radii);
+      distance = -Math.min(radii[0], radii[1], radii[2]);
     } else {
-      const power = squareness - 1;
-      const slope = Math.hypot(
-        (ax / level) ** power / radii[0],
-        (ay / level) ** power / radii[1],
-        (az / level) ** power / radii[2]
-      );
-      distance = (level - 1) / slope;
+      const [gx, gy, gz] = [wx / radii[0], wy / radii[1], wz / radii[2]];
+      distance = ((level - 1) * sum) / (level * Math.sqrt(gx * gx + gy * gy + gz * gz));
     }
     const round = this.relief.round * part.share;
     for (const { nx, ny, nz, reach } of planes) {

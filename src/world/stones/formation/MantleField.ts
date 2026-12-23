@@ -62,6 +62,7 @@ export class MantleField<Part> implements SolidField<Part> {
   public readonly parts: readonly Part[];
   public readonly bounds: Bounds;
   public readonly slack: number;
+  public readonly proud?: number;
 
   public constructor(
     private readonly rock: SolidField<Part>,
@@ -76,6 +77,7 @@ export class MantleField<Part> implements SolidField<Part> {
       min: [min[0] - depth, min[1] - depth, min[2] - depth],
       max: [max[0] + depth, max[1] + depth, max[2] + depth]
     };
+    this.proud = rock.proud === undefined ? undefined : rock.proud + depth * (1 + form.lumps);
     this.slack = rock.slack + depth * (1 + form.lumps) + form.sink + form.bridge;
   }
 
@@ -90,11 +92,16 @@ export class MantleField<Part> implements SolidField<Part> {
   public surface(x: number, y: number, z: number, parts: readonly Part[]): number {
     const { rock, form, depth, seed } = this;
     const { roll, hold, fray, patch, lumps, lump, sink, bridge } = form;
+    const plain = rock.shape(x, y, z, parts);
+    const most = depth * (1 + lumps) + bridge;
+    // Too far out for relief to matter: no need to carve the rock here.
+    if (rock.proud !== undefined && plain - rock.proud > most) {
+      return plain - rock.proud + sink;
+    }
     const carved = rock.surface(x, y, z, parts);
-    if (carved < -sink * 2 || carved > depth * (1 + lumps) + bridge) {
+    if (carved < -sink * 2 || carved > most) {
       return carved + sink;
     }
-    const plain = rock.shape(x, y, z, parts);
     const free = rock.shape(x, y + roll, z, parts);
     if ((free - plain) / roll + fray < hold[0]) {
       return carved + sink;
@@ -105,7 +112,7 @@ export class MantleField<Part> implements SolidField<Part> {
     const thickness = depth * (1 + (cushion - 0.5) * 2 * lumps) * amount - sink * (1 - amount);
     // Narrow cracks close under the layer, wide ones stay open.
     const base = carved - Math.min(bridge, Math.max(0, carved - plain)) * amount;
-    return base + this.corner(x, y, z, plain, parts) * amount - thickness;
+    return base + (amount > 0 ? this.corner(x, y, z, plain, parts) * amount : 0) - thickness;
   }
 
   /** How far a corner stands out from the mean of the rock around it; 0 on flat faces. */
@@ -114,9 +121,10 @@ export class MantleField<Part> implements SolidField<Part> {
     if (round === 0) {
       return 0;
     }
-    const mean = CORNERS.reduce(
-      (sum, [dx, dy, dz]) => sum + this.rock.shape(x + dx * round, y + dy * round, z + dz * round, parts) / CORNERS.length, 0
-    );
+    let mean = 0;
+    for (const [dx, dy, dz] of CORNERS) {
+      mean += this.rock.shape(x + dx * round, y + dy * round, z + dz * round, parts) / CORNERS.length;
+    }
     return Math.min(this.depth, Math.max(0, mean - plain));
   }
 
