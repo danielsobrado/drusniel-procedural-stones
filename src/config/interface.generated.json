@@ -141,7 +141,17 @@
       "hills": "Distant hills",
       "bank": "Bank behind (m)",
       "bankBearing": "Bank bearing",
-      "shade": "Shaded surroundings"
+      "shade": "Shaded surroundings",
+      "dunes": "Dune height (m)",
+      "duneLength": "Dune spacing (m)",
+      "windBearing": "Wind from (°)",
+      "ripples": "Wind ripples",
+      "rippleSize": "Ripple spacing (m)",
+      "drift": "Sand against rocks (m)",
+      "driftReach": "Sand ramp length (m)",
+      "tint": "Ground tint",
+      "tintHue": "Tint hue (°)",
+      "tintDepth": "Tint depth"
     },
     "light": {
       "azimuth": "Sun bearing (°)",

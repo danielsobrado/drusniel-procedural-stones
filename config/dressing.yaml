@@ -76,6 +76,18 @@ cover:
   sand:
     - { shape: pebble, amount: 300, size: [0.01, 0.06], spread: 1.9, crowd: 0.8, tint: 0.5, colors: ["#a08a68", "#84725a"] }
 
+# Plant sets that can be chosen for any ground. `groups` gathers a layer in patches of
+# that many metres and keeps its size; `castShadow` is for the few that stand tall.
+growths:
+  desert:
+    label: Desert scrub
+    layers:
+      - { shape: straw, amount: 700, size: [0.18, 0.55], spread: 2.6, crowd: 0.5, tint: 0.1, groups: 5, castShadow: true, colors: ["#a07c42", "#8a6a36", "#b39558", "#75683a"] }
+      - { shape: scrub, amount: 150, size: [0.3, 0.95], spread: 2.6, crowd: 0.5, tint: 0.05, groups: 7, castShadow: true, colors: ["#6d6638", "#857446", "#57572f", "#8c7746"] }
+      - { shape: cactus, amount: 34, size: [0.9, 2.6], spread: 2.4, crowd: 0.7, tint: 0, groups: 8, castShadow: true, colors: ["#8c8450", "#7d7a48", "#a08d58"] }
+      - { shape: slab, amount: 420, size: [0.08, 0.7], spread: 2.8, crowd: 0.7, tint: 0.35, groups: 6, castShadow: true, colors: ["#9a6a48", "#84583c", "#b08058"] }
+      - { shape: pebble, amount: 700, size: [0.02, 0.1], spread: 2.2, crowd: 0.8, tint: 0.4, groups: 4, colors: ["#a37a58", "#87603f", "#b99670"] }
+
 # Plants thin out to this share of their size at the rim of the cover.
 coverEdge: 0.35
 # Ground cover is at least this dense, in instances per square metre, or it grows larger.

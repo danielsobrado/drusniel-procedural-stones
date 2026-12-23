@@ -93,7 +93,13 @@ const FLOOR_SHAPE_KEYS = new Set([
   'bankBearing',
   'shade',
   'mound',
-  'wear'
+  'wear',
+  'dunes',
+  'duneLength',
+  'windBearing',
+  'drift',
+  'driftReach',
+  'growth'
 ]);
 const FIELD_RADIUS = 60;
 const CLUSTER_CLOSENESS = 2.3;

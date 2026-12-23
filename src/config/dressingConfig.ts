@@ -14,7 +14,10 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab';
+
+/** Plant choice that follows the ground's surface. */
+export const GROUND_GROWTH = 'ground';
 
 export interface CoverLayer {
   readonly shape: SprigShape;
@@ -24,6 +27,14 @@ export interface CoverLayer {
   readonly crowd: number;
   readonly tint: number;
   readonly colors: readonly string[];
+  /** Metres across the groups it grows in, with open ground between; evenly spread when absent. */
+  readonly groups?: number;
+  readonly castShadow?: boolean;
+}
+
+interface Growth {
+  readonly label: string;
+  readonly layers: readonly CoverLayer[];
 }
 
 interface DressingConfig {
@@ -59,6 +70,8 @@ interface DressingConfig {
   };
   readonly lichen: Readonly<Record<'pale' | 'grey' | 'ochre' | 'dark', string>>;
   readonly cover: Readonly<Record<string, readonly CoverLayer[]>>;
+  /** Plants that can be chosen for any ground. */
+  readonly growths: Readonly<Record<string, Growth>>;
   readonly coverEdge: number;
   readonly coverDensity: number;
   readonly coverReach: number;

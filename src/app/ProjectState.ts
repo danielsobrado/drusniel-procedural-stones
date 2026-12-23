@@ -3,7 +3,7 @@ import { isSculptLayer } from '../sculpt/SculptCodec';
 import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
-import { QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
+import { DRESSING_CONFIG, GROUND_GROWTH, QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
@@ -217,7 +217,7 @@ export function createDefaultProject(): ProjectState {
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
-    floor: { key: 'grass', apron: 'soil', ...tableDefaults<Omit<FloorSettings, 'key' | 'apron'>>('floor') },
+    floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
     sculpt: { active: false, tool: 'grab', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
@@ -288,6 +288,11 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   if (isRecord(raw.floor)) {
     base.floor.key = choice(raw.floor.key, grounds, base.floor.key);
     base.floor.apron = choice(raw.floor.apron, grounds, base.floor.apron);
+    base.floor.growth = choice(
+      raw.floor.growth,
+      { ...DRESSING_CONFIG.growths, [GROUND_GROWTH]: true },
+      base.floor.growth
+    );
   }
   if (isRecord(raw.surface)) {
     base.surface = {

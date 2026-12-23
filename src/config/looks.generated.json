@@ -190,10 +190,10 @@
           "distance": 520,
           "haze": 0.62,
           "height": 7.5,
-          "count": 20,
+          "count": 24,
           "width": [
-            3,
-            26
+            2,
+            17
           ],
           "roughness": 30
         },
@@ -231,10 +231,10 @@
           "distance": 520,
           "haze": 0.64,
           "height": 8,
-          "count": 26,
+          "count": 28,
           "width": [
             1.4,
-            22
+            13
           ],
           "roughness": 38
         },

@@ -32,52 +32,59 @@ interface Butte {
   readonly height: number;
   /** Drop of the top from one side to the other. */
   readonly tilt: number;
-  /** A lower shoulder on one side: where it starts and how high it stands. */
-  readonly step: number;
-  readonly shoulder: number;
+  /** Width of the walls as a share of the rock. */
   readonly lean: number;
 }
 
 /** Height of one rock at an offset from its centre in half widths. */
-function outline({ height, tilt, step, shoulder, lean }: Butte, across: number, rough: number): number {
-  const side = across + (rough - 0.5) * 0.3;
+function outline({ height, tilt, lean }: Butte, across: number, rough: number, fine: number): number {
+  const side = across + (rough - 0.5) * 0.7 + (fine - 0.5) * 0.24;
   const away = Math.abs(side);
   if (away < 1) {
-    const wall = Math.min(1, (1 - away) / (lean * (0.4 + rough)));
-    const top = side * Math.sign(step) > Math.abs(step) ? shoulder : 1 - tilt * (side + 1) * 0.5;
-    return height * (SCREE.top + (top * (0.94 + rough * 0.12) - SCREE.top) * wall);
+    const wall = Math.min(1, (1 - away) / lean) ** 0.7;
+    const top = 1 - tilt * (side + 1) * 0.5 - Math.max(0, rough - 0.45) * 0.5 - (fine - 0.5) * 0.12;
+    return height * (SCREE.top + (top - SCREE.top) * wall);
   }
   const scree = Math.max(0, 1 - (away - 1) / SCREE.reach);
   return height * SCREE.top * scree * scree;
 }
 
-function buttes({ count, width, height }: SkylineLayer, salt: number): Butte[] {
-  const random = StoneRandom.fromSeed(SEED + salt);
-  const between = ([low, high]: readonly [number, number], share: number): number =>
-    low + (high - low) * share;
-  return Array.from({ length: count }, (_, index) => {
-    const broad = random.next() ** 2;
-    return {
-      centre: (index + random.next() * 1.6) / count,
-      half: between(width, broad) / 720,
-      height: height * (0.35 + 0.65 * random.next() ** 1.4),
-      tilt: random.next() * 0.22,
-      step: (random.next() - 0.5) * 1.7,
-      shoulder: 0.5 + random.next() * 0.45,
-      lean: 0.1 + random.next() * 0.35
-    };
-  });
+/** Rocks in families: a tall one and the lower ones broken from it. */
+function buttes({ count, width, height, roughness }: SkylineLayer, salt: number): Butte[] {
+  const random = StoneRandom.fromSeed(SEED + Math.round(salt * 10));
+  const spread = (low: number, high: number): number => low + (high - low) * random.next();
+  const found: Butte[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const centre = (index + random.next() * 1.6) / count;
+    // Few are broad, and the broad ones are flat rather than tall.
+    const broad = random.next() ** 2.2;
+    const half = (width[0] + (width[1] - width[0]) * broad) / 720;
+    const tall = height * spread(0.4, 1) * (1 - broad * 0.35);
+    found.push({ centre, half, height: tall, tilt: spread(0, 0.25), lean: spread(0.15, 0.6) * (1 - broad * 0.7) });
+    for (let child = Math.floor(random.next() * 4); child > 0; child -= 1) {
+      const share = spread(0.3, 0.8);
+      found.push({
+        centre: centre + half * spread(-1.7, 1.7),
+        half: Math.max(half * share * 0.8, 6 / roughness / 360),
+        height: tall * spread(0.35, 0.85),
+        tilt: spread(-0.3, 0.3),
+        lean: spread(0.15, 0.7)
+      });
+    }
+  }
+  return found;
 }
 
 function rockCrest(layer: SkylineLayer, salt: number, columns: number): Float32Array {
   const crest = new Float32Array(columns);
+  const rough = crest.map((_, column) => around(column / columns, layer.roughness, salt, 3));
+  const fine = crest.map((_, column) => around(column / columns, layer.roughness * 5, salt + 9, 3));
   for (const butte of buttes(layer, salt)) {
-    const reach = Math.ceil(butte.half * (1.2 + SCREE.reach) * columns);
+    const reach = Math.ceil(butte.half * (1.5 + SCREE.reach) * columns);
     const middle = Math.round(butte.centre * columns);
     for (let offset = -reach; offset <= reach; offset += 1) {
       const column = (((middle + offset) % columns) + columns) % columns;
-      const rough = around(column / columns, layer.roughness, salt, 4);
-      const value = outline(butte, offset / columns / butte.half, rough);
+      const value = outline(butte, offset / columns / butte.half, rough[column], fine[column]);
       crest[column] = Math.max(crest[column], value);
     }
   }

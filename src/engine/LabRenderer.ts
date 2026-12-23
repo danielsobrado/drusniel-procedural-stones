@@ -514,6 +514,7 @@ export class LabRenderer {
         clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
       },
       groundKey: settings.key,
+      growth: settings.growth,
       groundUniforms: this.floor.stoneUniforms,
       cover: settings.cover,
       coverSize: settings.coverSize

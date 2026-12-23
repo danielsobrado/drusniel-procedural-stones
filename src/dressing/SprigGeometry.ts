@@ -10,6 +10,8 @@ export interface SprigGeometry {
   /** Card coordinates, zero on shapes without a leaf texture. */
   readonly uvs: readonly number[];
   readonly indices: readonly number[];
+  /** Facing of solid shapes that are not round; one direction per point. */
+  readonly normals?: readonly number[];
 }
 
 class Builder {
@@ -17,6 +19,7 @@ class Builder {
   public readonly rises: number[] = [];
   public readonly uvs: number[] = [];
   public readonly indices: number[] = [];
+  public normals?: number[];
 
   public point(x: number, y: number, z: number, rise: number, u = 0, v = 0): number {
     this.positions.push(x, y, z);
@@ -81,13 +84,13 @@ function frond(): Builder {
 }
 
 /** A clump of bending blades fanned round the root. */
-function blades(count: number): Builder {
+function blades(count: number, thickness = 1): Builder {
   const build = new Builder();
   for (let blade = 0; blade < count; blade += 1) {
     const angle = (blade / count) * Math.PI * 2 + vary(blade, 1) * 1.4;
     const lean = 0.2 + vary(blade, 2) * 0.6;
     const height = 0.55 + vary(blade, 3) * 0.45;
-    const width = 0.024 + vary(blade, 4) * 0.018;
+    const width = (0.024 + vary(blade, 4) * 0.018) * thickness;
     const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
     const root = 0.13 * vary(blade, 5);
     const across = (t: number, half: number, side: number): number => {
@@ -225,6 +228,82 @@ function pebble(): Builder {
   return build;
 }
 
+/** Ribbed columns of several heights rising from one root. */
+function cactus(): Builder {
+  const build = new Builder();
+  const normals: number[] = [];
+  const columns = 5;
+  const ribs = 7;
+  const rings = [0, 0.3, 0.62, 0.86, 0.96, 1];
+  const girth = [0.8, 1, 1.02, 0.86, 0.5, 0];
+  for (let column = 0; column < columns; column += 1) {
+    const angle = column * 2.4 + vary(column, 31);
+    const away = column === 0 ? 0 : 0.1 + 0.09 * vary(column, 32);
+    const height = column === 0 ? 1 : 0.4 + 0.45 * vary(column, 33);
+    const radius = 0.05 + 0.014 * vary(column, 34);
+    let previous: number[] = [];
+    rings.forEach((level, ring) => {
+      const lean = away * (1 + 0.3 * level);
+      const points = Array.from({ length: ribs * 2 }, (_, side) => {
+        const turn = (side / (ribs * 2)) * Math.PI * 2;
+        const edge = side % 2 === 0;
+        const reach = radius * girth[ring] * (edge ? 1 : 0.72);
+        const up = level > 0.8 ? (level - 0.8) * 5 : 0;
+        normals.push(Math.cos(turn), up, Math.sin(turn));
+        return build.point(
+          Math.cos(angle) * lean + Math.cos(turn) * reach,
+          level * height,
+          Math.sin(angle) * lean + Math.sin(turn) * reach,
+          (edge ? 0.95 : 0.35) * (0.55 + 0.45 * level)
+        );
+      });
+      points.forEach((point, side) => {
+        const next = (side + 1) % points.length;
+        if (previous.length > 0) {
+          build.face(previous[side], point, points[next], previous[next]);
+        }
+      });
+      previous = points;
+    });
+  }
+  build.normals = normals;
+  return build;
+}
+
+/** A flat flake of stone with a broken outline. */
+function slab(): Builder {
+  const build = new Builder();
+  const normals: number[] = [];
+  const sides = 7;
+  const corners = Array.from({ length: sides }, (_, side) => {
+    const turn = ((side + 0.5 * vary(side, 41)) / sides) * Math.PI * 2;
+    const reach = 0.36 + 0.2 * vary(side, 42);
+    return [Math.cos(turn) * reach, Math.sin(turn) * reach * 0.8] as const;
+  });
+  const place = ([x, z]: readonly [number, number], y: number, rise: number, facing: readonly number[]): number => {
+    normals.push(...facing);
+    return build.point(x, y, z, rise);
+  };
+  const thickness = (side: number): number => 0.13 + 0.06 * vary(side, 43);
+  const inner = ([x, z]: readonly [number, number]): readonly [number, number] => [x * 0.9, z * 0.9];
+  build.face(...corners.map((corner, side) => place(inner(corner), thickness(side), 0.95, [0, 1, 0])).reverse());
+  corners.forEach((corner, side) => {
+    const next = (side + 1) % sides;
+    const across = [corner[1] - corners[next][1], corners[next][0] - corner[0]];
+    const outward = across[0] * corner[0] + across[1] * corner[1] > 0 ? 1 : -1;
+    const length = Math.hypot(...across) * outward;
+    const facing = [across[0] / length, 0.35, across[1] / length];
+    build.face(
+      place(corner, -0.08, 0.3, facing),
+      place(inner(corner), thickness(side), 0.8, facing),
+      place(inner(corners[next]), thickness(next), 0.8, facing),
+      place(corners[next], -0.08, 0.3, facing)
+    );
+  });
+  build.normals = normals;
+  return build;
+}
+
 const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   blades: () => blades(4),
   frond,
@@ -233,7 +312,11 @@ const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   spray: () => crown(4, 0.36, 1.5, 0.7),
   leaf,
   twig,
-  pebble
+  pebble,
+  straw: () => blades(15, 0.55),
+  scrub: () => crown(9, 0.3, 1.5, 0.55),
+  cactus,
+  slab
 };
 
 export function sprigGeometry(shape: SprigShape): SprigGeometry {

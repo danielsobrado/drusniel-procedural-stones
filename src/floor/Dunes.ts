@@ -1,0 +1,167 @@
+import type { GroundField } from './GroundField';
+
+/** Long wind-blown dunes: a gentle windward side, a crisp crest and a steep slip face. */
+export interface DuneSettings {
+  /** Height of the tallest crests in metres. */
+  readonly height: number;
+  /** Metres from crest to crest. */
+  readonly length: number;
+  /** Direction the wind comes from, in radians. */
+  readonly bearing: number;
+}
+
+/** Sand blown against the foot of the rocks. */
+export interface DriftSettings {
+  readonly height: number;
+  /** How far the windward ramp runs out, in metres. */
+  readonly reach: number;
+  readonly bearing: number;
+}
+
+const CREST = 0.76;
+/** Bends of the crest lines: size in dune lengths, period in dune lengths, phase. */
+const BENDS = [
+  [0.34, 5.3, 1.3],
+  [0.13, 2.1, 4.1],
+  [0.04, 0.83, 0.6]
+] as const;
+const SWELL = { least: 0.35, period: 3.7, step: 2.4 } as const;
+/** Clear ground round the stage and where the dunes reach full height, in scene radii. */
+export const DUNE_STAGE = { start: 1.1, end: 3.4 } as const;
+
+const TURN = Math.PI * 2;
+
+/** Direction the wind blows towards, as x and z. */
+export function windFrom(bearing: number): readonly [number, number] {
+  return [-Math.sin(bearing), -Math.cos(bearing)];
+}
+
+function smooth(from: number, to: number, value: number): number {
+  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return share * share * (3 - 2 * share);
+}
+
+/** Height of the dunes at a point, for a stage of the given radius. DUNE_SHADER is the same in GLSL. */
+export function duneHeight(x: number, z: number, dunes: DuneSettings, stage: number): number {
+  if (dunes.height === 0) {
+    return 0;
+  }
+  const [windX, windZ] = windFrom(dunes.bearing);
+  const along = (x * windX + z * windZ) / dunes.length;
+  const across = (x * windZ - z * windX) / dunes.length;
+  const bent = BENDS.reduce(
+    (sum, [size, period, phase]) => sum + size * Math.sin((across / period) * TURN + phase),
+    along
+  );
+  const row = Math.floor(bent);
+  const share = bent - row;
+  const swell = 0.5 + 0.5 * Math.sin((across / SWELL.period) * TURN + row * SWELL.step);
+  const up = share / CREST;
+  const down = (1 - share) / (1 - CREST);
+  const shape = share < CREST ? up * up * (1.5 - 0.5 * up) : down * (0.6 + 0.4 * down);
+  const open = smooth(stage * DUNE_STAGE.start, stage * DUNE_STAGE.end, Math.hypot(x, z));
+  return dunes.height * shape * (SWELL.least + (1 - SWELL.least) * swell) * open;
+}
+
+const float = (value: number): string => value.toFixed(5);
+
+/** duneHeight for shaders, which light the crests more finely than the mesh can. */
+export const DUNE_SHADER = `
+/** Height, length and wind direction. */
+uniform vec4 uFloorDunes;
+uniform float uFloorStage;
+
+float duneHeight(vec2 point) {
+  float along = dot(point, uFloorDunes.zw) / uFloorDunes.y;
+  float across = (point.x * uFloorDunes.w - point.y * uFloorDunes.z) / uFloorDunes.y;
+  float bent = along${BENDS.map(
+    ([size, period, phase]) => ` + ${float(size)} * sin(across * ${float(TURN / period)} + ${float(phase)})`
+  ).join('')};
+  float row = floor(bent);
+  float share = bent - row;
+  float swell = 0.5 + 0.5 * sin(across * ${float(TURN / SWELL.period)} + row * ${float(SWELL.step)});
+  float up = share / ${float(CREST)};
+  float down = (1.0 - share) / ${float(1 - CREST)};
+  float shape = share < ${float(CREST)} ? up * up * (1.5 - 0.5 * up) : down * (0.6 + 0.4 * down);
+  float open = smoothstep(uFloorStage * ${float(DUNE_STAGE.start)}, uFloorStage * ${float(DUNE_STAGE.end)}, length(point));
+  return uFloorDunes.x * shape * mix(${float(SWELL.least)}, 1.0, swell) * open;
+}
+`;
+
+/** Share of a drift behind the rock, and its length against the windward ramp. */
+const LEE = { height: 0.6, reach: 2.2 } as const;
+const SMOOTHING = 3;
+
+/**
+ * Carry a mark downwind from every rock cell, fading to nothing over a number
+ * of cells. Sampling between cells spreads it sideways as it goes.
+ */
+function carry(
+  rock: Uint8Array,
+  resolution: number,
+  [stepX, stepZ]: readonly [number, number],
+  cells: number
+): Float32Array {
+  const values = Float32Array.from(rock);
+  const longest = Math.max(Math.abs(stepX), Math.abs(stepZ));
+  const [dx, dz] = [stepX / longest, stepZ / longest];
+  const fade = 1 / (longest * Math.max(cells, 1));
+  const alongX = Math.abs(dx) === 1;
+  const forwards = (alongX ? dx : dz) > 0;
+  const slant = alongX ? dz : dx;
+  const read = (main: number, side: number): number =>
+    side < 0 || side >= resolution
+      ? 0
+      : values[alongX ? side * resolution + main : main * resolution + side];
+  for (let line = 1; line < resolution; line += 1) {
+    const main = forwards ? line : resolution - 1 - line;
+    const from = forwards ? main - 1 : main + 1;
+    for (let side = 0; side < resolution; side += 1) {
+      const source = side - slant;
+      const low = Math.floor(source);
+      const share = source - low;
+      const carried = read(from, low) * (1 - share) + read(from, low + 1) * share - fade;
+      const index = alongX ? side * resolution + main : main * resolution + side;
+      values[index] = Math.max(values[index], carried);
+    }
+  }
+  return values;
+}
+
+function blur(values: Float32Array, resolution: number): Float32Array {
+  const result = new Float32Array(values.length);
+  for (let z = 0; z < resolution; z += 1) {
+    for (let x = 0; x < resolution; x += 1) {
+      let sum = 0;
+      let count = 0;
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const [column, row] = [x + dx, z + dz];
+        if (column >= 0 && row >= 0 && column < resolution && row < resolution) {
+          sum += values[row * resolution + column];
+          count += 1;
+        }
+      }
+      result[z * resolution + x] = sum / count;
+    }
+  }
+  return result;
+}
+
+/** Sand banked against rocks: a ramp up the windward side and a tail in their lee. */
+export function driftHeights(
+  rock: Uint8Array,
+  { extent, resolution }: Pick<GroundField, 'extent' | 'resolution'>,
+  { height, reach, bearing }: DriftSettings
+): Float32Array {
+  const wind = windFrom(bearing);
+  const cells = (reach * resolution) / (2 * extent);
+  const windward = carry(rock, resolution, [-wind[0], -wind[1]], cells);
+  const lee = carry(rock, resolution, wind, cells * LEE.reach);
+  let banks: Float32Array = windward.map((value, index) =>
+    Math.max(value ** 1.6, lee[index] ** 1.5 * LEE.height)
+  );
+  for (let pass = 0; pass < SMOOTHING; pass += 1) {
+    banks = blur(banks, resolution);
+  }
+  return banks.map((value) => value * height);
+}

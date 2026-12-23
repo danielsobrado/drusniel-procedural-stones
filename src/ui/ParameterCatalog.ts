@@ -2,7 +2,7 @@ import type { StateChangeReason } from '../app/AppState';
 import { applyLook, startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
-import { DRESSING_CONFIG } from '../config/dressingConfig';
+import { DRESSING_CONFIG, GROUND_GROWTH } from '../config/dressingConfig';
 import { isFormationId } from '../config/formationConfig';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
 import {
@@ -227,6 +227,18 @@ const floorChoice = (key: 'key' | 'apron', label: string): ChoiceControl =>
     },
     false
   );
+
+const GROWTH_CONTROL = choice(
+  'select',
+  'floor.growth',
+  'Kind of plants',
+  [{ id: GROUND_GROWTH, label: 'As the ground' }, ...labelled(DRESSING_CONFIG.growths)],
+  'floor',
+  (state) => state.floor.growth,
+  (draft, value) => {
+    draft.floor.growth = value;
+  }
+);
 
 function findStage(state: ProjectState, kind: StoneStageKind): StoneStage | undefined {
   return state.stages.find((stage) => stage.kind === kind);
@@ -531,6 +543,7 @@ export function controlGroups(state: ProjectState): readonly ControlGroup[] {
       controls: [
         floorChoice('key', 'Surface'),
         floorChoice('apron', 'Around the stones'),
+        GROWTH_CONTROL,
         ...sectionControls('floor')
       ]
     },

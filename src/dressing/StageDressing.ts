@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DRESSING_CONFIG, type QualityTier } from '../config/dressingConfig';
+import { DRESSING_CONFIG, GROUND_GROWTH, type CoverLayer, type QualityTier } from '../config/dressingConfig';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { scatterCover, type CoverGround } from './GroundScatter';
@@ -16,6 +16,8 @@ export interface DressingPlan {
   readonly stones: readonly THREE.Mesh[];
   readonly ground: CoverGround;
   readonly groundKey: string;
+  /** Kind of plants; those that suit the ground when absent. */
+  readonly growth?: string;
   readonly groundUniforms: Readonly<Record<string, THREE.IUniform>>;
   readonly cover: number;
   readonly coverSize: number;
@@ -147,7 +149,7 @@ export class StageDressing {
         { list: twigs, style: { shape: 'twig', physical, castShadow: true }, parent }
       );
     }
-    const layers = plan.cover > 0 ? (DRESSING_CONFIG.cover[plan.groundKey] ?? []) : [];
+    const layers = plan.cover > 0 ? this.layersOf(plan) : [];
     for (const [index, layer] of layers.entries()) {
       const list = yield* scatterCover(
         layer,
@@ -161,6 +163,7 @@ export class StageDressing {
         style: {
           shape: layer.shape,
           physical,
+          castShadow: layer.castShadow,
           ground: { uniforms: plan.groundUniforms, tint: layer.tint }
         }
       });
@@ -171,6 +174,12 @@ export class StageDressing {
         parent.add(createSprigMesh(list, style));
       }
     }
+  }
+
+  private layersOf({ growth = GROUND_GROWTH, groundKey }: DressingPlan): readonly CoverLayer[] {
+    return growth === GROUND_GROWTH
+      ? (DRESSING_CONFIG.cover[groundKey] ?? [])
+      : DRESSING_CONFIG.growths[growth].layers;
   }
 
   private applyOcclusion(stones: readonly THREE.Mesh[]): void {

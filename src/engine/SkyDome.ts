@@ -60,6 +60,8 @@ void main() {
     color = mix(color, mix(uSun, vec3(1.0), 0.8), disc);
   }
 
+  // Clear air tints far land with the sky low behind it.
+  vec3 horizon = texture2D(uSky, vec2(place.x, 0.5 + 2.0 / 180.0)).rgb;
   vec3 air = airColor(direction);
   color = mix(color, air, airShare(vec3(direction.x, max(direction.y, 0.0), direction.z) * FAR, FAR));
   if (uLandHeight > 0.0) {
@@ -71,9 +73,9 @@ void main() {
       float height = clamp(degreesUp / max(crest[layer], 0.01), 0.0, 1.0);
       // Cliffs catch less light than the scree below them.
       float tone = shade[layer] * mix(1.12, 0.92, smoothstep(0.3, 0.4, height));
-      float haze = 1.0 - (1.0 - uLandHaze[layer] * (1.15 - 0.3 * height)) *
-        (1.0 - airShare(direction * uLandDistance[layer], uLandDistance[layer]));
-      color = mix(color, mix(uLandColor * tone, air, clamp(haze, 0.0, 1.0)), cover[layer]);
+      vec3 rock = mix(uLandColor * tone, horizon, clamp(uLandHaze[layer] * (1.15 - 0.3 * height), 0.0, 1.0));
+      rock = mix(rock, air, airShare(direction * uLandDistance[layer], uLandDistance[layer]));
+      color = mix(color, rock, cover[layer]);
     }
   }
   // Break up the steps of an eight-bit gradient.
