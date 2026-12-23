@@ -19,6 +19,8 @@ import type { FracturedRockControls } from '../world/stones/fractured/FracturedR
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { generateFacetedRockMesh } from '../world/stones/faceted/FacetedRockMesh';
 import type { FacetedRockControls } from '../world/stones/faceted/FacetedRockShape';
+import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
+import { generateFormationPiece } from '../world/stones/formation/FormationMesh';
 import type { StoneFormId } from './StoneForm';
 import {
   stageParam,
@@ -36,12 +38,15 @@ export interface StoneBuildSettings {
   readonly stages: readonly StoneStage[];
   readonly paletteKey: StonePaletteKey;
   readonly valueScale: number;
+  /** Formations only; defaults to the kind's own values. */
+  readonly formation?: FormationControls;
 }
 
 export type ClippedStoneSettings = StoneBuildSettings & { readonly archetype: StoneArchetypeId };
 
 export function isClippedStone(settings: StoneBuildSettings): settings is ClippedStoneSettings {
-  return !isFracturedRockId(settings.archetype) && !isFacetedRockId(settings.archetype);
+  const { archetype } = settings;
+  return !isFracturedRockId(archetype) && !isFacetedRockId(archetype) && !isFormationId(archetype);
 }
 
 export function findStage(
@@ -309,6 +314,13 @@ export function generateStoneFormMesh(settings: StoneBuildSettings, detail?: num
       settings.archetype,
       settings.seed,
       resolveFacetedRockControls(settings.stages)
+    );
+  }
+  if (isFormationId(settings.archetype)) {
+    return generateFormationPiece(
+      settings.archetype,
+      settings.seed,
+      settings.formation ?? FORMATION_CONFIG.kinds[settings.archetype].defaults
     );
   }
   return generateFracturedRockMesh(settings.archetype as FracturedRockId, settings.seed, {

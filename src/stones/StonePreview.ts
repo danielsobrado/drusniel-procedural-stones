@@ -14,6 +14,9 @@ import { clusterLocalToWorld } from '../world/stones/StoneClusterTuning';
 import { hashStoneCell } from '../world/stones/StoneRandom';
 import { FRACTURED_ROCK_CONFIG, isFracturedRockId, type FracturedRockId } from '../config/fracturedRockConfig';
 import { isFacetedRockId, type FacetedRockId } from '../config/facetedRockConfig';
+import { FORMATION_CONFIG, isFormationId, type FormationId, type FormationView } from '../config/formationConfig';
+import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
+import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import { composeCollection } from './CollectionComposition';
 import { composeTor } from './TorComposition';
 import {
@@ -42,7 +45,8 @@ export function settingsFromProject(state: ProjectState): StoneBuildSettings {
     quality: state.quality,
     stages: state.stages,
     paletteKey: state.paletteKey,
-    valueScale: state.valueScale
+    valueScale: state.valueScale,
+    formation: state.formation
   };
 }
 
@@ -85,6 +89,10 @@ export interface StonePreviewResult {
   meshes: THREE.Mesh[];
   bounds: PreviewBounds;
   sculpt?: SculptTarget;
+  /** Where a person can stand for scale. */
+  stand?: FormationStand;
+  /** Camera placement that shows the whole scene. */
+  view?: FormationView;
 }
 
 function sinkY(height: number, embed: number, scale: number): number {
@@ -344,10 +352,39 @@ function buildCollectionPreview(
   return { meshes, bounds: { radius, height } };
 }
 
+let latestFormation: { readonly key: string; readonly formation: Formation } | undefined;
+
+/** Surface edits rebuild the preview, so the last shape is kept. */
+function formationOf(state: ProjectState, id: FormationId): Formation {
+  const key = JSON.stringify([id, state.seed, state.formation]);
+  if (latestFormation?.key !== key) {
+    latestFormation = { key, formation: generateFormation(id, state.seed, state.formation) };
+  }
+  return latestFormation.formation;
+}
+
+function buildFormationPreview(
+  state: ProjectState,
+  id: FormationId,
+  material: THREE.Material
+): StonePreviewResult {
+  const settings = settingsFromProject(state);
+  const { pieces, stand, radius, height } = formationOf(state, id);
+  return {
+    meshes: pieces.map(({ mesh }) => new THREE.Mesh(buildStoneGeometry(mesh, settings), material)),
+    bounds: { radius, height },
+    stand,
+    view: FORMATION_CONFIG.kinds[id].view
+  };
+}
+
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.Material
 ): StonePreviewResult {
+  if (isFormationId(state.archetype)) {
+    return buildFormationPreview(state, state.archetype, material);
+  }
   if (isFacetedRockId(state.archetype)) {
     return buildCollectionPreview(state, state.archetype, material);
   }

@@ -15,10 +15,12 @@ import {
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import type { EnvironmentPreset, LightSettings, SurfaceSettings } from '../app/ProjectState';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import type { FormationView } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
 import { GpuTimer } from './GpuTimer';
+import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
 import { TerrainField } from '../world/TerrainField';
 import { StoneField } from '../world/stones/StoneField';
@@ -296,6 +298,18 @@ export class LabRenderer {
     this.controls.update();
   }
 
+  /** Place the camera by bearing, height angle and distance from a target. */
+  public frameView({ azimuth, elevation, distance, target }: FormationView): void {
+    const bearing = azimuth * DEGREE;
+    const rise = elevation * DEGREE;
+    this.controls.target.set(...target);
+    this.camera.position
+      .set(Math.sin(bearing) * Math.cos(rise), Math.sin(rise), Math.cos(bearing) * Math.cos(rise))
+      .multiplyScalar(distance)
+      .add(this.controls.target);
+    this.controls.update();
+  }
+
   public frameArea(centerX: number, centerZ: number, radius: number, groundY: number): void {
     this.controls.target.set(centerX, groundY + 0.6, centerZ);
     this.camera.position.set(
@@ -404,6 +418,7 @@ export class LabRenderer {
           object instanceof THREE.Mesh &&
           object !== this.floor.mesh &&
           object.name !== OUTLINE_NAME &&
+          object.name !== FIGURE_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);

@@ -8,6 +8,7 @@ const CONFIGURATIONS = [
   { source: 'config/fractured-rocks.yaml', output: 'src/config/fractured-rocks.generated.json' },
   { source: 'config/rock-textures.yaml', output: 'src/config/rock-textures.generated.json' },
   { source: 'config/faceted-rocks.yaml', output: 'src/config/faceted-rocks.generated.json' },
+  { source: 'config/formations.yaml', output: 'src/config/formations.generated.json' },
   { source: 'config/looks.yaml', output: 'src/config/looks.generated.json' },
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },
   { source: 'config/performance.yaml', output: 'src/config/performance.generated.json' }

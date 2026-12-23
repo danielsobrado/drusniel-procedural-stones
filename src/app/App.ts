@@ -36,6 +36,8 @@ import {
 import { applyLook, applyPresetToDraft } from './PresetDraft';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
+import { ScaleFigure } from '../engine/ScaleFigure';
+import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { createOutlineMaterial } from '../engine/OutlineMaterial';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { analyseWalkability } from '../walk/Walkability';
@@ -85,6 +87,7 @@ export class App {
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly outline = createOutlineMaterial();
+  private readonly figure = new ScaleFigure();
   private stageRadius = 1;
   private floorShape = '';
   private material: StoneMaterial;
@@ -306,7 +309,9 @@ export class App {
         state.mode === 'single'
           ? name
           : state.mode === 'cluster'
-            ? 'Cluster'
+            ? isFormationId(state.archetype)
+              ? name
+              : 'Cluster'
             : state.mode === 'walk'
               ? 'Walking test'
               : 'Stone field';
@@ -316,7 +321,9 @@ export class App {
       state.mode === 'single'
         ? `${name}${state.modelKey === null ? ` · seed ${state.seed}` : ''}`
         : state.mode === 'cluster'
-          ? `Cluster · ${Math.round(state.cluster.budget)} stones`
+          ? isFormationId(state.archetype)
+            ? `${name} · seed ${state.seed}`
+            : `Cluster · ${Math.round(state.cluster.budget)} stones`
           : state.mode === 'walk'
             ? `Walk · ${name}`
             : `Field · seed ${Math.trunc(state.field.seed)}`
@@ -410,6 +417,7 @@ export class App {
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
     }
+    this.figure.show(this.renderer.stoneGroup, state.surface.figure ? preview.stand : undefined);
     this.renderer.settleFloor(state.floor, preview.bounds.radius);
     this.renderer.setWireframe(state.wireframe);
     this.sculptor.attach(preview.sculpt ?? null, this.brushState(state));
@@ -446,16 +454,20 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds }: StonePreviewResult, forceFrame: boolean): void {
+  private frame(state: ProjectState, { bounds, view }: StonePreviewResult, forceFrame: boolean): void {
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
     if (forceFrame || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.framedKey = frameKey;
-      this.renderer.frameStone(
-        bounds.radius,
-        bounds.height,
-        state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
-      );
+      if (view !== undefined) {
+        this.renderer.frameView(view);
+      } else {
+        this.renderer.frameStone(
+          bounds.radius,
+          bounds.height,
+          state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
+        );
+      }
       this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
     }
   }
@@ -661,6 +673,15 @@ export class App {
         draft.paletteKey = FACETED_ROCK_CONFIG.palette;
         return;
       }
+      if (isFormationId(archetype)) {
+        const { paletteKey, textureKey, defaults } = FORMATION_CONFIG.kinds[archetype];
+        draft.paletteKey = paletteKey;
+        draft.textureKey = textureKey;
+        draft.mode = 'cluster';
+        draft.floor.relief = 0;
+        Object.assign(draft.formation, defaults);
+        return;
+      }
       if (!isFracturedRockId(archetype)) {
         return;
       }
@@ -796,7 +817,7 @@ export class App {
 
   private reroll(): void {
     this.state.update('stone', (draft) => {
-      if (draft.mode === 'cluster') {
+      if (draft.mode === 'cluster' && !isFormationId(draft.archetype)) {
         draft.cluster.seed = (draft.cluster.seed + 1 + Math.floor(Math.random() * 97)) % 1000000;
       } else if (draft.mode === 'field') {
         draft.field.seed = (draft.field.seed + 1 + Math.floor(Math.random() * 997)) % 1000000;
