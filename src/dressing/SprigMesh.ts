@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SprigShape } from '../config/dressingConfig';
 import { sprigGeometry } from './SprigGeometry';
+import { sprigTexture } from './SprigTexture';
 
 /** Marks scenery that is not part of the stone, so exports leave it out. */
 export const DRESSING_NAME = 'lab-dressing';
@@ -41,6 +42,7 @@ export interface SprigStyle {
   readonly shape: SprigShape;
   /** Lit by roughness and the sky map, or as plain matte colour. */
   readonly physical: boolean;
+  readonly castShadow?: boolean;
   /** Floor uniforms and the share of colour taken from the ground. */
   readonly ground?: {
     readonly uniforms: Readonly<Record<string, THREE.IUniform>>;
@@ -50,6 +52,9 @@ export interface SprigStyle {
 
 const VERTEX_COMMON = `
 attribute float rise;
+attribute vec2 sprigUv;
+varying vec2 vSprigUv;
+varying float vSprigGlow;
 attribute vec4 sprigRoot;
 attribute vec4 sprigNormal;
 attribute vec4 sprigDirection;
@@ -63,12 +68,17 @@ uniform float uSprigTint;
 #endif
 `;
 
-const VERTEX_NORMAL = `
+const VERTEX_FRAME = `
 vec3 sprigUp = sprigNormal.xyz;
 vec3 sprigAlong = sprigDirection.xyz;
 vec3 sprigAcross = cross(sprigUp, sprigAlong);
+vSprigUv = sprigUv;
+`;
+
+const VERTEX_NORMAL = `
+${VERTEX_FRAME}
 #ifdef SPRIG_SOLID
-  vec3 sprigFacing = normalize(position - vec3(0.0, SPRIG_CENTRE, 0.0) + 1e-4);
+  vec3 sprigFacing = normalize(position - vec3(0.0, 0.12, 0.0) + 1e-4);
   objectNormal = normalize(
     sprigAcross * sprigFacing.x + sprigUp * sprigFacing.y + sprigAlong * sprigFacing.z
   );
@@ -79,16 +89,21 @@ vec3 sprigAcross = cross(sprigUp, sprigAlong);
 #endif
 `;
 
-const VERTEX_POSITION = `
+const VERTEX_PLACE = `
 transformed = sprigRoot.xyz + (
   sprigAcross * position.x + sprigUp * position.y + sprigAlong * position.z
 ) * sprigRoot.w;
+`;
+
+const VERTEX_POSITION = `
+${VERTEX_PLACE}
 vec3 sprigBase = sprigColor;
 #ifdef SPRIG_GROUND
   vec3 sprigGround = textureLod(uFloorColor, sprigRoot.xz / uFloorTile, 5.0).rgb * uFloorBrightness;
   sprigBase = mix(sprigBase, sprigGround * (0.75 + sprigDirection.w * 0.6), uSprigTint);
 #endif
-vSprigColor = sprigBase * mix(SPRIG_ROOT_SHADE, 1.18, rise) * mix(0.4, 1.0, sprigNormal.w);
+vSprigGlow = rise * rise * sprigNormal.w;
+vSprigColor = sprigBase * mix(SPRIG_ROOT_SHADE, 1.18, rise) * mix(SPRIG_SHUT_SHADE, 1.0, sprigNormal.w);
 `;
 
 const FRAGMENT_NORMAL = `
@@ -97,39 +112,100 @@ vec3 normal = normalize(vNormal);
 vec3 nonPerturbedNormal = normal;
 `;
 
-/** Shapes lit as rounded bodies, by the height of their middle. */
-const SOLID_CENTRES: Partial<Record<SprigShape, string>> = {
-  pebble: '0.12',
-  bush: '0.35',
-  trunk: 'position.y'
-};
+const FRAGMENT_COMMON = `
+varying vec3 vSprigColor;
+varying vec2 vSprigUv;
+varying float vSprigGlow;
+uniform sampler2D uSprigMap;
+`;
+
+const FRAGMENT_COLOR = `
+diffuseColor.rgb = vSprigColor;
+#ifdef SPRIG_CARD
+  vec4 sprigTexel = texture2D(uSprigMap, vSprigUv);
+  diffuseColor.rgb *= sprigTexel.rgb * 1.28;
+  diffuseColor.a = sprigTexel.a;
+#endif
+`;
+
+/** Leaves are matte; grazing reflections would veil them in grey. */
+const FRAGMENT_MATTE = `
+material.specularColor = vec3(0.0);
+material.specularColorBlended = vec3(0.0);
+material.specularF90 = 0.0;
+`;
+
+/** Sunlight seeping through thin tips. */
+const FRAGMENT_GLOW = `
+#if NUM_DIR_LIGHTS > 0
+  outgoingLight += diffuseColor.rgb * vec3(1.1, 1.0, 0.45) * directionalLights[0].color * vSprigGlow * 0.035;
+#endif
+`;
+
+const CARD_CUTOFF = 0.42;
+
+/** Shadows of cards follow their leaf outline. */
+function createDepthMaterial(texture: THREE.Texture | undefined): THREE.Material {
+  const material = new THREE.MeshDepthMaterial();
+  material.side = THREE.DoubleSide;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSprigMap = { value: texture ?? null };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${VERTEX_COMMON}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX_FRAME}${VERTEX_PLACE}`);
+    if (texture !== undefined) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>${FRAGMENT_COMMON}`)
+        .replace(
+          '#include <map_fragment>',
+          `if (texture2D(uSprigMap, vSprigUv).a < ${CARD_CUTOFF}) discard;`
+        );
+    }
+  };
+  material.customProgramCacheKey = () => `lab-sprig-depth-${texture !== undefined}`;
+  return material;
+}
 
 function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material {
   const material = physical
     ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     : new THREE.MeshLambertMaterial();
-  const centre = SOLID_CENTRES[shape];
-  const solid = centre !== undefined;
+  const solid = shape === 'pebble';
+  const texture = sprigTexture(shape);
   material.name = `lab-sprig-${shape}`;
-  material.side = shape === 'pebble' ? THREE.FrontSide : THREE.DoubleSide;
+  material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
   material.defines = {
     ...material.defines,
-    SPRIG_ROOT_SHADE: solid ? '0.4' : '0.16',
-    ...(solid && { SPRIG_SOLID: '', SPRIG_CENTRE: centre }),
+    SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.16' : '0.45',
+    SPRIG_SHUT_SHADE: physical ? '0.1' : '0.55',
+    ...(texture && { SPRIG_CARD: '' }),
+    ...(solid && { SPRIG_SOLID: '' }),
     ...(ground && { SPRIG_GROUND: '' })
   };
+  if (texture !== undefined) {
+    material.alphaTest = CARD_CUTOFF;
+    material.alphaToCoverage = true;
+  }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, ground?.uniforms, { uSprigTint: { value: ground?.tint ?? 0 } });
+    Object.assign(shader.uniforms, ground?.uniforms, {
+      uSprigTint: { value: ground?.tint ?? 0 },
+      uSprigMap: { value: texture ?? null }
+    });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${VERTEX_COMMON}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>${VERTEX_NORMAL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX_POSITION}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSprigColor;')
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = vSprigColor;')
+      .replace('#include <common>', `#include <common>${FRAGMENT_COMMON}`)
+      .replace('#include <color_fragment>', FRAGMENT_COLOR)
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>${FRAGMENT_MATTE}`
+      )
+      .replace('#include <opaque_fragment>', `${FRAGMENT_GLOW}#include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL);
   };
-  material.customProgramCacheKey = () => 'lab-sprig-v1';
+  material.customProgramCacheKey = () => 'lab-sprig-v2';
   return material;
 }
 
@@ -143,6 +219,7 @@ export function createSprigMesh(list: SprigList, style: SprigStyle): THREE.Mesh 
     new THREE.Float32BufferAttribute(new Array<number>(shape.positions.length).fill(0), 3)
   );
   geometry.setAttribute('rise', new THREE.Float32BufferAttribute([...shape.rises], 1));
+  geometry.setAttribute('sprigUv', new THREE.Float32BufferAttribute([...shape.uvs], 2));
   geometry.setIndex([...shape.indices]);
   const instanced = (values: number[], size: number): THREE.InstancedBufferAttribute =>
     new THREE.InstancedBufferAttribute(new Float32Array(values), size);
@@ -154,6 +231,10 @@ export function createSprigMesh(list: SprigList, style: SprigStyle): THREE.Mesh 
   const mesh = new THREE.Mesh(geometry, createMaterial(style));
   mesh.name = DRESSING_NAME;
   mesh.receiveShadow = true;
+  if (style.castShadow) {
+    mesh.castShadow = true;
+    mesh.customDepthMaterial = createDepthMaterial(sprigTexture(style.shape));
+  }
   mesh.frustumCulled = false;
   mesh.raycast = () => undefined;
   return mesh;

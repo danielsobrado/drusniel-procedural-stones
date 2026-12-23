@@ -10,6 +10,8 @@ const SEED = 7331;
 const SEED_SHIFT = new THREE.Vector3(17.3, 9.1, 23.7);
 const TRIES_PER_FROND = 3;
 const SURVEY = 1500;
+/** Upward tilt between shaded flanks and the sunlit crown. */
+const CROWN_TILT = [-0.1, 0.95] as const;
 
 interface MossSource {
   readonly geometry: THREE.BufferGeometry;
@@ -101,17 +103,36 @@ class SurfaceSampler {
   }
 }
 
+export interface MossPlanting {
+  /** Short fronds packed into cushions. */
+  readonly cushion: SprigList;
+  /** Longer fronds hanging over the lower edge of the moss. */
+  readonly fringe: SprigList;
+  readonly leaves: SprigList;
+  readonly twigs: SprigList;
+}
+
+function smoothstep(from: number, to: number, value: number): number {
+  return THREE.MathUtils.smoothstep(value, from, to);
+}
+
 /** Plant fronds wherever the moss carpet grows, dense enough to hide it. */
 export function* scatterMoss(
   sources: readonly MossSource[],
   carpet: StoneCarpet,
   budget: number
-): Generator<void, SprigList> {
-  const { frondLength, spacing, maxGrowth } = DRESSING_CONFIG.moss;
-  const list = new SprigList();
+): Generator<void, MossPlanting> {
+  const { frondLength, spacing, maxGrowth, sparsest, cushionSize, fringe, caught, litterThickness, litter } =
+    DRESSING_CONFIG.moss;
+  const planting: MossPlanting = {
+    cushion: new SprigList(),
+    fringe: new SprigList(),
+    leaves: new SprigList(),
+    twigs: new SprigList()
+  };
   const surface = new SurfaceSampler(sources);
   if (surface.area === 0) {
-    return list;
+    return planting;
   }
   const random = StoneRandom.fromSeed(SEED);
   const growth = (): number => {
@@ -129,53 +150,96 @@ export function* scatterMoss(
   }
   yield;
   if (covered === 0) {
-    return list;
+    return planting;
   }
   const mossArea = covered * surface.area;
-  const natural = carpet.thickness * frondLength;
+  const natural = carpet.thickness * frondLength * carpet.frondScale;
   const length = THREE.MathUtils.clamp(
     Math.sqrt(mossArea / budget) / spacing,
     natural,
     natural * maxGrowth
   );
-  const count = Math.min(budget, Math.ceil(mossArea / (length * spacing) ** 2));
+  const needed = Math.ceil(mossArea / (length * spacing) ** 2);
+  // Too thin a scatter reads as litter; from that far the carpet is enough.
+  if (budget < needed * sparsest) {
+    return planting;
+  }
+  const count = Math.min(budget, needed);
+  const { cushion, fringe: edge, leaves, twigs } = planting;
+  const edgeLimit = count * fringe.share;
 
-  const { deep, mid, fresh } = carpet.mossColors;
+  const { deep, mid, fresh, dry } = carpet.mossColors;
+  const litterColors = litter.map((color) => new THREE.Color(color));
   const direction = new THREE.Vector3();
   const color = new THREE.Color();
-  const tries = Math.min(count / covered, count * TRIES_PER_FROND * 8);
-  for (let attempt = 0; attempt < tries && list.count < count; attempt += 1) {
+  const tries = Math.min((count / covered) * 2.4, count * TRIES_PER_FROND * 8);
+  for (let attempt = 0; attempt < tries && cushion.count + edge.count < count; attempt += 1) {
     if (attempt % 1000 === 999) {
       yield;
     }
     const amount = growth();
     const roll = random.next();
-    if (amount < 0.05 + roll * 0.7) {
+    if (amount < 0.05 + roll * 0.75) {
       continue;
     }
     const { normal, point, texturePoint: t } = surface;
-    // Shingle downhill, with enough scatter that no rows appear.
-    const turn = random.next() * Math.PI * 2;
-    direction.set(Math.cos(turn), -1.1 * (1 - normal.y * normal.y), Math.sin(turn));
-    direction.addScaledVector(normal, -direction.dot(normal)).normalize();
-    const patch =
-      (stoneNoise(t.x * 2.3 + 9, t.y * 2.3, t.z * 2.3) - 0.5) * 0.9 +
-      (stoneNoise(t.x * 7.7, t.y * 7.7 + 5, t.z * 7.7) - 0.5) * 0.5;
-    const light = Math.min(
-      1,
-      Math.max(0, 0.3 + patch + normal.y * 0.2 - surface.occlusion * 0.4 + (random.next() - 0.5) * 0.6)
+    const noise = (scale: number, shift: number): number =>
+      stoneNoise(t.x / scale + shift, t.y / scale, t.z / scale + shift);
+    const swell = smoothstep(
+      0.3,
+      0.68,
+      noise(cushionSize, 3) * 0.62 + noise(cushionSize * 0.37, 11) * 0.38
     );
-    color.copy(deep).lerp(mid, Math.min(1, light * 1.8)).lerp(fresh, Math.max(0, light - 0.4) * 1.5);
-    point.addScaledVector(normal, carpet.thickness * 0.12);
-    list.plant(
+    const turn = random.next() * Math.PI * 2;
+    const steep = 1 - normal.y * normal.y;
+    const hanging = amount < fringe.amount && normal.y < fringe.up && edge.count < edgeLimit;
+    // Shingle downhill, with enough scatter that no rows appear.
+    direction.set(Math.cos(turn), -(hanging ? 5 : 1.3) * steep, Math.sin(turn));
+    direction.addScaledVector(normal, -direction.dot(normal)).normalize();
+
+    const crown = smoothstep(...CROWN_TILT, normal.y) * (1 - surface.occlusion);
+    const light = THREE.MathUtils.clamp(
+      0.16 + crown * 0.86 + (noise(0.5, 21) - 0.5) * 0.7 + (roll - 0.5) * 0.35,
+      0,
+      1
+    );
+    color
+      .copy(deep)
+      .lerp(mid, Math.min(1, light * 1.7))
+      .lerp(fresh, smoothstep(0.42, 1, light))
+      .lerp(dry, smoothstep(0.62, 0.85, noise(0.33, 37)) * 0.6)
+      .multiplyScalar(1.7);
+    const depth = random.next();
+    const open = (1 - surface.occlusion) * (0.4 + 0.6 * swell) * (0.4 + 0.6 * depth);
+    point.addScaledVector(normal, carpet.thickness * (0.05 + swell * 0.8 + depth * 0.5) * amount);
+    if (hanging) {
+      edge.plant(
+        point,
+        length * (1.3 + roll * fringe.length),
+        normal,
+        open * 0.6,
+        direction,
+        roll,
+        color.multiplyScalar(0.8)
+      );
+      continue;
+    }
+    cushion.plant(
       point,
-      length * (0.35 + 0.65 * amount) * (0.75 + random.next() * 0.55),
+      length * (0.55 + 0.5 * swell) * (0.7 + random.next() * 0.65),
       normal,
-      1 - surface.occlusion,
+      open,
       direction,
       roll,
       color
     );
+    if (carpet.thickness >= litterThickness && normal.y > 0.7 && swell > 0.3 && random.chance(caught / budget)) {
+      const twig = random.chance(0.35);
+      const size = twig ? random.range(0.08, 0.24) : random.range(0.035, 0.08);
+      point.addScaledVector(normal, length * 0.45);
+      color.copy(litterColors[random.integer(0, litterColors.length - 1)]);
+      (twig ? twigs : leaves).plant(point, size, normal, 1, direction, roll, color);
+    }
   }
-  return list;
+  return planting;
 }

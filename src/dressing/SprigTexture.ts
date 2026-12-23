@@ -1,0 +1,144 @@
+import * as THREE from 'three';
+import type { SprigShape } from '../config/dressingConfig';
+
+const WIDTH = 128;
+const HEIGHT = 256;
+/** Softness of an outline in card widths; keeps shapes intact in small mips. */
+const SOFTNESS = 0.03;
+
+/** A tapering stroke across a card that spans x from -1 to 1 and y from 0 to 1. */
+interface Stroke {
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+  readonly width: readonly [number, number];
+  /** Notches along the stroke, and how deep they cut. */
+  readonly teeth: number;
+  readonly notch: number;
+  readonly light: readonly [number, number];
+}
+
+function vary(index: number, salt: number): number {
+  const value = Math.sin(index * 41.17 + salt * 17.71) * 24634.6345;
+  return value - Math.floor(value);
+}
+
+function pinnate(
+  pairs: number,
+  lean: number,
+  reach: (t: number) => number,
+  width: readonly [number, number],
+  teeth: number,
+  notch: number
+): Stroke[] {
+  const strokes: Stroke[] = [
+    { from: [0, 0], to: [0, 0.98], width: [0.03, 0.012], teeth: 1, notch: 0, light: [0.5, 1] }
+  ];
+  for (let index = 0; index < pairs * 2; index += 1) {
+    const side = index % 2 === 0 ? 1 : -1;
+    const t = 0.04 + ((index + vary(index, 1) * 0.7) / (pairs * 2)) * 0.92;
+    const length = reach(t) * (0.85 + vary(index, 2) * 0.25);
+    strokes.push({
+      from: [0, t],
+      to: [side * length, t + lean * length],
+      width,
+      teeth,
+      notch,
+      light: [0.45 + 0.2 * vary(index, 3), 0.95 + 0.25 * vary(index, 4)]
+    });
+  }
+  return strokes;
+}
+
+/** Oval leaves on a thin stem. */
+function leafy(): Stroke[] {
+  const strokes: Stroke[] = [
+    { from: [0, 0], to: [0.03, 0.9], width: [0.022, 0.012], teeth: 1, notch: 0, light: [0.35, 0.5] }
+  ];
+  for (let index = 0; index < 8; index += 1) {
+    const side = index % 2 === 0 ? 1 : -1;
+    const t = 0.14 + (index / 8) * 0.76;
+    const length = 0.5 + 0.25 * vary(index, 5);
+    strokes.push({
+      from: [side * 0.06, t],
+      to: [side * length, t + 0.1 * vary(index, 6)],
+      width: [0.05, 0.15 + 0.04 * vary(index, 7)],
+      teeth: -1,
+      notch: 0,
+      light: [0.6 + 0.2 * vary(index, 8), 1.05]
+    });
+  }
+  return strokes;
+}
+
+const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
+  frond: () =>
+    pinnate(7, 0.45, (t) => 0.95 * Math.sin(Math.PI * (0.14 + 0.82 * t)), [0.062, 0.03], 3, 0.35),
+  fern: () =>
+    pinnate(19, 0.12, (t) => 0.95 * Math.sin(Math.PI * (0.22 + 0.76 * t)), [0.075, 0.012], 9, 0.5),
+  spray: leafy
+};
+
+/** Coverage and brightness of a stroke at a point of the card. */
+function coverage(stroke: Stroke, x: number, y: number): readonly [number, number] {
+  const [ax, ay] = [stroke.from[0], stroke.from[1] * 2];
+  const [dx, dy] = [stroke.to[0] - ax, stroke.to[1] * 2 - ay];
+  const along = Math.min(1, Math.max(0, ((x - ax) * dx + (y * 2 - ay) * dy) / (dx * dx + dy * dy)));
+  const distance = Math.hypot(x - ax - dx * along, y * 2 - ay - dy * along);
+  // Negative teeth mark an oval leaf, widest in its middle.
+  const half =
+    stroke.teeth < 0
+      ? Math.max(0.012, stroke.width[1] * Math.sin(Math.PI * along) ** 0.7)
+      : (stroke.width[0] + (stroke.width[1] - stroke.width[0]) * along) *
+        (1 - stroke.notch * ((along * stroke.teeth) % 1));
+  const rib = stroke.teeth < 0 && distance < 0.018 ? 1.25 : 1;
+  const edge = 1 - 0.25 * Math.min(1, distance / half);
+  return [
+    0.5 + (half - distance) / SOFTNESS,
+    (stroke.light[0] + (stroke.light[1] - stroke.light[0]) * along) * edge * rib
+  ];
+}
+
+function draw(strokes: readonly Stroke[]): THREE.DataTexture {
+  const data = new Uint8Array(WIDTH * HEIGHT * 4);
+  for (let row = 0; row < HEIGHT; row += 1) {
+    for (let column = 0; column < WIDTH; column += 1) {
+      const x = ((column + 0.5) / WIDTH) * 2 - 1;
+      const y = (row + 0.5) / HEIGHT;
+      let alpha = 0;
+      let light = 0.6;
+      for (const stroke of strokes) {
+        const [cover, shade] = coverage(stroke, x, y);
+        if (cover > alpha) {
+          alpha = cover;
+          light = shade;
+        }
+      }
+      const offset = (row * WIDTH + column) * 4;
+      data.fill(Math.min(255, light * 200), offset, offset + 3);
+      data[offset + 3] = Math.min(1, Math.max(0, alpha)) * 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data, WIDTH, HEIGHT, THREE.RGBAFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const drawn = new Map<SprigShape, THREE.DataTexture>();
+
+/** Leaf outline of a shape drawn on cards; undefined for solid shapes. */
+export function sprigTexture(shape: SprigShape): THREE.DataTexture | undefined {
+  const drawing = DRAWINGS[shape];
+  if (drawing === undefined) {
+    return undefined;
+  }
+  let texture = drawn.get(shape);
+  if (texture === undefined) {
+    texture = draw(drawing());
+    drawn.set(shape, texture);
+  }
+  return texture;
+}

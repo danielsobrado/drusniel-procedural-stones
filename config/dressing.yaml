@@ -4,9 +4,9 @@
 # Counts are upper limits for a whole scene. `rays` is the ray budget for baked
 # occlusion; `rich` turns on the finest surface layers.
 quality:
-  low: { label: Low, fronds: 3500, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
-  medium: { label: Medium, fronds: 11000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
-  high: { label: High, fronds: 24000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
+  low: { label: Low, fronds: 9000, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
+  medium: { label: Medium, fronds: 20000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
+  high: { label: High, fronds: 36000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
 
 occlusion:
   # Share of the scene radius a ray may travel, within these limits in metres.
@@ -21,12 +21,22 @@ moss:
     deep: "#25330c"
     mid: "#4c7016"
     fresh: "#8fae2c"
-    dry: "#8a7a2c"
+    dry: "#6f6426"
   # Frond length as a multiple of the moss thickness, and its smallest spacing.
-  frondLength: 1.5
+  frondLength: 0.85
   spacing: 0.4
+  drawnScale: 1.9
   # Large scenes stretch their fronds to cover more, up to this factor.
   maxGrowth: 1.7
+  # Share of the moss the budget must cover for fronds to be planted at all.
+  sparsest: 0.12
+  cushionSize: 0.13
+  # The hanging lower edge: share of all fronds, the coverage that counts as edge,
+  # the steepest tilt it still grows on, and its extra length.
+  fringe: { share: 0.16, amount: 0.72, up: 0.5, length: 1.5 }
+  caught: 260
+  litterThickness: 0.045
+  litter: ["#6a4629", "#4d331f", "#7c5b38", "#3d2e20"]
   # Below this thickness in metres moss stays a flat carpet.
   frondThreshold: 0.012
 
@@ -37,22 +47,20 @@ lichen:
   dark: "#23211f"
 
 # What grows or lies on each ground. Amounts are instances at full cover.
-#   size: metres; spread: reach in scene radii, outside `inner` metres; crowd: pull towards the stones;
+#   size: metres; spread: reach in scene radii; crowd: pull towards the stones;
 #   tint: share of colour taken from the ground beneath.
 cover:
   grass:
-    - { shape: blades, amount: 20000, size: [0.08, 0.2], spread: 3, crowd: 0.5, tint: 0.55, colors: ["#4c6420", "#6f8430", "#8d8f45"] }
+    - { shape: blades, amount: 12500, size: [0.08, 0.21], spread: 3, crowd: 0.5, tint: 0.55, colors: ["#4c6420", "#6f8430", "#8d8f45"] }
     - { shape: blades, amount: 1600, size: [0.18, 0.36], spread: 2.2, crowd: 0.9, tint: 0.1, colors: ["#6d7c2f", "#a39a58", "#54702a"] }
-    - { shape: bush, amount: 220, inner: 34, size: [1.5, 6.5], spread: 45, crowd: 0.3, tint: 0, colors: ["#2f3f1a", "#46562a", "#5a6234"] }
     - { shape: pebble, amount: 160, size: [0.02, 0.09], spread: 1.7, crowd: 0.8, tint: 0, colors: ["#77736a", "#5d5a54", "#8c8475"] }
   moss:
-    - { shape: frond, amount: 16000, size: [0.05, 0.11], spread: 2.4, crowd: 0.35, tint: 0.1, colors: ["#3f5512", "#6d8420", "#8a9a2c"] }
-    - { shape: trunk, amount: 260, inner: 4.5, size: [13, 22], spread: 22, crowd: 0.2, tint: 0, colors: ["#2f2821", "#4a3f33", "#3a3a2c"] }
-    - { shape: bush, amount: 700, inner: 5.5, size: [0.5, 2], spread: 14, crowd: 0.7, tint: 0, colors: ["#22340f", "#364f16", "#556b22"] }
-    - { shape: fern, amount: 55, size: [0.12, 0.3], spread: 2, crowd: 0.55, tint: 0, colors: ["#33480f", "#566d1c"] }
-    - { shape: blades, amount: 900, size: [0.1, 0.26], spread: 2, crowd: 0.6, tint: 0, colors: ["#5d7a2a", "#7d8f3f"] }
-    - { shape: leaf, amount: 500, size: [0.03, 0.08], spread: 2, crowd: 0.4, tint: 0, colors: ["#7a5534", "#5b3d25", "#97744a"] }
-    - { shape: twig, amount: 160, size: [0.1, 0.4], spread: 1.8, crowd: 0.4, tint: 0, colors: ["#4b3a2a", "#6a543c"] }
+    - { shape: frond, amount: 26000, size: [0.045, 0.12], spread: 2.7, crowd: 0.1, tint: 0.1, colors: ["#3a5210", "#5d7a1a", "#86982c"] }
+    - { shape: fern, amount: 230, size: [0.1, 0.3], spread: 2.7, crowd: 0.1, tint: 0, colors: ["#263b0c", "#3f5a18", "#5c7a2c"] }
+    - { shape: spray, amount: 700, size: [0.08, 0.22], spread: 2.6, crowd: 0.2, tint: 0, colors: ["#2c4212", "#46602a", "#5f7a3a"] }
+    - { shape: blades, amount: 900, size: [0.08, 0.24], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#4b6321", "#77833b"] }
+    - { shape: leaf, amount: 800, size: [0.03, 0.08], spread: 2.4, crowd: 0.2, tint: 0, colors: ["#7a5534", "#5b3d25", "#97744a"] }
+    - { shape: twig, amount: 420, size: [0.12, 0.6], spread: 2.4, crowd: 0.2, tint: 0, colors: ["#33271b", "#4b3a28"] }
   leafLitter: &litter
     - { shape: leaf, amount: 5000, size: [0.04, 0.1], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#8a5a2c", "#a8763a", "#5f3d20", "#7b6a2e"] }
     - { shape: twig, amount: 300, size: [0.1, 0.4], spread: 2, crowd: 0.3, tint: 0, colors: ["#4b3a2a", "#6a543c"] }

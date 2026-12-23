@@ -282,7 +282,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
-    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2 },
+    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2, bank: 3, shade: 0.7 },
     sky: 'forest',
     light: { azimuth: 325, elevation: 56, sun: 1.3, sky: 0.35, haze: 0.8 },
     seed: 0,
@@ -303,19 +303,50 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'sandstone',
     textureKey: 'crag',
-    floor: { key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 2, berm: 0.16, bermWidth: 0.5 },
+    floor: {
+      key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 1.6, berm: 0.2, bermWidth: 0.45, bank: 4.5, shade: 0.6
+    },
     sky: 'forest',
-    light: { azimuth: 335, elevation: 58, sun: 1.6, sky: 0.28, haze: 0.8 },
+    light: { azimuth: 345, elevation: 56, sun: 2.1, sky: 0.42, haze: 0.8, exposure: 1.55 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 1.8, heightScale: 1.1 } },
-      strata: { params: { depth: 0.5 } },
+      shape: { params: { embedScale: 2.6, heightScale: 1.25 } },
+      strata: { params: { depth: 0.3, detail: 22 } },
+      'fracture-relief': { params: { strength: 0.6 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 0.95, mossCoverage: 0.5, lichen: 0.3, thickness: 0.045, freshness: 0.7, patchiness: 0.6 }
+        params: { moss: 1, mossCoverage: 0.62, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.5 }
+      }
+    }
+  },
+  {
+    id: 'moorland-tor',
+    name: 'Moorland tor',
+    description: 'Massive rounded granite split by long level joints, with shoulders, stacks and half-buried slabs.',
+    tags: ['tor', 'granite', 'fractured', 'scene', 'moor'],
+    archetype: 'tor-dome',
+    paletteKey: 'graniteGrey',
+    textureKey: 'crag',
+    mode: 'cluster',
+    cluster: { seed: 4, budget: 38, radius: 10, aspect: 0.75 },
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.4, berm: 0.3, bermWidth: 1.6, relief: 0.6, tile: 2.4, blendHeight: 0.3, coverSize: 1.3, brightness: 0.85 },
+    light: { azimuth: 318, elevation: 44, sun: 1.3, sky: 0.8, haze: 0.4, exposure: 1.25 },
+    seed: 0,
+    valueScale: 1.2,
+    stages: {
+      texture: { enabled: true, params: { size: 3.4, tint: 0, strength: 0.9, normalStrength: 1.3, detail: 0.8 } },
+      patina: {
+        enabled: true,
+        params: { stain: 0.5, iron: 0, streaks: 0.4, crust: 0.65, cavity: 0.95, grit: 1.1, cracks: 0.9, scale: 1.8 }
+      },
+      'moss-lichen': {
+        enabled: true,
+        params: {
+          moss: 0.66, mossCoverage: 0.26, lichen: 0.35, thickness: 0.024, freshness: 0.12, patchiness: 1.3, patchSize: 1.7, rosetteSize: 0.2
+        }
       }
     }
   },
