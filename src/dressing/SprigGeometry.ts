@@ -367,9 +367,9 @@ function conifer(whorls: number, boughs: number, segments: number): Builder {
       const salt = whorl * 13 + bough;
       const angle = ((bough + 0.8 * vary(salt, 91)) / count + whorl * 0.38) * Math.PI * 2;
       const length = (0.03 + 0.2 * (1 - level) ** 0.8) * (0.72 + 0.5 * vary(salt, 92));
-      const half = (length * 0.42 + 0.012) * (whorls < 9 ? 1.3 : 1);
-      const lift = 0.1 + 0.55 * level;
-      const droop = 0.75 + 0.35 * vary(salt, 93);
+      const half = (length * 0.46 + 0.014) * (whorls < 9 ? 1.35 : 1);
+      const lift = -0.15 + 0.6 * level;
+      const droop = 0.62 + 0.35 * vary(salt, 93);
       const root = height + (vary(salt, 94) - 0.5) * 0.03;
       const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
       let previous: number[] = [];
@@ -387,8 +387,8 @@ function conifer(whorls: number, boughs: number, segments: number): Builder {
           )
         );
         if (step > 0) {
-          build.face(previous[0], previous[1], row[1], row[0]);
-          build.face(previous[1], previous[2], row[2], row[1]);
+          build.face(row[0], row[1], previous[1], previous[0]);
+          build.face(row[1], row[2], previous[2], previous[1]);
         }
         previous = row;
       }

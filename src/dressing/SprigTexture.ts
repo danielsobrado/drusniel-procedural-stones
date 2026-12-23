@@ -155,7 +155,7 @@ const needles = (): Stroke[] =>
 function snowOnBough(x: number, y: number): number {
   const lumps = 0.12 * Math.sin(y * 21 + 1.3) + 0.08 * Math.sin(y * 47 + x * 3) + 0.05 * Math.sin(x * 23 + y * 31);
   const wide = 0.72 * (0.55 + 0.45 * Math.sin(Math.PI * (0.18 + 0.66 * y))) * (1 - 0.5 * y ** 4);
-  return Math.min(1, Math.max(0, (wide + lumps - Math.abs(x)) * 4 + 0.35)) * (y > 0.04 ? 1 : 0);
+  return Math.min(1, Math.max(0, (wide + lumps - Math.abs(x)) * 6 + 0.5)) * (y > 0.04 ? 1 : 0);
 }
 
 /** Shapes whose blue channel holds snow instead of light. */

@@ -314,9 +314,11 @@ export const STONE_ICE_COLOR = `
   }
   float iceThin = pow(1.0 - iceFacing, 2.0);
   vec3 icePale = mix(uStoneIceColor, vec3(0.82, 0.93, 0.98), 0.72);
-  float iceTone = clamp(0.42 + iceDark + (iceMilk - 0.5) * 0.7 + stoneUp * 0.22, 0.0, 1.0);
+  // Faces differ in tone as a whole, and air trapped near the top whitens them.
+  float iceFace = dot(iceNormal, vec3(0.42, 0.3, 0.24)) * 0.5;
+  float iceTone = clamp(0.36 + iceFace + iceDark * 0.6 + (iceMilk - 0.5) * 0.4 + 0.16 * vStoneGrowthPosition.y, 0.0, 1.0);
   vec3 iceBody = mix(uStoneIceColor * vec3(0.16, 0.3, 0.42), uStoneIceColor, smoothstep(0.1, 0.6, iceTone));
-  iceBody = mix(iceBody, icePale, smoothstep(0.55, 1.0, iceTone) * 0.75);
+  iceBody = mix(iceBody, icePale, smoothstep(0.55, 1.0, iceTone) * 0.7);
   iceBody = mix(iceBody, icePale, iceThin * uStoneIce.w);
   iceBody = mix(iceBody, vec3(0.86, 0.95, 1.0), iceCrack * uStoneIce.z);
   float iceGrain = clamp(dot(diffuseColor.rgb, STONE_LUMA) * 2.4 + 0.45, 0.6, 1.35);

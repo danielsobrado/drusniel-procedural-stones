@@ -14,22 +14,23 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     tags: ['formation', 'snow', 'north', 'water', 'trees', 'scene', 'world'],
     archetype: 'snowy-knolls',
     paletteKey: 'alpineSlate',
-    textureKey: 'slateCliff',
+    textureKey: 'granite',
     mode: 'cluster',
-    backdrop: 'dusk',
-    environment: 'cold',
-    sky: 'dawn',
-    light: { azimuth: 296, elevation: 24, sun: 2.4, ambient: 1.5, sky: 0.9, exposure: 1.05, air: 0.4, airStart: 1, airGround: 0.4, airGlow: 0.9, veil: 0.2, veilStart: 1.1, veilGround: 0.4, rim: 0.7 },
+    backdrop: 'desert-noon',
+    skyline: 'peaks',
+    environment: 'golden',
+    sky: 'sky',
+    light: { azimuth: 262, elevation: 17, sun: 1.7, ambient: 0.1, sky: 1.5, exposure: 0.72, air: 0.4, airStart: 1, airGround: 0.4, airGlow: 0.9, veil: 0.2, veilStart: 1.1, veilGround: 0.4, rim: 0.7 },
     floor: {
-      key: 'snow', apron: 'snow', relief: 1.1, normalStrength: 0.35, variation: 0.3, berm: 0.5, bermWidth: 1.8, blendHeight: 0.5, blendStrength: 1,
-      occlusion: 0.3, brightness: 0.85, cover: 0.7, growth: 'frost', dunes: 5, duneLength: 34, duneSoftness: 1, windBearing: 300,
-      drift: 0.8, driftReach: 3.5, crust: 0.2, water: 1.6, waterLevel: -0.55, waterBearing: 8, waterStart: 5.5, waterIce: 0.25, waterHue: 204, waterTone: 0.07,
+      key: 'snow', apron: 'snow', relief: 1.1, normalStrength: 0.35, variation: 0.3, berm: 0.5, bermWidth: 1.8, blendHeight: 0.22, blendStrength: 1,
+      occlusion: 0.3, brightness: 0.85, cover: 0.7, coverSize: 0.6, growth: 'frost', dunes: 5, duneLength: 34, duneSoftness: 1, windBearing: 300,
+      drift: 0.8, driftReach: 3.5, crust: 0.2, water: 1.6, waterLevel: -0.55, waterBearing: 8, waterStart: 5.5, waterIce: 0.34, waterHue: 204, waterTone: 0.07,
       trees: 1, treeStart: 1.05, treeBearing: 180, treeArc: 190, treeSnow: 0.8
     },
     seed: 6,
-    valueScale: 0.95,
+    valueScale: 0.7,
     stages: {
-      texture: { enabled: true, params: { strength: 0.3, tint: 0, normalStrength: 0.5, size: 4, detail: 0.3 } },
+      texture: { enabled: true, params: { strength: 0.4, tint: 0, normalStrength: 0.5, size: 4, detail: 0.3 } },
       patina: { enabled: true, params: { stain: 0.35, iron: 0, streaks: 1, crust: 0, cavity: 0.8, zones: 0, grit: 0.15, cracks: 0, scale: 2.2 } },
       snow: SETTLED_SNOW,
       'moss-lichen': { enabled: false }
@@ -46,8 +47,8 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     mode: 'cluster',
     backdrop: 'overcast-snow',
     environment: 'cold',
-    sky: 'dawn',
-    light: { azimuth: 304, elevation: 28, sun: 2.2, ambient: 1.4, sky: 1, exposure: 1.05, air: 0.45, airStart: 1, airGround: 0.45, airGlow: 0.7, veil: 0.25, veilStart: 1.1, veilGround: 0.4, rim: 0.9 },
+    sky: 'sky',
+    light: { azimuth: 304, elevation: 28, sun: 2.2, ambient: 0.7, sky: 1, exposure: 1.05, air: 0.45, airStart: 1, airGround: 0.45, airGlow: 0.7, veil: 0.25, veilStart: 1.1, veilGround: 0.4, rim: 0.9 },
     floor: {
       key: 'snow', apron: 'snow', relief: 0.7, normalStrength: 0.4, variation: 0.3, berm: 0.4, bermWidth: 1.2, blendHeight: 0.35, blendStrength: 1,
       occlusion: 0.35, brightness: 0.85, dunes: 4, duneLength: 38, duneSoftness: 0.8, windBearing: 304, drift: 0.8, driftReach: 3, scoop: 0.2, crust: 0.5
@@ -73,17 +74,17 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     backdrop: 'overcast-snow',
     skyline: 'peaks',
     environment: 'overcast',
-    sky: 'dawn',
-    formation: { snowpack: 0.3, snowPillow: 0.75, snowSlip: 0.12, moss: 0 },
+    sky: 'sky',
+    formation: { detail: 0.78, rubble: 0.6, snowpack: 0.3, snowPillow: 0.75, snowSlip: 0.12, moss: 0 },
     light: { azimuth: 292, elevation: 17, sun: 2.6, ambient: 1.1, sky: 0.9, exposure: 0.95, air: 0.45, airStart: 1.2, airGround: 0.5, airGlow: 0.8, veil: 0.2, veilStart: 1.2, veilGround: 0.4, rim: 0.8, bounce: 0.4 },
     floor: {
       key: 'snow', apron: 'snow', relief: 0.8, berm: 0.45, bermWidth: 1.4, blendHeight: 0.4, blendStrength: 1, occlusion: 0.4, brightness: 0.75,
       cover: 1, growth: 'winter', dunes: 5, duneLength: 48, duneSoftness: 0.8, windBearing: 292, drift: 1, driftReach: 3.5, crust: 0.6,
-      trees: 0.7, treeStart: 1.3, treeBearing: 180, treeArc: 220, treeSize: 1.2, treeSnow: 0.45
+      trees: 0.7, treeStart: 1.05, treeBearing: 180, treeArc: 200, treeSize: 1.2, treeSnow: 0.45
     },
     seed: 7,
     stages: {
-      texture: { enabled: true, params: { strength: 0.7, tint: 0.2, normalStrength: 1, size: 3.2, detail: 0.7 } },
+      texture: { enabled: true, params: { strength: 0.7, tint: 0, normalStrength: 1, size: 3.2, detail: 0.7 } },
       patina: { enabled: true, params: { stain: 0.3, iron: 0.12, streaks: 0.6, crust: 0.15, cavity: 1, zones: 0, grit: 0.5, cracks: 0.4, scale: 2.2 } },
       snow: { ...SETTLED_SNOW, params: { ...SETTLED_SNOW.params, amount: 0.6, wind: 292, cling: 1 } },
       'moss-lichen': { enabled: false }

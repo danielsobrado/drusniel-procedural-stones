@@ -14,6 +14,8 @@ const SPAN = 1400;
 const SATURATION = { water: 0.62, ice: 0.42 } as const;
 /** Ice scatters light, so it is paler than the water below it. */
 const ICE_LIFT = 0.3;
+/** Water throws back little of the light that enters it. */
+const DEPTH_SHADE = 0.3;
 
 const COMMON = `
 uniform sampler2D uFloorField;
@@ -101,7 +103,7 @@ const NORMAL = `
   float reach = max(waterPixel, 0.04);
   float here = waterSwell(waterPoint);
   vec2 slope = vec2(waterSwell(waterPoint + vec2(reach, 0.0)), waterSwell(waterPoint + vec2(0.0, reach))) - here;
-  slope *= (1.0 - ice) * 0.09 / (reach + waterPixel * 6.0 + 0.4);
+  slope *= (1.0 - ice) * 0.13 / (reach * (1.0 + waterPixel * 5.0));
   normal = normalize((viewMatrix * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
 }
 `;
@@ -113,8 +115,11 @@ const MIRROR = `
   vec3 waterNormal = inverseTransformDirection(normal, viewMatrix);
   vec3 waterView = normalize(vAirRay);
   float grazing = pow(1.0 - max(dot(-waterView, waterNormal), 0.0), 5.0);
-  float mirror = (0.05 + 0.75 * grazing) * (1.0 - waterMatte * 0.9);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, airColor(reflect(waterView, waterNormal)) * 0.9, mirror);
+  float mirror = (0.06 + 0.8 * grazing) * (1.0 - waterMatte * 0.9);
+  vec3 waterBounce = reflect(waterView, waterNormal);
+  // The sky darkens upwards, and so does its mirror image.
+  vec3 waterSky = airColor(waterBounce) * mix(vec3(0.95), vec3(0.42, 0.55, 0.72), smoothstep(0.02, 0.4, waterBounce.y));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, waterSky, mirror);
 }
 #endif
 `;
@@ -156,7 +161,7 @@ export class WaterSurface {
     this.mesh.visible = visible;
     this.mesh.position.y = level;
     this.uniforms.uWaterState.value.set(level, ice);
-    this.uniforms.uWaterDeep.value.setHSL(hue / 360, SATURATION.water, tone);
+    this.uniforms.uWaterDeep.value.setHSL(hue / 360, SATURATION.water, tone).multiplyScalar(DEPTH_SHADE);
     this.uniforms.uWaterIce.value.setHSL(hue / 360, SATURATION.ice, Math.min(0.8, tone + ICE_LIFT));
   }
 
