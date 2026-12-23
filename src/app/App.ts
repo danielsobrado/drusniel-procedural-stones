@@ -389,6 +389,10 @@ export class App {
 
   private applyLighting(state: ProjectState): void {
     this.renderer.setLighting(state.environment, state.light, state.surface, this.stageRadius);
+    this.renderer.setAmbience(state.weather, state.post, {
+      reach: this.stageRadius,
+      windBearing: state.floor.windBearing
+    });
   }
 
   private applyFloorSurface(state: ProjectState): void {

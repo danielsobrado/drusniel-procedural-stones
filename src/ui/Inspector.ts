@@ -36,6 +36,18 @@ function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
           .join('')}</select>
       </label>`;
   }
+  if (type === 'swatches') {
+    return `
+      <div class="swatch-field" data-field="${id}" role="radiogroup" aria-label="${escapeHtml(label)}">${options
+        .map(
+          (option) => `
+        <button class="swatch" type="button" role="radio" data-option="${option.id}">
+          <i${option.swatch === undefined ? '' : ` style="background:${option.swatch}"`}></i>
+          <span>${escapeHtml(option.label)}</span>
+        </button>`
+        )
+        .join('')}</div>`;
+  }
   return `
     <div class="chip-field" data-field="${id}" role="radiogroup" aria-label="${escapeHtml(label)}">
       <span class="field-label">${escapeHtml(label)}</span>
@@ -275,7 +287,7 @@ export class Inspector {
     }
     field.classList.toggle('is-changed', isChanged(state, control));
     const value = control.read(state);
-    if (control.type === 'chips') {
+    if (control.type === 'chips' || control.type === 'swatches') {
       for (const chip of field.querySelectorAll<HTMLElement>('[data-option]')) {
         chip.setAttribute('aria-checked', String(chip.dataset.option === value));
       }

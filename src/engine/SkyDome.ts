@@ -56,6 +56,10 @@ export interface SkyDomeSettings {
   /** Apparent radius in degrees; 0 hides the disc. */
   readonly disc: number;
   readonly glow: number;
+  readonly stars: number;
+  readonly aurora: number;
+  /** Degrees round the colour wheel. */
+  readonly auroraHue: number;
 }
 
 const VERTEX = `
@@ -82,6 +86,9 @@ uniform vec4 uLandCap;
 uniform float uLandHeight;
 uniform vec3 uSun;
 uniform vec2 uSunShape;
+uniform float uStars;
+/** Colour at the foot of the curtains, and their strength. */
+uniform vec4 uAurora;
 varying vec3 vSkyDirection;
 ${AIR_COMMON}
 
@@ -93,6 +100,32 @@ float landGrain(vec2 place, float turns, float stretch, float pixel) {
   return textureLod(
     uLandGrain, vec2(place.x * turns, place.y * perDegree * stretch), log2(max(pixel * perDegree * GRAIN_SIZE * max(stretch, 1.0), 1.0))
   ).r;
+}
+
+/** Curtains of light hung in folds round the sky, by a share of a turn and degrees up. */
+vec3 auroraLight(float turn, float degreesUp) {
+  vec3 light = vec3(0.0);
+  for (int index = 0; index < 2; index += 1) {
+    float own = float(index);
+    float fold = textureLod(uLandGrain, vec2(turn * 2.0 + own * 0.37, 0.21 + own * 0.31), 2.0).r;
+    float above = degreesUp - mix(5.0, 34.0, fold) - own * 7.0;
+    float streak = textureLod(uLandGrain, vec2(turn * 19.0, 0.53 + own * 0.23), 1.0).r;
+    float shown = smoothstep(0.38, 0.66, textureLod(uLandGrain, vec2(turn + own * 0.5, 0.77 - own * 0.3), 3.0).r);
+    float curtain = smoothstep(-3.0, 2.5, above) * exp(-max(above, 0.0) / (5.0 + 14.0 * streak));
+    vec3 tone = mix(uAurora.rgb, uAurora.brg, smoothstep(4.0, 26.0, above) * 0.7);
+    light += tone * curtain * shown * (0.35 + 0.9 * streak);
+  }
+  return light * uAurora.a;
+}
+
+float starLight(vec3 direction, float pixel) {
+  vec3 spot = direction * 70.0;
+  vec3 cell = floor(spot);
+  float chance = rand(cell.xy + cell.z * 1.37);
+  vec3 place = cell + 0.5 + 0.5 * (vec3(chance, rand(cell.yz + 3.1), rand(cell.zx + 7.7)) - 0.5);
+  float wide = max(0.0011, pixel * 0.8);
+  float away = length(normalize(place) - direction) / wide;
+  return step(0.86, chance) * exp(-away * away) * mix(0.35, 1.0, fract(chance * 91.7));
 }
 
 void main() {
@@ -114,6 +147,14 @@ void main() {
   if (uSunShape.x > 0.0) {
     float disc = 1.0 - smoothstep(uSunShape.x * 0.88, uSunShape.x * 1.1, away);
     color = mix(color, mix(uSun, vec3(1.0), 0.8), disc);
+  }
+
+  if (uAurora.a > 0.0) {
+    color = 1.0 - (1.0 - color) * (1.0 - min(auroraLight(place.x, degreesUp), 1.0));
+  }
+  if (uStars > 0.0) {
+    float clear = smoothstep(3.0, 16.0, degreesUp) * (1.0 - smoothstep(0.35, 0.75, dot(color, vec3(0.3333))));
+    color += starLight(direction, fwidth(direction.y) + fwidth(direction.x)) * clear * uStars;
   }
 
   if (uLandHeight > 0.0) {
@@ -185,7 +226,9 @@ export class SkyDome {
         uLandCap: { value: new THREE.Vector4() },
         uLandHeight: { value: 0 },
         uSun: { value: new THREE.Color() },
-        uSunShape: { value: new THREE.Vector2() }
+        uSunShape: { value: new THREE.Vector2() },
+        uStars: { value: 0 },
+        uAurora: { value: new THREE.Vector4() }
       }
     });
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), material);
@@ -198,17 +241,19 @@ export class SkyDome {
   }
 
   public show(settings: SkyDomeSettings): void {
-    const { layers, sky, skyline, land, cap, landHeight, reach, sun, disc, glow } = settings;
+    const { layers, sky, skyline, land, cap, landHeight, reach, sun, disc, glow, stars, aurora, auroraHue } = settings;
     const { uniforms } = this.mesh.material;
     const onScreen = (color: THREE.Color, value: THREE.ColorRepresentation): void => {
       color.set(value).getRGB(color, THREE.SRGBColorSpace);
     };
     uniforms.uSky.value = sky;
     uniforms.uLandHeight.value = layers.length > 0 ? landHeight : 0;
-    if (layers.length > 0) {
-      uniforms.uLand.value = this.landTexture(skyline, layers);
+    if (layers.length > 0 || aurora > 0) {
       this.grain ??= createGrain();
       uniforms.uLandGrain.value = this.grain;
+    }
+    if (layers.length > 0) {
+      uniforms.uLand.value = this.landTexture(skyline, layers);
       layers.forEach(({ haze, distance, shape }, index) => {
         (uniforms.uLandLeaf.value as THREE.Vector4).setComponent(index, shape === 'trees' ? 1 : 0);
         (uniforms.uLandHaze.value as THREE.Vector4).setComponent(index, haze);
@@ -220,6 +265,10 @@ export class SkyDome {
     (uniforms.uLandCap.value as THREE.Vector4).set(r, g, b, cap === undefined ? 0 : 1);
     onScreen(uniforms.uSun.value as THREE.Color, sun);
     (uniforms.uSunShape.value as THREE.Vector2).set(disc, glow);
+    uniforms.uStars.value = stars;
+    const tone = new THREE.Color().setHSL(auroraHue / 360, 0.85, 0.5, THREE.SRGBColorSpace);
+    tone.getRGB(tone, THREE.SRGBColorSpace);
+    (uniforms.uAurora.value as THREE.Vector4).set(tone.r, tone.g, tone.b, aurora);
     this.mesh.visible = true;
   }
 

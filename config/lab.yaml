@@ -253,6 +253,38 @@ light:
   sunDisc: { min: 0, max: 6, step: 0.05, default: 0 }
   sunGlow: { min: 0, max: 1.5, step: 0.01, default: 0 }
   skylineHeight: { min: 0, max: 3, step: 0.01, default: 1 }
+  stars: { min: 0, max: 1, step: 0.01, default: 0 }
+  aurora: { min: 0, max: 1.5, step: 0.01, default: 0 }
+  auroraHue: { min: 0, max: 360, step: 1, default: 160 }
+
+# Flakes and dust in the air; an amount of 0 leaves it clear.
+weather:
+  amount: { min: 0, max: 1, step: 0.01, default: 0 }
+  size: { min: 0.2, max: 4, step: 0.05, default: 1 }
+  speed: { min: 0, max: 4, step: 0.05, default: 1 }
+  wind: { min: 0, max: 4, step: 0.05, default: 0.4 }
+  sway: { min: 0, max: 1, step: 0.01, default: 0.4 }
+
+# Effects on the finished picture; these defaults leave it untouched.
+post:
+  bloom: { min: 0, max: 1.5, step: 0.01, default: 0 }
+  bloomThreshold: { min: 0, max: 1, step: 0.01, default: 0.75 }
+  bloomSpread: { min: 0, max: 0.95, step: 0.01, default: 0.6 }
+  shafts: { min: 0, max: 1.5, step: 0.01, default: 0 }
+  shaftLength: { min: 0.1, max: 1, step: 0.01, default: 0.7 }
+  blur: { min: 0, max: 1, step: 0.01, default: 0 }
+  focus: { min: 0.3, max: 3, step: 0.01, default: 1 }
+  focusRange: { min: 0, max: 0.9, step: 0.01, default: 0.35 }
+  contrast: { min: 0.6, max: 1.6, step: 0.01, default: 1 }
+  saturation: { min: 0, max: 2, step: 0.01, default: 1 }
+  temperature: { min: -1, max: 1, step: 0.01, default: 0 }
+  shadowTint: { min: 0, max: 1, step: 0.01, default: 0 }
+  shadowHue: { min: 0, max: 360, step: 1, default: 210 }
+  highlightTint: { min: 0, max: 1, step: 0.01, default: 0 }
+  highlightHue: { min: 0, max: 360, step: 1, default: 40 }
+  vignette: { min: 0, max: 1, step: 0.01, default: 0 }
+  aberration: { min: 0, max: 1, step: 0.01, default: 0 }
+  grain: { min: 0, max: 1, step: 0.01, default: 0 }
 
 sculpt:
   radius: { min: 0.02, max: 1.5, step: 0.01, default: 0.3 }

@@ -137,3 +137,33 @@ backdrops:
     color: "#d3ae78"
     gradient: { horizon: "#f4dda8", middle: "#efd2a0", top: "#bfae98", cloud: "#fbecc8", cover: 0.35 }
     air: { sunward: "#ffe6ae", away: "#c39e6c", land: "#75583a", ground: "#b08a4c", skyline: mesas }
+  north-day:
+    label: Northern day
+    color: "#86bfd0"
+    gradient: { horizon: "#b4dce2", middle: "#45b3d6", top: "#0f82bd", cloud: "#f0dcdc", cover: 0.55 }
+    air: { sunward: "#f0d6bc", away: "#5fb2cb", land: "#2f5f73", ground: "#dcd3da", cap: "#cfe3ea", skyline: peaks }
+  north-gold:
+    label: Northern gold
+    color: "#dc9c90"
+    gradient: { horizon: "#ffc476", middle: "#f3ad78", top: "#cf9196", cloud: "#ffdc9c", cover: 0.3 }
+    air: { sunward: "#ffcb74", away: "#d2929c", land: "#8a5356", ground: "#c9b6c8", skyline: treeline }
+  north-night:
+    label: Northern night
+    color: "#2b5b8a"
+    gradient: { horizon: "#5287b0", middle: "#235f98", top: "#103764", cloud: "#4c8fbc", cover: 0.42 }
+    air: { sunward: "#b48fb4", away: "#2f6796", land: "#1b3a5a", ground: "#7f9cc0", cap: "#7ea6cb", skyline: peaks }
+  frost-dusk:
+    label: Frost dusk
+    color: "#6f9dbb"
+    gradient: { horizon: "#a3a6c4", middle: "#5f9fc0", top: "#2f7ba4", cloud: "#d8aac2", cover: 0.35 }
+    air: { sunward: "#f29fb6", away: "#3d93b8", land: "#1d4f69", ground: "#a5b6d2", skyline: treeline }
+  blue-hour:
+    label: Blue hour
+    color: "#5a6a96"
+    gradient: { horizon: "#dba992", middle: "#7f84ad", top: "#2c3c6c", cloud: "#8f86a8", cover: 0.45 }
+    air: { sunward: "#f0b08a", away: "#52659a", land: "#29365c", ground: "#6d7ba6", skyline: peaks }
+  forest-mist:
+    label: Forest mist
+    color: "#8fa79a"
+    gradient: { horizon: "#cfd8bd", middle: "#a9bdae", top: "#7f9a96", cloud: "#dfe3cc", cover: 0.4 }
+    air: { sunward: "#ecebc0", away: "#84a39b", land: "#2b4540", ground: "#7f8c5c", skyline: treeline }

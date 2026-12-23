@@ -1,6 +1,7 @@
 import type { StateChangeReason } from '../app/AppState';
-import { applyLook, startingPoint } from '../app/PresetDraft';
+import { applyAmbience, applyLook, startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
+import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { DRESSING_CONFIG, GROUND_GROWTH } from '../config/dressingConfig';
 import { isFormationId } from '../config/formationConfig';
@@ -50,6 +51,8 @@ interface ControlBase<T extends ControlValue> {
   readonly write: (draft: ProjectState, value: T) => void;
   /** Left alone by Randomise. */
   readonly fixed?: boolean;
+  /** An effect that Randomise leaves alone while the starting point has it at its default. */
+  readonly optional?: boolean;
 }
 
 export interface RangeControl extends ControlBase<number> {
@@ -58,7 +61,7 @@ export interface RangeControl extends ControlBase<number> {
 }
 
 export interface ChoiceControl extends ControlBase<string> {
-  readonly type: 'select' | 'chips';
+  readonly type: 'select' | 'chips' | 'swatches';
   readonly options: readonly ControlOption[];
 }
 
@@ -78,10 +81,13 @@ export interface ControlGroup {
   readonly stage?: StoneStageKind;
 }
 
-type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'walk' | 'brush';
+type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'walk' | 'brush';
 
 /** Controls that trade speed for detail rather than change the design. */
 const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
+
+const OPTIONAL_KEYS = new Set(['light.stars', 'light.aurora', 'light.auroraHue']);
+const OPTIONAL_SECTIONS: ReadonlySet<NumberSection> = new Set(['weather', 'post']);
 
 const REASONS: Record<NumberSection, StateChangeReason> = {
   cluster: 'cluster',
@@ -89,6 +95,8 @@ const REASONS: Record<NumberSection, StateChangeReason> = {
   field: 'field',
   floor: 'floor',
   light: 'light',
+  weather: 'light',
+  post: 'light',
   walk: 'walk',
   brush: 'viewport'
 };
@@ -107,6 +115,7 @@ function sectionControls(section: NumberSection, table: string = section): Range
     reason: REASONS[section],
     range,
     fixed: COST_KEYS.has(`${section}.${key}`),
+    optional: OPTIONAL_SECTIONS.has(section) || OPTIONAL_KEYS.has(`${section}.${key}`),
     read: (state) => (state[section] as unknown as Record<string, number>)[key],
     write: (draft, value) => {
       (draft[section] as unknown as Record<string, number>)[key] = value;
@@ -195,6 +204,48 @@ function choice(
 ): ChoiceControl {
   return { id, type, label, options, reason, read, write, fixed };
 }
+
+/** The sky of an ambience over its ground, with the sun's side brighter. */
+function ambienceSwatch(backdrop: string): string | undefined {
+  const { color, gradient, air } = LOOKS_CONFIG.backdrops[backdrop];
+  if (gradient === undefined || air === undefined) {
+    return color;
+  }
+  const { top, middle, horizon } = gradient;
+  return [
+    `radial-gradient(circle at 24% 62%, ${air.sunward}, transparent 46%)`,
+    `linear-gradient(${top}, ${middle} 38%, ${horizon} 66%, ${air.land} 67%, ${air.ground ?? air.away} 80%)`
+  ].join(', ');
+}
+
+const AMBIENCE_CONTROL = choice(
+  'swatches',
+  'ambience',
+  'Ambience',
+  [
+    { id: PRESET_AMBIENCE, label: 'As the preset' },
+    ...Object.entries(AMBIENCE_CONFIG.ambiences).map(([id, { label, backdrop }]) => ({
+      id,
+      label,
+      swatch: ambienceSwatch(backdrop)
+    }))
+  ],
+  'surface',
+  ({ ambience }) => ambience,
+  applyAmbience
+);
+
+const WEATHER_CONTROL = choice(
+  'chips',
+  'weather.kind',
+  'Kind',
+  labelled(AMBIENCE_CONFIG.weather.kinds),
+  'light',
+  ({ weather }) => weather.kind,
+  (draft, value) => {
+    draft.weather.kind = value;
+  }
+);
 
 const surfaceChoice = (
   type: ChoiceControl['type'],
@@ -450,12 +501,33 @@ function lightGroups({ surface }: ProjectState): ControlGroup[] {
   const sky = surfaceChoice('select', 'sky', 'Sky', labelled(ROCK_TEXTURE_CONFIG.skies));
   const skyShows = isPhysicalStyle(surface.style) || surface.backdrop === 'sky';
   return [
+    {
+      id: 'ambiences',
+      tab: 'light',
+      label: 'Ambience',
+      note: 'Sky, light, weather and effects for any rock. The rock and the ground stay as they are.',
+      controls: [AMBIENCE_CONTROL]
+    },
     { id: 'light', tab: 'light', label: 'Sun and sky', controls: sectionControls('light') },
     {
       id: 'ambience',
       tab: 'light',
       label: 'Surroundings',
       controls: skyShows ? [sky, environment] : [environment]
+    },
+    {
+      id: 'weather',
+      tab: 'light',
+      label: 'Weather',
+      note: 'The wind blows from the bearing set under Floor.',
+      controls: [WEATHER_CONTROL, ...sectionControls('weather')]
+    },
+    {
+      id: 'post',
+      tab: 'light',
+      label: 'Picture effects',
+      note: 'Shafts, blur and colour split are left out at low quality.',
+      controls: sectionControls('post')
     }
   ];
 }

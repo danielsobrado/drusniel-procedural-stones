@@ -17,6 +17,9 @@ function randomValue(control: Control, start: ProjectState, random: () => number
     return control.options[Math.floor(random() * control.options.length)].id;
   }
   const { range } = control;
+  if (control.optional === true && control.read(start) === range.default) {
+    return undefined;
+  }
   const span = range.max - range.min;
   if (control.type === 'number') {
     return snapToRange(range.min + random() * span, range);
