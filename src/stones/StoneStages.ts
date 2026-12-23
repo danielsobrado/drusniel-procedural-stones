@@ -201,6 +201,7 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'streaks', label: 'Drip lines' },
       { key: 'crust', label: 'Pale crust' },
       { key: 'cavity', label: 'Cavities' },
+      { key: 'zones', label: 'Tonal zones' },
       { key: 'grit', label: 'Grit' },
       { key: 'cracks', label: 'Hairline cracks' },
       { key: 'scale', label: 'Stain size' }
@@ -231,6 +232,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'thickness', label: 'Thickness (m)' },
       { key: 'patchiness', label: 'Patchiness' },
       { key: 'patchSize', label: 'Patch size (m)' },
+      { key: 'ledges', label: 'Follows joints' },
+      { key: 'layered', label: 'Level bands' },
       { key: 'freshness', label: 'Freshness' },
       { key: 'brightness', label: 'Moss brightness' },
       { key: 'rosetteSize', label: 'Lichen size (m)' }

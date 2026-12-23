@@ -296,7 +296,7 @@ function buildTorPreview(
         stone.yaw,
         stone.scale,
         metrics.height,
-        stone.sink === undefined ? metrics.embed : stone.sink * 2,
+        metrics.embed,
         floorRelief(stone.x, stone.z, state.floor.relief)
       )
     );

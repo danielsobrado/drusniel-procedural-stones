@@ -58,11 +58,12 @@ function dominantAzimuth(spec: FracturedRockSpec): number {
   return Math.atan2(z, x);
 }
 
-function resolveDetail(detail: number | undefined, authored: number | undefined): number {
+function resolveDetail(detail: number | undefined): number {
   const { nearDetail, maxDetail } = FRACTURED_ROCK_CONFIG.mesh;
-  const finer = (authored ?? nearDetail) / nearDetail;
-  const asked = detail === undefined || !Number.isFinite(detail) ? nearDetail : detail;
-  return Math.min(maxDetail, Math.max(0, Math.trunc(asked * finer + 1e-6)));
+  if (detail === undefined || !Number.isFinite(detail)) {
+    return nearDetail;
+  }
+  return Math.min(maxDetail, Math.max(0, Math.trunc(detail)));
 }
 
 /** How a body's surface streams are resolved from its shape alone. */
@@ -169,7 +170,7 @@ export function generateFracturedRockMesh(
   const spec = applyFracturedRockControls(varyFracturedRock(id, seed), controls, seed);
   const family = fracturedRockFamily(id);
   const { surface, mesh } = FRACTURED_ROCK_CONFIG;
-  const detail = resolveDetail(options.detail ?? controls.detail, spec.detail);
+  const detail = resolveDetail(options.detail ?? controls.detail);
   return buildBodyMesh(buildFracturedRockGeometry(spec, detail, controls), {
     seed: spec.seed,
     edgeWear: surface.edgeWear * controls.edgeWearScale,

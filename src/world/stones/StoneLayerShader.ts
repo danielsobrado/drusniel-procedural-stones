@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { StoneSheeting } from './StoneSheeting';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
 
 export const STONE_DEBUG_VIEWS = [
@@ -81,6 +82,8 @@ export interface StoneLayers {
   /** Compile the finest surface layers too. */
   readonly rich?: boolean;
   readonly patina?: StonePatina;
+  /** Joints that the mesh was stepped along. */
+  readonly sheets?: StoneSheeting;
   readonly carpet?: StoneCarpet;
   readonly fissures?: StoneFissures;
   readonly paint?: StonePaint;
@@ -476,6 +479,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.fissures ? '#define STONE_FISSURES' : '',
     layers.rich ? '#define STONE_RICH' : '',
     layers.patina ? '#define STONE_PATINA' : '',
+    layers.sheets ? '#define STONE_SHEETS' : '',
     layers.carpet ? '#define STONE_CARPET' : '',
     layers.paint ? '#define STONE_PAINT' : '',
     layers.veins ? '#define STONE_VEINS' : '',
@@ -488,9 +492,9 @@ export function stoneLayerDefines(layers: StoneLayers): string {
 }
 
 export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
-  const { fissures, paint, veins, dust, snow, floor, patina, carpet } = layers;
+  const { fissures, paint, veins, dust, snow, floor, patina, carpet, sheets } = layers;
   return {
-    ...stonePatinaUniforms(patina, carpet),
+    ...stonePatinaUniforms(patina, carpet, sheets),
     uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
     uStoneBands: { value: layers.bands },
     ...(fissures && {

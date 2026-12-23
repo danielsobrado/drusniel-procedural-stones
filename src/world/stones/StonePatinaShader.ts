@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { STONE_MOSS_FIELD, type StoneMossGrowth } from './StoneMossField';
+import { STONE_SHEETS_COMMON, type StoneSheeting } from './StoneSheeting';
 
 /** Age written on the rock itself: stains, rust, drips, crust and cavities. */
 export interface StonePatina {
@@ -8,6 +9,8 @@ export interface StonePatina {
   readonly streaks: number;
   readonly crust: number;
   readonly cavity: number;
+  /** Broad areas of pale lichen sheets, dark water stains and clean rock. */
+  readonly zones: number;
   /** Crystals and pits, kept sharp at every distance. */
   readonly grit: number;
   /** Hairline cracks at two sizes. */
@@ -38,7 +41,7 @@ export const STONE_PATINA_COMMON = `
 varying float vStoneOcclusion;
 /** Light left in the gaps between fronds; drawn looks keep them soft. */
 #ifdef STONE_PHYSICAL
-  #define MOSS_GAP_SHADE 0.2
+  #define MOSS_GAP_SHADE 0.42
   #define MOSS_RELIEF 0.25
   #define MOSS_HALO 0.55
 #else
@@ -52,9 +55,16 @@ float stoneOpen = 1.0;
 float stonePixel = 0.0;
 float stoneMossCover = 0.0;
 
+/** Worn-back step below a sheet joint. */
+float stoneLedge = 0.0;
+#ifdef STONE_SHEETS
+${STONE_SHEETS_COMMON}
+#endif
+
 #ifdef STONE_PATINA
 uniform vec4 uStonePatina;
 uniform vec4 uStonePatinaCavity;
+uniform float uStoneZones;
 
 /** Grain a few pixels wide whatever the distance, blended between octaves. */
 float stoneGrit(vec3 point) {
@@ -81,6 +91,7 @@ float stoneHairline(vec3 point, float scale) {
 float stoneGrain0 = 0.5;
 #ifdef STONE_CARPET
 uniform vec4 uStoneMossGrowth;
+uniform vec2 uStoneMossHabit;
 uniform vec3 uStoneMossDeep;
 uniform vec3 uStoneMossMid;
 uniform vec3 uStoneMossFresh;
@@ -124,6 +135,37 @@ stonePixel = length(fwidth(vStoneTexturePosition));
 `;
 
 export const STONE_PATINA_COLOR = `
+#ifdef STONE_SHEETS
+{
+  vec3 sheetPoint = vStoneTexturePosition - vStoneGrowthSeed * vec3(17.3, 9.1, 23.7);
+  vec4 sheet = stoneSheets(sheetPoint, uStoneSheets);
+  float sheetPixel = stonePixel / uStoneSheets.x;
+  // Lines keep a width of one or two pixels far away and fade in strength instead.
+  float sheetWidth = max(0.05, sheetPixel * 1.1);
+  float sheetRough = 0.6 + 0.8 * stoneNoise3(sheetPoint * 4.3);
+  sheetWidth *= sheetRough;
+  float sheetLine = (1.0 - smoothstep(sheetWidth * 0.3, sheetWidth * 1.3, sheet.w));
+  float sheetShade = (1.0 - smoothstep(0.0, 0.45, sheet.y)) * sheet.z;
+  #ifdef STONE_RICH
+    vec4 fineForm = uStoneSheets * vec4(0.5, 1.3, 1.0, 0.92);
+    vec3 finePoint = sheetPoint * vec3(1.7, 1.0, 1.7) + vec3(37.0, 0.0, 11.0);
+    finePoint.y += (stoneNoise3(sheetPoint * 0.8) - 0.5) * 0.9 + (stoneNoise3(sheetPoint * 3.1) - 0.5) * 0.16;
+    fineForm.z = 0.0;
+    vec4 fine = stoneSheets(finePoint, fineForm);
+    float finePixel = sheetPixel / 0.5;
+    float fineWidth = max(0.06, finePixel * 1.5);
+    float fineLine = (1.0 - smoothstep(fineWidth * 0.2, fineWidth * 1.2, fine.w)) *
+      (1.0 - smoothstep(0.2, 0.6, finePixel));
+    sheetLine = max(sheetLine, fineLine * 0.45);
+    sheetShade = max(sheetShade, (1.0 - smoothstep(0.0, 0.4, fine.y)) * fine.z * 0.35);
+    stoneHeight -= fine.x * 0.02;
+  #endif
+  stoneLedge = clamp(sheet.x * 1.3, 0.0, 1.0);
+  diffuseColor.rgb *= mix(1.0, 0.16, sheetLine) * mix(1.0, 0.66, sheetShade);
+  stoneOpen *= 1.0 - sheetLine * 0.7;
+  stoneHeight -= sheetLine * 0.02;
+}
+#endif
 #ifdef STONE_PATINA
 {
   vec3 stainPoint = vStoneTexturePosition * uStonePatinaCavity.y;
@@ -149,6 +191,22 @@ export const STONE_PATINA_COLOR = `
     ) * uStonePatinaCavity.w;
     diffuseColor.rgb *= 1.0 - hairline * 0.8;
     stoneHeight -= hairline * 0.004;
+  }
+
+  if (uStoneZones > 0.0) {
+    vec3 zonePoint = vStoneTexturePosition * vec3(1.0, 0.75, 1.0) * uStonePatinaCavity.y;
+    float zoneEdge = (stainFine - 0.5) * 0.22 + (stoneNoise3(zonePoint * 14.0) - 0.5) * 0.14 + grit * 0.16;
+    float zoneLichen = smoothstep(0.52, 0.58,
+      stoneNoise3(zonePoint * 0.62 + 83.0) * 0.6 + stoneNoise3(zonePoint * 2.1 + 61.0) * 0.4 + zoneEdge);
+    float zoneWater = smoothstep(0.5, 0.64,
+      stoneNoise3(vec3(zonePoint.x * 0.9, zonePoint.y * 0.28, zonePoint.z * 0.9) + 29.0) * 0.7 +
+      stoneNoise3(vec3(zonePoint.x * 3.7, zonePoint.y * 0.7, zonePoint.z * 3.7) + 7.0) * 0.3 +
+      zoneEdge * 0.7 + stoneLedge * 0.08);
+    float zoneLuma = dot(diffuseColor.rgb, STONE_LUMA);
+    diffuseColor.rgb = mix(
+      diffuseColor.rgb, vec3(0.93, 0.98, 0.9) * (zoneLuma * 0.6 + 0.2), zoneLichen * uStoneZones * 0.6
+    );
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.35, 0.34), zoneWater * (1.0 - zoneLichen * 0.6) * uStoneZones);
   }
 
   float rust = smoothstep(0.52, 0.74, stoneNoise3(stainPoint * 0.9 + 31.0) * 0.65 + stainFine * 0.35);
@@ -230,8 +288,9 @@ if (uStoneLichen.x > 0.0) {
 if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
-  float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, 1.0 - stoneOpen, uStoneMossGrowth) +
-    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y);
+  float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
+  float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, clamp(vStoneOcclusion, 0.0, 1.0), stoneLedge, uStoneMossGrowth, uStoneMossHabit) +
+    (mossFine - 0.5) * 0.12 + (1.0 - mossGaps) * ((0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y));
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
   float mossHalo = smoothstep(-MOSS_HALO, 0.02, mossSignal) * (1.0 - mossMask);
   diffuseColor.rgb = mix(
@@ -250,11 +309,10 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
     mossColor, uStoneMossFresh,
     smoothstep(0.35, 0.8, mossTone * 0.6 + mossClump * 0.3 + mossUp * 0.2) * (0.35 + mossGrain * 0.6)
   );
-  // Thick moss is mostly the gaps between its fronds, which are planted on top.
-  float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
-  mossColor = mix(mossColor, mossColor * vec3(0.42, 0.36, 0.45), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
+  // Thick moss is the shaded inside of the pile that the planted fronds stand on.
+  mossColor = mix(mossColor, mossColor * vec3(0.5, 0.38, 0.6), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
   #ifdef STONE_PHYSICAL
-    mossColor *= mix(0.22, 1.05, smoothstep(0.3, 0.68, stoneGrain0));
+    mossColor *= mix(mix(0.22, 0.6, mossGaps), 1.05, smoothstep(0.3, 0.68, stoneGrain0));
   #endif
   mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
@@ -307,17 +365,24 @@ export const STONE_OCCLUSION = `
 
 export function stonePatinaUniforms(
   patina: StonePatina | undefined,
-  carpet: StoneCarpet | undefined
+  carpet: StoneCarpet | undefined,
+  sheets: StoneSheeting | undefined
 ): Record<string, THREE.IUniform> {
   return {
     ...(patina && {
       uStonePatina: { value: [patina.stain, patina.iron, patina.streaks, patina.crust] },
-      uStonePatinaCavity: { value: [patina.cavity, 1 / patina.scale, patina.grit, patina.cracks] }
+      uStonePatinaCavity: { value: [patina.cavity, 1 / patina.scale, patina.grit, patina.cracks] },
+      uStoneZones: { value: patina.zones }
+    }),
+    ...(sheets && {
+      uStoneSheets: { value: [sheets.thickness, sheets.wander, sheets.sag, sheets.open] },
+      uStoneSheetPlace: { value: [...sheets.centre, ...sheets.tilt] }
     }),
     ...(carpet && {
       uStoneMossGrowth: {
         value: [carpet.cover, carpet.patchiness, carpet.patchSize, carpet.thickness]
       },
+      uStoneMossHabit: { value: [carpet.ledges, carpet.layered] },
       uStoneMossDeep: { value: carpet.mossColors.deep },
       uStoneMossMid: { value: carpet.mossColors.mid },
       uStoneMossFresh: { value: carpet.mossColors.fresh },

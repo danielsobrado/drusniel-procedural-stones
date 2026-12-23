@@ -1,4 +1,5 @@
 import type { FormationPart } from '../../../config/formationConfig';
+import type { SolidField } from './DualContour';
 import { sampleBlocks, type BlockSample } from './BlockRelief';
 import { fieldNoise } from './FieldNoise';
 import type { PlanSide } from './PlanCells';
@@ -153,7 +154,7 @@ function groove(noise: number): number {
 }
 
 /** The distance field of one body. */
-export class BodyField {
+export class BodyField implements SolidField<Shaft> {
   public readonly bounds: Bounds;
   /** Most that relief can move the surface. */
   public readonly slack: number;
@@ -163,6 +164,14 @@ export class BodyField {
     const { fluting, breaks, crackDepth, topRelief } = body.relief;
     this.slack = fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + body.merge * 0.25;
     this.bounds = shaftBounds(body.shafts, breaks * 0.3 + 0.1);
+  }
+
+  public get parts(): readonly Shaft[] {
+    return this.body.shafts;
+  }
+
+  public boxOf(shaft: Shaft, margin: number): readonly [[number, number, number], [number, number, number]] {
+    return shaftBox(shaft, margin + this.body.merge);
   }
 
   /** Distance without relief, for coarse tests. */

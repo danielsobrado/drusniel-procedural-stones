@@ -22,6 +22,7 @@ import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
 import { meshField, type FacetNet } from './DualContour';
 import { ShaftIndex } from './ShaftIndex';
+import { planTor, torDistance } from './TorLayout';
 
 const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
@@ -49,6 +50,9 @@ export interface Formation {
   readonly radius: number;
   readonly height: number;
 }
+
+/** Answers how far a point is from rock, optionally leaving out one body. */
+type NearbyRock = Pick<ShaftIndex, 'distance'>;
 
 /** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
 function withoutLoose(net: FacetNet, floor: number): FacetNet {
@@ -87,7 +91,7 @@ function withFaces({ positions, indices, facings }: FacetNet, keep: (face: numbe
 }
 
 /** Drop undersides and triangles hidden inside other bodies. */
-function withoutHidden(net: FacetNet, body: number, index: ShaftIndex, depth: number): FacetNet {
+function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: number): FacetNet {
   const { positions, indices } = net;
   const hidden = Uint8Array.from({ length: positions.length / 3 }, (_, vertex) =>
     index.distance(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2], body) < -depth ? 1 : 0
@@ -124,14 +128,16 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
 }
 
 interface Surroundings {
-  readonly index: ShaftIndex;
+  readonly index: NearbyRock;
   readonly seed: number;
   readonly height: number;
   readonly moss: number;
+  /** The surface shader alone decides where moss grows. */
+  readonly openGround?: boolean;
 }
 
 /** Share of the space around a point that other rock takes up. */
-function occlusionAt(index: ShaftIndex, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
+function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
   const { occlusion, occlusionStrength } = FORMATION_CONFIG.surface;
   let closed = 0;
   for (const [reach, share] of occlusion) {
@@ -179,7 +185,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
-    mosses[vertex] = surface.mossStrength * bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
   }
 
   return {
@@ -212,12 +218,47 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
   };
 }
 
+/** A tor: rounded masses parted by sheet joints, with loose rock at the foot. */
+function generateTor(seed: number, controls: FormationControls): Formation {
+  const plan = planTor(seed, controls);
+  const index: NearbyRock = { distance: torDistance(plan) };
+  const { cells, buried } = FORMATION_CONFIG.layout.tor;
+  const { growOnOverflow } = FORMATION_CONFIG.mesh;
+  const pieces = plan.bodies
+    .map(({ field, loose }, body) => {
+      let cell = cells[loose ? 2 : Math.min(body, 1)] / Math.max(MINIMUM_DETAIL, controls.detail);
+      for (;;) {
+        const net = meshField(field, cell, -buried);
+        const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack));
+        if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
+          return { part: loose ? ('rubble' as const) : ('block' as const), mesh };
+        }
+        cell *= growOnOverflow;
+      }
+    })
+    .filter(({ mesh }) => mesh.indices.length > 0);
+  const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
+  const dressed = pieces.map(({ part, mesh }) => ({
+    part,
+    mesh: dress(mesh, 'block', { index, seed, height, moss: controls.moss, openGround: true })
+  }));
+  return {
+    pieces: dressed,
+    stand: plan.stand,
+    height,
+    radius: Math.max(1, ...dressed.map(({ mesh }) => mesh.metrics.footprintRadius))
+  };
+}
+
 /** Generate every piece of a rock formation. */
 export function generateFormation(
   id: FormationId,
   seed: number,
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): Formation {
+  if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
+    return generateTor(seed, controls);
+  }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
   const meshes = [
     ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail) })),
@@ -253,6 +294,9 @@ export function generateFormationPiece(
   seed: number,
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): StoneMeshData {
+  if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
+    return generateTor(seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
+  }
   const { bodies, groups } = planFormation(id, seed, controls);
   const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
   const topOf = ({ shafts }: FormationBody): number => Math.max(...shafts.map(({ top }) => top));

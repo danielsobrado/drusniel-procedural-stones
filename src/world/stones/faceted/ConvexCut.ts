@@ -4,6 +4,8 @@ export type Vector3 = readonly [number, number, number];
 export interface CutPlane {
   readonly normal: Vector3;
   readonly distance: number;
+  /** Rounds an edge between two faces. */
+  readonly bevel?: boolean;
   /** Parts two blocks of one body. */
   readonly isJoint?: boolean;
 }
@@ -90,6 +92,34 @@ export function cutBody(planes: readonly CutPlane[]): CutFace[] {
     points = withoutRepeats(points);
     return points.length >= 3 && polygonArea(points) > MINIMUM_AREA ? [{ plane: index, points }] : [];
   });
+}
+
+/** Planes that shave `width` off every sharp edge of the body. */
+export function bevelPlanes(
+  planes: readonly CutPlane[],
+  faces: readonly CutFace[],
+  width: number
+): CutPlane[] {
+  const owners = new Map<string, number>();
+  const bevels: CutPlane[] = [];
+  for (const { plane, points } of faces) {
+    points.forEach((point, index) => {
+      const next = points[(index + 1) % points.length];
+      const [from, to] = [pointKey(point), pointKey(next)];
+      const other = owners.get(`${to}|${from}`);
+      if (other === undefined) {
+        owners.set(`${from}|${to}`, plane);
+        return;
+      }
+      const first = planes[plane].normal;
+      const second = planes[other].normal;
+      const normal = normalize(add(first, second));
+      const cosHalf = dot(first, normal);
+      const sinHalf = Math.sqrt(Math.max(0, 1 - cosHalf * cosHalf));
+      bevels.push({ normal, distance: dot(normal, point) - width * sinHalf * 0.5, bevel: true });
+    });
+  }
+  return bevels;
 }
 
 /** Signed distance to a convex body; negative inside. */
