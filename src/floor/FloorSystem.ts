@@ -6,6 +6,7 @@ import { surfaceMaps } from '../stones/SurfaceMaps';
 import {
   FLOOR_COLOR,
   FLOOR_FRAGMENT_COMMON,
+  FLOOR_MATTE,
   FLOOR_NORMAL,
   FLOOR_ROUGHNESS,
   FLOOR_VERTEX,
@@ -20,7 +21,7 @@ import {
 } from './GroundField';
 
 const FIELD_RESOLUTION = 224;
-const GRID_SEGMENTS = 200;
+const GRID_SEGMENTS = 150;
 const HORIZON = 700;
 const EXTENT_MARGIN = 2.2;
 const MINIMUM_EXTENT = 5;
@@ -47,6 +48,11 @@ export interface FloorSettings {
   readonly coverSize: number;
   /** Height of the distant land, as a share of the configured height. */
   readonly hills: number;
+  /** Height of a slope rising behind the stage, in metres, and where it stands. */
+  readonly bank: number;
+  readonly bankBearing: number;
+  /** How much darker the surroundings are than the stage. */
+  readonly shade: number;
 }
 
 function createFieldTexture(): THREE.DataTexture {
@@ -84,6 +90,24 @@ function distantHills(x: number, z: number, start: number): number {
   return rise * rise * (3 - 2 * rise) * shape * height * (1 + distance / 420);
 }
 
+const BANK = { gap: 0.95, run: 0.95, wrap: 0.2, roughness: 0.9, period: 0.9 } as const;
+const SHADE = { start: 1, end: 2.1, darkest: 0.16 } as const;
+
+/** A bank curving round the back of the stage. */
+function bankHeight(x: number, z: number, reach: number, height: number, bearing: number): number {
+  const angle = (bearing * Math.PI) / 180;
+  const [towardsX, towardsZ] = [Math.sin(angle), Math.cos(angle)];
+  const depth = x * towardsX + z * towardsZ;
+  const aside = Math.abs(x * towardsZ - z * towardsX);
+  const uneven =
+    (valueNoise3(x / BANK.period, 2.5, z / BANK.period, HILL_SEED) - 0.5) * BANK.roughness;
+  const climb = Math.min(
+    1,
+    Math.max(0, (depth + aside * BANK.wrap + uneven - reach * BANK.gap) / (height * BANK.run))
+  );
+  return climb * climb * (3 - 2 * climb) * height * (1 + uneven * 0.5);
+}
+
 /** The ground: its mesh, its surface and what it tells the stones on it. */
 export class FloorSystem {
   public readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -106,12 +130,16 @@ export class FloorSystem {
     uFloorOcclusion: { value: 0 },
     uFloorSnow: { value: 0 },
     uFloorVariation: { value: 1 },
-    uFloorBrightness: { value: 1 }
+    uFloorBrightness: { value: 1 },
+    uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
   };
   private field: GroundField | null = null;
   private relief = 0;
   private hills = 0;
   private hillStart = 0;
+  private reach = 1;
+  private bank = 0;
+  private bankBearing = 0;
 
   public constructor() {
     const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
@@ -178,6 +206,15 @@ export class FloorSystem {
   public settle(sources: readonly FootprintSource[], reach: number, settings: FloorSettings): void {
     this.relief = settings.relief;
     this.hills = settings.hills;
+    this.reach = reach;
+    this.bank = settings.bank;
+    this.bankBearing = settings.bankBearing;
+    (this.uniforms.uFloorShade.value as THREE.Vector4).set(
+      settings.shade,
+      reach * SHADE.start,
+      reach * SHADE.end,
+      SHADE.darkest
+    );
     this.field = computeGroundField(sources, {
       extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
       resolution: FIELD_RESOLUTION,
@@ -211,7 +248,16 @@ export class FloorSystem {
 
   /** Height including the distant land, which nothing on stage stands on. */
   public landAt(x: number, z: number): number {
-    return this.heightAt(x, z) + distantHills(x, z, this.hillStart) * this.hills;
+    const bank =
+      this.bank > 0 ? bankHeight(x, z, this.reach, this.bank, this.bankBearing) : 0;
+    return this.heightAt(x, z) + bank + distantHills(x, z, this.hillStart) * this.hills;
+  }
+
+  /** Daylight at a spot; matches what the floor shader does with uFloorShade. */
+  public lightAt(x: number, z: number): number {
+    const { x: shade, y: start, z: end } = this.uniforms.uFloorShade.value as THREE.Vector4;
+    const away = THREE.MathUtils.smoothstep(Math.hypot(x, z), start, end);
+    return 1 - shade * away * (1 - SHADE.darkest);
   }
 
   /** Metres to the nearest stone; 0 beneath one and unbounded off the field. */
@@ -272,6 +318,7 @@ export class FloorSystem {
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>${FLOOR_ROUGHNESS}`
         )
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${FLOOR_MATTE}`)
         .replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>${FLOOR_NORMAL}`

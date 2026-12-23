@@ -1,5 +1,16 @@
 import { StoneRandom } from '../StoneRandom';
-import { add, bevelPlanes, cutBody, mix, normalize, scale, type CutPlane, type Vector3 } from '../faceted/ConvexCut';
+import {
+  add,
+  cutBody,
+  dot,
+  mix,
+  normalize,
+  pointKey,
+  scale,
+  type CutFace,
+  type CutPlane,
+  type Vector3
+} from '../faceted/ConvexCut';
 import type { CreasedMesh } from './CreaseNormals';
 import type { PlanSide } from './PlanCells';
 
@@ -30,7 +41,34 @@ function orient([x, y, z]: Vector3, [ax, ay, az]: Vector3): Vector3 {
   return [x + ax * (y - across), ay * y - x * ax - z * az, z + az * (y - across)];
 }
 
-function blockPlanes(block: RockBlock): CutPlane[] {
+interface BlockPlane extends CutPlane {
+  /** Shaves off an edge between two faces. */
+  readonly bevel: boolean;
+}
+
+/** Planes that shave `width` off every edge of a block. */
+function bevelPlanes(planes: readonly CutPlane[], faces: readonly CutFace[], width: number): BlockPlane[] {
+  const owners = new Map<string, number>();
+  const bevels: BlockPlane[] = [];
+  for (const { plane, points } of faces) {
+    points.forEach((point, index) => {
+      const from = pointKey(point);
+      const to = pointKey(points[(index + 1) % points.length]);
+      const other = owners.get(`${to}|${from}`);
+      if (other === undefined) {
+        owners.set(`${from}|${to}`, plane);
+        return;
+      }
+      const normal = normalize(add(planes[plane].normal, planes[other].normal));
+      const cosHalf = dot(planes[plane].normal, normal);
+      const sinHalf = Math.sqrt(Math.max(0, 1 - cosHalf * cosHalf));
+      bevels.push({ normal, distance: dot(normal, point) - width * sinHalf * 0.5, bevel: true });
+    });
+  }
+  return bevels;
+}
+
+function blockPlanes(block: RockBlock): BlockPlane[] {
   const { sides, halfHeight, chips, chipDepth, seed, axis, bevel } = block;
   const random = StoneRandom.fromSeed(seed).fork('block');
   const local: { normal: Vector3; distance: number }[] = [
@@ -45,7 +83,7 @@ function blockPlanes(block: RockBlock): CutPlane[] {
     const support = Math.hypot(normal[0], normal[2]) * width * 1.05 + Math.abs(normal[1]) * halfHeight;
     local.push({ normal, distance: support - chipDepth * width * random.range(0.35, 1) });
   }
-  const planes = local.map(({ normal, distance }): CutPlane => ({
+  const planes = local.map(({ normal, distance }): BlockPlane => ({
     normal: orient(normal, axis),
     distance,
     bevel: false

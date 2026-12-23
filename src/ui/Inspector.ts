@@ -115,7 +115,10 @@ const FLOOR_LABELS: Record<string, string> = {
   brightness: 'Brightness',
   cover: 'Plants and litter',
   coverSize: 'Plant size',
-  hills: 'Distant hills'
+  hills: 'Distant hills',
+  bank: 'Bank behind (m)',
+  bankBearing: 'Bank bearing',
+  shade: 'Shaded surroundings'
 };
 
 const LIGHT_LABELS: Record<string, string> = {

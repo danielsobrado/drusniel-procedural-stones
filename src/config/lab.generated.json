@@ -65,7 +65,7 @@
       },
       "embedScale": {
         "min": 0,
-        "max": 2,
+        "max": 5,
         "step": 0.01,
         "default": 1
       }
@@ -162,6 +162,54 @@
         "max": 1,
         "step": 0.01,
         "default": 0
+      },
+      "curvature": {
+        "min": 0,
+        "max": 3,
+        "step": 0.01,
+        "default": 1
+      },
+      "waist": {
+        "min": -2,
+        "max": 2,
+        "step": 0.01,
+        "default": 1
+      },
+      "kink": {
+        "min": -2,
+        "max": 2,
+        "step": 0.01,
+        "default": 1
+      },
+      "damage": {
+        "min": -3,
+        "max": 6,
+        "step": 1,
+        "default": 0
+      },
+      "blocks": {
+        "min": -8,
+        "max": 8,
+        "step": 1,
+        "default": 0
+      },
+      "blockGap": {
+        "min": 0.2,
+        "max": 3,
+        "step": 0.01,
+        "default": 1
+      },
+      "blockOffset": {
+        "min": 0,
+        "max": 4,
+        "step": 0.01,
+        "default": 1
+      },
+      "detail": {
+        "min": 0.4,
+        "max": 1.6,
+        "step": 0.05,
+        "default": 1
       }
     },
     "fissures": {
@@ -206,6 +254,12 @@
         "max": 1,
         "step": 0.01,
         "default": 0.35
+      },
+      "rings": {
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "default": 0.34
       }
     },
     "strata": {
@@ -302,6 +356,18 @@
         "max": 1.5,
         "step": 0.01,
         "default": 1
+      },
+      "grit": {
+        "min": 0,
+        "max": 1.5,
+        "step": 0.01,
+        "default": 0.7
+      },
+      "cracks": {
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "default": 0.5
       },
       "scale": {
         "min": 0.3,
@@ -871,6 +937,24 @@
     "hills": {
       "min": 0,
       "max": 2,
+      "step": 0.01,
+      "default": 0
+    },
+    "bank": {
+      "min": 0,
+      "max": 8,
+      "step": 0.05,
+      "default": 0
+    },
+    "bankBearing": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "default": 205
+    },
+    "shade": {
+      "min": 0,
+      "max": 1,
       "step": 0.01,
       "default": 0
     }

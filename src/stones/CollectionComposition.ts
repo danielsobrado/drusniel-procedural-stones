@@ -47,13 +47,20 @@ export function tierCounts(budget: number, tiers: number, heroes: number): numbe
   return rest.length === 0 ? [budget] : [first, ...counts];
 }
 
+/** Mesh density of a tier: small stones need fewer triangles. */
+export function tierDetail(tier: number): number {
+  return FACETED_ROCK_CONFIG.collection.tierDetail ** tier;
+}
+
 /** Lay stones out by size: heroes in the middle, smaller tiers around them. */
 export function composeCollection(
   hero: FacetedRockId,
   settings: CollectionSettings,
-  footprintOf: (rock: FacetedRockId, seed: number) => number
+  footprintOf: (rock: FacetedRockId, seed: number, tier: number) => number
 ): readonly CollectionStone[] {
   const { collection } = FACETED_ROCK_CONFIG;
+  const families = Object.values(collection.families);
+  const family = families.find(({ heroes }) => heroes.includes(hero)) ?? families[0];
   const random = StoneRandom.fromSeed(settings.seed).fork('collection');
   const tiers = Math.round(settings.tiers);
   const heroes = random.integer(...collection.heroes);
@@ -62,10 +69,10 @@ export function composeCollection(
   tierCounts(Math.round(settings.budget), tiers, heroes).forEach((count, tier) => {
     const pool =
       tier === 0
-        ? collection.heroRocks
+        ? family.heroes
         : tier < tiers - 1 || tiers === 2
-          ? collection.middleRocks
-          : collection.smallRocks;
+          ? family.middle
+          : family.small;
     const inner = tier === 0 ? 0 : collection.ringStart + ((tier - 1) / Math.max(1, tiers - 1)) * 0.35;
     const outer = tier === 0 ? collection.ringStart : 1;
     for (let index = 0; index < count; index += 1) {
@@ -74,7 +81,7 @@ export function composeCollection(
       const seed = stream.integer(0, SEED_LIMIT);
       const scale =
         collection.heroScale * settings.tierRatio ** tier * (1 + stream.signed(SIZE_JITTER));
-      const reach = footprintOf(rock, seed) * scale;
+      const reach = footprintOf(rock, seed, tier) * scale;
       const yaw = stream.range(0, TWO_PI);
 
       let best: Placed | undefined;

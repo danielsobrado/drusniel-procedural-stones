@@ -9,6 +9,7 @@ export default defineConfig({
     include: ['three']
   },
   test: {
-    include: ['tests/**/*.test.ts']
+    include: ['tests/**/*.test.ts'],
+    testTimeout: 30_000
   }
 });

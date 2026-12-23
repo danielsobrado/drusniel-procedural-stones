@@ -23,15 +23,58 @@ export interface TorStone {
   readonly yaw: number;
   readonly scale: number;
   readonly debris: boolean;
+  /** Share of its height below ground, instead of the usual embed. */
+  readonly sink?: number;
 }
 
 function lerp([start, end]: readonly [number, number], amount: number): number {
   return start + (end - start) * amount;
 }
 
+/** An authored outcrop: one ruling mass, its shoulders and stacks, and rubble at the foot. */
+function composeOutcrop(settings: TorSettings): readonly TorStone[] {
+  const { size, jitter, masses, rubble } = FRACTURED_ROCK_CONFIG.outcrop;
+  const random = StoneRandom.fromSeed(settings.seed).fork('outcrop');
+  const unit = size * settings.radius;
+  const radians = Math.PI / 180;
+  const placed = masses.map((mass, index): TorStone => {
+    const stream = random.fork(`mass:${index}`);
+    return {
+      rock: mass.rock,
+      seed: stream.integer(1, SEED_LIMIT),
+      x: (mass.x + stream.signed(jitter)) * unit,
+      z: (mass.z + stream.signed(jitter)) * unit * (settings.aspect / 0.75),
+      yaw: (mass.yaw + stream.signed(jitter * 90)) * radians,
+      scale: mass.scale * unit * (1 + stream.signed(jitter)),
+      debris: false,
+      sink: mass.sink
+    };
+  });
+  const [middle, spread] = rubble.arc;
+  const loose = Array.from({ length: Math.round(settings.budget) }, (_, index): TorStone => {
+    const stream = random.fork(`rubble:${index}`);
+    const angle = (middle + stream.signed(spread)) * radians;
+    const reach = lerp(rubble.reach, stream.next()) * unit;
+    return {
+      rock: rubble.rocks[stream.integer(0, rubble.rocks.length - 1)],
+      seed: stream.integer(1, SEED_LIMIT),
+      x: Math.sin(angle) * reach,
+      z: Math.cos(angle) * reach,
+      yaw: stream.range(0, TWO_PI),
+      scale: lerp(rubble.scale, stream.next() ** 2.2) * unit,
+      debris: true,
+      sink: lerp(rubble.sink, stream.next())
+    };
+  });
+  return [...placed, ...loose];
+}
+
 /** Lay out a tor of the selected rock's family: keystones, crowding stones and scree. */
 export function composeTor(rock: FracturedRockId, settings: TorSettings): readonly TorStone[] {
-  const { rocks, tor } = FRACTURED_ROCK_CONFIG;
+  const { rocks, tor, outcrop } = FRACTURED_ROCK_CONFIG;
+  if (rocks[rock].family === outcrop.family) {
+    return composeOutcrop(settings);
+  }
   const family = fracturedRocksInFamily(rocks[rock].family);
   const random = StoneRandom.fromSeed(settings.seed).fork('tor');
   const keystones = random.integer(1, tor.maxKeystones);

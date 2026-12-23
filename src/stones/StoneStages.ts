@@ -124,7 +124,7 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
     kind: 'facets',
     label: 'Facets',
     icon: '◈',
-    description: 'Cutting planes, bevels, merged masses, stacked levels and level tops. Faceted rocks only.',
+    description: 'Cutting planes, rounded bevels, stance, merged masses, levels and split blocks. Faceted rocks only.',
     defaultEnabled: true,
     params: [
       { key: 'planes', label: 'Extra planes' },
@@ -133,14 +133,22 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'masses', label: 'Extra masses' },
       { key: 'levels', label: 'Extra levels' },
       { key: 'levelHeight', label: 'Level height' },
-      { key: 'walkability', label: 'Walkable tops' }
+      { key: 'walkability', label: 'Walkable tops' },
+      { key: 'curvature', label: 'Plane bulge' },
+      { key: 'waist', label: 'Waist' },
+      { key: 'kink', label: 'Kinked stance' },
+      { key: 'damage', label: 'Broken corners' },
+      { key: 'blocks', label: 'Extra blocks' },
+      { key: 'blockGap', label: 'Block gap' },
+      { key: 'blockOffset', label: 'Block slip' },
+      { key: 'detail', label: 'Mesh detail' }
     ]
   },
   fissures: {
     kind: 'fissures',
     label: 'Cracks',
     icon: '⚟',
-    description: 'Carved crack lines with forks and small pits. Works on every stone.',
+    description: 'Crack lines with forks and small pits; cut into the mesh of faceted rocks, drawn on the others.',
     defaultEnabled: false,
     params: [
       { key: 'count', label: 'Cracks' },
@@ -149,7 +157,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'length', label: 'Length' },
       { key: 'wander', label: 'Wander' },
       { key: 'branches', label: 'Forks' },
-      { key: 'pits', label: 'Pits' }
+      { key: 'pits', label: 'Pits' },
+      { key: 'rings', label: 'Run-round share' }
     ]
   },
   strata: {
@@ -192,6 +201,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'streaks', label: 'Drip lines' },
       { key: 'crust', label: 'Pale crust' },
       { key: 'cavity', label: 'Cavities' },
+      { key: 'grit', label: 'Grit' },
+      { key: 'cracks', label: 'Hairline cracks' },
       { key: 'scale', label: 'Stain size' }
     ]
   },

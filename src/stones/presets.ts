@@ -58,10 +58,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 11, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 8, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
     environment: 'gallery',
-    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0 },
-    seed: 3
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
+    seed: 8,
+    valueScale: 1.06,
+    stages: {
+      fissures: { params: { count: 3, rings: 0.25, wander: 0.75, width: 0.012, pits: 0.3 } },
+      paint: { params: { edges: 1.15, gradient: 0.15, warmth: 0.8, brush: 0.3, facets: 0.15 } }
+    }
   },
   {
     id: 'painted-boulder',
@@ -75,7 +80,31 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     mode: 'single',
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.16 },
-    seed: 4
+    seed: 7,
+    stages: {
+      fissures: { params: { count: 3, rings: 0.3, wander: 0.75, width: 0.01, pits: 0.4 } },
+      paint: { params: { edges: 1.15, gradient: 0.2, warmth: 0.6, brush: 0.3, facets: 0.15 } }
+    }
+  },
+  {
+    id: 'split-columns',
+    name: 'Split columns',
+    description: 'Upright blocks parted by joints, with broken pieces around them.',
+    tags: ['carved', 'blocks', 'columns', 'walkable', 'scene'],
+    archetype: 'carved-column',
+    paletteKey: 'limestone',
+    valueScale: 0.88,
+    look: 'painted',
+    backdrop: 'charcoal',
+    mode: 'cluster',
+    cluster: { seed: 9, budget: 10, radius: 6, aspect: 0.6, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    environment: 'gallery',
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
+    seed: 9,
+    stages: {
+      fissures: { params: { count: 6, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
+      paint: { params: { edges: 0.7, gradient: 0.35, warmth: 0.4, brush: 0.5, facets: 0.2 } }
+    }
   },
   {
     id: 'blue-rock-pile',
@@ -258,7 +287,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
-    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2 },
+    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2, bank: 3, shade: 0.7 },
     sky: 'forest',
     light: { azimuth: 325, elevation: 56, sun: 1.3, sky: 0.35, haze: 0.8 },
     seed: 0,
@@ -279,19 +308,50 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'sandstone',
     textureKey: 'crag',
-    floor: { key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 2, berm: 0.16, bermWidth: 0.5 },
+    floor: {
+      key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 1.6, berm: 0.2, bermWidth: 0.45, bank: 4.5, shade: 0.6
+    },
     sky: 'forest',
-    light: { azimuth: 335, elevation: 58, sun: 1.6, sky: 0.28, haze: 0.8 },
+    light: { azimuth: 345, elevation: 56, sun: 2.1, sky: 0.42, haze: 0.8, exposure: 1.55 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 1.8, heightScale: 1.1 } },
-      strata: { params: { depth: 0.5 } },
+      shape: { params: { embedScale: 2.6, heightScale: 1.25 } },
+      strata: { params: { depth: 0.3, detail: 22 } },
+      'fracture-relief': { params: { strength: 0.6 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 0.95, mossCoverage: 0.5, lichen: 0.3, thickness: 0.045, freshness: 0.7, patchiness: 0.6 }
+        params: { moss: 1, mossCoverage: 0.62, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.5 }
+      }
+    }
+  },
+  {
+    id: 'moorland-tor',
+    name: 'Moorland tor',
+    description: 'Massive rounded granite split by long level joints, with shoulders, stacks and half-buried slabs.',
+    tags: ['tor', 'granite', 'fractured', 'scene', 'moor'],
+    archetype: 'tor-dome',
+    paletteKey: 'graniteGrey',
+    textureKey: 'crag',
+    mode: 'cluster',
+    cluster: { seed: 4, budget: 38, radius: 10, aspect: 0.75 },
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.4, berm: 0.3, bermWidth: 1.6, relief: 0.6, tile: 2.4, blendHeight: 0.3, coverSize: 1.3, brightness: 0.85 },
+    light: { azimuth: 318, elevation: 44, sun: 1.3, sky: 0.8, haze: 0.4, exposure: 1.25 },
+    seed: 0,
+    valueScale: 1.2,
+    stages: {
+      texture: { enabled: true, params: { size: 3.4, tint: 0, strength: 0.9, normalStrength: 1.3, detail: 0.8 } },
+      patina: {
+        enabled: true,
+        params: { stain: 0.5, iron: 0, streaks: 0.4, crust: 0.65, cavity: 0.95, grit: 1.1, cracks: 0.9, scale: 1.8 }
+      },
+      'moss-lichen': {
+        enabled: true,
+        params: {
+          moss: 0.66, mossCoverage: 0.26, lichen: 0.35, thickness: 0.024, freshness: 0.12, patchiness: 1.3, patchSize: 1.7, rosetteSize: 0.2
+        }
       }
     }
   },
