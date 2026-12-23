@@ -227,8 +227,8 @@ export class Inspector {
       </div>
       ${this.lookSection(state)}
       ${state.mode === 'single' ? this.stoneSection(state) : ''}
-      ${state.mode === 'field' ? '' : this.stageSection(state)}
       ${isFormationId(state.archetype) && state.modelKey === null && state.mode !== 'field' ? this.formationSection(state) : ''}
+      ${state.mode === 'field' ? '' : this.stageSection(state)}
       ${state.mode === 'cluster' && !isFormationId(state.archetype) ? this.clusterSection(state) : ''}
       ${state.mode === 'field' ? this.fieldSection(state) : ''}
       ${state.mode === 'single' ? this.sculptSection(state) : ''}
