@@ -47,8 +47,9 @@ const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
 const MOSS_FINE_SHARE = 0.16;
 /** How far inside the edge the top above a face is looked up, and the highest edge that still counts. */
-const LIP_PROBE = 0.16;
+const LIP_PROBES = [0.18, 0.36] as const;
 const LIP_RISE = 1.2;
+const LIP_SLACK = 0.2;
 
 export interface FormationPiece {
   readonly part: FormationPart;
@@ -165,9 +166,14 @@ function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: num
 
 /** Moss that rolls over the edge of a top reaches down the face below it: 1 at the edge, 0 at its lowest. */
 function rolledMoss(lip: NonNullable<Surroundings['lip']>, x: number, y: number, z: number, nx: number, nz: number): number {
-  const inwards = LIP_PROBE / Math.max(Math.hypot(nx, nz), 1e-3);
-  const drop = lip.topAt(x - nx * inwards, z - nz * inwards) - y;
-  return drop > LIP_RISE ? 0 : clamp01(1 - Math.max(0, drop) / lip.reach);
+  const level = Math.max(Math.hypot(nx, nz), 1e-3);
+  for (const probe of LIP_PROBES) {
+    const drop = lip.topAt(x - (nx / level) * probe, z - (nz / level) * probe) - y;
+    if (drop > -LIP_SLACK && drop < LIP_RISE) {
+      return clamp01(1 - Math.max(0, drop) / lip.reach);
+    }
+  }
+  return 0;
 }
 
 /** Add every surface stream a stone material reads. */

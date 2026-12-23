@@ -465,13 +465,13 @@ export const STONE_COVER_COLOR = `
       stoneNoise3(patchPoint * 41.0) * 0.2;
     float rough = (snowHollow * 0.5 + (0.5 - stoneGrain0) * 0.22) * uStoneSnowHabit.z;
     float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.3) * uStoneSnowHabit.z * smoothstep(-0.05, 0.35, stoneUp);
-    float torn = smoothstep(-0.1, 0.95, stoneUp) + snowScour * 0.26 - snowLee * 0.06 + rough + hold +
+    float torn = smoothstep(-0.1, 0.95, stoneUp) + snowScour * 0.12 - snowLee * 0.08 + rough + hold +
       ((broad - 0.5) * 1.5 + (crumbs - 0.5) * 0.55) * uStoneSnowHabit.x;
-    float tornEdge = mix(1.45, 0.3, uStoneSnowAmount);
+    float tornEdge = mix(1.6, 0.45, uStoneSnowAmount);
     float tornCap = smoothstep(tornEdge, tornEdge + 0.05, torn) * smoothstep(-0.12, 0.1, stoneUp);
     // Loose powder caught in the grain around every patch.
     float fleck = smoothstep(0.5, 0.62, stoneNoise3(patchPoint * 29.0 + 11.0) * 0.55 + stoneNoise3(patchPoint * 67.0) * 0.45 + rough * 0.5);
-    snowPowder = smoothstep(tornEdge - 0.3, tornEdge, torn) * fleck * (1.0 - tornCap) * 0.8 *
+    snowPowder = smoothstep(tornEdge - 0.16, tornEdge, torn) * fleck * (1.0 - tornCap) * 0.55 *
       smoothstep(-0.15, 0.15, stoneUp);
     snowCap = max(tornCap, snowPowder);
     // The edge of the crust has a thickness that catches light.
