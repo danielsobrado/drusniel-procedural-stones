@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
-import type { FormationControls } from '../config/formationConfig';
+import { FORMATION_CONFIG, isFormationId, torLayoutOf, type FormationControls } from '../config/formationConfig';
 import { torSheeting } from '../world/stones/formation/TorLayout';
 import type { StoneFormId } from './StoneForm';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
@@ -48,6 +48,9 @@ export function resolveSnow(stages: readonly StoneStage[]): StoneSnow | undefine
     amount: snow('amount'),
     skirt: snow('skirt'),
     thickness: snow('thickness'),
+    tatter: snow('tatter'),
+    patchSize: snow('patchSize'),
+    cling: snow('cling'),
     wind: new THREE.Vector2(Math.sin(towards), Math.cos(towards))
   };
 }
@@ -75,6 +78,7 @@ export function resolveCarpet(
     patchSize: growth('patchSize'),
     ledges: growth('ledges'),
     layered: growth('layered'),
+    lip: growth('lip'),
     thickness: growth('thickness'),
     frondScale: isPhysicalStyle(style) ? 1 : DRESSING_CONFIG.moss.drawnScale,
     mossColors: {
@@ -89,12 +93,14 @@ export function resolveCarpet(
   };
 }
 
-/** Joints the material draws, for the one formation that is cut along them. */
+/** Joints the material draws, for the formations that are cut along them. */
 export function resolveSheeting(
   archetype: StoneFormId,
   formation: FormationControls
 ): StoneSheeting | undefined {
-  return archetype === 'granite-tor' ? torSheeting(formation) : undefined;
+  return isFormationId(archetype) && FORMATION_CONFIG.kinds[archetype].columnStyle === 'massive'
+    ? torSheeting(formation, torLayoutOf(archetype))
+    : undefined;
 }
 
 /** Translate the enabled stages into shader layers. */

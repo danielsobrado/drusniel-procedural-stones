@@ -463,6 +463,12 @@
         "step": 0.01,
         "default": 0
       },
+      "lip": {
+        "min": 0,
+        "max": 1.5,
+        "step": 0.01,
+        "default": 0
+      },
       "freshness": {
         "min": 0,
         "max": 1,
@@ -578,6 +584,24 @@
         "max": 0.2,
         "step": 0.002,
         "default": 0.045
+      },
+      "tatter": {
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "default": 0
+      },
+      "patchSize": {
+        "min": 0.2,
+        "max": 4,
+        "step": 0.05,
+        "default": 1.2
+      },
+      "cling": {
+        "min": 0,
+        "max": 2,
+        "step": 0.01,
+        "default": 0.6
       }
     },
     "paint": {
@@ -839,6 +863,12 @@
       "max": 1,
       "step": 0.01,
       "default": 0.6
+    },
+    "mossLip": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
     },
     "rubble": {
       "min": 0,

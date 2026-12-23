@@ -3,13 +3,16 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
+import massings from './massings.generated.json';
 
 export const FORMATION_IDS = [
   'hero-cliff',
   'spire-group',
   'basalt-columns',
   'mossy-ledges',
-  'granite-tor'
+  'granite-tor',
+  'cleft-crag',
+  'leaning-stack'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -50,6 +53,8 @@ export interface FormationControls {
   readonly paving: number;
   readonly cracks: number;
   readonly moss: number;
+  /** How far moss rolls over the edge of a top, in metres. */
+  readonly mossLip: number;
   /** Amount of loose rock in the joints and below drops. */
   readonly rubble: number;
   /** Mesh density: 1 for near views, less for distant ones. */
@@ -241,7 +246,30 @@ export interface FormationConfig {
   readonly kinds: Readonly<Record<FormationId, FormationSpec>>;
 }
 
-export const FORMATION_CONFIG = data as unknown as FormationConfig;
+type AuthoredKind = Omit<FormationSpec, 'defaults'> & {
+  readonly defaults: Omit<FormationControls, 'mossLip'> & Partial<Pick<FormationControls, 'mossLip'>>;
+};
+
+const authored = data as unknown as FormationConfig;
+const { layouts, kinds: massed } = massings as unknown as {
+  readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
+  readonly kinds: Readonly<Record<string, AuthoredKind>>;
+};
+
+export const FORMATION_CONFIG: FormationConfig = {
+  ...authored,
+  kinds: Object.fromEntries(
+    Object.entries<AuthoredKind>({ ...authored.kinds, ...massed }).map(([id, kind]) => [
+      id,
+      { ...kind, defaults: { ...kind.defaults, mossLip: kind.defaults.mossLip ?? 0 } }
+    ])
+  ) as Record<FormationId, FormationSpec>
+};
+
+/** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
+export function torLayoutOf(id: FormationId): TorLayoutConfig {
+  return { ...authored.layout.tor, ...layouts[id] };
+}
 
 export function isFormationId(value: unknown): value is FormationId {
   return (FORMATION_IDS as readonly unknown[]).includes(value);

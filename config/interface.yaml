@@ -74,6 +74,7 @@ labels:
     walkability: Level tops
     paving: Paving width (m)
     moss: Moss on tops
+    mossLip: Moss overhang (m)
     detail: Mesh detail
   field:
     seed: World seed

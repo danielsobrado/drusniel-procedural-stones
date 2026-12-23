@@ -1,5 +1,6 @@
 import {
   FORMATION_CONFIG,
+  torLayoutOf,
   type FormationControls,
   type FormationId,
   type FormationPart
@@ -45,6 +46,9 @@ const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
 const MOSS_FINE_SHARE = 0.16;
+/** How far inside the edge the top above a face is looked up, and the highest edge that still counts. */
+const LIP_PROBE = 0.16;
+const LIP_RISE = 1.2;
 
 export interface FormationPiece {
   readonly part: FormationPart;
@@ -144,6 +148,8 @@ interface Surroundings {
   /** The surface shader alone decides where moss grows. */
   readonly openGround?: boolean;
   readonly bedding?: number;
+  /** Height of the band under each open edge that moss rolls over. */
+  readonly lip?: { readonly reach: number; readonly topAt: ShaftIndex['topAt'] };
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -155,6 +161,13 @@ function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: num
     closed += clamp01(1 - open / reach) * share;
   }
   return clamp01(closed * occlusionStrength);
+}
+
+/** Moss that rolls over the edge of a top reaches down the face below it: 1 at the edge, 0 at its lowest. */
+function rolledMoss(lip: NonNullable<Surroundings['lip']>, x: number, y: number, z: number, nx: number, nz: number): number {
+  const inwards = LIP_PROBE / Math.max(Math.hypot(nx, nz), 1e-3);
+  const drop = lip.topAt(x - nx * inwards, z - nz * inwards) - y;
+  return drop > LIP_RISE ? 0 : clamp01(1 - Math.max(0, drop) / lip.reach);
 }
 
 /** Add every surface stream a stone material reads. */
@@ -206,6 +219,9 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
     mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (least + (1 - least) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
+    if (around.lip !== undefined && ny > UNDERSIDE) {
+      mosses[vertex] = Math.max(mosses[vertex], rolledMoss(around.lip, x, y, z, nx, nz) * clamp01(mossAmount * 2));
+    }
   }
 
   return {
@@ -239,10 +255,11 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
 }
 
 /** A tor: rounded masses parted by sheet joints, with loose rock at the foot. */
-function generateTor(seed: number, controls: FormationControls): Formation {
-  const plan = planTor(seed, controls);
+function generateTor(id: FormationId, seed: number, controls: FormationControls): Formation {
+  const layout = torLayoutOf(id);
+  const plan = planTor(seed, controls, layout);
   const index: NearbyRock = { distance: torDistance(plan) };
-  const { cells, buried } = FORMATION_CONFIG.layout.tor;
+  const { cells, buried } = layout;
   const { growOnOverflow } = FORMATION_CONFIG.mesh;
   const pieces = plan.bodies
     .map(({ field, loose }, body) => {
@@ -279,7 +296,7 @@ export function generateFormation(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): Formation {
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
-    return generateTor(seed, controls);
+    return generateTor(id, seed, controls);
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
   const cover = bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0);
@@ -290,7 +307,10 @@ export function generateFormation(
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
   const pieces = meshes.map(({ part, mesh }) => ({
     part,
-    mesh: dress(mesh, part, { index, seed, height, moss: controls.moss })
+    mesh: dress(mesh, part, {
+      index, seed, height, moss: controls.moss,
+      lip: controls.mossLip > 0 ? { reach: controls.mossLip, topAt: (x, z) => index.topAt(x, z) } : undefined
+    })
   }));
   return {
     pieces,
@@ -319,7 +339,7 @@ export function generateFormationPiece(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): StoneMeshData {
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
-    return generateTor(seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
+    return generateTor(id, seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
   }
   const { bodies, groups } = planFormation(id, seed, controls);
   const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));

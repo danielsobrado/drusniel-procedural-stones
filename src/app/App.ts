@@ -12,6 +12,7 @@ import {
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { labGrainTexture, LAB_TEXTURES, surfaceMaps } from '../stones/SurfaceMaps';
+import { STONE_PRESETS } from '../stones/presets';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
@@ -683,7 +684,9 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds, view }: PreviewPacket): void {
+  private frame(state: ProjectState, { bounds, view: usual }: PreviewPacket): void {
+    const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
+    const view = preset?.archetype === state.archetype ? (preset.view ?? usual) : usual;
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
     if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {

@@ -65,6 +65,12 @@ export interface StoneSnow {
   readonly thickness: number;
   /** Direction the wind blows towards, on the floor plane. */
   readonly wind: THREE.Vector2;
+  /** How far wind has torn the cover into patches; 0 leaves smooth caps. */
+  readonly tatter: number;
+  /** Size of a patch in metres. */
+  readonly patchSize: number;
+  /** Hold of cracks, hollows and joints. */
+  readonly cling: number;
 }
 
 /** Optional layers over the palette surface; each costs nothing while absent. */
@@ -202,6 +208,11 @@ uniform float uStoneDustCoverage;
 uniform float uStoneSnowAmount;
 uniform float uStoneSnowSkirt;
 uniform vec2 uStoneSnowWind;
+#ifdef STONE_SNOW_TATTER
+uniform float uStoneSnowThickness;
+/** Tatter, patches per metre and cling. */
+uniform vec3 uStoneSnowHabit;
+#endif
 const vec3 STONE_SNOW_COLOR = vec3(0.82, 0.87, 0.92);
 #endif
 #ifdef STONE_FLOOR
@@ -440,6 +451,33 @@ export const STONE_COVER_COLOR = `
   float snowSignal = stoneUp + snowHollow * 0.45 + snowNoise * 0.38;
   float snowCap = smoothstep(snowStart, snowStart + 0.12, snowSignal) *
     smoothstep(0.02, 0.2, uStoneSnowAmount);
+  #ifdef STONE_SNOW_TATTER
+  float snowPowder = 0.0;
+  {
+    // Patches are drawn out along the wind and break into ever finer crumbs at their edge.
+    vec3 along = vec3(uStoneSnowWind.x, -0.55, uStoneSnowWind.y) * 0.876;
+    vec3 patchPoint = vStoneWorldPosition - along * dot(vStoneWorldPosition, along) * 0.55;
+    patchPoint *= uStoneSnowHabit.y;
+    vec3 patchBend = vec3(stoneNoise3(patchPoint * 1.9 + 7.0), stoneNoise3(patchPoint * 1.9 + 19.0), stoneNoise3(patchPoint * 1.9 + 37.0)) - 0.5;
+    patchPoint += patchBend * 0.5;
+    float broad = stoneNoise3(patchPoint) * 0.6 + stoneNoise3(patchPoint * 2.6 + 3.0) * 0.4;
+    float crumbs = stoneNoise3(patchPoint * 7.3 + 5.0) * 0.5 + stoneNoise3(patchPoint * 17.0) * 0.3 +
+      stoneNoise3(patchPoint * 41.0) * 0.2;
+    float rough = (snowHollow * 0.5 + (0.5 - stoneGrain0) * 0.22) * uStoneSnowHabit.z;
+    float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.3) * uStoneSnowHabit.z * smoothstep(-0.05, 0.35, stoneUp);
+    float torn = smoothstep(-0.1, 0.95, stoneUp) + snowScour * 0.26 - snowLee * 0.06 + rough + hold +
+      ((broad - 0.5) * 1.5 + (crumbs - 0.5) * 0.55) * uStoneSnowHabit.x;
+    float tornEdge = mix(1.45, 0.3, uStoneSnowAmount);
+    float tornCap = smoothstep(tornEdge, tornEdge + 0.05, torn) * smoothstep(-0.12, 0.1, stoneUp);
+    // Loose powder caught in the grain around every patch.
+    float fleck = smoothstep(0.5, 0.62, stoneNoise3(patchPoint * 29.0 + 11.0) * 0.55 + stoneNoise3(patchPoint * 67.0) * 0.45 + rough * 0.5);
+    snowPowder = smoothstep(tornEdge - 0.3, tornEdge, torn) * fleck * (1.0 - tornCap) * 0.8 *
+      smoothstep(-0.15, 0.15, stoneUp);
+    snowCap = max(tornCap, snowPowder);
+    // The edge of the crust has a thickness that catches light.
+    stoneHeight = mix(stoneHeight, uStoneSnowThickness * (0.6 + 0.4 * crumbs), smoothstep(tornEdge - 0.01, tornEdge + 0.16, torn));
+  }
+  #endif
   float snowLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
   float snowSkirtTop = max(
     0.001,
@@ -450,6 +488,9 @@ export const STONE_COVER_COLOR = `
     smoothstep(-0.4, 0.2, stoneUp) * smoothstep(0.2, 0.5, uStoneSnowAmount);
   float snowCrack = smoothstep(0.3, 0.5, snowHollow) * smoothstep(-0.05, 0.5, stoneUp) *
     uStoneSnowAmount * (1.0 - snowScour * 0.42);
+  #ifdef STONE_SNOW_TATTER
+    snowCrack *= 1.0 - uStoneSnowHabit.x;
+  #endif
   float snow = clamp(max(max(snowCap, snowSkirt), snowCrack), 0.0, 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, STONE_SNOW_COLOR, snow);
   stoneRoughness = mix(stoneRoughness, 0.72, snow);
@@ -528,6 +569,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.veins ? '#define STONE_VEINS' : '',
     layers.dust ? '#define STONE_DUST' : '',
     layers.snow ? '#define STONE_SNOW' : '',
+    layers.snow && layers.snow.tatter > 0 ? '#define STONE_SNOW_TATTER' : '',
     layers.floor ? '#define STONE_FLOOR' : ''
   ]
     .filter(Boolean)
@@ -571,7 +613,8 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneSnowAmount: { value: snow.amount },
       uStoneSnowSkirt: { value: snow.skirt },
       uStoneSnowThickness: { value: snow.thickness },
-      uStoneSnowWind: { value: snow.wind }
+      uStoneSnowWind: { value: snow.wind },
+      uStoneSnowHabit: { value: [snow.tatter, 1 / snow.patchSize, snow.cling] }
     }),
     ...floor
   };
