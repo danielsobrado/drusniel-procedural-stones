@@ -1,579 +1,367 @@
-import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
 import type { ProjectState } from '../app/ProjectState';
-import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
-import {
-  STONE_STAGE_DEFINITIONS,
-  stageParamRange,
-  type StoneStageKind
-} from '../stones/StoneStages';
-import {
-  ROCK_TEXTURE_CONFIG,
-  ROCK_TEXTURE_KEYS,
-  type RockTextureKey
-} from '../config/rockTextureConfig';
-import { isFormationId } from '../config/formationConfig';
-import { SCULPT_TOOLS } from '../sculpt/SculptBrush';
-import { DRESSING_CONFIG } from '../config/dressingConfig';
-import { LOOKS_CONFIG } from '../config/looksConfig';
-import {
-  isPhysicalStyle,
-  STONE_DEBUG_VIEWS,
-  STONE_STYLES,
-  type StoneStyle
-} from '../world/stones/StoneLayerShader';
+import { startingPoint } from '../app/PresetDraft';
+import type { InspectorTab } from '../config/interfaceConfig';
+import { STONE_STAGE_DEFINITIONS, type StoneStageKind } from '../stones/StoneStages';
 import { escapeHtml } from '../utils/html';
-
-export type SettingSection =
-  | 'floor'
-  | 'light'
-  | 'surface'
-  | 'sculpt'
-  | 'brush'
-  | 'walk'
-  | 'arena'
-  | 'formation';
-export type SettingValue = number | string | boolean;
-export type InspectorAction = 'clear-sculpt' | `look:${StoneStyle}`;
+import { icon } from './icons';
+import {
+  controlGroups,
+  isChanged,
+  isGroupChanged,
+  isStageOn,
+  type ChoiceControl,
+  type Control,
+  type ControlGroup,
+  type ControlValue
+} from './ParameterCatalog';
+import { scrubField, ScrubFields, syncScrubField } from './ScrubFields';
+import type { UiPreferences } from './UiPreferences';
 
 export interface InspectorCallbacks {
-  onStoneNumber(key: 'seed' | 'scale' | 'valueScale', value: number, commit: boolean): void;
-  onQuality(value: boolean): void;
-  onFormationPair(value: boolean): void;
-  onPalette(key: StonePaletteKey): void;
-  onTexture(key: RockTextureKey): void;
-  onStageParam(kind: StoneStageKind, key: string, value: number, commit: boolean): void;
-  onClusterNumber(key: string, value: number, commit: boolean): void;
-  onFieldNumber(key: string, value: number, commit: boolean): void;
-  onEnvironment(value: ProjectState['environment']): void;
-  /** Any control addressed by section and key. */
-  onSetting(section: SettingSection, key: string, value: SettingValue, commit: boolean): void;
-  onAction(action: InspectorAction): void;
+  onChange(control: Control, value: ControlValue, commit: boolean): void;
+  onToggleStage(kind: StoneStageKind, enabled: boolean): void;
+  onSelectStage(kind: StoneStageKind | null): void;
+  onResetGroup(group: ControlGroup): void;
+  onRandomise(groups: readonly ControlGroup[]): void;
+  onClearSculpt(): void;
 }
 
-const PALETTE_LABELS: Record<StonePaletteKey, string> = {
-  meadowSage: 'Meadow sage',
-  steppeTan: 'Steppe tan',
-  graniteGrey: 'Granite grey',
-  mossy: 'Mossy',
-  alpineSlate: 'Alpine slate',
-  sandstone: 'Sandstone',
-  limestone: 'Limestone',
-  basalt: 'Basalt',
-  chalk: 'Chalk',
-  coolBlue: 'Cool blue',
-  weatheredTaupe: 'Weathered taupe',
-  jadeDusk: 'Jade dusk'
-};
-
-const CLUSTER_LABELS: Record<string, string> = {
-  seed: 'Cluster seed',
-  budget: 'Stone budget',
-  radius: 'Radius (m)',
-  aspect: 'Aspect',
-  formationChance: 'Split chance',
-  tiers: 'Size levels',
-  tierRatio: 'Level size ratio',
-  spacing: 'Spacing'
-};
-
-const FIELD_LABELS: Record<string, string> = {
-  seed: 'World seed',
-  density: 'Density',
-  clusterChance: 'Cluster chance',
-  clusterSpacing: 'Cluster spacing',
-  singletonChance: 'Singletons',
-  formationChance: 'Formations',
-  radiusChunks: 'Stream radius',
-  detailRadiusChunks: 'Detail radius',
-  rollingHeight: 'Terrain relief'
-};
-
-const ENVIRONMENT_OPTIONS: readonly { id: ProjectState['environment']; label: string }[] = [
-  { id: 'meadow', label: 'Meadow' },
-  { id: 'overcast', label: 'Overcast' },
-  { id: 'studio', label: 'Studio' },
-  { id: 'gallery', label: 'Gallery' }
-];
-
-const WALK_PLACES = [
-  { id: 'course', label: 'Platform course' },
-  { id: 'scene', label: 'Rock scene' }
-] as const;
-
-const FLOOR_LABELS: Record<string, string> = {
-  tile: 'Repeat (m)',
-  relief: 'Unevenness',
-  normalStrength: 'Bumpiness',
-  wetness: 'Wetness',
-  berm: 'Bank height',
-  bermWidth: 'Bank width',
-  apronWidth: 'Apron width',
-  blendHeight: 'Blend height',
-  blendStrength: 'Blend amount',
-  occlusion: 'Contact shade',
-  variation: 'Patchiness',
-  brightness: 'Brightness',
-  cover: 'Plants and litter',
-  coverSize: 'Plant size',
-  hills: 'Distant hills',
-  bank: 'Bank behind (m)',
-  bankBearing: 'Bank bearing',
-  shade: 'Shaded surroundings'
-};
-
-const LIGHT_LABELS: Record<string, string> = {
-  azimuth: 'Sun bearing',
-  elevation: 'Sun height',
-  sun: 'Sun',
-  ambient: 'Fill',
-  sky: 'Sky',
-  exposure: 'Exposure',
-  haze: 'Haze'
-};
-
-const BRUSH_LABELS: Record<string, string> = {
-  radius: 'Radius (m)',
-  strength: 'Strength',
-  resolution: 'Triangles'
-};
-
-const FORMATION_LABELS: Record<string, string> = {
-  columns: 'Columns',
-  height: 'Height (m)',
-  heightVariation: 'Height variation',
-  columnWidth: 'Column width (m)',
-  spread: 'Spacing',
-  fluting: 'Fluting depth (m)',
-  fluteFrequency: 'Flutes per metre',
-  cleft: 'Cleft depth',
-  crown: 'Crown rounding',
-  taper: 'Taper',
-  lean: 'Lean',
-  erosion: 'Erosion',
-  shoulders: 'Side blocks',
-  ledgeLevels: 'Ledge levels',
-  ledgeHeight: 'Ledge height (m)',
-  ledgeDepth: 'Ledge depth (m)',
-  walkability: 'Level tops',
-  paving: 'Paving width (m)',
-  cracks: 'Cracks',
-  moss: 'Moss on tops',
-  detail: 'Mesh detail'
-};
-
-const WALK_LABELS: Record<string, string> = {
-  levels: 'Levels to climb',
-  levelRise: 'Level height (m)',
-  roughness: 'Top roughness',
-  platformScale: 'Platform size',
-  gapScale: 'Gap size',
-  riseScale: 'Step size',
-  maxSlope: 'Max slope (°)',
-  stepHeight: 'Step limit (m)',
-  jumpHeight: 'Jump height (m)',
-  gravity: 'Gravity'
-};
-
-function selectRow(
-  attribute: string,
-  label: string,
-  options: readonly { readonly id: string; readonly label: string }[],
-  selected: string
-): string {
+function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
+  if (type === 'select') {
+    return `
+      <label class="field choice-field" data-field="${id}">
+        <span class="field-label">${escapeHtml(label)}</span>
+        <select>${options
+          .map((option) => `<option value="${option.id}">${escapeHtml(option.label)}</option>`)
+          .join('')}</select>
+      </label>`;
+  }
   return `
-    <label class="field-stack routing-field">
-      <span>${escapeHtml(label)}</span>
-      <select ${attribute}>
-        ${options
-          .map(
-            (option) =>
-              `<option value="${option.id}" ${option.id === selected ? 'selected' : ''}>${escapeHtml(option.label)}</option>`
-          )
-          .join('')}
-      </select>
-    </label>
-  `;
+    <div class="chip-field" data-field="${id}" role="radiogroup" aria-label="${escapeHtml(label)}">
+      <span class="field-label">${escapeHtml(label)}</span>
+      <div class="chips">${options
+        .map(
+          (option) => `
+        <button class="chip" type="button" role="radio" data-option="${option.id}">${
+          option.swatch === undefined ? '' : `<i style="background:${option.swatch}"></i>`
+        }${escapeHtml(option.label)}</button>`
+        )
+        .join('')}</div>
+    </div>`;
 }
 
-function labelled(table: Readonly<Record<string, { readonly label: string }>>): { id: string; label: string }[] {
-  return Object.entries(table).map(([id, { label }]) => ({ id, label }));
+function controlMarkup(control: Control): string {
+  switch (control.type) {
+    case 'range':
+      return scrubField(control);
+    case 'number':
+      return `
+        <div class="number-field">
+          ${scrubField(control)}
+          <button class="icon-button" type="button" data-step="-1" data-for="${control.id}" aria-label="Previous ${escapeHtml(control.label)}">${icon('minus')}</button>
+          <button class="icon-button" type="button" data-step="1" data-for="${control.id}" aria-label="Next ${escapeHtml(control.label)}">${icon('plus')}</button>
+        </div>`;
+    case 'toggle':
+      return `
+        <label class="field toggle-field" data-field="${control.id}">
+          <span class="field-label">${escapeHtml(control.label)}</span>
+          <input class="switch" type="checkbox" role="switch">
+        </label>`;
+    default:
+      return choiceMarkup(control);
+  }
 }
 
-function sliderRow(
-  dataKey: string,
-  dataValue: string,
-  label: string,
-  range: ControlRange,
-  value: number
-): string {
-  return `
-    <div class="parameter-row">
-      <span>${escapeHtml(label)}</span>
-      <input ${dataKey}="${dataValue}" type="range" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}">
-      <input class="number-input" ${dataKey}="${dataValue}" type="number" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}">
-    </div>
-  `;
-}
-
+/** Renders whatever the parameter catalog holds for the open tab or the search. */
 export class Inspector {
-  private readonly host: HTMLElement;
-  private readonly callbacks: InspectorCallbacks;
+  private readonly body: HTMLElement;
+  private readonly search: HTMLInputElement;
+  private readonly scrubs: ScrubFields;
+  private groups: readonly ControlGroup[] = [];
+  private controls = new Map<string, Control>();
+  private layout = '';
+  private tab: InspectorTab = 'look';
 
-  public constructor(host: HTMLElement, callbacks: InspectorCallbacks) {
-    this.host = host;
-    this.callbacks = callbacks;
-    this.host.addEventListener('input', (event) => this.handleInput(event, false));
-    this.host.addEventListener('change', (event) => this.handleInput(event, true));
-    this.host.addEventListener('click', (event) => this.handleClick(event));
-  }
-
-  public render(state: ProjectState): void {
-    this.host.innerHTML = `
-      <div class="panel-heading">
-        <span class="eyebrow">Inspector</span>
-        <strong>${escapeHtml(this.headingFor(state))}</strong>
-      </div>
-      ${this.lookSection(state)}
-      ${state.mode === 'single' ? this.stoneSection(state) : ''}
-      ${isFormationId(state.archetype) && state.modelKey === null && state.mode !== 'field' ? this.formationSection(state) : ''}
-      ${state.mode === 'field' ? '' : this.stageSection(state)}
-      ${state.mode === 'cluster' && !isFormationId(state.archetype) ? this.clusterSection(state) : ''}
-      ${state.mode === 'field' ? this.fieldSection(state) : ''}
-      ${state.mode === 'single' ? this.sculptSection(state) : ''}
-      ${state.mode === 'walk' ? this.walkSection(state) : ''}
-      ${this.floorSection(state)}
-      ${this.viewportSection(state)}
-    `;
-  }
-
-  private headingFor(state: ProjectState): string {
-    if (state.mode === 'cluster') {
-      return 'Cluster';
-    }
-    if (state.mode === 'field') {
-      return 'Stone field';
-    }
-    if (state.mode === 'walk') {
-      return 'Walking test';
-    }
-    const kind = state.selectedStageKind;
-    return kind === null ? 'Stone' : STONE_STAGE_DEFINITIONS[kind].label;
-  }
-
-  private stoneSection(state: ProjectState): string {
-    return `
-      <section class="inspector-section">
-        <div class="section-heading"><span>Stone</span></div>
-        ${sliderRow('data-stone', 'seed', 'Seed', LAB_CONFIG.stone.seed, state.seed)}
-        ${sliderRow('data-stone', 'scale', 'Scale', LAB_CONFIG.stone.scale, state.scale)}
-        ${sliderRow('data-stone', 'valueScale', 'Value', LAB_CONFIG.stone.valueScale, state.valueScale)}
-        <label class="field-stack routing-field">
-          <span>Palette</span>
-          <select data-palette>
-            ${(Object.keys(STONE_PALETTES) as StonePaletteKey[])
-              .map(
-                (key) =>
-                  `<option value="${key}" ${state.paletteKey === key ? 'selected' : ''}>${PALETTE_LABELS[key]}</option>`
-              )
-              .join('')}
-          </select>
+  public constructor(
+    host: HTMLElement,
+    private readonly project: () => ProjectState,
+    private readonly preferences: UiPreferences,
+    private readonly callbacks: InspectorCallbacks
+  ) {
+    host.innerHTML = `
+      <div class="panel-tools">
+        <label class="search-field">
+          ${icon('search')}
+          <input type="search" placeholder="Search settings" aria-label="Search settings" enterkeyhint="search">
         </label>
-        <label class="toggle-row"><span>Best-of-N silhouette</span><input data-toggle="quality" type="checkbox" ${state.quality ? 'checked' : ''}></label>
-        <label class="toggle-row"><span>Show formation pair</span><input data-toggle="formationPair" type="checkbox" ${state.formationPair ? 'checked' : ''}></label>
-      </section>
+        <button class="icon-button" type="button" data-inspect="randomise" title="Vary the unlocked groups shown here" aria-label="Randomise the unlocked groups">${icon('shuffle')}</button>
+      </div>
+      <div class="panel-scroll" data-role="groups"></div>
     `;
+    this.body = host.querySelector('[data-role="groups"]') as HTMLElement;
+    this.search = host.querySelector('input') as HTMLInputElement;
+    this.scrubs = new ScrubFields(this.body, {
+      control: (id) => {
+        const control = this.controls.get(id);
+        return control?.type === 'range' || control?.type === 'number' ? control : undefined;
+      },
+      value: (control) => control.read(this.project()),
+      change: (control, value, commit) => {
+        this.callbacks.onChange(control, value, commit);
+        this.sync();
+      },
+      reset: (control) => {
+        this.callbacks.onChange(control, control.read(startingPoint(this.project())), true);
+        this.sync();
+      }
+    });
+    this.search.addEventListener('input', () => {
+      this.refresh();
+      this.body.scrollTop = 0;
+    });
+    this.body.addEventListener('change', (event) => this.handleChange(event));
+    host.addEventListener('click', (event) => this.handleClick(event));
   }
 
-  private stageSection(state: ProjectState): string {
-    const kind = state.selectedStageKind;
-    if (kind === null) {
-      return '';
+  public show(tab: InspectorTab): void {
+    this.tab = tab;
+    this.search.value = '';
+    this.refresh();
+    this.body.scrollTop = 0;
+  }
+
+  public focusSearch(): void {
+    this.search.focus();
+    this.search.select();
+  }
+
+  /** Follow the project; the markup is rebuilt only when other controls apply. */
+  public render(): void {
+    if (this.scrubs.active) {
+      this.sync();
+    } else {
+      this.refresh();
     }
-    const definition = STONE_STAGE_DEFINITIONS[kind];
-    const stage = state.stages.find((entry) => entry.kind === kind);
-    if (stage === undefined) {
-      return '';
+  }
+
+  private get query(): string {
+    return this.search.value.trim().toLowerCase();
+  }
+
+  /** Groups of the open tab, or every group matching the search. */
+  private visibleGroups(): ControlGroup[] {
+    const { query } = this;
+    const groups = controlGroups(this.project());
+    if (query === '') {
+      return groups.filter(({ tab }) => tab === this.tab);
     }
-    const rows = definition.params
-      .map((param) => {
-        const range = stageParamRange(kind, param.key);
-        const value = stage.params[param.key] ?? range.default;
-        return sliderRow('data-stage-param', `${kind}:${param.key}`, param.label, range, value);
-      })
-      .join('');
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>${escapeHtml(definition.label)} stage</span><small>${stage.enabled ? 'on' : 'off'}</small></div>
-        <p class="section-note">${escapeHtml(definition.description)}</p>
-        ${kind === 'texture' ? this.texturePicker(state) : ''}
-        ${rows}
-      </section>
-    `;
-  }
-
-  private texturePicker(state: ProjectState): string {
-    const options = ROCK_TEXTURE_KEYS.map(
-      (key) =>
-        `<option value="${key}" ${state.textureKey === key ? 'selected' : ''}>${escapeHtml(ROCK_TEXTURE_CONFIG.surfaces[key].label)}</option>`
-    ).join('');
-    return `
-      <label class="field-stack routing-field">
-        <span>Scan</span>
-        <select data-texture>${options}</select>
-      </label>
-    `;
-  }
-
-  private clusterSection(state: ProjectState): string {
-    const rows = Object.entries(LAB_CONFIG.cluster)
-      .map(([key, range]) =>
-        sliderRow(
-          'data-cluster',
-          key,
-          CLUSTER_LABELS[key] ?? key,
-          range,
-          state.cluster[key as keyof typeof state.cluster]
-        )
+    const matches = (text: string): boolean => text.toLowerCase().includes(query);
+    return groups
+      .map((group) =>
+        matches(group.label)
+          ? group
+          : { ...group, controls: group.controls.filter(({ label }) => matches(label)) }
       )
-      .join('');
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Cluster</span></div>
-        <p class="section-note">Anchor, secondary and debris stones composed as one geological family.</p>
-        ${rows}
-      </section>
-    `;
+      .filter(({ controls }) => controls.length > 0);
   }
 
-  private formationSection(state: ProjectState): string {
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Formation</span></div>
-        <p class="section-note">Columns, ledges and paving grown from one seed. Moss needs the Moss stage switched on.</p>
-        ${sliderRow('data-stone', 'seed', 'Seed', LAB_CONFIG.stone.seed, state.seed)}
-        ${this.settingRows('formation', LAB_CONFIG.formation, FORMATION_LABELS, state.formation)}
-        <label class="toggle-row"><span>Figure for scale</span><input data-setting-toggle="surface:figure" type="checkbox" ${state.surface.figure ? 'checked' : ''}></label>
-      </section>
-    `;
+  private refresh(): void {
+    this.groups = this.visibleGroups();
+    this.controls = new Map(
+      this.groups.flatMap(({ controls }) => controls.map((control) => [control.id, control]))
+    );
+    const layout = JSON.stringify([
+      this.tab,
+      this.groups.map(({ id, controls }) => [id, controls.map((control) => control.id)])
+    ]);
+    if (layout !== this.layout) {
+      this.layout = layout;
+      this.body.innerHTML =
+        this.groups.length > 0
+          ? this.groups.map((group) => this.groupMarkup(group)).join('')
+          : `<p class="empty-state">No setting is called “${escapeHtml(this.search.value.trim())}”.<br>Try “moss”, “sun” or “crack”.</p>`;
+    }
+    this.sync();
   }
 
-  private fieldSection(state: ProjectState): string {
-    const rows = Object.entries(LAB_CONFIG.field)
-      .map(([key, range]) =>
-        sliderRow(
-          'data-field',
-          key,
-          FIELD_LABELS[key] ?? key,
-          range,
-          state.field[key as keyof typeof state.field]
-        )
-      )
-      .join('');
+  private groupMarkup(group: ControlGroup): string {
+    const { id, label, note, stage, controls } = group;
+    const switchable = stage !== undefined && STONE_STAGE_DEFINITIONS[stage].locked !== true;
+    const lockable = controls.some((control) => control.fixed !== true && control.type !== 'toggle');
     return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Stone field</span></div>
-        <p class="section-note">Streamed chunk batches with distance LOD, exactly as the world renders them.</p>
-        ${rows}
-      </section>
-    `;
-  }
-
-  private settingRows(
-    section: 'floor' | 'light' | 'brush' | 'walk' | 'formation',
-    table: Readonly<Record<string, ControlRange>>,
-    labels: Readonly<Record<string, string>>,
-    values: object
-  ): string {
-    return Object.entries(table)
-      .map(([key, range]) =>
-        sliderRow(
-          'data-setting',
-          `${section}:${key}`,
-          labels[key] ?? key,
-          range,
-          (values as Record<string, number>)[key]
-        )
-      )
-      .join('');
-  }
-
-  private lookSection(state: ProjectState): string {
-    const looks = STONE_STYLES.map(
-      (style) =>
-        `<button class="tag-chip ${state.surface.style === style ? 'is-active' : ''}" data-inspector-action="look:${style}">${escapeHtml(LOOKS_CONFIG.looks[style].label)}</button>`
-    ).join('');
-    return `
-      <section class="inspector-section">
-        <div class="section-heading"><span>Look</span></div>
-        <div class="rock-list" role="group" aria-label="Look">${looks}</div>
-      </section>
-    `;
-  }
-
-  private sculptSection(state: ProjectState): string {
-    const { active, tool, symmetry } = state.sculpt;
-    const tools = SCULPT_TOOLS.map(
-      ({ id, label, hint }) =>
-        `<button class="tag-chip ${active && tool === id ? 'is-active' : ''}" data-sculpt-tool="${id}" title="${escapeHtml(hint)}">${escapeHtml(label)}</button>`
-    ).join('');
-    return `
-      <section class="inspector-section">
-        <div class="section-heading"><span>Sculpt</span><small>${active ? 'on' : state.sculptLayer === null ? 'off' : 'edited'}</small></div>
-        <div class="rock-list" role="group" aria-label="Sculpting tool">${tools}</div>
-        ${active ? this.settingRows('brush', LAB_CONFIG.sculpt, BRUSH_LABELS, state.brush) : '<p class="section-note">Pick a tool, then drag on the stone. Drag beside it to orbit.</p>'}
-        ${active ? `<label class="toggle-row"><span>Mirror left and right</span><input data-setting-toggle="sculpt:symmetry" type="checkbox" ${symmetry ? 'checked' : ''}></label>` : ''}
-        <div class="preset-file-actions">
-          ${active ? '<button class="preset-file-button" data-setting-button="sculpt:active:false">Done</button>' : ''}
-          ${state.sculptLayer === null ? '' : '<button class="preset-file-button" data-inspector-action="clear-sculpt">Clear edits</button>'}
+      <section class="group" data-group="${id}">
+        <header class="group-heading">
+          <button class="group-title" type="button" data-inspect="fold">
+            ${icon('chevron')}<span>${escapeHtml(label)}</span><i class="changed-mark" title="Changed from the preset"></i>
+          </button>
+          <button class="icon-button" type="button" data-inspect="reset" title="Back to the preset" aria-label="Reset ${escapeHtml(label)}">${icon('reset')}</button>
+          ${
+            lockable
+              ? `<button class="icon-button" type="button" data-inspect="lock" title="Keep this group when randomising" aria-label="Lock ${escapeHtml(label)}">${icon('unlock')}</button>`
+              : ''
+          }
+          ${
+            switchable
+              ? `<label class="switch-target"><input class="switch" type="checkbox" role="switch" data-stage="${stage}" aria-label="${escapeHtml(label)}"></label>`
+              : ''
+          }
+        </header>
+        <div class="group-body">
+          ${note === undefined ? '' : `<p class="group-note">${escapeHtml(note)}</p>`}
+          ${controls.map(controlMarkup).join('')}
+          ${id === 'mesh' ? '<button class="button" type="button" data-inspect="clear-sculpt">Clear sculpted edits</button>' : ''}
         </div>
-      </section>
-    `;
+      </section>`;
   }
 
-  private walkSection(state: ProjectState): string {
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Course and walker</span></div>
-        ${selectRow('data-setting-select="arena:place"', 'Walk on', WALK_PLACES, state.arena.place)}
-        <p class="section-note">Course platforms are cut from the current stone; the scene is the one in Cluster. Set View to Walkable slope to see where feet can hold.</p>
-        ${this.settingRows('walk', LAB_CONFIG.walk, WALK_LABELS, state.walk)}
-      </section>
-    `;
+  /** Stages open one at a time; other groups fold on their own. */
+  private isOpen({ id, stage }: ControlGroup): boolean {
+    if (this.query !== '') {
+      return true;
+    }
+    return stage === undefined
+      ? !this.preferences.folded.has(id)
+      : this.project().selectedStageKind === stage;
   }
 
-  private floorSection(state: ProjectState): string {
-    const grounds = labelled(ROCK_TEXTURE_CONFIG.grounds);
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Floor</span></div>
-        ${selectRow('data-setting-select="floor:key"', 'Surface', grounds, state.floor.key)}
-        ${selectRow('data-setting-select="floor:apron"', 'Around the stones', grounds, state.floor.apron)}
-        ${this.settingRows('floor', LAB_CONFIG.floor, FLOOR_LABELS, state.floor)}
-      </section>
-    `;
+  /** Bring every shown control in step with the project, without rebuilding it. */
+  private sync(): void {
+    const state = this.project();
+    const start = startingPoint(state);
+    for (const group of this.groups) {
+      const section = this.body.querySelector<HTMLElement>(`[data-group="${group.id}"]`);
+      if (section === null) {
+        continue;
+      }
+      const open = this.isOpen(group);
+      const locked = this.preferences.locked.has(group.id);
+      section.classList.toggle('is-open', open);
+      section.classList.toggle('is-changed', isGroupChanged(state, group));
+      section.querySelector('[data-inspect="fold"]')?.setAttribute('aria-expanded', String(open));
+      const lock = section.querySelector('[data-inspect="lock"]');
+      if (lock !== null && lock.getAttribute('aria-pressed') !== String(locked)) {
+        lock.setAttribute('aria-pressed', String(locked));
+        lock.innerHTML = icon(locked ? 'lock' : 'unlock');
+      }
+      if (group.stage !== undefined) {
+        const enabled = isStageOn(state, group.stage);
+        section.classList.toggle('is-off', !enabled);
+        const input = section.querySelector<HTMLInputElement>('[data-stage]');
+        if (input !== null) {
+          input.checked = enabled;
+        }
+      }
+      section
+        .querySelector('[data-inspect="clear-sculpt"]')
+        ?.toggleAttribute('hidden', state.sculptLayer === null);
+      for (const control of group.controls) {
+        const field = section.querySelector<HTMLElement>(`[data-field="${control.id}"]`);
+        if (field !== null) {
+          this.syncField(field, control, state, start);
+        }
+      }
+    }
   }
 
-  private viewportSection(state: ProjectState): string {
-    const { style, debugView, sky, backdrop, quality } = state.surface;
-    const qualities = [{ id: 'auto', label: 'Automatic' }, ...labelled(DRESSING_CONFIG.quality)];
-    return `
-      <section class="inspector-section parameter-section">
-        <div class="section-heading"><span>Shading and light</span></div>
-        ${selectRow('data-setting-select="surface:debugView"', 'View', STONE_DEBUG_VIEWS, debugView)}
-        ${selectRow('data-setting-select="surface:quality"', 'Quality', qualities, quality)}
-        ${selectRow('data-setting-select="surface:backdrop"', 'Backdrop', labelled(LOOKS_CONFIG.backdrops), backdrop)}
-        ${isPhysicalStyle(style) || backdrop === 'sky' ? selectRow('data-setting-select="surface:sky"', 'Sky', labelled(ROCK_TEXTURE_CONFIG.skies), sky) : ''}
-        ${selectRow('data-environment', 'Light colours', ENVIRONMENT_OPTIONS, state.environment)}
-        ${this.settingRows('light', LAB_CONFIG.light, LIGHT_LABELS, state.light)}
-      </section>
-    `;
+  private syncField(
+    field: HTMLElement,
+    control: Control,
+    state: ProjectState,
+    start: ProjectState
+  ): void {
+    if (control.type === 'range' || control.type === 'number') {
+      syncScrubField(field, control, control.read(state), control.read(start));
+      return;
+    }
+    field.classList.toggle('is-changed', isChanged(state, control));
+    const value = control.read(state);
+    if (control.type === 'chips') {
+      for (const chip of field.querySelectorAll<HTMLElement>('[data-option]')) {
+        chip.setAttribute('aria-checked', String(chip.dataset.option === value));
+      }
+      return;
+    }
+    const input = field.querySelector<HTMLInputElement | HTMLSelectElement>('input, select');
+    if (input instanceof HTMLInputElement) {
+      input.checked = value === true;
+    } else if (input !== null) {
+      input.value = String(value);
+    }
+  }
+
+  private handleChange(event: Event): void {
+    const target = event.target as HTMLElement;
+    if (target instanceof HTMLInputElement && target.dataset.stage !== undefined) {
+      this.callbacks.onToggleStage(target.dataset.stage as StoneStageKind, target.checked);
+      return;
+    }
+    const id = target.closest<HTMLElement>('[data-field]')?.dataset.field;
+    const control = id === undefined ? undefined : this.controls.get(id);
+    if (control?.type === 'select' && target instanceof HTMLSelectElement) {
+      this.callbacks.onChange(control, target.value, true);
+    } else if (control?.type === 'toggle' && target instanceof HTMLInputElement) {
+      this.callbacks.onChange(control, target.checked, true);
+    }
   }
 
   private handleClick(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    const tool = target?.closest<HTMLElement>('[data-sculpt-tool]')?.dataset.sculptTool;
-    if (tool !== undefined) {
-      this.callbacks.onSetting('sculpt', 'tool', tool, true);
+    const target = event.target as HTMLElement;
+    const option = target.closest<HTMLElement>('[data-option]');
+    if (option !== null) {
+      const id = option.closest<HTMLElement>('[data-field]')?.dataset.field ?? '';
+      const control = this.controls.get(id);
+      if (control !== undefined) {
+        this.callbacks.onChange(control, option.dataset.option ?? '', true);
+      }
       return;
     }
-    const button = target?.closest<HTMLElement>('[data-setting-button]')?.dataset.settingButton;
-    if (button !== undefined) {
-      const [section, key, value] = button.split(':');
-      this.callbacks.onSetting(section as SettingSection, key, value === 'true', true);
+    const step = target.closest<HTMLElement>('[data-step]');
+    if (step !== null) {
+      this.step(step.dataset.for ?? '', Number(step.dataset.step));
       return;
     }
-    const action = target?.closest<HTMLElement>('[data-inspector-action]')?.dataset.inspectorAction;
-    if (action !== undefined) {
-      this.callbacks.onAction(action as InspectorAction);
+    const action = target.closest<HTMLElement>('[data-inspect]')?.dataset.inspect;
+    if (action === 'randomise') {
+      this.callbacks.onRandomise(this.groups);
+      return;
+    }
+    const id = target.closest<HTMLElement>('[data-group]')?.dataset.group;
+    const group = this.groups.find((entry) => entry.id === id);
+    if (action !== undefined && group !== undefined) {
+      this.runGroupAction(action, group);
     }
   }
 
-  private handleInput(event: Event, commit: boolean): void {
-    const target = event.target as HTMLElement | null;
-    if (target === null) {
-      return;
-    }
-
-    if (target instanceof HTMLSelectElement) {
-      if (!commit) {
-        return;
-      }
-      if (target.hasAttribute('data-palette')) {
-        this.callbacks.onPalette(target.value as StonePaletteKey);
-      } else if (target.hasAttribute('data-texture')) {
-        this.callbacks.onTexture(target.value as RockTextureKey);
-      } else if (target.dataset.settingSelect !== undefined) {
-        const [section, key] = target.dataset.settingSelect.split(':');
-        this.callbacks.onSetting(section as SettingSection, key, target.value, true);
-      } else if (target.hasAttribute('data-environment')) {
-        this.callbacks.onEnvironment(target.value as ProjectState['environment']);
-      }
-      return;
-    }
-
-    if (!(target instanceof HTMLInputElement)) {
-      return;
-    }
-
-    if (target.type === 'checkbox') {
-      if (!commit) {
-        return;
-      }
-      if (target.dataset.settingToggle !== undefined) {
-        const [section, key] = target.dataset.settingToggle.split(':');
-        this.callbacks.onSetting(section as SettingSection, key, target.checked, true);
-      } else if (target.dataset.toggle === 'quality') {
-        this.callbacks.onQuality(target.checked);
-      } else if (target.dataset.toggle === 'formationPair') {
-        this.callbacks.onFormationPair(target.checked);
-      }
-      return;
-    }
-
-    const value = Number(target.value);
-    if (!Number.isFinite(value)) {
-      return;
-    }
-    this.syncTwin(target);
-
-    const setting = target.dataset.setting;
-    if (setting !== undefined) {
-      const [section, key] = setting.split(':');
-      this.callbacks.onSetting(section as SettingSection, key, value, commit);
-      return;
-    }
-    const stone = target.dataset.stone;
-    if (stone !== undefined) {
-      this.callbacks.onStoneNumber(stone as 'seed' | 'scale' | 'valueScale', value, commit);
-      return;
-    }
-    const stageParamKey = target.dataset.stageParam;
-    if (stageParamKey !== undefined) {
-      const [kind, key] = stageParamKey.split(':');
-      this.callbacks.onStageParam(kind as StoneStageKind, key, value, commit);
-      return;
-    }
-    const cluster = target.dataset.cluster;
-    if (cluster !== undefined) {
-      this.callbacks.onClusterNumber(cluster, value, commit);
-      return;
-    }
-    const field = target.dataset.field;
-    if (field !== undefined) {
-      this.callbacks.onFieldNumber(field, value, commit);
+  private step(id: string, amount: number): void {
+    const control = this.controls.get(id);
+    if (control?.type === 'number') {
+      const { min, max, step } = control.range;
+      const next = control.read(this.project()) + amount * step;
+      this.callbacks.onChange(control, Math.min(max, Math.max(min, next)), true);
     }
   }
 
-  /** Keep the paired range/number input in step without a full re-render. */
-  private syncTwin(source: HTMLInputElement): void {
-    const row = source.closest('.parameter-row');
-    if (row === null) {
-      return;
-    }
-    for (const input of row.querySelectorAll<HTMLInputElement>('input')) {
-      if (input !== source) {
-        input.value = source.value;
-      }
+  private runGroupAction(action: string, group: ControlGroup): void {
+    switch (action) {
+      case 'fold':
+        if (group.stage === undefined) {
+          this.preferences.flip('folded', group.id);
+          this.sync();
+        } else {
+          this.callbacks.onSelectStage(this.isOpen(group) ? null : group.stage);
+        }
+        break;
+      case 'lock':
+        this.preferences.flip('locked', group.id);
+        this.sync();
+        break;
+      case 'reset':
+        this.callbacks.onResetGroup(group);
+        break;
+      case 'clear-sculpt':
+        this.callbacks.onClearSculpt();
+        break;
     }
   }
 }
+

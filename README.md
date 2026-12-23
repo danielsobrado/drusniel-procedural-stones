@@ -2,7 +2,7 @@
 
 A deterministic rock generator (the library) and a realtime authoring app for it (the Lab).
 
-The Lab has four rock kernels (clipped, fractured, carved and whole formations of columns, ledges and paving), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`.
+The Lab has four rock kernels (clipped, fractured, carved and whole formations of columns, ledges and paving), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`; interface wording is in `config/interface.yaml`. Library pictures are rendered with `scripts/render-thumbnails.mjs`.
 
 ## Run
 
@@ -99,7 +99,7 @@ Use `npm run build:app` for the Lab, `npm run build:lib` for `package-dist/`, an
 
 ## What you can do
 
-- **Stone** mode: one body with a fixed-order pipeline (Shape → Cuts → Chips → Indent → Relief → Texture → Weathering → Moss → Wetness → Grain). Toggle stages in the bottom dock; inspect parameters on the right.
+- **Stone** mode: one body with a fixed-order pipeline (Shape → Cuts → Chips → Indent → Relief → Texture → Weathering → Moss → Wetness → Grain). Stages sit under the Shape and Surface tabs, each with its own switch; on a phone the tabs open sheets over the stage.
 - **Cluster** mode: an anchor / secondary / debris family composed with the world cluster grammar.
 - **Cluster** mode with a fractured rock selected composes a tor of that rock's family: keystones, crowding stones and scree.
 - **Field** mode: streamed chunk batches over rolling ground, with the same LOD split the world uses.

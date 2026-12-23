@@ -128,7 +128,7 @@ stages:
 cluster:
   seed: { min: 0, max: 999999, step: 1, default: 11 }
   budget: { min: 1, max: 40, step: 1, default: 12 }
-  radius: { min: 6, max: 30, step: 0.5, default: 14 }
+  radius: { min: 2, max: 30, step: 0.5, default: 14 }
   aspect: { min: 0.4, max: 1, step: 0.01, default: 0.75 }
   formationChance: { min: 0, max: 1, step: 0.01, default: 0.35 }
   tiers: { min: 1, max: 5, step: 1, default: 3 }

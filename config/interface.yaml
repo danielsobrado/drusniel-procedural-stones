@@ -1,0 +1,142 @@
+# Interface wording, grouping and limits. Parameters themselves come from
+# lab.yaml and the stage definitions; anything not listed here still appears,
+# with a label derived from its key.
+
+limits:
+  snapshotLongEdge: 2400
+  # Characters of project data a link may hold before messengers cut it off.
+  shareLink: 24000
+  cameraViews: 8
+  # Share of a control's range that Randomise may move a value by.
+  randomSpread: 0.3
+
+# Tabs in display order. Stages without a tab of their own go to `surface`.
+tabs:
+  - { id: look, label: Look }
+  - { id: shape, label: Shape, stages: [shape, cuts, chips, indentation, fracture-relief, facets, strata, fissures] }
+  - { id: surface, label: Surface }
+  - { id: floor, label: Floor }
+  - { id: light, label: Light }
+  - { id: scene, label: Scene }
+
+# Stone families a stage acts on. Stages not listed act on every stone.
+stageFamilies:
+  shape: [clipped, fractured, faceted, model]
+  cuts: [clipped, fractured]
+  chips: [clipped, fractured]
+  indentation: [clipped, fractured]
+  fracture-relief: [clipped, fractured]
+  facets: [faceted]
+  strata: [fractured]
+
+palettes:
+  meadowSage: Meadow sage
+  steppeTan: Steppe tan
+  graniteGrey: Granite grey
+  alpineSlate: Alpine slate
+  coolBlue: Cool blue
+  jadeDusk: Jade dusk
+  weatheredTaupe: Weathered taupe
+
+environments:
+  meadow: Meadow
+  overcast: Overcast
+  studio: Studio
+  gallery: Gallery
+
+walkPlaces:
+  course: Platform course
+  scene: Rock scene
+
+labels:
+  stone: { valueScale: Brightness }
+  cluster:
+    seed: Cluster seed
+    budget: Stone budget
+    radius: Radius (m)
+    formationChance: Split chance
+    tiers: Size levels
+    tierRatio: Level size ratio
+  formation:
+    height: Height (m)
+    columnWidth: Column width (m)
+    spread: Spacing
+    fluting: Fluting depth (m)
+    fluteFrequency: Flutes per metre
+    cleft: Cleft depth
+    crown: Crown rounding
+    shoulders: Side blocks
+    ledgeHeight: Ledge height (m)
+    ledgeDepth: Ledge depth (m)
+    walkability: Level tops
+    paving: Paving width (m)
+    moss: Moss on tops
+    detail: Mesh detail
+  field:
+    seed: World seed
+    singletonChance: Singletons
+    formationChance: Formations
+    radiusChunks: Stream radius
+    detailRadiusChunks: Detail radius
+    rollingHeight: Terrain relief
+  floor:
+    tile: Repeat (m)
+    relief: Unevenness
+    normalStrength: Bumpiness
+    berm: Bank height
+    bermWidth: Bank width
+    blendStrength: Blend amount
+    occlusion: Contact shade
+    variation: Patchiness
+    cover: Plants and litter
+    coverSize: Plant size
+    hills: Distant hills
+    bank: Bank behind (m)
+    bankBearing: Bank bearing
+    shade: Shaded surroundings
+  light:
+    azimuth: Sun bearing (°)
+    elevation: Sun height (°)
+    ambient: Fill
+  sculpt:
+    radius: Size (m)
+    resolution: Triangles
+  walk:
+    levels: Levels to climb
+    levelRise: Level height (m)
+    roughness: Top roughness
+    platformScale: Platform size
+    gapScale: Gap size
+    riseScale: Step size
+    maxSlope: Max slope (°)
+    stepHeight: Step limit (m)
+    jumpHeight: Jump height (m)
+
+# Touch gestures and keys, as listed in the help.
+help:
+  - title: Touch
+    rows:
+      - ["Orbit", "Drag"]
+      - ["Zoom and pan", "Two fingers"]
+      - ["Sculpt", "One finger on the stone; two fingers still move the camera"]
+      - ["Change a value", "Drag its bar sideways"]
+      - ["Type a value", "Tap the number"]
+      - ["Reset a value", "Double-tap its bar"]
+  - title: Editor
+    rows:
+      - ["Undo, redo", "Ctrl Z, Ctrl Shift Z"]
+      - ["Next seed", "R"]
+      - ["Sculpt", "E"]
+      - ["Brush size", "[ and ]"]
+      - ["Frame the stone", "F"]
+      - ["Swap A and B", "X"]
+      - ["Search settings", "/"]
+      - ["Wireframe", "W"]
+      - ["Performance", "P"]
+      - ["This help", "?"]
+  - title: Walking test
+    rows:
+      - ["Walk", "WASD or arrows"]
+      - ["Run", "Shift"]
+      - ["Jump", "Space"]
+      - ["Look", "Drag"]

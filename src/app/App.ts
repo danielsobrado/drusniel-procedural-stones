@@ -1,6 +1,4 @@
-import type { StateChangeReason } from './AppState';
-import { AppState } from './AppState';
-import type { StoneStageKind } from '../stones/StoneStages';
+import { AppState, type ProjectSlot, type StateChangeReason } from './AppState';
 import {
   buildClusterPreview,
   buildSinglePreview,
@@ -27,35 +25,47 @@ import { WalkMode } from '../engine/WalkMode';
 import { Benchmark } from '../performance/Benchmark';
 import { PerformanceScreen } from '../performance/PerformanceScreen';
 import { WalkPanel } from '../ui/WalkPanel';
+import { CameraRig } from '../engine/CameraRig';
+import { INTERFACE_CONFIG } from '../config/interfaceConfig';
+import { LAB_CONFIG } from '../config/labConfig';
+import { randomise } from './Randomise';
+import { createShareLink, type SharedProject } from './ShareLink';
 import {
   buildCourse,
   buildSceneCollision,
   platformMatrix,
   type BuiltCourse
 } from '../walk/CourseBuilder';
-import { applyLook, applyPresetToDraft } from './PresetDraft';
+import { applyPresetToDraft } from './PresetDraft';
+import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
 import { ScaleFigure } from '../engine/ScaleFigure';
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { createOutlineMaterial } from '../engine/OutlineMaterial';
-import { isPhysicalStyle, type StoneStyle } from '../world/stones/StoneLayerShader';
+import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { analyseWalkability } from '../walk/Walkability';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
+import { Inspector } from '../ui/Inspector';
 import {
-  Inspector,
-  type InspectorAction,
-  type SettingSection,
-  type SettingValue
-} from '../ui/Inspector';
+  BRUSH_CONTROLS,
+  controlGroups,
+  resetGroup,
+  setStage,
+  snapToRange,
+  writeControl,
+  type Control,
+  type ControlValue
+} from '../ui/ParameterCatalog';
+import { SculptBar } from '../ui/SculptBar';
+import { UiPreferences } from '../ui/UiPreferences';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
-import { StageStrip } from '../ui/StageStrip';
 import { downloadJson, readFileAsText } from '../utils/download';
 import { createTexturedExport } from '../export/TexturedStoneExport';
 import { exportGlb, exportPngDataUrl } from '../export/exporters';
-import type { ClusterSettings, FieldSettings, LabMode, ProjectState } from './ProjectState';
+import type { CameraView, LabMode, ProjectState } from './ProjectState';
 import { fracturedRockFamily, isFracturedRockId } from '../config/fracturedRockConfig';
 import { resolveSurfaceTexture } from '../stones/RockTextures';
 import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
@@ -87,6 +97,7 @@ const FLOOR_SHAPE_KEYS = new Set([
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
 const CLUSTER_CLOSENESS = 2.3;
+const BRUSH_STEP = 0.05;
 
 export class App {
   private readonly shell: Shell;
@@ -94,7 +105,11 @@ export class App {
   private readonly renderer: LabRenderer;
   private readonly library: LibraryPanel;
   private readonly inspector: Inspector;
-  private readonly stages: StageStrip;
+  private readonly sculptBar: SculptBar;
+  private readonly preferences = new UiPreferences();
+  private readonly camera: CameraRig;
+  /** The version off stage while two are compared. */
+  private compared: { slot: ProjectSlot; side: 'a' | 'b' } | null = null;
   private readonly sculptor: SculptController;
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
@@ -110,17 +125,22 @@ export class App {
   private fieldRebuildTimer: number | null = null;
   private panelFrame = 0;
   private pendingPanel: ProjectState | null = null;
-  private pendingInspector = false;
   private pendingLibrary = false;
-  private pendingStages = false;
   private framedKey = '';
   private lastMode: LabMode | null = null;
   private lastFieldKey = '';
+  /** Camera to restore after the next rebuild, instead of framing it. */
+  private keptView: CameraView | null = null;
 
-  public constructor(root: HTMLElement) {
+  public constructor(root: HTMLElement, shared: SharedProject | null = null) {
     this.shell = new Shell(root);
     this.state = new AppState();
+    if (shared !== null) {
+      this.state.replaceProject(shared.project);
+    }
     this.renderer = new LabRenderer(this.shell.elements.viewport);
+    this.camera = new CameraRig(this.renderer.camera, this.renderer.controls);
+    this.shell.onInsets((insets) => this.renderer.setInsets(insets));
     this.renderer.onStats((stats) => this.shell.setPerformanceStats(stats));
 
     const appearance = this.appearance(this.state.state);
@@ -139,14 +159,14 @@ export class App {
     this.performanceScreen = new PerformanceScreen(root, {
       renderer: this.renderer,
       textures: () => this.texturesInUse(),
-      benchmark: (onProgress) => {
+      benchmark: (onProgress, signal) => {
         const { state } = this.state;
         return new Benchmark({
           renderer: this.renderer.renderer,
           scene: this.renderer.scene,
           settings: settingsFromProject(state),
           appearance: this.appearance(state)
-        }).run(onProgress);
+        }).run(onProgress, signal);
       }
     });
 
@@ -159,71 +179,44 @@ export class App {
           draft.mode = 'single';
         });
       },
-      onPreset: (preset) => this.applyPreset(preset),
-      onLoadPresetFile: () => this.shell.elements.presetInput.click(),
-      onSavePresetFile: () => this.savePresetFile()
+      onPreset: (preset) => this.applyPreset(preset)
     });
 
-    this.inspector = new Inspector(this.shell.elements.inspector, {
-      onStoneNumber: (key, value, commit) => {
-        this.state.update('stone', (draft) => {
-          draft[key] = value;
-        }, { coalesce: !commit });
-      },
-      onQuality: (value) => {
-        this.state.update('stone', (draft) => {
-          draft.quality = value;
-        });
-      },
-      onFormationPair: (value) => {
-        this.state.update('stone', (draft) => {
-          draft.formationPair = value;
-        });
-      },
-      onPalette: (key) => {
-        this.state.update('stone', (draft) => {
-          draft.paletteKey = key;
-        });
-      },
-      onTexture: (key) => {
-        this.state.update('stages', (draft) => {
-          draft.textureKey = key;
-        });
-      },
-      onStageParam: (kind, key, value, commit) => {
-        this.state.update('stages', (draft) => {
-          const stage = draft.stages.find((entry) => entry.kind === kind);
-          if (stage !== undefined) {
-            stage.params[key] = value;
-          }
-        }, { coalesce: !commit });
-      },
-      onClusterNumber: (key, value, commit) => {
-        this.state.update('cluster', (draft) => {
-          if (Object.prototype.hasOwnProperty.call(draft.cluster, key)) {
-            draft.cluster[key as keyof ClusterSettings] = value;
-          }
-        }, { coalesce: !commit });
-      },
-      onFieldNumber: (key, value, commit) => {
-        this.state.update('field', (draft) => {
-          if (Object.prototype.hasOwnProperty.call(draft.field, key)) {
-            draft.field[key as keyof FieldSettings] = value;
-          }
-        }, { coalesce: !commit });
-      },
-      onEnvironment: (value) => {
-        this.state.update('viewport', (draft) => {
-          draft.environment = value;
-        });
-      },
-      onSetting: (section, key, value, commit) => this.applySetting(section, key, value, commit),
-      onAction: (action) => this.runInspectorAction(action)
-    });
+    this.inspector = new Inspector(
+      this.shell.elements.inspector,
+      () => this.state.state,
+      this.preferences,
+      {
+        onChange: (control, value, commit) => this.changeControl(control, value, commit),
+        onToggleStage: (kind, enabled) =>
+          this.state.update('stages', (draft) => setStage(draft, kind, enabled)),
+        onSelectStage: (kind) => this.state.selectStage(kind),
+        onResetGroup: (group) => this.state.update('project', (draft) => resetGroup(draft, group)),
+        onRandomise: (groups) =>
+          this.state.update('project', (draft) =>
+            randomise(draft, groups, this.preferences.locked)
+          ),
+        onClearSculpt: () =>
+          this.state.update('sculpt', (draft) => {
+            draft.sculptLayer = null;
+          })
+      }
+    );
+    this.shell.onInspectorTab((tab) => this.inspector.show(tab));
 
-    this.stages = new StageStrip(this.shell.elements.layers, {
-      onSelect: (kind) => this.state.selectStage(kind),
-      onToggle: (kind) => this.toggleStage(kind)
+    this.sculptBar = new SculptBar(this.shell.elements.viewport, () => this.state.state, {
+      onTool: (tool) =>
+        this.state.adjust('viewport', (draft) => {
+          draft.sculpt.tool = tool;
+        }),
+      onBrush: (control, value) =>
+        this.state.adjust('viewport', (draft) => control.write(draft, value)),
+      onMirror: () =>
+        this.state.adjust('viewport', (draft) => {
+          draft.sculpt.symmetry = !draft.sculpt.symmetry;
+        }),
+      onOriginal: (shown) => this.sculptor.showOriginal(shown),
+      onDone: () => this.toggleSculpt()
     });
 
     this.state.subscribe((project, reason) => this.handleStateChange(project, reason));
@@ -231,23 +224,29 @@ export class App {
     this.bindFiles();
     this.bindKeyboard();
     this.library.render(this.state.state);
-    this.inspector.render(this.state.state);
-    this.stages.render(this.state.state);
+    this.inspector.render();
+    this.sculptBar.render(this.state.state);
     this.syncChrome(this.state.state, true);
     this.rebuildPreview(this.state.state, true);
+    if (shared !== null) {
+      if (shared.camera !== undefined && this.state.state.mode !== 'walk') {
+        this.camera.set(shared.camera);
+      }
+      this.shell.toast('Opened a shared stone. Undo brings back your own.');
+    }
+  }
+
+  /** Tell the person about something that went wrong before the app was ready. */
+  public report(message: string): void {
+    this.shell.toast(message, 'error');
   }
 
   private handleStateChange(project: ProjectState, reason: StateChangeReason): void {
-    const inspect =
-      reason === 'project' ||
-      reason === 'selection' ||
-      reason === 'mode' ||
-      reason === 'sculpt' ||
-      reason === 'viewport';
     const library = reason === 'project' || reason === 'stone' || reason === 'mode';
-    const strip = reason !== 'viewport';
-    this.schedulePanels(project, { inspector: inspect, library, stages: strip });
-    this.syncChrome(project, reason === 'mode' || reason === 'project');
+    this.schedulePanels(project, library);
+    // A single stone is named once it is built, with what a walker can use of it.
+    const named = project.mode === 'single' && reason !== 'mode' && reason !== 'project';
+    this.syncChrome(project, !named);
 
     if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
       this.applyLighting(project);
@@ -273,75 +272,57 @@ export class App {
     return changed;
   }
 
-  private schedulePanels(
-    state: ProjectState,
-    panels: { inspector?: boolean; library?: boolean; stages?: boolean }
-  ): void {
+  private schedulePanels(state: ProjectState, library: boolean): void {
     this.pendingPanel = state;
-    this.pendingInspector ||= panels.inspector === true;
-    this.pendingLibrary ||= panels.library === true;
-    this.pendingStages ||= panels.stages === true;
+    this.pendingLibrary ||= library;
     if (this.panelFrame !== 0) {
       return;
     }
     this.panelFrame = window.requestAnimationFrame(() => {
       this.panelFrame = 0;
       const next = this.pendingPanel;
-      const inspector = this.pendingInspector;
-      const library = this.pendingLibrary;
-      const stages = this.pendingStages;
+      const refreshLibrary = this.pendingLibrary;
       this.pendingPanel = null;
-      this.pendingInspector = false;
       this.pendingLibrary = false;
-      this.pendingStages = false;
       if (next === null) {
         return;
       }
-      if (inspector) {
-        this.inspector.render(next);
-      }
-      if (library) {
+      this.inspector.render();
+      this.sculptBar.render(next);
+      if (refreshLibrary) {
         this.library.render(next);
-      }
-      if (stages) {
-        this.stages.render(next);
       }
     });
   }
 
   private syncChrome(state: ProjectState, refreshLabel: boolean): void {
     this.shell.setMode(state.mode);
-    this.shell.setPressed('sculpt', state.sculpt.active && state.mode === 'single');
+    const sculpting = state.sculpt.active && state.mode === 'single';
+    this.shell.setPressed('sculpt', sculpting);
+    this.shell.setSculpting(sculpting);
     this.shell.setPressed('turntable', state.turntable);
-    this.shell.setPressed('wireframe', state.wireframe);
+    this.shell.setEnabled('undo', this.state.canUndo());
+    this.shell.setEnabled('redo', this.state.canRedo());
+    this.shell.setBookmarks(state.views.length);
+    this.shell.setTabs(new Set(controlGroups(state).map(({ tab }) => tab)));
     const name =
       state.modelKey === null
         ? stoneFormLabel(state.archetype)
         : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
     if (refreshLabel) {
-      const label =
+      const detail =
         state.mode === 'single'
-          ? name
+          ? ''
           : state.mode === 'cluster'
             ? isFormationId(state.archetype)
-              ? name
-              : 'Cluster'
+              ? `Seed ${state.seed}`
+              : `Cluster of ${Math.round(state.cluster.budget)}`
             : state.mode === 'walk'
               ? 'Walking test'
-              : 'Stone field';
-      this.shell.setObjectLabel(label);
+              : `World seed ${Math.trunc(state.field.seed)}`;
+      const title = state.mode === 'field' ? 'Stone field' : name;
+      this.shell.setObjectLabel(title, detail, state.mode === 'single' ? state.modelKey : null);
     }
-    this.shell.setStatus(
-      state.mode === 'single'
-        ? `${name}${state.modelKey === null ? ` · seed ${state.seed}` : ''}`
-        : state.mode === 'cluster'
-          ? isFormationId(state.archetype)
-            ? `${name} · seed ${state.seed}`
-            : `Cluster · ${Math.round(state.cluster.budget)} stones`
-          : state.mode === 'walk'
-            ? `Walk · ${name}`
-            : `Field · seed ${Math.trunc(state.field.seed)}`
-    );
   }
 
   private scheduleRebuild(): void {
@@ -419,6 +400,8 @@ export class App {
   }
 
   private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
+    const { keptView } = this;
+    this.keptView = null;
     this.renderer.setTurntable(state.turntable && !state.sculpt.active);
     this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.applyFloorSurface(state);
@@ -469,6 +452,9 @@ export class App {
       this.describeStone(state, preview.meshes[0]);
     }
     this.frame(state, preview, forceFrame);
+    if (keptView !== null) {
+      this.camera.set(keptView);
+    }
     this.applyLighting(state);
     this.lastMode = state.mode;
   }
@@ -494,7 +480,9 @@ export class App {
         : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
     const count = levels.length;
     this.shell.setObjectLabel(
-      `${name} · ${area.toFixed(1)} m² walkable · ${count} ${count === 1 ? 'level' : 'levels'}`
+      name,
+      `${area.toFixed(1)} m² walkable, ${count} ${count === 1 ? 'level' : 'levels'}`,
+      state.modelKey
     );
   }
 
@@ -504,7 +492,7 @@ export class App {
     if (forceFrame || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.framedKey = frameKey;
       if (view !== undefined) {
-        this.renderer.frameView(view);
+        this.renderer.frameView(view, bounds.radius);
       } else {
         this.renderer.frameStone(
           bounds.radius,
@@ -608,45 +596,22 @@ export class App {
     this.walk = null;
   }
 
-  private applySetting(
-    section: SettingSection,
-    key: string,
-    value: SettingValue,
-    commit: boolean
-  ): void {
-    const reason = section === 'brush' ? 'viewport' : section;
-    this.shapingFormation = section === 'formation' && !commit;
-    this.state.update(
-      reason === 'viewport' && key === 'resolution' ? 'sculpt' : reason,
-      (draft) => {
-        (draft[section] as unknown as Record<string, SettingValue>)[key] = value;
-        if (section === 'sculpt' && key === 'tool') {
-          draft.sculpt.active = true;
-        }
-        if (section === 'brush' && key === 'resolution') {
-          draft.sculptLayer = null;
-        }
-      },
-      { coalesce: !commit }
-    );
-  }
-
-  private runInspectorAction(action: InspectorAction): void {
-    if (action !== 'clear-sculpt') {
-      this.state.update('project', (draft) => {
-        applyLook(draft, action.slice('look:'.length) as StoneStyle);
-      });
-    } else {
-      this.state.update('sculpt', (draft) => {
-        draft.sculptLayer = null;
-      });
-    }
+  private changeControl(control: Control, value: ControlValue, commit: boolean): void {
+    this.shapingFormation = control.reason === 'formation' && !commit;
+    this.state.update(control.reason, (draft) => writeControl(draft, control, value), {
+      coalesce: !commit
+    });
   }
 
   private toggleSculpt(): void {
-    this.state.update('project', (draft) => {
-      draft.sculpt.active = draft.mode !== 'single' || !draft.sculpt.active;
-      draft.mode = 'single';
+    if (this.state.state.mode !== 'single') {
+      this.state.update('mode', (draft) => {
+        draft.mode = 'single';
+      });
+    }
+    this.shell.openPanel(null);
+    this.state.adjust('sculpt', (draft) => {
+      draft.sculpt.active = !draft.sculpt.active;
     });
   }
 
@@ -742,61 +707,131 @@ export class App {
   }
 
   private applyPreset(preset: StonePreset): void {
-    this.state.update('project', (draft) => applyPresetToDraft(draft, preset));
-    this.shell.toast(`Loaded ${preset.name}.`);
-  }
-
-  private toggleStage(kind: StoneStageKind): void {
-    this.state.update('stages', (draft) => {
-      const stage = draft.stages.find((entry) => entry.kind === kind);
-      if (stage === undefined) {
-        return;
-      }
-      stage.enabled = !stage.enabled;
+    const hadEdits = this.state.state.sculptLayer !== null;
+    this.state.update('project', (draft) => {
+      applyPresetToDraft(draft, preset);
+      draft.sculpt.active &&= draft.mode === 'single';
     });
+    this.shell.toast(
+      hadEdits ? `Loaded ${preset.name}. Undo brings your sculpting back.` : `Loaded ${preset.name}.`
+    );
   }
 
   private bindCommands(): void {
-    this.shell.onCommand('undo', () => {
-      if (!this.state.undo()) {
-        this.shell.toast('Nothing to undo.');
-      }
-    });
-    this.shell.onCommand('redo', () => {
-      if (!this.state.redo()) {
-        this.shell.toast('Nothing to redo.');
-      }
-    });
+    this.shell.onCommand('undo', () => this.state.undo());
+    this.shell.onCommand('redo', () => this.state.redo());
     this.shell.onCommand('open-project', () => this.shell.elements.projectInput.click());
     this.shell.onCommand('save-project', () => {
       downloadJson(this.state.state, 'procedural-stone-lab.json');
       this.shell.toast('Project saved.');
     });
-    this.shell.onCommand('export-glb', () => {
-      void this.exportCurrentGlb();
+    this.shell.onCommand('save-preset', () => this.savePresetFile());
+    this.shell.onCommand('start-over', () => {
+      this.state.replaceProject(createStarterProject());
+      this.shell.toast('Started over. Undo brings your work back.');
+    });
+    this.shell.onCommand('export-glb', () => void this.exportCurrentGlb());
+    this.shell.onCommand('share-link', () => void this.shareLink());
+    this.shell.onCommand('snapshot', () => {
+      this.sculptor.hideRing();
+      const { snapshotLongEdge } = INTERFACE_CONFIG.limits;
+      exportPngDataUrl(this.renderer.snapshotPng(snapshotLongEdge), 'stone-lab.png');
+      this.shell.toast('Picture saved.');
     });
     this.shell.onCommand('sculpt', () => this.toggleSculpt());
     this.shell.onCommand('performance', () => this.performanceScreen.toggle());
+    this.shell.onCommand('help', () => this.shell.showDialog('help'));
+    this.shell.onCommand('credits', () => this.shell.showDialog('credits'));
     this.shell.onCommand('reroll', () => this.reroll());
-    this.shell.onCommand('turntable', () => {
-      this.state.update('viewport', (draft) => {
-        draft.turntable = !draft.turntable;
-      });
+    this.shell.onCommand('compare', () => this.toggleCompare());
+    this.shell.onCommand('compare-end', () => this.endCompare());
+    this.shell.onPick('side', (side) => {
+      if (side !== this.compared?.side) {
+        this.swapCompared();
+      }
     });
-    this.shell.onCommand('wireframe', () => {
-      this.state.update('viewport', (draft) => {
-        draft.wireframe = !draft.wireframe;
-      });
-    });
-    this.shell.onCommand('snapshot', () => {
-      exportPngDataUrl(this.renderer.snapshotPng(), 'stone-lab.png');
-      this.shell.toast('PNG saved.');
-    });
-    this.shell.onModeChange((mode) => {
+    this.shell.onPick('mode', (mode) => {
       this.state.update('mode', (draft) => {
-        draft.mode = mode;
+        draft.mode = mode as LabMode;
       });
     });
+    this.bindCamera();
+  }
+
+  private bindCamera(): void {
+    this.shell.onCommand('camera', () => this.shell.showMenu('camera-menu'));
+    this.shell.onCommand('frame', () => this.rebuildPreview(this.state.state, true));
+    this.shell.onCommand('turntable', () =>
+      this.state.adjust('viewport', (draft) => {
+        draft.turntable = !draft.turntable;
+      })
+    );
+    this.shell.onCommand('bookmark', () => {
+      const view = this.camera.view();
+      this.state.adjust('viewport', (draft) => {
+        draft.views.push(view);
+      });
+    });
+    this.shell.onPick('view', (side) => this.camera.look(side));
+    this.shell.onPick('bookmark', (value) => {
+      const index = Number(value);
+      if (value.startsWith('-')) {
+        this.state.adjust('viewport', (draft) => {
+          draft.views.splice(-index - 1, 1);
+        });
+      } else {
+        this.camera.fly(this.state.state.views[index]);
+      }
+    });
+  }
+
+  private toggleCompare(): void {
+    if (this.compared !== null) {
+      this.endCompare();
+      return;
+    }
+    this.compared = { slot: this.state.park(), side: 'b' };
+    this.shell.setCompare('b');
+    this.shell.toast('A is kept as it is. Change B, then switch between them.');
+  }
+
+  private swapCompared(): void {
+    if (this.compared === null) {
+      return;
+    }
+    const { slot, side } = this.compared;
+    // Both versions are judged from the same spot.
+    const view = this.camera.view();
+    this.compared = {
+      slot: this.state.exchange(slot),
+      side: side === 'a' ? 'b' : 'a'
+    };
+    this.shell.setCompare(this.compared.side);
+    this.keptView = view;
+  }
+
+  private endCompare(): void {
+    if (this.compared !== null) {
+      this.shell.toast(`Kept version ${this.compared.side.toUpperCase()}.`);
+      this.compared = null;
+      this.shell.setCompare(null);
+    }
+  }
+
+  private async shareLink(): Promise<void> {
+    try {
+      const url = await createShareLink(window.location.href, this.state.state, this.camera.view());
+      if (window.matchMedia('(pointer: coarse)').matches && navigator.share !== undefined) {
+        await navigator.share({ title: LAB_CONFIG.app.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        this.shell.toast('Link copied. It opens this exact stone and view.');
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        this.shell.toast(error instanceof Error ? error.message : 'Could not make a link.', 'error');
+      }
+    }
   }
 
   private bindFiles(): void {
@@ -805,13 +840,6 @@ export class App {
       this.shell.elements.projectInput.value = '';
       if (file !== undefined) {
         void this.openProjectFile(file);
-      }
-    });
-    this.shell.elements.presetInput.addEventListener('change', () => {
-      const file = this.shell.elements.presetInput.files?.[0];
-      this.shell.elements.presetInput.value = '';
-      if (file !== undefined) {
-        void this.openPresetFile(file);
       }
     });
   }
@@ -840,25 +868,52 @@ export class App {
         this.performanceScreen.toggle();
         return;
       }
-      if (this.state.state.mode === 'walk') {
+      if (key === '?') {
+        this.shell.showDialog('help');
         return;
       }
-      if (key === 'e') {
-        this.toggleSculpt();
-        return;
-      }
-      if (key === 'r') {
+      if (key === '/') {
         event.preventDefault();
-        this.reroll();
+        this.inspector.focusSearch();
         return;
       }
-      if (key === 'w') {
-        event.preventDefault();
-        this.state.update('viewport', (draft) => {
-          draft.wireframe = !draft.wireframe;
-        });
+      if (this.state.state.mode !== 'walk' && !meta) {
+        this.runShortcut(key);
       }
     });
+  }
+
+  private runShortcut(key: string): void {
+    switch (key) {
+      case 'e':
+        this.toggleSculpt();
+        break;
+      case 'r':
+        this.reroll();
+        break;
+      case 'f':
+        this.rebuildPreview(this.state.state, true);
+        break;
+      case 'x':
+        this.swapCompared();
+        break;
+      case 'w':
+        this.state.adjust('viewport', (draft) => {
+          draft.wireframe = !draft.wireframe;
+        });
+        break;
+      case '[':
+      case ']':
+        this.resizeBrush(key === ']' ? 1 : -1);
+        break;
+    }
+  }
+
+  private resizeBrush(direction: 1 | -1): void {
+    const [size] = BRUSH_CONTROLS;
+    this.state.adjust('viewport', (draft) =>
+      size.write(draft, snapToRange(size.read(draft) + direction * BRUSH_STEP, size.range))
+    );
   }
 
   private reroll(): void {
@@ -877,19 +932,10 @@ export class App {
     try {
       const raw = JSON.parse(await readFileAsText(file)) as unknown;
       this.state.replaceProject(raw);
-      this.shell.toast('Project opened.');
+      this.shell.toast(`Opened ${file.name}.`);
     } catch (error) {
-      this.shell.toast(error instanceof Error ? error.message : 'Could not open project.', 'error');
-    }
-  }
-
-  private async openPresetFile(file: File): Promise<void> {
-    try {
-      const raw = JSON.parse(await readFileAsText(file)) as unknown;
-      this.state.replaceProject(raw);
-      this.shell.toast('Preset loaded.');
-    } catch (error) {
-      this.shell.toast(error instanceof Error ? error.message : 'Could not open preset.', 'error');
+      console.error(error);
+      this.shell.toast(`${file.name} is not a project or preset file.`, 'error');
     }
   }
 
