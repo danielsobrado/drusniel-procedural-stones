@@ -26,6 +26,8 @@ export interface GradientBackdrop {
   readonly cloud: string;
   /** 0 is a clear sky, 1 mostly cloud. */
   readonly cover: number;
+  /** Ridges of distant land along the horizon, from the farthest to the nearest. */
+  readonly ridges?: readonly { readonly color: string; readonly height: number }[];
 }
 
 interface Backdrop {

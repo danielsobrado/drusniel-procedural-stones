@@ -21,6 +21,11 @@ const SIDE_STEP = 0.6;
 const BED_OVERLAP = 0.8;
 const BED_SINK = 0.25;
 const ORIGIN_FLOOR = 0;
+/** Level room a person needs, and how uneven it may be. */
+const STAND_ROOM = 0.35;
+const STAND_STEP = 0.06;
+const STAND_CLEARANCE = 1.1;
+const STAND_TRIES = 220;
 
 type Range = readonly [number, number];
 
@@ -120,8 +125,9 @@ class FormationPlanner {
     const reach = this.terraces(half);
     const index = this.index();
     const front = controls.columnWidth * 0.42;
-    this.rubble(index, half + reach * SIDE_STEP, front - controls.columnWidth, front + reach);
-    return this.plan(index, half * 0.45, front + controls.ledgeDepth);
+    const stand = this.standNear(index, half * 0.45, front + controls.ledgeDepth);
+    this.rubble(index, stand, half + reach * SIDE_STEP, front - controls.columnWidth, front + reach);
+    return this.plan(index, stand);
   }
 
   public prismatic(): FormationPlan {
@@ -175,8 +181,9 @@ class FormationPlanner {
     const index = this.index();
     this.groups.push({ part: 'prism', blocks });
     this.fallenPrisms(index, radius, size);
-    this.rubble(index, radius * 1.25, -radius, radius);
-    return this.plan(index, radius * 0.4, radius * 0.6);
+    const stand = this.standNear(index, radius * 0.4, radius * 0.6);
+    this.rubble(index, stand, radius * 1.25, -radius, radius);
+    return this.plan(index, stand);
   }
 
   /** One polygonal column, split into drums by its cross-joints. */
@@ -259,16 +266,29 @@ class FormationPlanner {
     return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts), ...packed], reach);
   }
 
-  private plan(index: ShaftIndex, x: number, z: number): FormationPlan {
-    // Walk outwards from the wanted spot until a low, level place turns up.
-    const lowest = this.controls.height * 0.4;
-    let stand: FormationStand = { x, y: index.topAt(x, z), z };
-    for (let step = 1; step < 40 && (stand.y > lowest || stand.y === 0); step += 1) {
+  /** The nearest low, level place to a wanted spot. */
+  private standNear(index: ShaftIndex, x: number, z: number): FormationStand {
+    const highest = this.controls.height * 0.4;
+    for (let step = 0; step < STAND_TRIES; step += 1) {
       const angle = step * 2.4;
-      const reach = step * 0.12;
+      const reach = Math.sqrt(step) * 0.22;
       const spot = { x: x + Math.cos(angle) * reach, z: z + Math.sin(angle) * reach };
-      stand = { ...spot, y: index.topAt(spot.x, spot.z) };
+      const y = index.topAt(spot.x, spot.z);
+      const level = [0, 1, 2, 3, 4, 5].every((turn) => {
+        const around = (turn / 6) * TWO_PI;
+        return (
+          Math.abs(index.topAt(spot.x + Math.cos(around) * STAND_ROOM, spot.z + Math.sin(around) * STAND_ROOM) - y) <
+          STAND_STEP
+        );
+      });
+      if (y > 0 && y < highest && level) {
+        return { ...spot, y };
+      }
     }
+    return { x, y: index.topAt(x, z), z };
+  }
+
+  private plan(index: ShaftIndex, stand: FormationStand): FormationPlan {
     return { bodies: this.bodies, groups: this.groups.filter(({ blocks }) => blocks.length > 0), index, stand };
   }
 
@@ -564,7 +584,7 @@ class FormationPlanner {
   }
 
   /** Broken rock: chips in the joints, blocks at the foot of every drop. */
-  private rubble(index: ShaftIndex, halfX: number, back: number, front: number): void {
+  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number): void {
     const { rubble } = this.controls;
     const { scree } = FORMATION_CONFIG.layout;
     const random = this.random.fork('rubble');
@@ -573,6 +593,9 @@ class FormationPlanner {
     for (let attempt = 0; attempt < wanted * 14 && blocks.length < wanted; attempt += 1) {
       const x = random.range(-halfX, halfX);
       const z = random.range(back, front);
+      if (Math.hypot(x - stand.x, z - stand.z) < STAND_CLEARANCE) {
+        continue;
+      }
       const ground = index.topAt(x, z);
       const highest = [0, 1, 2, 3].reduce((most, turn) => {
         const angle = (turn / 4) * TWO_PI + 0.4;

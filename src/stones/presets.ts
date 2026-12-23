@@ -132,7 +132,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     sky: 'sky',
     backdrop: 'dusk',
     valueScale: 0.85,
-    light: { azimuth: 292, elevation: 36, sun: 1.5, sky: 0.85, exposure: 1 },
+    light: { azimuth: 306, elevation: 36, sun: 1.45, sky: 1.05, exposure: 1 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
     seed: 34,
     stages: FORMATION_STAGES
@@ -143,14 +143,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     description: 'Tall tapering pinnacles on a broken base.',
     tags: ['formation', 'spire', 'scene'],
     archetype: 'spire-group',
-    paletteKey: 'weatheredTaupe',
+    paletteKey: 'graniteGrey',
     textureKey: 'basalt',
     mode: 'cluster',
     sky: 'sky',
+    valueScale: 0.62,
     backdrop: 'haze',
-    light: { azimuth: 62, elevation: 32 },
-    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.5, blendHeight: 0.07 },
-    seed: 5,
+    light: { azimuth: 62, elevation: 30, sun: 1.5, sky: 0.8 },
+    floor: { key: 'grass', apron: 'gravel', relief: 0.5, berm: 0.45, bermWidth: 1.6, apronWidth: 0.6, blendHeight: 0.3, brightness: 0.55 },
+    seed: 12,
     stages: FORMATION_STAGES
   },
   {
@@ -163,7 +164,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     textureKey: 'basalt',
     mode: 'cluster',
     backdrop: 'haze',
-    light: { azimuth: 306, elevation: 30, sun: 1.15 },
+    light: { azimuth: 304, elevation: 34, sun: 1.6, sky: 0.7 },
     floor: { key: 'riverPebbles', apron: 'gravel', relief: 0, brightness: 0.45, blendHeight: 0.07 },
     seed: 7,
     stages: FORMATION_STAGES
