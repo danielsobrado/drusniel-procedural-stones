@@ -8,6 +8,16 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
+## V0.6 ambience and deep snow
+
+- **Ambience:** ten moods that go round any rock, from a northern day to a dust storm, picked at the top of the Light panel.
+- **Picture effects:** bloom, sun shafts, depth of field, colour grading, vignette, colour split and grain, all optional sliders and off at low quality.
+- **Weather:** falling snow and blowing dust that follow the wind.
+- **Deep snow and ice:** a frozen shore with laden conifers, a glacier field and a snowed-in mountain outcrop.
+- **Desert:** calm worn faces with breaks gathered at ledges and crowns, and rock in the foreground and the distance.
+
+![V0.6: a frozen shore by day, at sunset and at night, a glacier field, a red basin, a canyon wall, pillars in a dust storm and an amber valley](docs/images/v0-6-showcase.jpg)
+
 ## V0.5 worlds
 
 - **Desert:** bedded sandstone with overhangs, balanced caps, wind pockets and real arches, in five scenes from one basin spire to a pierced canyon wall. Bedding, undercut, overhang, pockets and arches are sliders.

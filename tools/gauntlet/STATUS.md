@@ -1,6 +1,6 @@
 # Gauntlet status
 
-Last update: 2026-12-23. Scores are ours vs reference, out of 10, from critics who
+Last update: 2026-12-24. Scores are ours vs reference, out of 10, from critics who
 did not know which was ours.
 
 | Piece | Preset | Reference | Rounds | State |
@@ -17,24 +17,25 @@ did not know which was ours.
 
 Three critics judged every pair in each round. All of them picked the reference, 0 of 3 for ours.
 
-| Preset | Reference | Round 1 | Round 2 | Largest gap after round 2 |
-|---|---|---|---|---|
-| `amber-valley` | gow-amber-valley | 6-8.5, 6-8.5, 6-8.5 | 7.5-8.5, 6.5-8.5, 7-8 | Diagonal slabs look laid on; one brown mottle everywhere; notch in the cap |
-| `canyon-wall` | dune-basin-fluted | | 6.5-8.5, 6.5-8.5, 6-9 | Separate upright blocks like a toy fort; the arch is a square doorway |
-| `red-basin` | dune-basin-spire | 5.5-8.5, 6-8.5, 6.5-8.5 | 6-8.5, 6-8.5, 6-9 | Ledges float as thin plates; they should step down into a buried mound |
-| `desert-pillars` | dune-gap-pillars | 4.5-9, 5-8.5, 6-8.5 | 5.5-8.5, 5.5-8.5, 6-9 | Sun behind the towers but fronts evenly lit; hard sun disc; hard light wedges on the sand |
-| `mushroom-rocks` | dune-concept-mushrooms | 4.5-8, 4.5-7.5, 5.5-8 | 5.5-8, 5.5-8, 5-8 | No light design; the big wall is small repeated chips; the centre cap is loose plates |
-| `wind-arches` | dune-arches | 5-9, 4.5-9, 6.5-9 | 5-9, 5-9, 5-9 | Three funnels meeting at pinched joints instead of one flowing span; flaky edges |
-| `snow-pass` | tsushima-snow | 5-9, 5-9, 4.5-9 | 5-9, 5.5-8.5, 5-9 | Snow is a cut shell on boulders and speckle on walls; it should thin out over ledges and cracks |
-| `moss-terrace` | tsushima-moss-terrace | 5-9, 5-9, 5-9 | 4.5-9, 4.5-9, 4-9 | Moss lies like a carpet with a black underside; it should hug the stone and feather out |
+| Preset | Reference | Round 1 | Round 2 | Round 3 | Largest gap after the last round |
+|---|---|---|---|---|---|
+| `frozen-shore` | north-snow-rocks | | | 5-7, 4.5-5.5, 5-5.5 | Bare rock is a flat blue patch without planes; black holes in the summit and by the right dome |
+| `amber-valley` | gow-amber-valley | 6-8.5, 6-8.5, 6-8.5 | 7.5-8.5, 6.5-8.5, 7-8 | 7-8, 6.5-8.5, 6.5-8.5 | The diagonal slab looks laid on; beds should run through the whole mass |
+| `red-basin` | dune-basin-spire | 5.5-8.5, 6-8.5, 6.5-8.5 | 6-8.5, 6-8.5, 6-9 | 6-8.5, 6.5-8.5, 6.5-9 | Ledges are stacked round drums; the front cone is smooth; thin flakes on ledge tops |
+| `desert-pillars` | dune-gap-pillars | 4.5-9, 5-8.5, 6-8.5 | 5.5-8.5, 5.5-8.5, 6-9 | 5.5-8.5, 6-8.5, 6-8.5 | Straight-sided block on block; fronts too bright for a sun behind |
+| `canyon-wall` | dune-basin-fluted | | 6.5-8.5, 6.5-8.5, 6-9 | 5-9, 5.5-9, 5.5-8.5 | Separate lumps: ball on a neck, cone, boulders. Worse than round 2 |
+| `mushroom-rocks` | dune-concept-mushrooms | 4.5-8, 4.5-7.5, 5.5-8 | 5.5-8, 5.5-8, 5-8 | 4.5-8, 5-8, 5-8 | Pedestals look like pots with sliced-off lids; seam and hole in the centre one |
+| `wind-arches` | dune-arches | 5-9, 4.5-9, 6.5-9 | 5-9, 5-9, 5-9 | 4.5-9, 5-9, 4.5-9 | Legs and arms are ringed tubes; they need angular, undercut, tapering beds |
+| `snow-pass` | tsushima-snow | 5-9, 5-9, 4.5-9 | 5-9, 5.5-8.5, 5-9 | 5.5-9, 5-9, 4-8.5 | Snow caps are shells with lifted rims; thin shards and open gaps |
+| `moss-terrace` | tsushima-moss-terrace | 5-9, 5-9, 5-9 | 4.5-9, 4.5-9, 4-9 | | Moss lies like a carpet with a black underside |
 
-Capture any of them with `--preset KEY --size 960x720 --wait 8000`; each scene
-brings its own camera.
+Hard white dust streaks named in round 3 were softened afterwards. `glacier-field`
+and `high-country` have not been judged. Capture any of them with
+`--preset KEY --size 960x720 --wait 8000`; each scene brings its own camera.
 
-Shared after round 2: the same small chips on every face, where broad calm planes
-should set off detail at edges and joints; one saturated red without dusted tops or
-bounced light; rocks standing alone in the middle of an empty plain instead of
-running out of the frame, with foreground and mid-distance rock.
+Three rounds of tuning distance fields moved the scores little. Light, air and
+setting improved most; the shape of the rock is what still loses. Forms read as
+stacked primitives, and one noise texture covers every face at one scale.
 
 ## Judging shots
 

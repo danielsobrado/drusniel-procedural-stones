@@ -14,7 +14,7 @@ weather:
   kinds:
     square: { label: Square flakes, count: 3200, size: [0.05, 0.17], stretch: 1, opacity: 0.96, fall: 0.75, drift: 1, spin: 0.12, color: "#ffffff" }
     soft: { label: Soft flakes, count: 5200, size: [0.05, 0.14], stretch: 1, opacity: 0.85, fall: 0.8, drift: 1, spin: 0, color: "#f6f9ff" }
-    dust: { label: Blowing dust, count: 2600, size: [0.05, 0.18], stretch: 9, opacity: 0.7, fall: 0.06, drift: 5, spin: 0 }
+    dust: { label: Blowing dust, count: 2600, size: [0.05, 0.16], stretch: 7, opacity: 0.12, fall: 0.06, drift: 5, spin: 0 }
 
 post:
   bloomLevels: { full: 5, low: 3 }
@@ -31,15 +31,15 @@ ambiences:
     environment: frost
     sky: sky
     light: { azimuth: 230, elevation: 21, sun: 2.8, ambient: 1.3, sky: 0.6, exposure: 0.76, air: 0.42, airStart: 0.7, airGround: 0.4, airGlow: 1, veil: 0.2, veilStart: 1, veilGround: 0.3, rim: 1, sunGlow: 0.8 }
-    weather: { kind: square, amount: 0.2, size: 0.9, speed: 0.6, wind: 0.5, sway: 0.5 }
+    weather: { kind: square, amount: 0.2, size: 0.55, speed: 0.6, wind: 0.5, sway: 0.5 }
     post: { bloom: 0.4, bloomThreshold: 0.8, bloomSpread: 0.65, shafts: 0.35, shaftLength: 0.7, blur: 0.25, focusRange: 0.55, contrast: 1.14, saturation: 1.35, temperature: -0.12, shadowTint: 1, shadowHue: 203, highlightTint: 0.6, highlightHue: 20, vignette: 0.3, aberration: 0.45, grain: 0.06 }
   northern-gold:
     label: Northern gold
     backdrop: north-gold
     environment: frost
     sky: sky
-    light: { azimuth: 154, elevation: 13, sun: 1.8, ambient: 1.9, sky: 0.7, exposure: 0.6, air: 0.5, airStart: 0.75, airGround: 0.35, airGlow: 1, veil: 0.35, veilStart: 0.9, veilGround: 0.4, rim: 1.4, sunDisc: 0.5, sunGlow: 1.5 }
-    weather: { kind: square, amount: 0.6, size: 1.1, speed: 0.55, wind: 0.35, sway: 0.6 }
+    light: { azimuth: 154, elevation: 13, sun: 1.8, ambient: 1.9, sky: 0.7, exposure: 0.7, air: 0.5, airStart: 0.75, airGround: 0.35, airGlow: 1, veil: 0.35, veilStart: 0.9, veilGround: 0.4, rim: 1.4, sunDisc: 0.5, sunGlow: 1.5 }
+    weather: { kind: square, amount: 0.6, size: 0.65, speed: 0.55, wind: 0.35, sway: 0.6 }
     post: { bloom: 0.55, bloomThreshold: 0.75, bloomSpread: 0.75, shafts: 0.9, shaftLength: 0.8, blur: 0.22, focusRange: 0.55, contrast: 1, saturation: 1.2, temperature: -0.06, shadowTint: 0.95, shadowHue: 205, highlightTint: 0.36, highlightHue: 18, vignette: 0.2, aberration: 0.3, grain: 0.05 }
   northern-night:
     label: Northern night
@@ -47,7 +47,7 @@ ambiences:
     environment: cold
     sky: sky
     light: { azimuth: 226, elevation: 24, sun: 1.6, ambient: 2, sky: 1.2, exposure: 0.44, air: 0.38, airStart: 0.9, airGround: 0.45, airGlow: 1, veil: 0.22, veilStart: 1, veilGround: 0.4, rim: 1, sunGlow: 0.75, stars: 0.8, aurora: 0.6, auroraHue: 178 }
-    weather: { kind: square, amount: 0.6, size: 0.8, speed: 0.5, wind: 0.4, sway: 0.6 }
+    weather: { kind: square, amount: 0.6, size: 0.55, speed: 0.5, wind: 0.4, sway: 0.6 }
     post: { bloom: 0.9, bloomThreshold: 0.8, bloomSpread: 0.7, blur: 0.2, focusRange: 0.55, contrast: 1.05, saturation: 1.08, temperature: -0.5, shadowTint: 1, shadowHue: 202, highlightTint: 0.15, highlightHue: 330, vignette: 0.4, aberration: 0.45, grain: 0.08 }
   frost-dusk:
     label: Frost dusk
@@ -92,7 +92,7 @@ ambiences:
     backdrop: blue-hour
     environment: cold
     sky: night
-    light: { azimuth: 210, elevation: 7, sun: 0.7, ambient: 1.9, sky: 2, exposure: 1.35, air: 0.5, airStart: 0.8, airGround: 0.5, airGlow: 1, veil: 0.3, veilStart: 1, veilGround: 0.5, rim: 0.7, sunGlow: 0.45, stars: 0.3 }
+    light: { azimuth: 210, elevation: 7, sun: 0.7, ambient: 3, sky: 2, exposure: 2.5, air: 0.5, airStart: 0.8, airGround: 0.5, airGlow: 1, veil: 0.3, veilStart: 1, veilGround: 0.5, rim: 0.7, sunGlow: 0.45, stars: 0.3 }
     post: { bloom: 0.55, bloomThreshold: 0.6, bloomSpread: 0.75, blur: 0.4, focusRange: 0.35, contrast: 1.1, saturation: 1.1, shadowTint: 0.55, shadowHue: 226, highlightTint: 0.35, highlightHue: 22, vignette: 0.45, aberration: 0.3, grain: 0.12 }
   forest-mist:
     label: Forest mist
