@@ -70,7 +70,7 @@ describe('composed worlds', () => {
     const laid = Object.entries(FORMATION_CONFIG.kinds)
       .filter(([, { defaults }]) => defaults.cushion + defaults.snowpack > 0)
       .map(([id]) => id);
-    expect(laid.sort()).toEqual(['cleft-crag', 'stepped-blocks']);
+    expect(laid.sort()).toEqual(['cleft-crag', 'ice-blocks', 'snowy-knolls', 'stepped-blocks']);
   });
 
   it('compiles wind-torn snow only when it is asked for', () => {

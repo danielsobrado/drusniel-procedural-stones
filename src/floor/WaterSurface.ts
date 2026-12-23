@@ -108,6 +108,13 @@ const NORMAL = `
 }
 `;
 
+/** The mirror below stands in for the broad highlights of a rough surface. */
+const MATTE = `
+material.specularColor *= 0.08;
+material.specularColorBlended *= 0.08;
+material.specularF90 *= 0.08;
+`;
+
 /** The air's own colours stand in for the sky in the mirror, so every backdrop suits it. */
 const MIRROR = `
 #ifdef USE_FOG
@@ -147,6 +154,7 @@ export class WaterSurface {
         .replace('#include <common>', `#include <common>${COMMON}`)
         .replace('#include <color_fragment>', `#include <color_fragment>${COLOR}`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>${NORMAL}`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>${MATTE}`)
         .replace('#include <fog_fragment>', `${MIRROR}#include <fog_fragment>`);
     };
     this.mesh = new THREE.Mesh(geometry, material);

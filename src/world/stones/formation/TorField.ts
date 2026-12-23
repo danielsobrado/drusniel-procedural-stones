@@ -59,6 +59,8 @@ const FAR = 1e3;
 /** Smaller masses take proportionally shallower relief. */
 const FULL_RELIEF = 2.6;
 const LEAST_SHARE = 0.16;
+/** Inside this share of its radii a mass counts as solid throughout. */
+const HEART = 0.05;
 /** Chips along the lips of a ragged fracture, and the lengths over which it opens and closes, in metres. */
 const SPLIT_CHIP = { period: 0.33, reach: 0.24 } as const;
 const SPLIT_RUN = { period: 1.3, rise: 0.6 } as const;
@@ -88,6 +90,7 @@ export class TorField implements SolidField<Placed> {
   /** Relief cuts inwards; only the swell reaches out. */
   public readonly proud: number;
   private readonly blend: number;
+  private readonly local: [number, number, number] = [0, 0, 0];
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
@@ -135,7 +138,7 @@ export class TorField implements SolidField<Placed> {
   public shape(x: number, y: number, z: number, parts: readonly Placed[] = this.parts): number {
     let distance = FAR;
     for (const part of parts) {
-      distance = smoothMin(distance, this.massDistance(part, x, y, z), this.blend);
+      distance = smoothMin(distance, this.quickDistance(part, x, y, z), this.blend);
     }
     return distance;
   }
@@ -164,29 +167,60 @@ export class TorField implements SolidField<Placed> {
     return distance;
   }
 
+  /** Distance to a carved mass. Its rounding is part of the shape of saved rocks. */
   private massDistance(part: Placed, x: number, y: number, z: number): number {
-    const { cos, sin, radii, squareness, planes } = part;
-    const dx = x - part.x;
-    const dz = z - part.z;
-    const px = dx * cos - dz * sin;
-    const py = y - part.y;
-    const pz = dx * sin + dz * cos;
-    const ax = Math.abs(px) / radii[0];
-    const ay = Math.abs(py) / radii[1];
-    const az = Math.abs(pz) / radii[2];
+    const { radii, squareness } = part;
+    const local = this.toLocal(part, x, y, z);
+    const ax = Math.abs(local[0]) / radii[0];
+    const ay = Math.abs(local[1]) / radii[1];
+    const az = Math.abs(local[2]) / radii[2];
+    const level = (ax ** squareness + ay ** squareness + az ** squareness) ** (1 / squareness);
+    let distance: number;
+    if (level < HEART) {
+      distance = -Math.min(...radii);
+    } else {
+      const power = squareness - 1;
+      const slope = Math.hypot(
+        (ax / level) ** power / radii[0],
+        (ay / level) ** power / radii[1],
+        (az / level) ** power / radii[2]
+      );
+      distance = (level - 1) / slope;
+    }
+    return this.breakOff(part, distance, local);
+  }
+
+  /** The same distance to within rounding, at half the cost, for the many questions about nearby rock. */
+  private quickDistance(part: Placed, x: number, y: number, z: number): number {
+    const { radii: [rx, ry, rz], squareness } = part;
+    const local = this.toLocal(part, x, y, z);
+    const ax = Math.abs(local[0]) / rx;
+    const ay = Math.abs(local[1]) / ry;
+    const az = Math.abs(local[2]) / rz;
     const power = squareness - 1;
     const [wx, wy, wz] = [ax ** power, ay ** power, az ** power];
     const sum = wx * ax + wy * ay + wz * az;
     const level = sum ** (1 / squareness);
-    let distance: number;
-    if (level < 0.05) {
-      distance = -Math.min(radii[0], radii[1], radii[2]);
-    } else {
-      const [gx, gy, gz] = [wx / radii[0], wy / radii[1], wz / radii[2]];
-      distance = ((level - 1) * sum) / (level * Math.sqrt(gx * gx + gy * gy + gz * gz));
+    if (level < HEART) {
+      return this.breakOff(part, -Math.min(rx, ry, rz), local);
     }
+    const [gx, gy, gz] = [wx / rx, wy / ry, wz / rz];
+    return this.breakOff(part, ((level - 1) * sum) / (level * Math.sqrt(gx * gx + gy * gy + gz * gz)), local);
+  }
+
+  /** A point in the frame of a mass; the array is used again by the next call. */
+  private toLocal({ x, y, z, cos, sin }: Placed, px: number, py: number, pz: number): readonly [number, number, number] {
+    const dx = px - x;
+    const dz = pz - z;
+    this.local[0] = dx * cos - dz * sin;
+    this.local[1] = py - y;
+    this.local[2] = dx * sin + dz * cos;
+    return this.local;
+  }
+
+  private breakOff(part: Placed, distance: number, [px, py, pz]: readonly [number, number, number]): number {
     const round = this.relief.round * part.share;
-    for (const { nx, ny, nz, reach } of planes) {
+    for (const { nx, ny, nz, reach } of part.planes) {
       distance = roundMax(distance, px * nx + py * ny + pz * nz - reach, round);
     }
     return distance;
