@@ -35,7 +35,7 @@ export type StateListener = (state: ProjectState, reason: StateChangeReason) => 
 
 /**
  * Same pattern as the texture lab: a cloned project snapshot, reasoned
- * notifications, undo/redo with commit coalescing for slider drags, and a
+ * notifications, undo/redo with one step per slider drag, and a
  * debounced localStorage autosave.
  */
 export class AppState {
@@ -43,7 +43,6 @@ export class AppState {
   private readonly listeners = new Set<StateListener>();
   private undoStack: ProjectState[] = [];
   private redoStack: ProjectState[] = [];
-  private coalesceTimer: number | null = null;
   private pendingHistoryBase: ProjectState | null = null;
   private autosaveTimer: number | null = null;
 
@@ -93,8 +92,8 @@ export class AppState {
   }
 
   /**
-   * Apply a mutation. Consecutive edits inside the coalescing window share one
-   * undo entry, so slider drags stay a single step.
+   * Apply a mutation. Coalesced edits share one undo entry with the committed
+   * edit that follows them, so a drag stays a single step however long it takes.
    */
   public update(
     reason: StateChangeReason,
@@ -107,12 +106,7 @@ export class AppState {
     const draft = structuredClone(this.project);
     mutate(draft);
     this.project = normalizeProject(draft);
-    if (options.coalesce === true) {
-      if (this.coalesceTimer !== null) {
-        window.clearTimeout(this.coalesceTimer);
-      }
-      this.coalesceTimer = window.setTimeout(() => this.flushHistory(), 350);
-    } else {
+    if (options.coalesce !== true) {
       this.flushHistory();
     }
     this.emit(reason);
@@ -178,10 +172,6 @@ export class AppState {
   }
 
   private flushHistory(): void {
-    if (this.coalesceTimer !== null) {
-      window.clearTimeout(this.coalesceTimer);
-      this.coalesceTimer = null;
-    }
     const base = this.pendingHistoryBase;
     if (base === null) {
       return;

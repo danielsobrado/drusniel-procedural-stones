@@ -74,6 +74,7 @@ export class ScrubFields {
     element.addEventListener('pointercancel', (event) => this.end(event, true));
     element.addEventListener('keydown', (event) => this.key(event));
     element.addEventListener('keyup', () => this.settleKeys());
+    element.addEventListener('focusout', () => this.settleKeys());
   }
 
   /** True while a finger is changing a value. */

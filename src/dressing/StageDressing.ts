@@ -68,8 +68,14 @@ export class StageDressing {
     this.timer = window.setTimeout(() => this.run(work), ready ? 0 : SETTLE_MS);
   }
 
+  /** Whether everything asked for is on stage. */
+  public get settled(): boolean {
+    return this.timer === 0;
+  }
+
   public cancel(): void {
     window.clearTimeout(this.timer);
+    this.timer = 0;
   }
 
   public clear(): void {
@@ -91,6 +97,7 @@ export class StageDressing {
     const end = performance.now() + Math.max(SLICE_MS, waited * SLICE_SHARE);
     while (performance.now() < end) {
       if (work.next().done) {
+        this.timer = 0;
         return;
       }
     }

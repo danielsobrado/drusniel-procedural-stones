@@ -215,6 +215,11 @@
   }
 
   .viewport { position: absolute; inset: 0; }
+
+  /* Not quite opaque: Chromium drops the wrong strip of a canvas that lies under
+     an opaque bar, leaving a dark line along the opposite edge. */
+  .topbar, .tabs { background: rgb(29 30 32 / 0.97); }
+
   .topbar .wide-only, .brand, .performance-hud { display: none; }
 
   .topbar {

@@ -24,13 +24,13 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await page.goto(address);
 await page.waitForFunction('window.stoneLab');
+await page.evaluate(() => window.stoneLab.renderer.renderer.setAnimationLoop(null));
 await page.waitForTimeout(SETTLE_MS * 4);
 
 /** Draw the stage square, a little closer than the editor frames it. */
 function capture({ size, quality, closer }) {
   const { renderer: lab } = window.stoneLab;
   const { renderer, camera, controls, canvas, scene } = lab;
-  renderer.setAnimationLoop(null);
   camera.clearViewOffset();
   camera.position.lerpVectors(controls.target, camera.position, closer);
   camera.lookAt(controls.target);
@@ -84,6 +84,7 @@ for (const { preset, archetype, model } of tiles) {
   );
   await page.waitForTimeout(SETTLE_MS);
   await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));
+  await page.waitForFunction('window.stoneLab.renderer.settled');
   const image = await page.evaluate(capture, { size: SIZE, quality: QUALITY, closer: CLOSER });
   await writeFile(resolve(output, `${id}.webp`), Buffer.from(image.split(',')[1], 'base64'));
   console.log(id);

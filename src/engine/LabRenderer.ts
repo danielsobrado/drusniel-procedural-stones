@@ -417,6 +417,11 @@ export class LabRenderer {
     });
   }
 
+  /** Whether occlusion and plants have caught up with the stones. */
+  public get settled(): boolean {
+    return this.dressing.settled;
+  }
+
   /** Touch devices get the light tier unless a level is chosen. */
   public qualityTier(level: QualityLevel): QualityTier {
     const automatic = window.matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
