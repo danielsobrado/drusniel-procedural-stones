@@ -153,7 +153,7 @@ export function* scatterMoss(
     return planting;
   }
   const mossArea = covered * surface.area;
-  const natural = carpet.thickness * frondLength;
+  const natural = carpet.thickness * frondLength * carpet.frondScale;
   const length = THREE.MathUtils.clamp(
     Math.sqrt(mossArea / budget) / spacing,
     natural,

@@ -25,6 +25,7 @@ moss:
   # Frond length as a multiple of the moss thickness, and its smallest spacing.
   frondLength: 0.85
   spacing: 0.4
+  drawnScale: 1.9
   # Large scenes stretch their fronds to cover more, up to this factor.
   maxGrowth: 1.7
   # Share of the moss the budget must cover for fronds to be planted at all.

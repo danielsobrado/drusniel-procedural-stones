@@ -26,6 +26,8 @@ export interface StoneMossColors {
 /** A moss carpet with height, and lichen rosettes. */
 export interface StoneCarpet extends StoneMossGrowth {
   readonly thickness: number;
+  /** Frond size, larger in drawn looks. */
+  readonly frondScale: number;
   readonly mossColors: StoneMossColors;
   readonly lichen: number;
   readonly rosetteSize: number;
@@ -37,8 +39,12 @@ varying float vStoneOcclusion;
 /** Light left in the gaps between fronds; drawn looks keep them soft. */
 #ifdef STONE_PHYSICAL
   #define MOSS_GAP_SHADE 0.2
+  #define MOSS_RELIEF 0.25
+  #define MOSS_HALO 0.55
 #else
-  #define MOSS_GAP_SHADE 0.65
+  #define MOSS_GAP_SHADE 0.8
+  #define MOSS_RELIEF 0.04
+  #define MOSS_HALO 0.12
 #endif
 /** Surface height in metres; the normal follows its slope. */
 float stoneHeight = 0.0;
@@ -225,9 +231,9 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
   float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, 1.0 - stoneOpen, uStoneMossGrowth) +
-    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * 0.25 + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y);
+    (mossFine - 0.5) * 0.12 + (0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y);
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
-  float mossHalo = smoothstep(-0.55, 0.02, mossSignal) * (1.0 - mossMask);
+  float mossHalo = smoothstep(-MOSS_HALO, 0.02, mossSignal) * (1.0 - mossMask);
   diffuseColor.rgb = mix(
     diffuseColor.rgb,
     mix(diffuseColor.rgb * vec3(0.55, 0.52, 0.36), uStoneMossDeep, 0.35),

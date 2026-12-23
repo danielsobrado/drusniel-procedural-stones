@@ -37,6 +37,8 @@ interface DressingConfig {
     readonly colors: Readonly<Record<'deep' | 'mid' | 'fresh' | 'dry', string>>;
     readonly frondLength: number;
     readonly spacing: number;
+    /** Frond size in the drawn looks. */
+    readonly drawnScale: number;
     readonly maxGrowth: number;
     readonly sparsest: number;
     readonly frondThreshold: number;
