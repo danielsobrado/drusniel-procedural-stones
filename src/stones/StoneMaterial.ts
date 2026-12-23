@@ -11,7 +11,7 @@ import { stageParam, type StoneStage } from './StoneStages';
 /** Preview distances keep detail alive across the whole lab viewport. */
 const GRAIN_FADE = 90;
 const GROWTH_FADE = 140;
-const SURFACE_STAGES = new Set(['grain', 'texture', 'minerals', 'dust', 'snow', 'fissures', 'paint']);
+const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'minerals', 'dust', 'snow', 'fissures', 'paint']);
 
 export interface StoneAppearance extends LayerContext {
   readonly stages: readonly StoneStage[];
@@ -25,10 +25,11 @@ export function stoneMaterialSignature({
   style,
   bands,
   debugView,
-  maxSlope
+  maxSlope,
+  rich
 }: StoneAppearance): string {
   const surface = stages.filter(({ kind, enabled }) => enabled && SURFACE_STAGES.has(kind));
-  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope]);
+  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich]);
 }
 
 export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {

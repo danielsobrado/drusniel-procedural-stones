@@ -11,16 +11,26 @@
             "normalStrength": 1
           }
         },
+        "patina": {
+          "enabled": true
+        },
         "paint": {
           "enabled": false
         }
       },
       "floor": {
         "normalStrength": 1,
-        "occlusion": 0.6,
-        "blendHeight": 0.22,
-        "blendStrength": 0.75
-      }
+        "occlusion": 0.8,
+        "blendHeight": 0.1,
+        "blendStrength": 0.6,
+        "apronWidth": 0.35,
+        "berm": 0.07,
+        "cover": 1,
+        "hills": 1
+      },
+      "toneMapping": "aces",
+      "exposure": 0.62,
+      "backgroundBlur": 0.06
     },
     "stylised": {
       "label": "Stylised",

@@ -17,7 +17,7 @@ import {
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
-import { resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
+import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
@@ -37,7 +37,7 @@ import { applyLook, applyPresetToDraft } from './PresetDraft';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
 import { createOutlineMaterial } from '../engine/OutlineMaterial';
-import type { StoneStyle } from '../world/stones/StoneLayerShader';
+import { isPhysicalStyle, type StoneStyle } from '../world/stones/StoneLayerShader';
 import { analyseWalkability } from '../walk/Walkability';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
@@ -69,7 +69,16 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 }
 
 /** Material inputs that change the ground's shape rather than its look. */
-const FLOOR_SHAPE_KEYS = new Set(['relief', 'berm', 'bermWidth', 'apronWidth']);
+const FLOOR_SHAPE_KEYS = new Set([
+  'key',
+  'relief',
+  'berm',
+  'bermWidth',
+  'apronWidth',
+  'cover',
+  'coverSize',
+  'hills'
+]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
 const CLUSTER_CLOSENESS = 2.3;
@@ -341,6 +350,7 @@ export class App {
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
+      rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
   }
@@ -351,6 +361,28 @@ export class App {
 
   private applyFloorSurface(state: ProjectState): void {
     this.renderer.floor.applySurface(state.floor, resolveSnow(state.stages)?.amount ?? 0);
+  }
+
+  /** Occlusion, moss fronds and ground cover for what stands on stage. */
+  private dress(state: ProjectState, floor: ProjectState['floor'], reach: number): void {
+    const { surface, sculpt, mode } = state;
+    const sculpting = sculpt.active && mode === 'single';
+    const plainStage = surface.debugView !== 'none';
+    const bare = sculpting || plainStage;
+    this.renderer.dressStage(
+      bare ? { ...floor, cover: 0 } : floor,
+      bare ? undefined : resolveCarpet(state.stages, surface.style),
+      {
+        reach,
+        physical: isPhysicalStyle(surface.style),
+        tier: this.renderer.qualityTier(surface.quality)
+      }
+    );
+  }
+
+  /** Plain backdrops keep their level studio floor. */
+  private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0 };
   }
 
   private refreshMaterial(state: ProjectState): void {
@@ -372,6 +404,7 @@ export class App {
 
   private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
     this.renderer.setTurntable(state.turntable && !state.sculpt.active);
+    this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.applyFloorSurface(state);
     this.refreshMaterial(state);
     if (state.mode !== 'walk') {
@@ -410,7 +443,9 @@ export class App {
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
     }
-    this.renderer.settleFloor(state.floor, preview.bounds.radius);
+    const floor = this.stageFloor(state);
+    this.renderer.settleFloor(floor, preview.bounds.radius);
+    this.dress(state, floor, preview.bounds.radius);
     this.renderer.setWireframe(state.wireframe);
     this.sculptor.attach(preview.sculpt ?? null, this.brushState(state));
     if (state.mode === 'single') {
@@ -478,13 +513,14 @@ export class App {
     this.leaveWalk();
     this.sculptor.attach(null, null);
     const { walk } = state;
-    const floor = { ...state.floor, relief: 0 };
+    const floor = { ...this.stageFloor(state), relief: 0 };
     const course =
       state.arena.place === 'scene'
         ? this.buildWalkScene({ ...state, floor })
         : this.buildWalkCourse(state);
     // The walker collides with a level floor, so the course is shown on one.
     this.renderer.settleFloor(floor, WALK_REACH);
+    this.dress(state, floor, WALK_REACH / 3);
     this.renderer.setWireframe(state.wireframe);
 
     const panel = new WalkPanel(this.shell.elements.viewport, {

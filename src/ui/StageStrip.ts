@@ -50,6 +50,8 @@ function stageStatus(state: ProjectState, kind: StoneStageKind): string {
       return `${Math.round((stage.params.amount ?? 0) * 100)}%`;
     case 'texture':
       return ROCK_TEXTURE_CONFIG.surfaces[state.textureKey].label;
+    case 'patina':
+      return `${Math.round((stage.params.stain ?? 0) * 100)}%`;
     case 'weathering':
       return `×${(stage.params.strength ?? 1).toFixed(2)}`;
     case 'moss-lichen':

@@ -23,6 +23,10 @@ export interface StonePreset {
   readonly floor?: Readonly<Record<string, string | number>>;
   readonly look?: StoneStyle;
   readonly backdrop?: string;
+  /** Sky map behind and over the stone. */
+  readonly sky?: string;
+  /** Sun and camera settings that suit the scene. */
+  readonly light?: Readonly<Record<string, number>>;
   readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
   readonly mode?: 'single' | 'cluster';
   readonly cluster?: Readonly<Record<string, number>>;
@@ -110,11 +114,16 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'alpine-granite-block',
     paletteKey: 'alpineSlate',
     textureKey: 'basalt',
-    floor: { key: 'grass', apron: 'soil' },
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.15 },
     seed: 0,
+    light: { azimuth: 318, elevation: 38 },
     stages: {
-      texture: { enabled: true },
-      'moss-lichen': { enabled: true, params: { moss: 0.1, mossCoverage: 0, lichen: 0.25 } }
+      shape: { params: { embedScale: 2 } },
+      texture: { enabled: true, params: { strength: 1.1, normalStrength: 1.5, detail: 0.8 } },
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0.5, mossCoverage: 0.35, lichen: 0.55, thickness: 0.022, freshness: 0.4, patchiness: 1 }
+      }
     }
   },
   {
@@ -170,12 +179,17 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
-    floor: { key: 'moss', apron: 'riverPebbles' },
+    floor: { key: 'moss', apron: 'leafLitter' },
+    sky: 'forest',
+    light: { azimuth: 325, elevation: 52 },
     seed: 0,
     stages: {
       texture: { enabled: true },
-      'moss-lichen': { enabled: true, params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.05 } },
-      wetness: { enabled: true, params: { waterline: 0.3, strength: 1 } }
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.25, thickness: 0.045, freshness: 0.75 }
+      },
+      wetness: { enabled: true, params: { waterline: 0.12, strength: 0.6 } }
     }
   },
   {

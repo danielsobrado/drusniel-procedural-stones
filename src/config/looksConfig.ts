@@ -12,6 +12,10 @@ export interface Look {
   readonly style: StoneStyle;
   readonly stages: Readonly<Partial<Record<StoneStageKind, StageTuning>>>;
   readonly floor: Readonly<Record<string, number>>;
+  /** Camera response; the stylised neutral curve when absent. */
+  readonly toneMapping?: 'neutral' | 'aces' | 'agx';
+  readonly exposure?: number;
+  readonly backgroundBlur?: number;
 }
 
 interface LooksConfig {

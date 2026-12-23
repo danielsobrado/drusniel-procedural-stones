@@ -18,6 +18,10 @@ import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
+import { DRESSING_CONFIG, type QualityLevel, type QualityTier } from '../config/dressingConfig';
+import { DRESSING_NAME } from '../dressing/SprigMesh';
+import { StageDressing } from '../dressing/StageDressing';
+import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { GpuTimer } from './GpuTimer';
 import { OUTLINE_NAME } from './OutlineMaterial';
 import { TerrainField } from '../world/TerrainField';
@@ -42,7 +46,14 @@ export interface FrameSample {
   readonly triangles: number;
 }
 
-const SKY_BLUR = 0.35;
+const DEFAULT_SKY_BLUR = 0.35;
+const TONE_MAPPINGS = {
+  neutral: WORLD_TONE_MAPPING,
+  aces: THREE.ACESFilmicToneMapping,
+  agx: THREE.AgXToneMapping
+} as const;
+/** Clearest and thickest haze, as multiples of the base fog distance. */
+const HAZE_REACH = [7, 0.6] as const;
 const FOG_START = 2.4;
 const FOG_END = 14;
 const PHYSICAL_HEMISPHERE = 0.25;
@@ -111,6 +122,7 @@ export class LabRenderer {
   private readonly hemisphere: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   public readonly floor = new FloorSystem();
+  private readonly dressing = new StageDressing();
   private readonly host: HTMLElement;
   public readonly canvas: HTMLCanvasElement;
   private readonly gpuTimer: GpuTimer;
@@ -173,6 +185,8 @@ export class LabRenderer {
     );
 
     this.scene.add(this.stoneGroup);
+    this.stoneGroup.add(this.dressing.growth);
+    this.scene.add(this.dressing.cover);
 
     this.resize();
     window.addEventListener('resize', this.resize);
@@ -225,15 +239,23 @@ export class LabRenderer {
     this.hemisphere.groundColor.set(environment.hemisphereGround);
     this.hemisphere.intensity =
       environment.hemisphereIntensity * light.ambient * (physical ? PHYSICAL_HEMISPHERE : 1);
-    this.renderer.toneMappingExposure = WORLD_DEFAULT_EXPOSURE * light.exposure;
+    const look = LOOKS_CONFIG.looks[surface.style];
+    this.renderer.toneMapping = TONE_MAPPINGS[look.toneMapping ?? 'neutral'];
+    this.renderer.toneMappingExposure =
+      WORLD_DEFAULT_EXPOSURE * light.exposure * (look.exposure ?? 1);
     this.scene.environmentIntensity =
       light.sky * ROCK_TEXTURE_CONFIG.skies[surface.sky].intensity;
-    this.scene.backgroundBlurriness = SKY_BLUR;
+    this.scene.backgroundBlurriness = look.backgroundBlur ?? DEFAULT_SKY_BLUR;
 
     const { color } = LOOKS_CONFIG.backdrops[surface.backdrop];
     const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
     const reach = Math.max(radius, 3);
-    this.scene.fog = new THREE.Fog(horizon, reach * FOG_START + 12, reach * FOG_END + 40);
+    const haze = physical ? THREE.MathUtils.lerp(...HAZE_REACH, light.haze) : 1;
+    this.scene.fog = new THREE.Fog(
+      horizon,
+      reach * FOG_START + 12,
+      (reach * FOG_END + 40) * haze
+    );
     this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
     this.useSky(surface.sky, physical, horizon);
   }
@@ -331,6 +353,51 @@ export class LabRenderer {
     this.floor.settle(sources, reach, settings);
   }
 
+  /** Bake occlusion and plant moss and ground cover round the stones on stage. */
+  public dressStage(
+    settings: FloorSettings,
+    carpet: StoneCarpet | undefined,
+    { physical, reach, tier }: { physical: boolean; reach: number; tier: QualityTier }
+  ): void {
+    const stones = this.stoneGroup.children.filter(
+      (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME
+    );
+    this.dressing.dress({
+      stones,
+      carpet,
+      physical,
+      tier,
+      ground: {
+        reach,
+        heightAt: (x, z) => this.floor.heightAt(x, z),
+        clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
+      },
+      groundKey: settings.key,
+      groundUniforms: this.floor.stoneUniforms,
+      cover: settings.cover,
+      coverSize: settings.coverSize
+    });
+  }
+
+  /** Touch devices get the light tier unless a level is chosen. */
+  public qualityTier(level: QualityLevel): QualityTier {
+    const automatic = window.matchMedia('(pointer: coarse)').matches ? 'low' : 'high';
+    return DRESSING_CONFIG.quality[level === 'auto' ? automatic : level];
+  }
+
+  public setQuality({ shadowMap, pixelRatio }: QualityTier): void {
+    const ratio = Math.min(window.devicePixelRatio, pixelRatio);
+    if (this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setPixelRatio(ratio);
+    }
+    const { shadow } = this.sun;
+    if (shadow.mapSize.x !== shadowMap) {
+      shadow.mapSize.set(shadowMap, shadowMap);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+  }
+
   /** Stream real world stones over a lab terrain. */
   public enterWorldMode(
     config: WorldConfig,
@@ -338,6 +405,8 @@ export class LabRenderer {
     appearance?: WorldStoneAppearance
   ): WorldModeResources {
     this.exitWorldMode();
+    this.dressing.cancel();
+    this.dressing.clear();
     this.stoneGroup.visible = false;
     this.floor.mesh.visible = false;
     this.floor.clearField();
@@ -373,10 +442,10 @@ export class LabRenderer {
   }
 
   public clearStones(): void {
-    while (this.stoneGroup.children.length > 0) {
-      const child = this.stoneGroup.children[0];
-      this.stoneGroup.remove(child);
+    this.dressing.cancel();
+    for (const child of [...this.stoneGroup.children]) {
       if (child instanceof THREE.Mesh) {
+        this.stoneGroup.remove(child);
         child.geometry.dispose();
       }
     }
@@ -404,6 +473,7 @@ export class LabRenderer {
           object instanceof THREE.Mesh &&
           object !== this.floor.mesh &&
           object.name !== OUTLINE_NAME &&
+          object.name !== DRESSING_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);
@@ -432,6 +502,7 @@ export class LabRenderer {
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('resize', this.resize);
     this.controls.dispose();
+    this.dressing.dispose();
     this.floor.dispose();
     this.renderer.dispose();
   }
@@ -467,7 +538,6 @@ export class LabRenderer {
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 3;
     this.sun.shadow.bias = -0.0008;
-    this.sun.shadow.mapSize.set(2048, 2048);
   }
 
   public setShadowExtent(halfExtent: number): void {

@@ -32,6 +32,10 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.stages = createDefaultStages();
   draft.surface.backdrop = preset.backdrop ?? 'sky';
   draft.environment = preset.environment ?? 'gallery';
+  if (preset.sky !== undefined) {
+    draft.surface.sky = preset.sky;
+  }
+  Object.assign(draft.light, preset.light);
   Object.assign(draft.floor, createDefaultProject().floor);
   applyLook(draft, preset.look ?? 'realistic');
   Object.assign(draft.floor, preset.floor);
