@@ -242,7 +242,7 @@ kinds:
     textureKey: beddedSandstone
     columnStyle: weathered
     defaults: { columns: 8, height: 11, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.1, fluteFrequency: 0.8, cleft: 0.5, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.38, bedThickness: 0.9, undercut: 0.3, overhang: 0.8, pockets: 0, arches: 1, detail: 0.9 }
-    view: { azimuth: -24, elevation: -4, distance: 19, target: [0.6, 5, 0], fov: 50 }
+    view: { azimuth: -20, elevation: -3, distance: 23, target: [0.8, 5.4, 0], fov: 45 }
     masses:
       - { at: [-8.6, 0.6], rise: [0, 7.4], radii: [1.9, 1.8], taper: -0.4, lean: [0.22, 0], flare: 0.7 }
       - { at: [-0.6, 0.6], rise: [0, 9], radii: [2.5, 2.3], taper: -0.2, lean: [0.03, 0], flare: 0.8 }
