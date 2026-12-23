@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyPresetToDraft } from '../src/app/PresetDraft';
 import { createDefaultProject, normalizeProject, type ProjectState } from '../src/app/ProjectState';
 import { createStarterProject } from '../src/app/StarterProject';
@@ -75,12 +75,27 @@ describe('preview jobs', () => {
   });
 
   it('build only the newest of the requests that wait', () => {
+    const sent: ((event: { data: unknown }) => void)[] = [];
+    class SlowWorker {
+      private reply: (event: { data: unknown }) => void = () => undefined;
+      public addEventListener(type: string, listener: (event: { data: unknown }) => void): void {
+        this.reply = type === 'message' ? listener : this.reply;
+      }
+      public postMessage(): void {
+        sent.push(this.reply);
+      }
+    }
+    vi.stubGlobal('Worker', SlowWorker);
     const builder = new PreviewBuilder();
-    const built: string[] = [];
-    const ask = (preset: string, then: () => void = () => undefined): void =>
-      builder.request('preview', job(project(preset)), () => { built.push(preset); then(); }, (error) => { throw error; });
-    ask('meadow-boulder', () => { ask('desert-slab'); ask('quarry-block'); });
-    expect(built).toEqual(['meadow-boulder', 'quarry-block']);
+    vi.unstubAllGlobals();
+    const done: string[] = [];
+    for (const name of ['first', 'second', 'third']) {
+      builder.request('preview', job(createDefaultProject()), () => done.push(name), () => undefined);
+    }
+    while (sent.length > 0) {
+      sent.shift()?.({ data: { result: {} } });
+    }
+    expect(done).toEqual(['first', 'third']);
     expect(builder.busy).toBe(false);
   });
 });
