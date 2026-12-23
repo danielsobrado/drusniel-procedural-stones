@@ -3,6 +3,7 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
+import massings from './massings.generated.json';
 
 export const FORMATION_IDS = [
   'hero-cliff',
@@ -14,7 +15,10 @@ export const FORMATION_IDS = [
   'desert-pillars',
   'wind-arches',
   'canyon-wall',
-  'mushroom-rocks'
+  'mushroom-rocks',
+  'cleft-crag',
+  'leaning-stack',
+  'stepped-blocks'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -330,7 +334,21 @@ export interface FormationConfig {
   readonly kinds: Readonly<Record<FormationId, FormationSpec>>;
 }
 
-export const FORMATION_CONFIG = data as unknown as FormationConfig;
+const authored = data as unknown as FormationConfig;
+const { layouts, kinds: massed } = massings as unknown as {
+  readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
+  readonly kinds: Readonly<Record<string, FormationSpec>>;
+};
+
+export const FORMATION_CONFIG: FormationConfig = {
+  ...authored,
+  kinds: { ...authored.kinds, ...massed }
+};
+
+/** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
+export function torLayoutOf(id: FormationId): TorLayoutConfig {
+  return { ...authored.layout.tor, ...layouts[id] };
+}
 
 export function isFormationId(value: unknown): value is FormationId {
   return (FORMATION_IDS as readonly unknown[]).includes(value);

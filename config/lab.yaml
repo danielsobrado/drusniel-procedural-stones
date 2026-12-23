@@ -119,6 +119,9 @@ stages:
     skirt: { min: 0, max: 2, step: 0.01, default: 1 }
     wind: { min: 0, max: 360, step: 1, default: 210 }
     thickness: { min: 0, max: 0.2, step: 0.002, default: 0.045 }
+    tatter: { min: 0, max: 1, step: 0.01, default: 0 }
+    patchSize: { min: 0.2, max: 4, step: 0.05, default: 1.2 }
+    cling: { min: 0, max: 2, step: 0.01, default: 0.6 }
   paint:
     edges: { min: 0, max: 2, step: 0.01, default: 1 }
     gradient: { min: 0, max: 1, step: 0.01, default: 0.6 }

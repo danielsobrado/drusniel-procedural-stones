@@ -356,6 +356,73 @@
         ]
       }
     },
+    "storm": {
+      "label": "Snow storm",
+      "color": "#3f4c60",
+      "gradient": {
+        "horizon": "#5d6b80",
+        "middle": "#465468",
+        "top": "#2f3b4d",
+        "cloud": "#6b788b",
+        "cover": 0.7,
+        "ridges": [
+          {
+            "color": "#4d5a6e",
+            "height": 7
+          },
+          {
+            "color": "#414d60",
+            "height": 4
+          }
+        ]
+      }
+    },
+    "woodland": {
+      "label": "Misty wood",
+      "color": "#454c50",
+      "gradient": {
+        "horizon": "#5a6163",
+        "middle": "#434b50",
+        "top": "#383f46",
+        "cloud": "#525a5e",
+        "cover": 0.6,
+        "ridges": [
+          {
+            "color": "#3f474a",
+            "height": 9
+          },
+          {
+            "color": "#30383a",
+            "height": 5
+          },
+          {
+            "color": "#242b2a",
+            "height": 2.4
+          }
+        ]
+      }
+    },
+    "amber": {
+      "label": "Amber valley",
+      "color": "#e6cf9f",
+      "gradient": {
+        "horizon": "#ffe9bd",
+        "middle": "#dfe0c2",
+        "top": "#8fbdb8",
+        "cloud": "#ffe2b0",
+        "cover": 0.65,
+        "ridges": [
+          {
+            "color": "#dcb67c",
+            "height": 6
+          },
+          {
+            "color": "#c4965c",
+            "height": 3.6
+          }
+        ]
+      }
+    },
     "charcoal": {
       "label": "Charcoal",
       "color": "#2b2b2c"

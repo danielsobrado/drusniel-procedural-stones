@@ -1,5 +1,6 @@
 import {
   FORMATION_CONFIG,
+  torLayoutOf,
   type FormationControls,
   type FormationId,
   type FormationPart
@@ -268,10 +269,11 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
 }
 
 /** A tor: rounded masses parted by sheet joints, with loose rock at the foot. */
-function generateTor(seed: number, controls: FormationControls): Formation {
-  const plan = planTor(seed, controls);
+function generateTor(id: FormationId, seed: number, controls: FormationControls): Formation {
+  const layout = torLayoutOf(id);
+  const plan = planTor(seed, controls, layout);
   const index: NearbyRock = { distance: torDistance(plan) };
-  const { cells, buried } = FORMATION_CONFIG.layout.tor;
+  const { cells, buried } = layout;
   const { growOnOverflow } = FORMATION_CONFIG.mesh;
   const pieces = plan.bodies
     .map(({ field, loose }, body) => {
@@ -308,7 +310,7 @@ export function generateFormation(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): Formation {
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
-    return generateTor(seed, controls);
+    return generateTor(id, seed, controls);
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
   const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
@@ -352,7 +354,7 @@ export function generateFormationPiece(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): StoneMeshData {
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
-    return generateTor(seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
+    return generateTor(id, seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
   }
   const { bodies, groups } = planFormation(id, seed, controls);
   const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));

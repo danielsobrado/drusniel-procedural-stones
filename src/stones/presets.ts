@@ -1,10 +1,11 @@
-import type { FormationControls } from '../config/formationConfig';
+import type { FormationControls, FormationView } from '../config/formationConfig';
 import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
+import { WORLD_PRESETS } from './presets/worlds';
 
 export interface StonePresetStageOverride {
   readonly enabled?: boolean;
@@ -27,13 +28,15 @@ export interface StonePreset {
   readonly backdrop?: string;
   /** Land on the horizon; the backdrop's own when absent. */
   readonly skyline?: string;
-  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden';
   /** Sky map behind and over the stone. */
   readonly sky?: string;
   /** Sun, fill and exposure; anything left out returns to its default. */
   readonly light?: Readonly<Record<string, number>>;
   /** Overrides of a formation's own values. */
   readonly formation?: Readonly<Partial<FormationControls>>;
+  /** Composed camera, instead of the one that suits its kind. */
+  readonly view?: FormationView;
   readonly mode?: 'single' | 'cluster';
   readonly cluster?: Readonly<Record<string, number>>;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
@@ -562,5 +565,6 @@ export const STONE_PRESETS: readonly StonePreset[] = [
       weathering: { enabled: true, params: { strength: 1.5, edgeWearScale: 1, bias: 0.3 } }
     }
   },
-  ...DESERT_PRESETS
+  ...DESERT_PRESETS,
+  ...WORLD_PRESETS
 ];

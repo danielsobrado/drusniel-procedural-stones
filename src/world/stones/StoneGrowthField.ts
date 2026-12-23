@@ -26,6 +26,7 @@ const LICHEN_ENVIRONMENT: Record<StonePaletteKey, number> = {
   alpineSlate: 0.8,
   sandstone: 0.5,
   limestone: 0.7,
+  dryTan: 0.5,
   basalt: 0.3,
   chalk: 0.5,
   coolBlue: 0.5,

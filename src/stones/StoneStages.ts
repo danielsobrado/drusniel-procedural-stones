@@ -289,7 +289,10 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'amount', label: 'Amount' },
       { key: 'skirt', label: 'Drift skirt' },
       { key: 'wind', label: 'Wind from' },
-      { key: 'thickness', label: 'Thickness' }
+      { key: 'thickness', label: 'Thickness' },
+      { key: 'tatter', label: 'Torn by wind' },
+      { key: 'patchSize', label: 'Patch size (m)' },
+      { key: 'cling', label: 'Holds in cracks' }
     ]
   },
   paint: {

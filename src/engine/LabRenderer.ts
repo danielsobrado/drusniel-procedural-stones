@@ -132,6 +132,22 @@ const ENVIRONMENTS: Record<
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY * 0.62,
     hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.6
   },
+  cold: {
+    background: '#5d6b80',
+    hemisphereSky: '#7f9fd6',
+    hemisphereGround: '#5d7199',
+    sun: '#c3d6f5',
+    sunIntensity: WORLD_DEFAULT_SUN_INTENSITY * 0.7,
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.6
+  },
+  golden: {
+    background: '#e6cf9f',
+    hemisphereSky: '#ffe3b4',
+    hemisphereGround: '#a8713c',
+    sun: '#ffd19a',
+    sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2
+  },
   studio: {
     background: '#14181f',
     hemisphereSky: '#8f9bb0',

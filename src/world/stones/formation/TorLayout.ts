@@ -1,6 +1,7 @@
 import {
   FORMATION_CONFIG,
   type FormationControls,
+  type TorLayoutConfig,
   type TorMassSpec
 } from '../../../config/formationConfig';
 import type { StoneSheeting } from '../StoneSheeting';
@@ -22,8 +23,10 @@ export interface TorPlan {
 }
 
 /** Joints of the outcrop, shared by its mesh and its surface shader. */
-export function torSheeting(controls: FormationControls): StoneSheeting {
-  const { sheeting } = FORMATION_CONFIG.layout.tor;
+export function torSheeting(
+  controls: FormationControls,
+  { sheeting }: TorLayoutConfig = FORMATION_CONFIG.layout.tor
+): StoneSheeting {
   return { ...sheeting, thickness: controls.ledgeHeight, open: controls.cracks };
 }
 
@@ -32,9 +35,9 @@ function resolveMass(
   seed: number,
   random: StoneRandom,
   wide: number,
-  high: number
+  high: number,
+  jitter: number
 ): TorMass {
-  const { jitter } = FORMATION_CONFIG.layout.tor;
   const vary = (): number => 1 + random.signed(jitter);
   const [x, y, z] = spec.at;
   const plane = ([nx, ny, nz, reach]: readonly [number, number, number, number]): TorPlane => {
@@ -69,9 +72,9 @@ function scatterRubble(
   random: StoneRandom,
   amount: number,
   wide: number,
+  rubble: TorLayoutConfig['rubble'],
   covered: (x: number, z: number) => number
 ): TorMass[] {
-  const { rubble } = FORMATION_CONFIG.layout.tor;
   const masses: TorMass[] = [];
   const count = Math.round(rubble.count * amount);
   // Blocks lie where a face broke away, not evenly round the rock.
@@ -114,15 +117,19 @@ function scatterRubble(
 }
 
 /** Place the masses and rubble of a tor. */
-export function planTor(seed: number, controls: FormationControls): TorPlan {
-  const { size, masses: authored, relief } = FORMATION_CONFIG.layout.tor;
+export function planTor(
+  seed: number,
+  controls: FormationControls,
+  layout: TorLayoutConfig = FORMATION_CONFIG.layout.tor
+): TorPlan {
+  const { size, masses: authored, relief } = layout;
   const random = StoneRandom.fromSeed(seed).fork('tor');
   const wide = controls.columnWidth / size[0];
   const high = controls.height / size[1];
   const worn = controls.erosion / NEUTRAL;
   const form: TorRelief = {
     ...relief,
-    sheeting: torSheeting(controls),
+    sheeting: torSheeting(controls, layout),
     step: relief.step * worn,
     breaks: relief.breaks * worn,
     splitDepth: (relief.splitDepth * controls.cleft) / NEUTRAL
@@ -130,10 +137,10 @@ export function planTor(seed: number, controls: FormationControls): TorPlan {
   const masses = authored
     .slice(0, Math.max(1, Math.round(controls.columns)))
     .map((spec, index) =>
-      resolveMass(spec, random.fork(`seed:${index}`).integer(1, SEED_LIMIT), random.fork(`mass:${index}`), wide, high)
+      resolveMass(spec, random.fork(`seed:${index}`).integer(1, SEED_LIMIT), random.fork(`mass:${index}`), wide, high, layout.jitter)
     );
   const solid = new TorField(masses, form);
-  const loose = scatterRubble(random, controls.rubble, wide, (x, z) => solid.shape(x, 0.1, z));
+  const loose = scatterRubble(random, controls.rubble, wide, layout.rubble, (x, z) => solid.shape(x, 0.1, z));
   return {
     bodies: [
       ...masses.map((mass) => ({ field: new TorField([mass], form), loose: false })),

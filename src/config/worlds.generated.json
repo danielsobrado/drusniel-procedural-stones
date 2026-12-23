@@ -4,6 +4,11 @@
       "label": "Desert",
       "description": "Banded sandstone, dry slabs and blown sand.",
       "presets": [
+        "red-basin",
+        "wind-arches",
+        "desert-pillars",
+        "canyon-wall",
+        "mushroom-rocks",
         "sandstone-ledge",
         "desert-slab"
       ]
@@ -12,6 +17,8 @@
       "label": "Highland",
       "description": "Moss-covered cliffs, terraces and moorland tors.",
       "presets": [
+        "moss-terrace",
+        "amber-valley",
         "hero-cliff",
         "mossy-ledges",
         "moorland-tor",
@@ -25,6 +32,7 @@
       "label": "Alpine and snow",
       "description": "Frost-split granite under snow and cold light.",
       "presets": [
+        "snow-pass",
         "winter-crag",
         "frost-massif",
         "alpine-granite-block",
