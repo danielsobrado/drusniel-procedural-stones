@@ -39,12 +39,15 @@ palettes:
   alpineSlate: Alpine slate
   coolBlue: Cool blue
   jadeDusk: Jade dusk
+  dryTan: Dry tan
   weatheredTaupe: Weathered taupe
 
 environments:
   meadow: Meadow
   overcast: Overcast
   studio: Studio
+  cold: Cold storm
+  golden: Golden hour
   gallery: Gallery
 
 walkPlaces:
@@ -74,7 +77,6 @@ labels:
     walkability: Level tops
     paving: Paving width (m)
     moss: Moss on tops
-    mossLip: Moss overhang (m)
     detail: Mesh detail
   field:
     seed: World seed

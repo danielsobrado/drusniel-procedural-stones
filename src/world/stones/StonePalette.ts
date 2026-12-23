@@ -270,6 +270,20 @@ export const STONE_PALETTES = {
     "#262b27",
     0.4,
   ),
+  dryTan: palette(
+    "dry-tan",
+    "#3b3324",
+    "#75664a",
+    "#a8956c",
+    "#dcc594",
+    "#666a35",
+    "#b4aa74",
+    0.6,
+    "#b7a57c",
+    "#6e5636",
+    "#2a2217",
+    0.6,
+  ),
 } as const;
 
 export type StonePaletteKey = keyof typeof STONE_PALETTES;

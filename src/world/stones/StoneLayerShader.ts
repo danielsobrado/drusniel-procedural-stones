@@ -466,7 +466,7 @@ export const STONE_COVER_COLOR = `
     float rough = (snowHollow * 0.5 + (0.5 - stoneGrain0) * 0.22) * uStoneSnowHabit.z;
     float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.3) * uStoneSnowHabit.z * smoothstep(-0.05, 0.35, stoneUp);
     float torn = smoothstep(-0.1, 0.95, stoneUp) + snowScour * 0.12 - snowLee * 0.08 + rough + hold +
-      ((broad - 0.5) * 1.5 + (crumbs - 0.5) * 0.55) * uStoneSnowHabit.x;
+      ((broad - 0.5) * 1.5 + (crumbs - 0.5) * 0.42) * uStoneSnowHabit.x;
     float tornEdge = mix(1.6, 0.45, uStoneSnowAmount);
     float tornCap = smoothstep(tornEdge, tornEdge + 0.05, torn) * smoothstep(-0.12, 0.1, stoneUp);
     // Loose powder caught in the grain around every patch.

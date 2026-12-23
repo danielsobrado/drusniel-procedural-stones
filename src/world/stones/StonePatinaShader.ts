@@ -93,7 +93,7 @@ float stoneHairline(vec3 point, float scale) {
 float stoneGrain0 = 0.5;
 #ifdef STONE_CARPET
 uniform vec4 uStoneMossGrowth;
-uniform vec3 uStoneMossHabit;
+uniform vec2 uStoneMossHabit;
 uniform vec3 uStoneMossDeep;
 uniform vec3 uStoneMossMid;
 uniform vec3 uStoneMossFresh;
@@ -280,7 +280,7 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
   float mossUp = normalize(vStoneWorldNormal).y;
   float mossFine = stoneNoise3(vStoneTexturePosition * 23.0);
   float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
-  float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, clamp(vStoneOcclusion, 0.0, 1.0), stoneLedge, vStoneMoss, uStoneMossGrowth, uStoneMossHabit) +
+  float mossSignal = stoneMossSignal(vStoneTexturePosition, mossUp, clamp(vStoneOcclusion, 0.0, 1.0), stoneLedge, uStoneMossGrowth, uStoneMossHabit) +
     (mossFine - 0.5) * 0.12 + (1.0 - mossGaps) * ((0.5 - stoneRelief) * MOSS_RELIEF + (stoneGrain0 - 0.5) * (0.35 + 0.75 * uStoneMossGrowth.y));
   float mossMask = stoneMossAmount(mossSignal) * smoothstep(0.0, 0.05, vStoneMoss);
   float mossHalo = smoothstep(-MOSS_HALO, 0.02, mossSignal) * (1.0 - mossMask);
@@ -375,7 +375,7 @@ export function stonePatinaUniforms(
       uStoneMossGrowth: {
         value: [carpet.cover, carpet.patchiness, carpet.patchSize, carpet.thickness]
       },
-      uStoneMossHabit: { value: [carpet.ledges, carpet.layered, carpet.lip] },
+      uStoneMossHabit: { value: [carpet.ledges, carpet.layered] },
       uStoneMossDeep: { value: carpet.mossColors.deep },
       uStoneMossMid: { value: carpet.mossColors.mid },
       uStoneMossFresh: { value: carpet.mossColors.fresh },

@@ -25,7 +25,7 @@ export interface StonePreset {
   readonly floor?: Readonly<Record<string, string | number>>;
   readonly look?: StoneStyle;
   readonly backdrop?: string;
-  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden';
   /** Sky map behind and over the stone. */
   readonly sky?: string;
   /** Sun, fill and exposure; anything left out returns to its default. */

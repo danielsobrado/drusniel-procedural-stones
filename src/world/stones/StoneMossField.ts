@@ -13,8 +13,6 @@ export interface StoneMossGrowth {
   readonly ledges: number;
   /** Flattens patches into level bands. */
   readonly layered: number;
-  /** Pull of the baked band below open edges. */
-  readonly lip: number;
 }
 
 export interface MossSite {
@@ -28,8 +26,6 @@ export interface MossSite {
   readonly occlusion: number;
   /** Step below a sheet joint, 0 to 1. */
   readonly ledge?: number;
-  /** Baked moss mask; its upper range marks the band below an open edge. */
-  readonly baked?: number;
 }
 
 const OCTAVES = [
@@ -44,8 +40,6 @@ const LEDGE_MEAN = 0.2;
 const SLOPE: readonly [number, number] = [-0.45, 0.95];
 /** Signal needed at no cover and at full cover. */
 const EDGE: readonly [number, number] = [1.5, -0.35];
-/** Baked values below this are ordinary moss, not an edge that it rolls over. */
-const LIP: readonly [number, number] = [0.2, 1];
 const RIM: readonly [number, number] = [-0.05, 0.12];
 
 function smoothstep(from: number, to: number, value: number): number {
@@ -103,17 +97,16 @@ export function mossAmount(site: MossSite, growth: StoneMossGrowth): number {
     slope +
     patch * NOISE_CONTRAST * growth.patchiness +
     site.occlusion * SHELTER * slope +
-    ((site.ledge ?? 0) - LEDGE_MEAN) * growth.ledges +
-    smoothstep(...LIP, site.baked ?? 0) * growth.lip;
+    ((site.ledge ?? 0) - LEDGE_MEAN) * growth.ledges;
   const edge = EDGE[0] + (EDGE[1] - EDGE[0]) * growth.cover;
   return smoothstep(edge + RIM[0], edge + RIM[1], signal);
 }
 
 const float = (value: number): string => value.toFixed(4);
 
-/** Signal above the moss edge; the rim is where it crosses zero. `habit` holds ledges, layering and lip. */
+/** Signal above the moss edge; the rim is where it crosses zero. */
 export const STONE_MOSS_FIELD = `
-float stoneMossSignal(vec3 point, float up, float occlusion, float ledge, float baked, vec4 growth, vec3 habit) {
+float stoneMossSignal(vec3 point, float up, float occlusion, float ledge, vec4 growth, vec2 habit) {
   float slope = smoothstep(${float(SLOPE[0])}, ${float(SLOPE[1])}, up);
   vec3 p = point / growth.z;
   p.y *= 1.0 + habit.y * ${float(LAYERING)};
@@ -121,8 +114,7 @@ float stoneMossSignal(vec3 point, float up, float occlusion, float ledge, float 
     ({ frequency, weight }) => `${float(weight)} * stoneNoise3(p * ${float(frequency)})`
   ).join(' + ')} - 0.5;
   return slope + patches * ${float(NOISE_CONTRAST)} * growth.y +
-    occlusion * ${float(SHELTER)} * slope + (ledge - ${float(LEDGE_MEAN)}) * habit.x +
-    smoothstep(${float(LIP[0])}, ${float(LIP[1])}, baked) * habit.z -
+    occlusion * ${float(SHELTER)} * slope + (ledge - ${float(LEDGE_MEAN)}) * habit.x -
     mix(${float(EDGE[0])}, ${float(EDGE[1])}, growth.x);
 }
 

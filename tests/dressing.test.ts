@@ -48,7 +48,7 @@ function carpet() {
 }
 
 describe('moss', () => {
-  const growth = { cover: 0.5, patchiness: 0.7, patchSize: 0.7, ledges: 0, lip: 0, layered: 0 };
+  const growth = { cover: 0.5, patchiness: 0.7, patchSize: 0.7, ledges: 0, layered: 0 };
   const share = (up: number, cover: number): number => {
     let sum = 0;
     for (let index = 0; index < 400; index += 1) {

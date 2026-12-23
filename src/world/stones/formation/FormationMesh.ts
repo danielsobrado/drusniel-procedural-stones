@@ -46,10 +46,6 @@ const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
 const MOSS_FINE_SHARE = 0.16;
-/** How far inside the edge the top above a face is looked up, and the highest edge that still counts. */
-const LIP_PROBES = [0.18, 0.36] as const;
-const LIP_RISE = 1.2;
-const LIP_SLACK = 0.2;
 
 export interface FormationPiece {
   readonly part: FormationPart;
@@ -149,8 +145,6 @@ interface Surroundings {
   /** The surface shader alone decides where moss grows. */
   readonly openGround?: boolean;
   readonly bedding?: number;
-  /** Height of the band under each open edge that moss rolls over. */
-  readonly lip?: { readonly reach: number; readonly topAt: ShaftIndex['topAt'] };
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -162,18 +156,6 @@ function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: num
     closed += clamp01(1 - open / reach) * share;
   }
   return clamp01(closed * occlusionStrength);
-}
-
-/** Moss that rolls over the edge of a top reaches down the face below it: 1 at the edge, 0 at its lowest. */
-function rolledMoss(lip: NonNullable<Surroundings['lip']>, x: number, y: number, z: number, nx: number, nz: number): number {
-  const level = Math.max(Math.hypot(nx, nz), 1e-3);
-  for (const probe of LIP_PROBES) {
-    const drop = lip.topAt(x - (nx / level) * probe, z - (nz / level) * probe) - y;
-    if (drop > -LIP_SLACK && drop < LIP_RISE) {
-      return clamp01(1 - Math.max(0, drop) / lip.reach);
-    }
-  }
-  return 0;
 }
 
 /** Add every surface stream a stone material reads. */
@@ -225,9 +207,6 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
     mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (least + (1 - least) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
-    if (around.lip !== undefined && ny > UNDERSIDE) {
-      mosses[vertex] = Math.max(mosses[vertex], rolledMoss(around.lip, x, y, z, nx, nz) * clamp01(mossAmount * 2));
-    }
   }
 
   return {
@@ -313,10 +292,7 @@ export function generateFormation(
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
   const pieces = meshes.map(({ part, mesh }) => ({
     part,
-    mesh: dress(mesh, part, {
-      index, seed, height, moss: controls.moss,
-      lip: controls.mossLip > 0 ? { reach: controls.mossLip, topAt: (x, z) => index.topAt(x, z) } : undefined
-    })
+    mesh: dress(mesh, part, { index, seed, height, moss: controls.moss })
   }));
   return {
     pieces,

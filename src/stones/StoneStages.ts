@@ -236,7 +236,6 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'patchSize', label: 'Patch size (m)' },
       { key: 'ledges', label: 'Follows joints' },
       { key: 'layered', label: 'Level bands' },
-      { key: 'lip', label: 'Rolls over edges' },
       { key: 'freshness', label: 'Freshness' },
       { key: 'brightness', label: 'Moss brightness' },
       { key: 'rosetteSize', label: 'Lichen size (m)' }

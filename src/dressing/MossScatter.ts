@@ -155,7 +155,7 @@ export function* scatterMoss(
       );
     }
     const ledge = Math.min(1, sheet.recess * 1.3);
-    return mossAmount({ x, y, z, up: surface.normal.y, occlusion: surface.occlusion, ledge, baked: surface.moss }, carpet);
+    return mossAmount({ x, y, z, up: surface.normal.y, occlusion: surface.occlusion, ledge }, carpet);
   };
 
   let covered = 0;

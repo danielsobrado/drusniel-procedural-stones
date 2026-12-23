@@ -78,7 +78,6 @@ export function resolveCarpet(
     patchSize: growth('patchSize'),
     ledges: growth('ledges'),
     layered: growth('layered'),
-    lip: growth('lip'),
     thickness: growth('thickness'),
     frondScale: isPhysicalStyle(style) ? 1 : DRESSING_CONFIG.moss.drawnScale,
     mossColors: {
