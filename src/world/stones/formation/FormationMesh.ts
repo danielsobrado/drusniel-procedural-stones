@@ -112,7 +112,8 @@ function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: nu
   );
 }
 
-function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number): CreasedMesh {
+/** `cover` is the depth below the uncarved rock at which nothing can show. */
+function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number, cover: number): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
@@ -121,7 +122,7 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
   let cell = cells[body.part] / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
     const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
-    const mesh = splitCreases(withoutHidden(solid, at, index, field.slack * 0.6 + 0.04));
+    const mesh = splitCreases(withoutHidden(solid, at, index, cover));
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return mesh;
     }
@@ -172,7 +173,13 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     // Edges wear bright in places, never as an even outline.
     const worn = smoothstep(fieldNoise(x * 1.7, y * 1.7, z * 1.7, seed + 47), 0.25, 0.75);
 
-    tones[vertex] = resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed);
+    // Water runs down steep rock in streaks; between them lie calm patches.
+    const steep = around.openGround ? 0 : (1 - Math.abs(ny)) * surface.streaks;
+    const calm = smoothstep(fieldNoise(x * 0.28, y * 0.2, z * 0.28, seed + 61), 0.35, 0.65);
+    const run = fieldNoise(x * 2.4, y * 0.14, z * 2.4, seed + 53) - 0.5;
+    const streak = 1 + run * steep * (0.35 + 0.65 * calm);
+
+    tones[vertex] = clamp01(resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
     wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
@@ -263,9 +270,10 @@ export function generateFormation(
     return generateTor(seed, controls);
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
+  const cover = bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0);
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail) })),
-    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, index) })))
+    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail, cover) })),
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
   const pieces = meshes.map(({ part, mesh }) => ({
@@ -287,8 +295,9 @@ function chunked(blocks: readonly RockBlock[]): (readonly RockBlock[])[] {
   );
 }
 
-function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex): CreasedMesh {
-  return meshBlocks(blocks, (x, y, z) => index.distance(x, y, z) < 0);
+/** Packed blocks hide each other; loose ones lie on carved ground, so all of their faces stay. */
+function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex | undefined): CreasedMesh {
+  return meshBlocks(blocks, (x, y, z) => index !== undefined && index.distance(x, y, z) < 0);
 }
 
 /** The leading piece of a formation on its own, centred on the origin. */
@@ -317,5 +326,5 @@ export function generateFormationPiece(
     shafts: body.shafts.map((shaft) => ({ ...shaft, x: shaft.x - x, z: shaft.z - z }))
   };
   const index = new ShaftIndex([centred.shafts], reach);
-  return settle(meshBody(centred, 0, index, controls.detail), centred.part, index);
+  return settle(meshBody(centred, 0, index, controls.detail, 0), centred.part, index);
 }

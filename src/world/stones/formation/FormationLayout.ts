@@ -18,7 +18,7 @@ const MERGE = [0.45, 0.02] as const;
 /** Terraces step down faster at the ends than in front. */
 const SIDE_STEP = 0.6;
 /** How far each bed runs in under the one above it, in terrace depths. */
-const BED_OVERLAP = 0.8;
+const BED_OVERLAP = 1.3;
 const BED_SINK = 0.25;
 /** Bottom of every polygonal column, and a drum length that never ends above it. */
 const PRISM_FOOT = -0.4;
@@ -322,7 +322,8 @@ class FormationPlanner {
         blockHeight: share.block[1],
         crackDepth: cracks > 0 ? share.crack : 0,
         crackShare: cracks * 0.55,
-        topRelief: share.top * (1 - walkability * 0.7)
+        topRelief: share.top * (1 - walkability * 0.7),
+        warp: share.warp
       }
     });
   }
@@ -358,41 +359,57 @@ class FormationPlanner {
     }
   }
 
-  /** A tower: one tall shaft with shorter ones broken off around it. */
+  /**
+   * A tower: a tapering body with buttresses that share its root, draw in with it
+   * and break off at descending shoulders. Slimmer ribs split off the buttresses.
+   */
   private stack(label: string, random: StoneRandom, x: number, z: number, height: number, radius: number): void {
-    const { companions } = FORMATION_CONFIG.layout;
-    const { lean, ledgeLevels, ledgeHeight } = this.controls;
+    const { companions, rib } = FORMATION_CONFIG.layout;
+    const { lean, taper } = this.controls;
     const leanX = random.signed(lean);
     const leanZ = random.signed(lean * 0.6);
     const count = random.integer(...companions.count);
-    const base = Math.min(ledgeLevels * ledgeHeight, height * 0.5);
-    const shafts = [this.towerShaft(random.fork('main'), x, z, height, height, radius, leanX, leanZ)];
+    const base = this.rootLevel(height);
+    const shafts = [this.towerShaft(random.fork('main'), x, z, height, height, radius * rib.body, leanX, leanZ)];
+    const buttress = (stream: StoneRandom, angle: number, reach: number, size: number, top: number): void => {
+      const [dx, dz] = [Math.cos(angle) * reach * radius, Math.sin(angle) * reach * radius];
+      const inwards = (taper * rib.inwards) / height;
+      shafts.push(
+        this.towerShaft(stream, x + dx, z + dz, top, height, size * radius, leanX - dx * inwards, leanZ - dz * inwards, angle)
+      );
+    };
     const turn = random.range(0, TWO_PI);
     for (let index = 0; index < count; index += 1) {
       const stream = random.fork(`companion:${index}`);
-      const angle = turn + ((index + stream.signed(0.3)) / count) * TWO_PI;
-      const reach = pick(stream, companions.reach) * radius;
-      const size = pick(stream, companions.radius) * radius;
-      const top = base + (height - base) * lerp(companions.height, stream.next() ** 0.75);
-      shafts.push(
-        this.towerShaft(stream, x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, top, height, size, leanX, leanZ)
-      );
+      const angle = turn + ((index + stream.signed(0.22)) / count) * TWO_PI;
+      const reach = pick(stream, companions.reach);
+      const size = pick(stream, companions.radius);
+      // Tall buttresses alternate with low ones, which leaves shoulders between them.
+      const level = index % 2 === 0 ? stream.range(0.55, 1) : stream.range(0, 0.6);
+      const top = base + (height - base) * lerp(companions.height, level);
+      buttress(stream, angle, reach, size, top);
+      if (stream.chance(rib.chance)) {
+        const split = stream.fork('rib');
+        const side = split.chance(0.5) ? 1 : -1;
+        const low = base + (top - base) * pick(split, rib.height);
+        buttress(split, angle + side * split.range(0.2, 0.42), reach + size * rib.offset, size * pick(split, rib.radius), low);
+      }
     }
-    // A squat core ties the shafts into one mass, so clefts end in rock.
-    const core = random.fork('core');
-    shafts.push(
-      this.towerShaft(core, x, z - radius * 0.15, base + (height - base) * core.range(0.45, 0.68), height, radius * 1.12, leanX, leanZ)
-    );
     this.addBody('stack', label, shafts);
+  }
+
+  /** Height at which towers rise out of the terraces. */
+  private rootLevel(height: number): number {
+    const { ledgeLevels, ledgeHeight } = this.controls;
+    return Math.min(ledgeLevels * ledgeHeight, height * 0.5);
   }
 
   /** Lower rock that joins two neighbouring towers behind the cleft between them. */
   private curtain(label: string, random: StoneRandom, x: number, z: number, height: number, width: number): void {
-    const { ledgeLevels, ledgeHeight } = this.controls;
-    const base = Math.min(ledgeLevels * ledgeHeight, height * 0.5);
+    const base = this.rootLevel(height);
     const shafts = [-0.3, 0.32].map((side, index) => {
       const stream = random.fork(`curtain:${index}`);
-      const top = base + (height - base) * stream.range(0.4, 0.82);
+      const top = base + (height - base) * stream.range(0.25, 0.55);
       return this.towerShaft(stream, x + side * width, z + stream.signed(0.15 * width), top, height, width * stream.range(0.4, 0.52), 0, 0);
     });
     this.addBody('stack', label, shafts);
@@ -406,7 +423,8 @@ class FormationPlanner {
     towerHeight: number,
     size: number,
     leanX: number,
-    leanZ: number
+    leanZ: number,
+    facing?: number
   ): Shaft {
     const { tower } = FORMATION_CONFIG.layout;
     const { crown, taper, walkability, erosion } = this.controls;
@@ -418,8 +436,8 @@ class FormationPlanner {
     let inset = 0;
     let from = pick(random, tower.segment) * random.range(0.4, 1);
     while (from < top - 0.5) {
-      const step = random.next();
-      inset += (step < 0.25 ? -0.5 : step * step) * tower.setback * erosion * size;
+      // Towers only draw in with height: outward steps would leave dark undercuts.
+      inset += random.next() ** 2 * tower.setback * erosion * size;
       segments.push({
         from,
         inset,
@@ -429,7 +447,7 @@ class FormationPlanner {
       from += pick(random, tower.segment);
     }
 
-    const cuts = this.crownCuts(random, size * (1 - taper * (top / towerHeight)));
+    const cuts = this.crownCuts(random, size * (1 - taper * (top / towerHeight)), facing);
     return translated(
       {
         x,
@@ -439,11 +457,12 @@ class FormationPlanner {
         sides,
         taper: Math.min(0.92, taper * random.range(0.55, 1.35)) * (0.25 + 0.75 * (top / towerHeight)),
         flare: tower.flare * taper * size,
+        rootLevel: this.rootLevel(towerHeight),
         leanX,
         leanZ,
         tiltX: random.signed(tilt),
         tiltZ: random.signed(tilt),
-        edgeRound: tower.round * random.next() ** 2 * size + crown * 0.25 * size,
+        edgeRound: tower.round * random.range(0.25, 1) * size + crown * 0.25 * size,
         crownRound: tower.round * random.next() * size + crown * 0.6 * size,
         segments,
         cuts,
@@ -455,10 +474,11 @@ class FormationPlanner {
   }
 
   /** Breaks that take corners off a crown of the given half width. */
-  private crownCuts(random: StoneRandom, width: number): CrownCut[] {
+  private crownCuts(random: StoneRandom, width: number, facing?: number): CrownCut[] {
     const { tower } = FORMATION_CONFIG.layout;
-    return Array.from({ length: random.integer(...tower.cuts) }, () => {
-      const angle = random.range(0, TWO_PI);
+    return Array.from({ length: random.integer(...tower.cuts) }, (_, index) => {
+      // The first break of a buttress slopes away from its tower, as a shoulder does.
+      const angle = index === 0 && facing !== undefined ? facing + random.signed(0.6) : random.range(0, TWO_PI);
       const rise = random.range(0.35, 1.6);
       const length = Math.hypot(1, rise);
       return {
@@ -491,7 +511,7 @@ class FormationPlanner {
           maxX: x + width / 2,
           minZ: z - depth / 2,
           maxZ: z + depth / 2,
-          area: [1.4, 9],
+          area: shoulder.area,
           gap: 0.02,
           strike: random.signed(0.3)
         },
@@ -504,8 +524,8 @@ class FormationPlanner {
         const level = 0.5 + 0.5 * inwards ** 0.7 + cell.random.signed(0.16);
         const shaft = this.bedShaft(cell, Math.max(0.4, top * level), this.root, {
           tilt: 0.2 * (1.3 - this.controls.walkability),
-          edgeRound: 0.12 * cell.random.next(),
-          crownRound: 0.14 * cell.random.next(),
+          edgeRound: shoulder.round * cell.random.range(0.4, 1),
+          crownRound: shoulder.round * cell.random.range(0.5, 1.2),
           seal: 0.6,
           gap: 0.02,
           segments: this.bedding(cell.random, 0, top, 1.1, 0.22),
@@ -555,6 +575,7 @@ class FormationPlanner {
         sides: cell.sides,
         taper: 0,
         flare: 0,
+        rootLevel: 0,
         tiltX: random.signed(tilt),
         tiltZ: random.signed(tilt),
         cuts: []
@@ -603,7 +624,7 @@ class FormationPlanner {
         const thickness = top - foot;
         const height = top + cell.random.signed(form.heightJitter * thickness * uneven);
         return [
-          this.bedShaft(cell, height, foot - BED_SINK, {
+          this.bedShaft(cell, height, part === 'ledge' ? this.root : foot - BED_SINK, {
             tilt: form.tilt * uneven,
             edgeRound: form.round * cell.random.range(0.4, 3.5),
             crownRound: form.round * cell.random.range(0.4, 3),
@@ -658,8 +679,12 @@ class FormationPlanner {
       if (drop < scree.minimumDrop || random.next() > 0.12 + drop / scree.fullDrop) {
         continue;
       }
-      const size = lerp(scree.size, random.next() ** 3.2) * Math.min(1, 0.45 + drop * 0.25);
-      blocks.push(this.looseBlock(random.fork(`block:${attempt}`), [x, ground + size * 0.22, z], size));
+      const size = lerp(scree.size, random.next() ** scree.bias) * Math.min(1, 0.45 + drop * 0.25);
+      // A block sunk into a wall would show only its edges.
+      if (index.distance(x, ground + size * 0.5, z) < Math.min(size * 0.45, 0.4)) {
+        continue;
+      }
+      blocks.push(this.looseBlock(random.fork(`block:${attempt}`), [x, ground + size * scree.rise, z], size));
     }
     this.groups.push({ part: 'rubble', blocks });
   }
