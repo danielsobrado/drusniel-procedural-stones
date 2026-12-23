@@ -1,9 +1,9 @@
 {
   "mesh": {
     "cells": {
-      "stack": 0.175,
+      "stack": 0.165,
       "block": 0.21,
-      "ledge": 0.165,
+      "ledge": 0.185,
       "paving": 0.175,
       "prism": 0.1,
       "rubble": 0.1
@@ -34,7 +34,8 @@
       0.6,
       0.85
     ],
-    "mossRim": 0.8,
+    "mossRim": 0.6,
+    "streaks": 0.9,
     "mossStrength": 0.12,
     "mossPatchSize": 1.1,
     "mossFrayed": 0.4,
@@ -52,11 +53,12 @@
       "flute": 1,
       "breaks": 0.5,
       "block": [
-        0.95,
-        3.2
+        0.9,
+        4
       ],
-      "crack": 0.09,
-      "top": 0.12
+      "crack": 0.06,
+      "top": 0.12,
+      "warp": 0.13
     },
     "block": {
       "flute": 0.7,
@@ -65,18 +67,20 @@
         1.3,
         1.5
       ],
-      "crack": 0.16,
-      "top": 0.1
+      "crack": 0.1,
+      "top": 0.12,
+      "warp": 0.22
     },
     "ledge": {
-      "flute": 0.9,
-      "breaks": 0.55,
+      "flute": 1.3,
+      "breaks": 0.32,
       "block": [
-        0.8,
-        0.9
+        0.9,
+        1.4
       ],
-      "crack": 0.12,
-      "top": 0.07
+      "crack": 0.06,
+      "top": 0.08,
+      "warp": 0.26
     },
     "paving": {
       "flute": 0,
@@ -85,8 +89,9 @@
         0.7,
         0.4
       ],
-      "crack": 0.08,
-      "top": 0.04
+      "crack": 0.05,
+      "top": 0.05,
+      "warp": 0.28
     },
     "prism": {
       "flute": 0,
@@ -96,7 +101,8 @@
         1
       ],
       "crack": 0,
-      "top": 0
+      "top": 0,
+      "warp": 0
     },
     "rubble": {
       "flute": 0,
@@ -106,27 +112,42 @@
         1
       ],
       "crack": 0,
-      "top": 0
+      "top": 0,
+      "warp": 0
     }
   },
   "layout": {
     "companions": {
       "count": [
-        6,
-        8
+        8,
+        10
       ],
       "reach": [
-        0.5,
-        0.82
+        0.76,
+        0.94
       ],
       "radius": [
-        0.44,
-        0.7
+        0.26,
+        0.38
       ],
       "height": [
-        0.16,
-        0.94
+        0.22,
+        0.88
       ]
+    },
+    "rib": {
+      "body": 0.8,
+      "chance": 0.7,
+      "height": [
+        0.35,
+        0.85
+      ],
+      "radius": [
+        0.5,
+        0.75
+      ],
+      "offset": 0.45,
+      "inwards": 1.2
     },
     "backRow": {
       "share": 0.4,
@@ -147,39 +168,44 @@
         2,
         5
       ],
-      "setback": 0.22,
+      "setback": 0.26,
       "shift": 0.08,
-      "flare": 0.5,
-      "round": 0.3
+      "flare": 0.45,
+      "round": 0.42
     },
     "shoulder": {
-      "height": 0.43,
-      "width": 0.5,
-      "depth": 0.36,
-      "step": 0.68
+      "height": 0.46,
+      "width": 0.55,
+      "depth": 0.4,
+      "step": 0.68,
+      "area": [
+        5,
+        24
+      ],
+      "round": 0.4
     },
     "ledge": {
       "area": [
-        1.6,
-        20
+        5,
+        26
       ],
       "gap": 0.035,
-      "seal": 0.5,
-      "round": 0.03,
+      "seal": 0.6,
+      "round": 0.08,
       "tilt": 0.05,
       "heightJitter": 0.32,
-      "ragged": 0.8,
-      "bed": 0.4,
-      "setback": 0.34
+      "ragged": 0.7,
+      "bed": 0.8,
+      "setback": 0.2
     },
     "paving": {
       "area": [
-        0.5,
-        12
+        2.5,
+        18
       ],
       "gap": 0.03,
       "seal": 0.14,
-      "round": 0.02,
+      "round": 0.05,
       "tilt": 0.05,
       "heightJitter": 0.35,
       "ragged": 0.5,
@@ -194,15 +220,15 @@
         ],
         [
           0.1,
-          0.27,
+          0.3,
           0.72,
-          0.72
+          0.75
         ],
         [
-          0.24,
+          0.26,
+          0.5,
           0.42,
-          0.4,
-          0.5
+          0.6
         ]
       ]
     },
@@ -627,10 +653,12 @@
       }
     },
     "scree": {
-      "count": 260,
+      "count": 230,
+      "bias": 2.4,
+      "rise": 0.02,
       "size": [
-        0.07,
-        0.62
+        0.09,
+        0.8
       ],
       "probe": 0.7,
       "minimumDrop": 0.18,
@@ -645,22 +673,22 @@
       "textureKey": "crag",
       "columnStyle": "fluted",
       "defaults": {
-        "columns": 7,
-        "height": 10.5,
-        "heightVariation": 0.42,
-        "columnWidth": 3.7,
-        "spread": 0.76,
-        "fluting": 0.2,
-        "fluteFrequency": 1.4,
-        "cleft": 0.45,
+        "columns": 5,
+        "height": 11.5,
+        "heightVariation": 0.32,
+        "columnWidth": 4.6,
+        "spread": 0.84,
+        "fluting": 0.4,
+        "fluteFrequency": 1.5,
+        "cleft": 0.7,
         "crown": 0.04,
-        "taper": 0.6,
+        "taper": 0.56,
         "lean": 0.05,
         "erosion": 0.5,
         "shoulders": 2,
-        "ledgeLevels": 3,
-        "ledgeHeight": 0.58,
-        "ledgeDepth": 1.6,
+        "ledgeLevels": 2,
+        "ledgeHeight": 0.86,
+        "ledgeDepth": 2.3,
         "walkability": 0.85,
         "paving": 4,
         "cracks": 0.25,
@@ -749,7 +777,7 @@
         "paving": 0,
         "cracks": 0.55,
         "moss": 0.3,
-        "rubble": 1,
+        "rubble": 1.1,
         "detail": 1
       },
       "view": {

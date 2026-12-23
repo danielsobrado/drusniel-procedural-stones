@@ -28,6 +28,10 @@ const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
 const UNDERSIDE = -0.7;
 const RESTING_PROBE = 0.1;
+/** Low steps across a top wear less brightly than exposed edges. */
+const TOP_CALM = 0.6;
+/** Share of moss kept between patches, so that no patch ends along a triangle. */
+const MOSS_LEAST = 0.25;
 const TONE_SHADE = 0.22;
 const CAVITY_SHADE = 0.38;
 /** Joints between packed columns are gaps too thin to catch light. */
@@ -114,7 +118,8 @@ function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: nu
   );
 }
 
-function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number): CreasedMesh {
+/** `cover` is the depth below the uncarved rock at which nothing can show. */
+function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number, cover: number): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
@@ -123,7 +128,7 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
   let cell = cells[body.part] / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
     const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
-    const mesh = splitCreases(withoutHidden(solid, at, index, field.slack * 0.6 + 0.04));
+    const mesh = splitCreases(withoutHidden(solid, at, index, cover));
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return mesh;
     }
@@ -165,6 +170,9 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
   const [tones, wears, bounces, mosses] = [stream(), stream(), stream(), stream()];
   const [minerals, weatherings, cavities] = [stream(), stream(), stream()];
   const mossAmount = moss * surface.mossShare[part];
+  // Tops of packed columns are single faces: pale all over, with moss on some of them.
+  const packed = part === 'prism';
+  const least = packed ? 0 : MOSS_LEAST;
 
   for (let vertex = 0; vertex < count; vertex += 1) {
     const at = vertex * 3;
@@ -175,12 +183,18 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     // Edges wear bright in places, never as an even outline.
     const worn = smoothstep(fieldNoise(x * 1.7, y * 1.7, z * 1.7, seed + 47), 0.25, 0.75);
 
-    tones[vertex] = resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed);
-    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed));
+    // Water runs down steep rock in streaks; between them lie calm patches.
+    const steep = around.openGround ? 0 : (1 - Math.abs(ny)) * surface.streaks;
+    const calm = smoothstep(fieldNoise(x * 0.28, y * 0.2, z * 0.28, seed + 61), 0.35, 0.65);
+    const run = fieldNoise(x * 2.4, y * 0.14, z * 2.4, seed + 53) - 0.5;
+    const streak = 1 + run * steep * (0.35 + 0.65 * calm);
+
+    tones[vertex] = clamp01(resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
+    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - (packed ? 0 : TOP_CALM) * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
-    const joint = part === 'prism' ? crease * JOINT_SHADE : 0;
+    const joint = packed ? crease * JOINT_SHADE : 0;
     cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny) * CAVITY_SHADE, closed * CAVITY_SHADE, joint));
 
     const patch = surface.mossPatchSize;
@@ -191,7 +205,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
-    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (least + (1 - least) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
   }
 
   return {
@@ -268,9 +282,10 @@ export function generateFormation(
     return generateTor(seed, controls);
   }
   const { bodies, groups, index, stand } = planFormation(id, seed, controls);
+  const cover = bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0);
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail) })),
-    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, index) })))
+    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail, cover) })),
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
   const pieces = meshes.map(({ part, mesh }) => ({
@@ -292,8 +307,9 @@ function chunked(blocks: readonly RockBlock[]): (readonly RockBlock[])[] {
   );
 }
 
-function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex): CreasedMesh {
-  return meshBlocks(blocks, (x, y, z) => index.distance(x, y, z) < 0);
+/** Packed blocks hide each other; loose ones lie on carved ground, so all of their faces stay. */
+function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex | undefined): CreasedMesh {
+  return meshBlocks(blocks, (x, y, z) => index !== undefined && index.distance(x, y, z) < 0);
 }
 
 /** The leading piece of a formation on its own, centred on the origin. */
@@ -322,5 +338,5 @@ export function generateFormationPiece(
     shafts: body.shafts.map((shaft) => ({ ...shaft, x: shaft.x - x, z: shaft.z - z }))
   };
   const index = new ShaftIndex([centred.shafts], reach);
-  return settle(meshBody(centred, 0, index, controls.detail), centred.part, index);
+  return settle(meshBody(centred, 0, index, controls.detail, 0), centred.part, index);
 }

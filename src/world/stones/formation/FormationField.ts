@@ -31,8 +31,9 @@ export interface Shaft {
   readonly radius: number;
   /** Share of the plan size lost between the foot and the top. */
   readonly taper: number;
-  /** Extra width at floor level, in metres. */
+  /** Extra width at the root, in metres, and the height the root shows at. */
   readonly flare: number;
+  readonly rootLevel: number;
   readonly leanX: number;
   readonly leanZ: number;
   readonly tiltX: number;
@@ -60,6 +61,8 @@ export interface Relief {
   readonly crackDepth: number;
   readonly crackShare: number;
   readonly topRelief: number;
+  /** How far outlines wander from their straight sides, in metres. */
+  readonly warp: number;
 }
 
 /** One body of a formation: shafts joined together and carved as one. */
@@ -77,6 +80,9 @@ export interface Bounds {
 }
 
 const FAR = 1e3;
+/** Height over which one length of a shaft steps back to the next, in metres. */
+const STEP_RISE = 0.22;
+const WARP_PERIOD = { across: 1.7, along: 5 } as const;
 const SEAL_OVERLAP = 1.5;
 /** How much of the taper gathers towards the top. */
 const TAPER_CURVE = 0.35;
@@ -120,9 +126,13 @@ export function shaftDistance(
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const segment = segments[index];
     if (y >= segment.from) {
-      inset += segment.inset;
-      localX -= segment.shiftX;
-      localZ -= segment.shiftZ;
+      // The step at a cross-joint is a short slope; a true jump would tear the surface.
+      const below = segments[index - 1];
+      const share = Math.min(1, (y - segment.from) / STEP_RISE);
+      const [inset0, shiftX0, shiftZ0] = below ? [below.inset, below.shiftX, below.shiftZ] : [0, 0, 0];
+      inset += inset0 + (segment.inset - inset0) * share;
+      localX -= shiftX0 + (segment.shiftX - shiftX0) * share;
+      localZ -= shiftZ0 + (segment.shiftZ - shiftZ0) * share;
       break;
     }
   }
@@ -130,7 +140,7 @@ export function shaftDistance(
     inset -= shaft.gap * SEAL_OVERLAP * Math.min(1, Math.max(0, -over / shaft.seal));
   }
   if (shaft.flare > 0) {
-    const height = y > 0 ? y : 0;
+    const height = Math.max(0, y - shaft.rootLevel);
     inset -= shaft.flare / (1 + height * height * 1.3);
   }
   let distance = -FAR;
@@ -162,9 +172,9 @@ export class BodyField implements SolidField<Shaft> {
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
   public constructor(public readonly body: FormationBody) {
-    const { fluting, breaks, crackDepth, topRelief } = body.relief;
-    this.slack = fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + body.merge * 0.25;
-    this.bounds = shaftBounds(body.shafts, breaks * 0.3 + 0.1);
+    const { fluting, breaks, crackDepth, topRelief, warp } = body.relief;
+    this.slack = fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + warp * 1.4 + body.merge * 0.25;
+    this.bounds = shaftBounds(body.shafts, breaks * 0.3 + warp * 1.4 + 0.1);
   }
 
   public get parts(): readonly Shaft[] {
@@ -181,8 +191,15 @@ export class BodyField implements SolidField<Shaft> {
   }
 
   /** Distance with grooves, broken blocks and open joints. */
-  public surface(x: number, y: number, z: number, shafts = this.body.shafts): number {
+  public surface(px: number, y: number, pz: number, shafts = this.body.shafts): number {
     const { relief } = this.body;
+    let x = px;
+    let z = pz;
+    if (relief.warp > 0) {
+      const { across, along } = WARP_PERIOD;
+      x += (fieldNoise(px / across, y / along, pz / across, relief.seed + 51) - 0.5) * 2 * relief.warp;
+      z += (fieldNoise(px / across, y / along, pz / across, relief.seed + 57) - 0.5) * 2 * relief.warp;
+    }
     const { seed, fluting, fluteFrequency, breaks, crackDepth, topRelief } = relief;
     let side = 0;
     if (breaks > 0 || crackDepth > 0) {

@@ -38,12 +38,12 @@ export interface StonePreset {
 
 /** Formations carry their own moss mask, so the shader's colonies stay in the background. */
 const FORMATION_STAGES: StonePreset['stages'] = {
-  texture: { enabled: true, params: { strength: 0.3, tint: 0.08, normalStrength: 0.6, size: 2.6 } },
+  texture: { enabled: true, params: { strength: 0.24, tint: 0.08, normalStrength: 0.45, size: 2.6 } },
   'moss-lichen': {
     enabled: true,
-    params: { moss: 0.85, mossCoverage: 0, lichen: 0, thickness: 0.02, patchiness: 0.8, patchSize: 0.9, freshness: 0.05, brightness: 0.95 }
+    params: { moss: 0.85, mossCoverage: 0, lichen: 0, thickness: 0.02, patchiness: 0.8, patchSize: 0.9, freshness: 0, brightness: 1.1 }
   },
-  patina: { params: { crust: 0.08, stain: 0.3, grit: 0.2, cracks: 0.12, cavity: 0.55 } },
+  patina: { params: { crust: 0.05, stain: 0.2, streaks: 0.8, grit: 0.2, cracks: 0.1, cavity: 0.7 } },
   grain: { enabled: true, params: { growthDetail: 0.25 } }
 };
 
@@ -184,7 +184,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     sky: 'sky',
     backdrop: 'dusk',
     valueScale: 0.85,
-    light: { azimuth: 306, elevation: 36, sun: 1.5, ambient: 1.6, sky: 1.1, exposure: 0.95 },
+    light: { azimuth: 306, elevation: 36, sun: 1.6, ambient: 1.2, sky: 1, exposure: 0.86 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
     seed: 34,
     stages: FORMATION_STAGES

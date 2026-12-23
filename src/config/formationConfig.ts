@@ -142,6 +142,8 @@ export interface FormationConfig {
     readonly occlusionStrength: number;
     /** Moss stays off hard edges by this share. */
     readonly mossRim: number;
+    /** Contrast of the streaks that water leaves on steep rock. */
+    readonly streaks: number;
     /** Amount baked where moss grows; low values fade over a whole facet instead of ending at its edge. */
     readonly mossStrength: number;
     readonly mossSlope: Range;
@@ -159,6 +161,8 @@ export interface FormationConfig {
         readonly block: Range;
         readonly crack: number;
         readonly top: number;
+        /** How far outlines wander, in metres. */
+        readonly warp: number;
       }
     >
   >;
@@ -169,6 +173,16 @@ export interface FormationConfig {
       readonly reach: Range;
       readonly radius: Range;
       readonly height: Range;
+    };
+    /** Slim ribs that split off a buttress: chance, height and size as shares of it, and how far buttresses draw in. */
+    readonly rib: {
+      /** Size of the tower's own body, as a share of its radius. */
+      readonly body: number;
+      readonly chance: number;
+      readonly height: Range;
+      readonly radius: Range;
+      readonly offset: number;
+      readonly inwards: number;
     };
     readonly backRow: { readonly share: number; readonly offset: number; readonly height: number };
     readonly tower: {
@@ -187,6 +201,8 @@ export interface FormationConfig {
       readonly width: number;
       readonly depth: number;
       readonly step: number;
+      readonly area: Range;
+      readonly round: number;
     };
     readonly ledge: BedForm;
     readonly paving: BedForm & {
@@ -214,6 +230,10 @@ export interface FormationConfig {
       readonly count: number;
       readonly size: Range;
       readonly probe: number;
+      /** Larger values favour small blocks. */
+      readonly bias: number;
+      /** Height of a block's middle over the ground, as a share of its size; low values bury it. */
+      readonly rise: number;
       readonly minimumDrop: number;
       readonly fullDrop: number;
     };
