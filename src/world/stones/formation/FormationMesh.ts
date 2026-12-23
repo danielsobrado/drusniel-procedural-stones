@@ -22,7 +22,8 @@ import { ShaftIndex } from './ShaftIndex';
 import { meshField, type NetMesh } from './SurfaceNets';
 
 const MAXIMUM_VERTICES = 65535;
-const TONE_SHADE = 0.55;
+const TONE_SHADE = 0.45;
+const CAVITY_SHADE = 0.8;
 const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.07;
@@ -39,6 +40,33 @@ export interface Formation {
   readonly stand: FormationStand;
   readonly radius: number;
   readonly height: number;
+}
+
+/** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
+function withoutLoose({ positions, normals, indices }: NetMesh, floor: number): NetMesh {
+  const parent = Int32Array.from({ length: positions.length / 3 }, (_, vertex) => vertex);
+  const rootOf = (vertex: number): number => {
+    let root = vertex;
+    while (parent[root] !== root) {
+      parent[root] = parent[parent[root]];
+      root = parent[root];
+    }
+    return root;
+  };
+  for (let index = 0; index < indices.length; index += 1) {
+    parent[rootOf(indices[index])] = rootOf(indices[index % 3 === 2 ? index - 2 : index + 1]);
+  }
+  const grounded = new Uint8Array(parent.length);
+  for (let vertex = 0; vertex < parent.length; vertex += 1) {
+    if (positions[vertex * 3 + 1] < floor) {
+      grounded[rootOf(vertex)] = 1;
+    }
+  }
+  return {
+    positions,
+    normals,
+    indices: indices.filter((_, index) => grounded[rootOf(indices[index - (index % 3)])] === 1)
+  };
 }
 
 /** Drop triangles hidden inside other bodies, and the vertices only they used. */
@@ -77,7 +105,8 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
   const field = new BodyField(body);
   let cell = cells[body.part] / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
-    const net = withoutHidden(meshField(field, cell, -buriedDepth), at, index, field.slack * 0.6 + 0.06);
+    const solid = withoutLoose(meshField(field, cell, -buriedDepth), 0);
+    const net = withoutHidden(solid, at, index, field.slack * 0.6 + 0.06);
     if (net.positions.length / 3 <= MAXIMUM_VERTICES) {
       return net;
     }
@@ -132,7 +161,7 @@ function dress(net: NetMesh, part: FormationPart, around: Surroundings): StoneMe
     bounces[vertex] = resolveCornerBounce(y, height, ny, shade);
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
-    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease, ny), closed));
+    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease, ny), closed) * CAVITY_SHADE);
 
     const patch = surface.mossPatchSize;
     const broad = fieldNoise(x / patch, y / patch, z / patch, seed + 41);

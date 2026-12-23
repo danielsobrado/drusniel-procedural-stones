@@ -62,7 +62,7 @@ backdrops:
   dusk:
     label: Dusk clouds
     color: "#a98a86"
-    gradient: { horizon: "#edbd86", middle: "#e3a9b4", top: "#b49cc4", cloud: "#6d5a78", cover: 0.42 }
+    gradient: { horizon: "#edbd86", middle: "#e3a9b4", top: "#b49cc4", cloud: "#75607f", cover: 0.62 }
   haze:
     label: Blue haze
     color: "#8f96b8"

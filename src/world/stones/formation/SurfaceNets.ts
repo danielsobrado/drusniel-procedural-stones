@@ -1,8 +1,12 @@
 import { shaftBox, type BodyField, type Neighbourhood } from './FormationField';
 
 const BLOCK = 4;
+/** Blocks are skipped in steps of this many cells, judged by the lattice point between them. */
+const STEP = 2;
 /** Most that a carved field changes per metre. */
 const STEEPEST = 1.25;
+/** Cells farther than this many cells from the surface cannot be crossed by it. */
+const CROSSED_WITHIN = Math.sqrt(3) * 1.9;
 const EDGES = [
   [0, 1], [2, 3], [4, 5], [6, 7],
   [0, 2], [1, 3], [4, 6], [5, 7],
@@ -84,46 +88,53 @@ export function meshField(field: BodyField, cell: number, floor: number): NetMes
       }
       return value;
     };
-    for (let z = startZ; z < startZ + BLOCK; z += 1) {
-      for (let y = startY; y < startY + BLOCK; y += 1) {
-        for (let x = startX; x < startX + BLOCK; x += 1) {
-          let inside = 0;
-          for (let corner = 0; corner < 8; corner += 1) {
-            const value = sample(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2));
-            corners[corner] = value;
-            inside += value < 0 ? 1 : 0;
-          }
-          if (inside === 0 || inside === 8) {
+    for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
+      const fromX = startX + (step & 1) * STEP;
+      const fromY = startY + ((step >> 1) & 1) * STEP;
+      const fromZ = startZ + (step >> 2) * STEP;
+      if (Math.abs(sample(fromX + 1, fromY + 1, fromZ + 1)) > cell * CROSSED_WITHIN) {
+        continue;
+      }
+      for (let index = 0; index < STEP ** 3; index += 1) {
+        const x = fromX + (index & 1);
+        const y = fromY + ((index >> 1) & 1);
+        const z = fromZ + (index >> 2);
+        let inside = 0;
+        for (let corner = 0; corner < 8; corner += 1) {
+          const value = sample(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2));
+          corners[corner] = value;
+          inside += value < 0 ? 1 : 0;
+        }
+        if (inside === 0 || inside === 8) {
+          continue;
+        }
+        let sumX = 0;
+        let sumY = 0;
+        let sumZ = 0;
+        let crossings = 0;
+        for (const [from, to] of EDGES) {
+          const a = corners[from];
+          const b = corners[to];
+          if (a < 0 === b < 0) {
             continue;
           }
-          let sumX = 0;
-          let sumY = 0;
-          let sumZ = 0;
-          let crossings = 0;
-          for (const [from, to] of EDGES) {
-            const a = corners[from];
-            const b = corners[to];
-            if (a < 0 === b < 0) {
-              continue;
-            }
-            const share = a / (a - b);
-            sumX += (from & 1) + ((to & 1) - (from & 1)) * share;
-            sumY += ((from >> 1) & 1) + (((to >> 1) & 1) - ((from >> 1) & 1)) * share;
-            sumZ += (from >> 2) + ((to >> 2) - (from >> 2)) * share;
-            crossings += 1;
-          }
-          vertexOf[x + y * strideY + z * strideZ] = positions.length / 3;
-          pushSettled(
-            field,
-            near,
-            origin[0] + (x + sumX / crossings) * cell,
-            origin[1] + (y + sumY / crossings) * cell,
-            origin[2] + (z + sumZ / crossings) * cell,
-            cell,
-            positions,
-            normals
-          );
+          const share = a / (a - b);
+          sumX += (from & 1) + ((to & 1) - (from & 1)) * share;
+          sumY += ((from >> 1) & 1) + (((to >> 1) & 1) - ((from >> 1) & 1)) * share;
+          sumZ += (from >> 2) + ((to >> 2) - (from >> 2)) * share;
+          crossings += 1;
         }
+        vertexOf[x + y * strideY + z * strideZ] = positions.length / 3;
+        pushSettled(
+          field,
+          near,
+          origin[0] + (x + sumX / crossings) * cell,
+          origin[1] + (y + sumY / crossings) * cell,
+          origin[2] + (z + sumZ / crossings) * cell,
+          cell,
+          positions,
+          normals
+        );
       }
     }
   }

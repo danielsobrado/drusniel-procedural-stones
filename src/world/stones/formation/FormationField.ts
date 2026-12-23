@@ -72,7 +72,8 @@ const FAR = 1e3;
 const SEAL_OVERLAP = 1.5;
 /** Slimmer shafts take proportionally shallower relief. */
 const FULL_RELIEF_RADIUS = 1.5;
-const TAPER_POWER = 1.35;
+/** How much of the taper gathers towards the top. */
+const TAPER_CURVE = 0.35;
 const FLUTE_STRETCH = 0.05;
 const FINE_FLUTE = { frequency: 2.35, depth: 0.42 } as const;
 /** Share of the noise range that a groove spans. */
@@ -110,7 +111,7 @@ export function shaftDistance(
   const level = Math.min(1, rise / (shaft.top - foot));
   const localX = x - shaft.x - shaft.leanX * rise;
   const localZ = z - shaft.z - shaft.leanZ * rise;
-  const size = 1 - shaft.taper * level ** TAPER_POWER;
+  const size = 1 - shaft.taper * level * (1 - TAPER_CURVE + TAPER_CURVE * level);
   const closing = shaft.seal > 0 ? Math.min(1, Math.max(0, (shaft.top - y) / shaft.seal)) : 0;
   const swell = side - shaft.gap * SEAL_OVERLAP * closing;
   let around = -FAR;

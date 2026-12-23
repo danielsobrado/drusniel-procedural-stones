@@ -6,7 +6,7 @@
 
 mesh:
   # Cell size of each part at detail 1. Detail divides it.
-  cells: { stack: 0.13, block: 0.14, ledge: 0.115, paving: 0.11, prism: 0.09 }
+  cells: { stack: 0.13, block: 0.14, ledge: 0.115, paving: 0.11, prism: 0.08 }
   # Detail for distant views.
   farDetail: 0.45
   growOnOverflow: 1.2
@@ -38,7 +38,7 @@ layout:
   shoulder: { height: 0.43, width: 0.44, depth: 0.36, step: 0.68 }
   ledge: { width: 3.1, jitter: 0.72, gap: 0.05, seal: 0.55, heightJitter: 0.34, tilt: 0.05, round: 0.07 }
   paving: { size: 1.75, jitter: 0.8, gap: 0.035, seal: 0.2, height: [0.1, 0.3], layer: 0.5, tilt: 0.04, round: 0.035 }
-  prism: { jitter: 0.42, gap: 0.03, seal: 0.22, round: 0.06, perColumn: 14, fall: 0.86, step: 0.32 }
+  prism: { jitter: 0.42, gap: 0.025, seal: 0.18, round: 0.045, perColumn: 14, fall: 0.94, step: 0.55 }
 
 kinds:
   hero-cliff:
@@ -47,29 +47,29 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 8, height: 9.5, heightVariation: 0.42, columnWidth: 3, spread: 0.78, fluting: 0.24, fluteFrequency: 1.25, cleft: 0.75, crown: 0.35, taper: 0.52, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 3, ledgeHeight: 0.62, ledgeDepth: 1.75, walkability: 0.8, paving: 3.2, cracks: 0.45, moss: 0.6, detail: 1 }
-    view: { azimuth: -4, elevation: 4.5, distance: 15.5, target: [-0.6, 3.3, 0], fov: 45 }
+    defaults: { columns: 8, height: 9.5, heightVariation: 0.42, columnWidth: 3, spread: 0.78, fluting: 0.31, fluteFrequency: 1.3, cleft: 0.75, crown: 0.35, taper: 0.6, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 3, ledgeHeight: 0.62, ledgeDepth: 1.75, walkability: 0.8, paving: 3.2, cracks: 0.45, moss: 0.6, detail: 1 }
+    view: { azimuth: -10, elevation: 5, distance: 14.6, target: [-0.6, 3.2, 0], fov: 45 }
   spire-group:
     label: Spire group
     glyph: "▲"
     paletteKey: weatheredTaupe
     textureKey: basalt
     columnStyle: fluted
-    defaults: { columns: 5, height: 13, heightVariation: 0.68, columnWidth: 3.1, spread: 1.25, fluting: 0.13, fluteFrequency: 1.35, cleft: 0.45, crown: 0.3, taper: 0.78, lean: 0.09, erosion: 0.95, shoulders: 1, ledgeLevels: 2, ledgeHeight: 0.7, ledgeDepth: 2.1, walkability: 0.45, paving: 2, cracks: 0.8, moss: 0.45, detail: 1 }
-    view: { azimuth: 24, elevation: 7, distance: 24, target: [0, 5, 0], fov: 45 }
+    defaults: { columns: 6, height: 14, heightVariation: 0.62, columnWidth: 4.4, spread: 0.92, fluting: 0.2, fluteFrequency: 1.2, cleft: 0.6, crown: 0.24, taper: 0.8, lean: 0.07, erosion: 0.8, shoulders: 0, ledgeLevels: 3, ledgeHeight: 0.7, ledgeDepth: 2.1, walkability: 0.45, paving: 2, cracks: 0.8, moss: 0.45, detail: 1 }
+    view: { azimuth: 14, elevation: 5, distance: 20, target: [0.4, 4.6, 0], fov: 45 }
   basalt-columns:
     label: Basalt columns
     glyph: "⬢"
     paletteKey: basalt
     textureKey: basalt
     columnStyle: prismatic
-    defaults: { columns: 9, height: 4.6, heightVariation: 0.4, columnWidth: 0.86, spread: 1, fluting: 0.012, fluteFrequency: 2.4, cleft: 0.5, crown: 0.12, taper: 0, lean: 0.03, erosion: 0.12, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.35, detail: 1 }
-    view: { azimuth: 28, elevation: 17, distance: 14, target: [0, 1.7, 0], fov: 45 }
+    defaults: { columns: 9, height: 6.4, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0.012, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.03, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.35, detail: 1 }
+    view: { azimuth: 22, elevation: 9, distance: 14, target: [0, 2.2, 0], fov: 45 }
   mossy-ledges:
     label: Mossy ledges
     glyph: "≡"
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 5, height: 3.4, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.15, fluteFrequency: 1.4, cleft: 0.7, crown: 0.45, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, detail: 1 }
-    view: { azimuth: 22, elevation: 14, distance: 14, target: [0, 1.3, 1.5], fov: 45 }
+    defaults: { columns: 5, height: 4.6, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.15, fluteFrequency: 1.4, cleft: 0.7, crown: 0.45, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, detail: 1 }
+    view: { azimuth: 16, elevation: 9, distance: 13, target: [0, 1.6, 1.5], fov: 45 }

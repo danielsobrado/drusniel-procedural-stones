@@ -129,7 +129,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     valueScale: 0.85,
     light: { azimuth: 312, elevation: 38, sun: 0.9, sky: 0.6 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
-    seed: 3,
+    seed: 34,
     stages: FORMATION_STAGES
   },
   {
@@ -141,10 +141,10 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'weatheredTaupe',
     textureKey: 'basalt',
     mode: 'cluster',
-    sky: 'dawn',
+    sky: 'sky',
     backdrop: 'haze',
-    light: { azimuth: 60, elevation: 30 },
-    floor: { key: 'grass', apron: 'gravel', relief: 0 },
+    light: { azimuth: 62, elevation: 32 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.5, blendHeight: 0.07 },
     seed: 5,
     stages: FORMATION_STAGES
   },
@@ -157,8 +157,9 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'basalt',
     textureKey: 'basalt',
     mode: 'cluster',
-    light: { azimuth: 310, elevation: 30 },
-    floor: { key: 'gravel', apron: 'riverPebbles', relief: 0 },
+    backdrop: 'haze',
+    light: { azimuth: 306, elevation: 30, sun: 1.15 },
+    floor: { key: 'riverPebbles', apron: 'gravel', relief: 0, brightness: 0.45, blendHeight: 0.07 },
     seed: 7,
     stages: FORMATION_STAGES
   },
@@ -171,8 +172,9 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'weatheredTaupe',
     textureKey: 'crag',
     mode: 'cluster',
-    sky: 'forest',
-    floor: { key: 'moss', apron: 'gravel', relief: 0 },
+    backdrop: 'charcoal',
+    light: { azimuth: 306, elevation: 42 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.3, blendHeight: 0.07 },
     seed: 4,
     stages: FORMATION_STAGES
   },

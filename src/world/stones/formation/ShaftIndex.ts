@@ -1,6 +1,8 @@
 import { shaftBox, shaftDistance, type FormationBody, type Shaft } from './FormationField';
 
-const BUCKET = 1.5;
+const BUCKET = 0.75;
+/** Most that a tilted crown rises per metre from its centre. */
+const STEEPEST_CROWN = 0.8;
 const BUCKET_KEY = 4096;
 
 interface Entry {
@@ -40,7 +42,12 @@ export class ShaftIndex {
     const key = Math.floor(x / BUCKET) * BUCKET_KEY + Math.floor(z / BUCKET);
     let nearest = this.reach;
     for (const { body, shaft } of this.buckets.get(key) ?? []) {
-      if (body !== except && y < shaft.top + this.reach) {
+      if (body === except || y - shaft.top - shaft.radius * STEEPEST_CROWN > nearest) {
+        continue;
+      }
+      const rise = Math.max(0, y - shaft.foot);
+      const away = Math.hypot(x - shaft.x - shaft.leanX * rise, z - shaft.z - shaft.leanZ * rise);
+      if (away - shaft.radius < nearest) {
         nearest = Math.min(nearest, shaftDistance(shaft, x, y, z, 0, 0));
       }
     }

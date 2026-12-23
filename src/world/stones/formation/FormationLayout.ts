@@ -104,11 +104,11 @@ class FormationPlanner {
     let stand: FormationStand = { x: 0, y: 0, z: radius + 1 };
     for (const cell of cells) {
       const { random } = cell;
-      const away = Math.hypot(cell.x / 1.2, cell.z + radius * 0.25) / radius;
+      const away = Math.hypot(cell.x / 1.2, cell.z + radius * 0.5) / radius;
       if (away > 1 + random.signed(0.12)) {
         continue;
       }
-      const hill = height * (1 - prism.fall * Math.min(1, away) ** 1.4);
+      const hill = height * (1 - prism.fall * Math.min(1, away) ** 1.7);
       const stepped = Math.round(hill / prism.step) * prism.step;
       const top = Math.max(0.12, stepped + random.signed(heightVariation * 0.9));
       const tilt = (1 - walkability) * 0.3 + 0.03;
