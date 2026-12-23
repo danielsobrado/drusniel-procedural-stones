@@ -4,6 +4,7 @@ import { createDefaultProject, normalizeProject, type ProjectState } from '../sr
 import { randomise } from '../src/app/Randomise';
 import { createShareLink, readShareLink } from '../src/app/ShareLink';
 import { CREDITS_CONFIG, humanise, INTERFACE_CONFIG } from '../src/config/interfaceConfig';
+import { FORMATION_IDS } from '../src/config/formationConfig';
 import { LAB_CONFIG } from '../src/config/labConfig';
 import { ROCK_TEXTURE_CONFIG } from '../src/config/rockTextureConfig';
 import { STONE_PRESETS } from '../src/stones/presets';
@@ -47,7 +48,7 @@ describe('parameter catalog', () => {
         expect(ids).toContain(`${kind}.${key}`);
       }
     }
-    for (const section of ['cluster', 'field', 'floor', 'light', 'walk'] as const) {
+    for (const section of ['cluster', 'formation', 'field', 'floor', 'light', 'walk'] as const) {
       for (const key of Object.keys(LAB_CONFIG[section])) {
         expect(ids).toContain(`${section}.${key}`);
       }
@@ -95,6 +96,24 @@ describe('parameter catalog', () => {
     for (const { id } of STONE_PRESETS) {
       const state = fromPreset(id);
       expect(controlGroups(state).filter((group) => isGroupChanged(state, group))).toEqual([]);
+    }
+  });
+
+  it('offers formations their own controls and no stages that pass them by', () => {
+    const formation = { ...fromPreset('painted-boulder'), archetype: FORMATION_IDS[0], mode: 'cluster' as const };
+    const state = normalizeProject({ ...formation, formation: undefined });
+    const groups = controlGroups(state);
+    const ids = groups.map(({ id }) => id);
+    expect(ids).toContain('formation');
+    for (const idle of ['shape', 'cuts', 'chips', 'facets', 'strata', 'cluster']) {
+      expect(ids).not.toContain(idle);
+    }
+    expect(groups.filter(({ id }) => id === 'formation').some((group) => isGroupChanged(state, group))).toBe(false);
+  });
+
+  it('keeps the values presets ask for', () => {
+    for (const { id, cluster } of STONE_PRESETS) {
+      expect(fromPreset(id).cluster).toMatchObject(cluster ?? {});
     }
   });
 

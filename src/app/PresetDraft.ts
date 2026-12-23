@@ -1,4 +1,5 @@
 import { createDefaultStages } from '../stones/StoneStages';
+import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -16,7 +17,7 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
   }
 }
 
-/** Load a preset over a project, keeping the scene around the stone. */
+/** Load a preset with its floor, light and sky over a project. */
 export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
   draft.presetId = preset.id;
   draft.archetype = preset.archetype;
@@ -33,7 +34,13 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.stages = createDefaultStages();
   draft.surface.backdrop = preset.backdrop ?? 'sky';
   draft.environment = preset.environment ?? 'gallery';
-  Object.assign(draft.floor, createDefaultProject().floor);
+  const defaults = createDefaultProject();
+  draft.surface.sky = preset.sky ?? defaults.surface.sky;
+  Object.assign(draft.light, defaults.light, preset.light);
+  if (isFormationId(preset.archetype)) {
+    Object.assign(draft.formation, FORMATION_CONFIG.kinds[preset.archetype].defaults, preset.formation);
+  }
+  Object.assign(draft.floor, defaults.floor);
   applyLook(draft, preset.look ?? 'realistic');
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
@@ -59,20 +66,26 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   }
 }
 
-const startingPoints = new Map<string | null, ProjectState>();
+const startingPoints = new Map<string, ProjectState>();
 
-/** The untouched project behind a state: its preset over the defaults. */
-export function startingPoint({ presetId }: ProjectState): ProjectState {
-  let start = startingPoints.get(presetId);
+/** The untouched project behind a state: its preset over the defaults, for its kind of rock. */
+export function startingPoint({ presetId, archetype }: ProjectState): ProjectState {
+  const formation = isFormationId(archetype) ? archetype : undefined;
+  const key = `${presetId}:${formation}`;
+  let start = startingPoints.get(key);
   if (start === undefined) {
-    start = createDefaultProject();
+    const draft = createDefaultProject();
     const preset = STONE_PRESETS.find(({ id }) => id === presetId);
     if (preset !== undefined) {
-      applyPresetToDraft(start, preset);
+      applyPresetToDraft(draft, preset);
+    }
+    if (formation !== undefined && draft.archetype !== formation) {
+      draft.archetype = formation;
+      Object.assign(draft.formation, FORMATION_CONFIG.kinds[formation].defaults);
     }
     // Projects hold values inside their ranges, so the comparison must too.
-    start = normalizeProject(start);
-    startingPoints.set(presetId, start);
+    start = normalizeProject(draft);
+    startingPoints.set(key, start);
   }
   return start;
 }

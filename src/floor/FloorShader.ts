@@ -62,6 +62,19 @@ vec3 floorColor = texture2D(uFloorColor, floorUv).rgb;
 vec3 floorArm = texture2D(uFloorArm, floorUv).rgb;
 vec2 floorSlope = texture2D(uFloorNormal, floorUv).xy * 2.0 - 1.0;
 
+// A turned, larger copy takes over with distance, where the repeat would show.
+float floorFar = smoothstep(4.0, 30.0, distance(cameraPosition, vFloorPosition) / uFloorTile * 2.0);
+vec2 floorWideUv = mat2(0.8, 0.6, -0.6, 0.8) * floorUv * 0.23;
+vec3 floorWide = texture2D(uFloorColor, floorWideUv).rgb;
+vec3 floorMean = textureLod(uFloorColor, floorUv, 9.0).rgb;
+floorColor = mix(floorColor, mix(floorWide, floorMean, 0.45), floorFar * uFloorVariation);
+float floorLand = floorNoise(vFloorPosition.xz * 0.043 + 3.0) * 0.6 + floorNoise(vFloorPosition.xz * 0.13) * 0.4;
+floorColor *= mix(
+  vec3(1.0),
+  mix(vec3(0.66, 0.66, 0.5), vec3(1.25, 1.08, 0.8), smoothstep(0.25, 0.75, floorLand)),
+  uFloorVariation * (0.35 + 0.65 * floorFar)
+);
+
 float floorMacro = floorNoise(vFloorPosition.xz * 0.23) * 0.6 +
   floorNoise(vFloorPosition.xz * 0.71 + 7.3) * 0.4;
 floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);

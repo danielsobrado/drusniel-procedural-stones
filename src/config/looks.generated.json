@@ -11,16 +11,26 @@
             "normalStrength": 1
           }
         },
+        "patina": {
+          "enabled": true
+        },
         "paint": {
           "enabled": false
         }
       },
       "floor": {
         "normalStrength": 1,
-        "occlusion": 0.6,
-        "blendHeight": 0.22,
-        "blendStrength": 0.75
-      }
+        "occlusion": 0.8,
+        "blendHeight": 0.1,
+        "blendStrength": 0.6,
+        "apronWidth": 0.35,
+        "berm": 0.07,
+        "cover": 1,
+        "hills": 1
+      },
+      "toneMapping": "aces",
+      "exposure": 0.62,
+      "backgroundBlur": 0.06
     },
     "stylised": {
       "label": "Stylised",
@@ -167,6 +177,28 @@
     "ice": {
       "label": "Ice blue",
       "color": "#d5deea"
+    },
+    "dusk": {
+      "label": "Dusk clouds",
+      "color": "#a98a86",
+      "gradient": {
+        "horizon": "#edbd86",
+        "middle": "#e3a9b4",
+        "top": "#b49cc4",
+        "cloud": "#75607f",
+        "cover": 0.62
+      }
+    },
+    "haze": {
+      "label": "Blue haze",
+      "color": "#8f96b8",
+      "gradient": {
+        "horizon": "#a9adc9",
+        "middle": "#8a93bb",
+        "top": "#6b78a8",
+        "cloud": "#b9bcd2",
+        "cover": 0.3
+      }
     },
     "charcoal": {
       "label": "Charcoal",

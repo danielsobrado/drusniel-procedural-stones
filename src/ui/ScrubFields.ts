@@ -60,6 +60,8 @@ export function syncScrubField(
 /** Pointer, keyboard and typing behaviour for every value bar inside an element. */
 export class ScrubFields {
   private drag: Drag | null = null;
+  /** Bar changed by arrow keys that are still held. */
+  private keyed: RangeControl | null = null;
   private lastTap = { field: null as HTMLElement | null, at: 0 };
 
   public constructor(
@@ -71,6 +73,7 @@ export class ScrubFields {
     element.addEventListener('pointerup', (event) => this.end(event));
     element.addEventListener('pointercancel', (event) => this.end(event, true));
     element.addEventListener('keydown', (event) => this.key(event));
+    element.addEventListener('keyup', () => this.settleKeys());
   }
 
   /** True while a finger is changing a value. */
@@ -195,6 +198,14 @@ export class ScrubFields {
     );
   }
 
+  private settleKeys(): void {
+    const { keyed } = this;
+    this.keyed = null;
+    if (keyed !== null) {
+      this.host.change(keyed, this.host.value(keyed), true);
+    }
+  }
+
   private key(event: KeyboardEvent): void {
     const found = this.find(event);
     if (found === null || event.target !== found.field) {
@@ -213,6 +224,7 @@ export class ScrubFields {
     if (event.key in moves) {
       const next = this.host.value(control) + moves[event.key] * (event.shiftKey ? PAGE_STEPS : 1);
       this.host.change(control, snapToRange(next, control.range), false);
+      this.keyed = control;
     } else if (event.key === 'Enter') {
       this.type(field, control);
     } else if (event.key === 'Backspace' || event.key === 'Delete') {

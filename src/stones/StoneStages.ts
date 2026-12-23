@@ -17,6 +17,7 @@ export type StoneStageKind =
   | 'fissures'
   | 'strata'
   | 'texture'
+  | 'patina'
   | 'weathering'
   | 'moss-lichen'
   | 'wetness'
@@ -36,6 +37,7 @@ export const STONE_STAGE_ORDER: readonly StoneStageKind[] = [
   'strata',
   'fissures',
   'texture',
+  'patina',
   'weathering',
   'moss-lichen',
   'wetness',
@@ -174,7 +176,23 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'strength', label: 'Detail' },
       { key: 'tint', label: 'Scan colour' },
       { key: 'normalStrength', label: 'Relief' },
-      { key: 'size', label: 'Repeat (m)' }
+      { key: 'size', label: 'Repeat (m)' },
+      { key: 'detail', label: 'Fine relief' }
+    ]
+  },
+  patina: {
+    kind: 'patina',
+    label: 'Patina',
+    icon: '◍',
+    description: 'Broad stains, rust, drip lines under ledges, weathered crust and dark cavities.',
+    defaultEnabled: false,
+    params: [
+      { key: 'stain', label: 'Stains' },
+      { key: 'iron', label: 'Rust' },
+      { key: 'streaks', label: 'Drip lines' },
+      { key: 'crust', label: 'Pale crust' },
+      { key: 'cavity', label: 'Cavities' },
+      { key: 'scale', label: 'Stain size' }
     ]
   },
   weathering: {
@@ -193,12 +211,17 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
     kind: 'moss-lichen',
     label: 'Moss',
     icon: '❦',
-    description: 'Moss and lichen colonies in sheltered corners.',
+    description: 'Moss that creeps from ledges and hollows with real thickness, and lichen rosettes.',
     defaultEnabled: true,
     params: [
       { key: 'moss', label: 'Moss' },
       { key: 'mossCoverage', label: 'Coverage' },
-      { key: 'lichen', label: 'Lichen' }
+      { key: 'lichen', label: 'Lichen' },
+      { key: 'thickness', label: 'Thickness (m)' },
+      { key: 'patchiness', label: 'Patchiness' },
+      { key: 'patchSize', label: 'Patch size (m)' },
+      { key: 'freshness', label: 'Freshness' },
+      { key: 'rosetteSize', label: 'Lichen size (m)' }
     ]
   },
   wetness: {

@@ -62,6 +62,7 @@ const LAYER_CASES: readonly LayerCase[] = [
 
 const SURFACE_KINDS = new Set<StoneStageKind>([
   'texture',
+  'patina',
   'grain',
   'minerals',
   'dust',

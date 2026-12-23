@@ -3,6 +3,7 @@ import { FRACTURED_ROCK_CONFIG, fracturedRocksInFamily } from '../src/config/fra
 import { ROCK_TEXTURE_CONFIG, ROCK_TEXTURE_KEYS } from '../src/config/rockTextureConfig';
 import {
   FACETED_ROCK_IDS,
+  FORMATION_IDS,
   FRACTURED_ROCK_IDS,
   STONE_ARCHETYPE_IDS,
   STONE_FORM_IDS,
@@ -46,7 +47,8 @@ describe('fractured rocks', () => {
     expect(STONE_FORM_IDS).toEqual([
       ...STONE_ARCHETYPE_IDS,
       ...FRACTURED_ROCK_IDS,
-      ...FACETED_ROCK_IDS
+      ...FACETED_ROCK_IDS,
+      ...FORMATION_IDS
     ]);
   });
 

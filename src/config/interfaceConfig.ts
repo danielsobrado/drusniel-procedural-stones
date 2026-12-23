@@ -3,7 +3,7 @@ import interfaceData from './interface.generated.json';
 
 export type InspectorTab = 'look' | 'shape' | 'surface' | 'floor' | 'light' | 'scene';
 
-export type StoneFamily = 'clipped' | 'fractured' | 'faceted' | 'model';
+export type StoneFamily = 'clipped' | 'fractured' | 'faceted' | 'formation' | 'model';
 
 interface TabConfig {
   readonly id: InspectorTab;

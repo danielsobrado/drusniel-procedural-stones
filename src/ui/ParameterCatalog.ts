@@ -2,6 +2,8 @@ import type { StateChangeReason } from '../app/AppState';
 import { applyLook, startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
+import { isFormationId } from '../config/formationConfig';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
 import {
   humanise,
@@ -11,7 +13,7 @@ import {
   type StoneFamily
 } from '../config/interfaceConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
-import { LOOKS_CONFIG } from '../config/looksConfig';
+import { LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import {
   STONE_STAGE_DEFINITIONS,
@@ -76,10 +78,14 @@ export interface ControlGroup {
   readonly stage?: StoneStageKind;
 }
 
-type NumberSection = 'cluster' | 'field' | 'floor' | 'light' | 'walk' | 'brush';
+type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'walk' | 'brush';
+
+/** Controls that trade speed for detail rather than change the design. */
+const COST_KEYS = new Set(['formation.detail']);
 
 const REASONS: Record<NumberSection, StateChangeReason> = {
   cluster: 'cluster',
+  formation: 'formation',
   field: 'field',
   floor: 'floor',
   light: 'light',
@@ -100,6 +106,7 @@ function sectionControls(section: NumberSection, table: string = section): Range
     label: settingLabel(table, key),
     reason: REASONS[section],
     range,
+    fixed: COST_KEYS.has(`${section}.${key}`),
     read: (state) => (state[section] as unknown as Record<string, number>)[key],
     write: (draft, value) => {
       (draft[section] as unknown as Record<string, number>)[key] = value;
@@ -142,10 +149,19 @@ function toggle(
   };
 }
 
-const labelled = (
-  table: Readonly<Record<string, { readonly label: string; readonly color?: string }>>
-): ControlOption[] =>
-  Object.entries(table).map(([id, { label, color }]) => ({ id, label, swatch: color }));
+const labelled = (table: Readonly<Record<string, { readonly label: string }>>): ControlOption[] =>
+  Object.entries(table).map(([id, { label }]) => ({ id, label }));
+
+const skySwatch = ({ top, middle, horizon }: GradientBackdrop): string =>
+  `linear-gradient(${top}, ${middle}, ${horizon})`;
+
+const BACKDROP_OPTIONS: readonly ControlOption[] = Object.entries(LOOKS_CONFIG.backdrops).map(
+  ([id, { label, color, gradient }]) => ({
+    id,
+    label,
+    swatch: gradient === undefined ? color : skySwatch(gradient)
+  })
+);
 
 const named = (table: Readonly<Record<string, string>>): ControlOption[] =>
   Object.entries(table).map(([id, label]) => ({ id, label }));
@@ -177,7 +193,7 @@ function choice(
 
 const surfaceChoice = (
   type: ChoiceControl['type'],
-  key: 'backdrop' | 'debugView' | 'sky',
+  key: 'backdrop' | 'debugView' | 'sky' | 'quality',
   label: string,
   options: readonly ControlOption[]
 ): ChoiceControl =>
@@ -298,7 +314,7 @@ function lookGroups(state: ProjectState): ControlGroup[] {
       id: 'style',
       tab: 'look',
       label: 'Style',
-      controls: [style, surfaceChoice('chips', 'backdrop', 'Backdrop', labelled(LOOKS_CONFIG.backdrops))]
+      controls: [style, surfaceChoice('chips', 'backdrop', 'Backdrop', BACKDROP_OPTIONS)]
     },
     ...(state.mode === 'field'
       ? []
@@ -313,9 +329,13 @@ function lookGroups(state: ProjectState): ControlGroup[] {
     {
       id: 'inspect',
       tab: 'look',
-      label: 'Inspect',
-      note: 'Show one ingredient of the shading on its own.',
+      label: 'Display',
+      note: 'How much fine detail is drawn, and single ingredients of the shading.',
       controls: [
+        surfaceChoice('select', 'quality', 'Quality', [
+          { id: 'auto', label: 'Automatic' },
+          ...labelled(DRESSING_CONFIG.quality)
+        ]),
         surfaceChoice('select', 'debugView', 'View', STONE_DEBUG_VIEWS),
         toggle('viewport.wireframe', 'Wireframe', 'viewport', 'wireframe')
       ]
@@ -356,7 +376,7 @@ function stoneGroups(state: ProjectState, family: StoneFamily): ControlGroup[] {
       tab: 'shape',
       label: 'Stone',
       controls: [
-        ...(family === 'model' ? [] : [stoneControl('seed')]),
+        ...(family === 'model' || family === 'formation' ? [] : [stoneControl('seed')]),
         stoneControl('scale'),
         ...(family === 'clipped' ? generated : [])
       ]
@@ -370,6 +390,26 @@ function stoneGroups(state: ProjectState, family: StoneFamily): ControlGroup[] {
     }
   ];
 }
+
+const FIGURE_CONTROL: ToggleControl = {
+  id: 'surface.figure',
+  type: 'toggle',
+  label: 'Figure for scale',
+  reason: 'surface',
+  fixed: true,
+  read: ({ surface }) => surface.figure,
+  write: (draft, value) => {
+    draft.surface.figure = value;
+  }
+};
+
+const FORMATION_GROUP: ControlGroup = {
+  id: 'formation',
+  tab: 'shape',
+  label: 'Formation',
+  note: 'Columns, ledges and paving grown from one seed. Moss also needs the Moss stage.',
+  controls: [stoneControl('seed'), ...sectionControls('formation'), FIGURE_CONTROL]
+};
 
 function lightGroups({ surface }: ProjectState): ControlGroup[] {
   const environment = choice(
@@ -404,8 +444,9 @@ function sceneGroups(state: ProjectState): ControlGroup[] {
     note: 'Large, middle and small stones composed as one family.',
     controls: sectionControls('cluster')
   };
+  const formation = isFormationId(state.archetype);
   if (state.mode === 'cluster') {
-    return [cluster];
+    return formation ? [] : [cluster];
   }
   if (state.mode === 'field') {
     return [
@@ -440,7 +481,7 @@ function sceneGroups(state: ProjectState): ControlGroup[] {
       note: 'Platforms are cut from the current stone; the rock scene is the one in Cluster.',
       controls: [place, ...sectionControls('walk').map((control) => ({ ...control, fixed: true }))]
     },
-    ...(state.arena.place === 'scene' ? [cluster] : [])
+    ...(state.arena.place === 'scene' && !formation ? [cluster] : [])
   ];
 }
 
@@ -450,6 +491,9 @@ function stoneFamily(state: ProjectState): StoneFamily {
   }
   if (isFacetedRockId(state.archetype)) {
     return 'faceted';
+  }
+  if (isFormationId(state.archetype)) {
+    return 'formation';
   }
   return isFracturedRockId(state.archetype) ? 'fractured' : 'clipped';
 }
@@ -464,6 +508,7 @@ export function controlGroups(state: ProjectState): readonly ControlGroup[] {
   const [stone, ...mesh] = stoneGroups(state, family);
   return [
     ...lookGroups(state),
+    ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,

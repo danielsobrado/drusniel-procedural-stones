@@ -3,6 +3,7 @@ import { isSculptLayer } from '../sculpt/SculptCodec';
 import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
+import { QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
@@ -12,6 +13,7 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
+import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
@@ -58,6 +60,8 @@ export interface LightSettings {
   ambient: number;
   sky: number;
   exposure: number;
+  /** Thickness of the air between the stage and the horizon. */
+  haze: number;
 }
 
 export interface BrushSettings {
@@ -87,6 +91,10 @@ export interface SurfaceSettings {
   backdrop: string;
   debugView: StoneDebugView;
   sky: string;
+  /** How much fine detail to draw. */
+  quality: QualityLevel;
+  /** Show a person beside a formation. */
+  figure: boolean;
 }
 
 export interface SculptSettings {
@@ -123,6 +131,7 @@ export interface ProjectState {
   wireframe: boolean;
   turntable: boolean;
   cluster: ClusterSettings;
+  formation: Mutable<FormationControls>;
   field: FieldSettings;
   /** Imported rock model shown instead of a generated stone. */
   modelKey: string | null;
@@ -137,7 +146,7 @@ export interface ProjectState {
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
-type RangeTable = 'stone' | 'cluster' | 'field' | 'floor' | 'light' | 'sculpt' | 'walk';
+type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'sculpt' | 'walk';
 
 function rangeDefault(table: RangeTable, key: string): number {
   const range = LAB_CONFIG[table][key];
@@ -195,8 +204,9 @@ export function createDefaultProject(): ProjectState {
       detailRadiusChunks: rangeDefault('field', 'detailRadiusChunks'),
       rollingHeight: rangeDefault('field', 'rollingHeight')
     },
+    formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
-    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky' },
+    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', ...tableDefaults<Omit<FloorSettings, 'key' | 'apron'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
     sculpt: { active: false, tool: 'grab', symmetry: false },
@@ -274,7 +284,13 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
       style: choice(raw.surface.style, LOOKS_CONFIG.looks, base.surface.style),
       backdrop: choice(raw.surface.backdrop, LOOKS_CONFIG.backdrops, base.surface.backdrop),
       debugView: choice(raw.surface.debugView, byId(STONE_DEBUG_VIEWS), base.surface.debugView),
-      sky: choice(raw.surface.sky, skies, base.surface.sky)
+      sky: choice(raw.surface.sky, skies, base.surface.sky),
+      quality: choice(
+        raw.surface.quality,
+        Object.fromEntries(QUALITY_LEVELS.map((level) => [level, true])),
+        base.surface.quality
+      ),
+      figure: booleanOr(raw.surface.figure, base.surface.figure)
     };
   }
   if (isRecord(raw.sculpt)) {
@@ -381,6 +397,10 @@ export function normalizeProject(raw: unknown): ProjectState {
       base.cluster[key] = key === 'seed' ? Math.trunc(value) : value;
     }
   }
+  if (isFormationId(base.archetype)) {
+    Object.assign(base.formation, FORMATION_CONFIG.kinds[base.archetype].defaults);
+  }
+  normalizeRanges(base.formation, raw.formation, 'formation');
   normalizeRanges(base.floor, raw.floor, 'floor');
   normalizeRanges(base.light, raw.light, 'light');
   normalizeRanges(base.brush, raw.brush, 'sculpt');

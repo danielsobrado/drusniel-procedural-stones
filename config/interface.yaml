@@ -21,6 +21,7 @@ tabs:
 
 # Stone families a stage acts on. Stages not listed act on every stone.
 stageFamilies:
+  shape: [clipped, fractured, faceted, model]
   cuts: [clipped, fractured]
   chips: [clipped, fractured]
   indentation: [clipped, fractured]
@@ -35,6 +36,7 @@ palettes:
   alpineSlate: Alpine slate
   coolBlue: Cool blue
   jadeDusk: Jade dusk
+  weatheredTaupe: Weathered taupe
 
 environments:
   meadow: Meadow
@@ -55,6 +57,21 @@ labels:
     formationChance: Split chance
     tiers: Size levels
     tierRatio: Level size ratio
+  formation:
+    height: Height (m)
+    columnWidth: Column width (m)
+    spread: Spacing
+    fluting: Fluting depth (m)
+    fluteFrequency: Flutes per metre
+    cleft: Cleft depth
+    crown: Crown rounding
+    shoulders: Side blocks
+    ledgeHeight: Ledge height (m)
+    ledgeDepth: Ledge depth (m)
+    walkability: Level tops
+    paving: Paving width (m)
+    moss: Moss on tops
+    detail: Mesh detail
   field:
     seed: World seed
     singletonChance: Singletons
@@ -71,6 +88,9 @@ labels:
     blendStrength: Blend amount
     occlusion: Contact shade
     variation: Patchiness
+    cover: Plants and litter
+    coverSize: Plant size
+    hills: Distant hills
   light:
     azimuth: Sun bearing (°)
     elevation: Sun height (°)

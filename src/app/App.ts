@@ -15,7 +15,7 @@ import {
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
-import { resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
+import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
@@ -40,7 +40,10 @@ import { applyPresetToDraft } from './PresetDraft';
 import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
+import { ScaleFigure } from '../engine/ScaleFigure';
+import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { createOutlineMaterial } from '../engine/OutlineMaterial';
+import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { analyseWalkability } from '../walk/Walkability';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
@@ -78,7 +81,16 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 }
 
 /** Material inputs that change the ground's shape rather than its look. */
-const FLOOR_SHAPE_KEYS = new Set(['relief', 'berm', 'bermWidth', 'apronWidth']);
+const FLOOR_SHAPE_KEYS = new Set([
+  'key',
+  'relief',
+  'berm',
+  'bermWidth',
+  'apronWidth',
+  'cover',
+  'coverSize',
+  'hills'
+]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
 const CLUSTER_CLOSENESS = 2.3;
@@ -99,6 +111,9 @@ export class App {
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly outline = createOutlineMaterial();
+  private readonly figure = new ScaleFigure();
+  /** A formation slider is being dragged, so a coarse mesh is enough. */
+  private shapingFormation = false;
   private stageRadius = 1;
   private floorShape = '';
   private material: StoneMaterial;
@@ -226,7 +241,9 @@ export class App {
   private handleStateChange(project: ProjectState, reason: StateChangeReason): void {
     const library = reason === 'project' || reason === 'stone' || reason === 'mode';
     this.schedulePanels(project, library);
-    this.syncChrome(project, reason === 'mode' || reason === 'project');
+    // A single stone is named once it is built, with what a walker can use of it.
+    const named = project.mode === 'single' && reason !== 'mode' && reason !== 'project';
+    this.syncChrome(project, !named);
 
     if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
       this.applyLighting(project);
@@ -294,7 +311,9 @@ export class App {
         state.mode === 'single'
           ? ''
           : state.mode === 'cluster'
-            ? `Cluster of ${Math.round(state.cluster.budget)}`
+            ? isFormationId(state.archetype)
+              ? `Seed ${state.seed}`
+              : `Cluster of ${Math.round(state.cluster.budget)}`
             : state.mode === 'walk'
               ? 'Walking test'
               : `World seed ${Math.trunc(state.field.seed)}`;
@@ -321,6 +340,7 @@ export class App {
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
+      rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
   }
@@ -331,6 +351,28 @@ export class App {
 
   private applyFloorSurface(state: ProjectState): void {
     this.renderer.floor.applySurface(state.floor, resolveSnow(state.stages)?.amount ?? 0);
+  }
+
+  /** Occlusion, moss fronds and ground cover for what stands on stage. */
+  private dress(state: ProjectState, floor: ProjectState['floor'], reach: number): void {
+    const { surface, sculpt, mode } = state;
+    const sculpting = sculpt.active && mode === 'single';
+    const plainStage = surface.debugView !== 'none';
+    const bare = sculpting || plainStage;
+    this.renderer.dressStage(
+      bare ? { ...floor, cover: 0 } : floor,
+      bare ? undefined : resolveCarpet(state.stages, surface.style),
+      {
+        reach,
+        physical: isPhysicalStyle(surface.style),
+        tier: this.renderer.qualityTier(surface.quality)
+      }
+    );
+  }
+
+  /** Plain backdrops keep their level studio floor. */
+  private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0 };
   }
 
   private refreshMaterial(state: ProjectState): void {
@@ -354,6 +396,7 @@ export class App {
     const { keptView } = this;
     this.keptView = null;
     this.renderer.setTurntable(state.turntable && !state.sculpt.active);
+    this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.applyFloorSurface(state);
     this.refreshMaterial(state);
     if (state.mode !== 'walk') {
@@ -387,12 +430,15 @@ export class App {
 
     const preview =
       state.mode === 'cluster'
-        ? buildClusterPreview(state, this.material)
+        ? buildClusterPreview(state, this.material, this.shapingFormation)
         : buildSinglePreview(state, this.material);
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
     }
-    this.renderer.settleFloor(state.floor, preview.bounds.radius);
+    const floor = this.stageFloor(state);
+    this.figure.show(this.renderer.stoneGroup, state.surface.figure ? preview.stand : undefined);
+    this.renderer.settleFloor(floor, preview.bounds.radius);
+    this.dress(state, floor, preview.bounds.radius);
     this.renderer.setWireframe(state.wireframe);
     this.sculptor.attach(preview.sculpt ?? null, this.brushState(state));
     if (state.mode === 'single') {
@@ -433,16 +479,20 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds }: StonePreviewResult, forceFrame: boolean): void {
+  private frame(state: ProjectState, { bounds, view }: StonePreviewResult, forceFrame: boolean): void {
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
     if (forceFrame || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.framedKey = frameKey;
-      this.renderer.frameStone(
-        bounds.radius,
-        bounds.height,
-        state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
-      );
+      if (view !== undefined) {
+        this.renderer.frameView(view, bounds.radius);
+      } else {
+        this.renderer.frameStone(
+          bounds.radius,
+          bounds.height,
+          state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
+        );
+      }
       this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
     }
   }
@@ -465,13 +515,14 @@ export class App {
     this.leaveWalk();
     this.sculptor.attach(null, null);
     const { walk } = state;
-    const floor = { ...state.floor, relief: 0 };
+    const floor = { ...this.stageFloor(state), relief: 0 };
     const course =
       state.arena.place === 'scene'
         ? this.buildWalkScene({ ...state, floor })
         : this.buildWalkCourse(state);
     // The walker collides with a level floor, so the course is shown on one.
     this.renderer.settleFloor(floor, WALK_REACH);
+    this.dress(state, floor, WALK_REACH / 3);
     this.renderer.setWireframe(state.wireframe);
 
     const panel = new WalkPanel(this.shell.elements.viewport, {
@@ -539,6 +590,7 @@ export class App {
   }
 
   private changeControl(control: Control, value: ControlValue, commit: boolean): void {
+    this.shapingFormation = control.reason === 'formation' && !commit;
     this.state.update(control.reason, (draft) => writeControl(draft, control, value), {
       coalesce: !commit
     });
@@ -623,6 +675,15 @@ export class App {
       draft.sculptLayer = null;
       if (isFacetedRockId(archetype)) {
         draft.paletteKey = FACETED_ROCK_CONFIG.palette;
+        return;
+      }
+      if (isFormationId(archetype)) {
+        const { paletteKey, textureKey, defaults } = FORMATION_CONFIG.kinds[archetype];
+        draft.paletteKey = paletteKey;
+        draft.textureKey = textureKey;
+        draft.mode = 'cluster';
+        draft.floor.relief = 0;
+        Object.assign(draft.formation, defaults);
         return;
       }
       if (!isFracturedRockId(archetype)) {
@@ -850,7 +911,7 @@ export class App {
 
   private reroll(): void {
     this.state.update('stone', (draft) => {
-      if (draft.mode === 'cluster') {
+      if (draft.mode === 'cluster' && !isFormationId(draft.archetype)) {
         draft.cluster.seed = (draft.cluster.seed + 1 + Math.floor(Math.random() * 97)) % 1000000;
       } else if (draft.mode === 'field') {
         draft.field.seed = (draft.field.seed + 1 + Math.floor(Math.random() * 997)) % 1000000;

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
 
 export const STONE_DEBUG_VIEWS = [
   { id: 'none', label: 'Final' },
@@ -77,6 +78,10 @@ export interface StoneLayers {
   readonly debugView: StoneDebugView;
   /** Steepest walkable slope in degrees, for the slope view. */
   readonly maxSlope: number;
+  /** Compile the finest surface layers too. */
+  readonly rich?: boolean;
+  readonly patina?: StonePatina;
+  readonly carpet?: StoneCarpet;
   readonly fissures?: StoneFissures;
   readonly paint?: StonePaint;
   readonly veins?: StoneVeins;
@@ -88,6 +93,8 @@ export interface StoneLayers {
 
 export const STONE_LAYER_VERTEX_COMMON = `
 varying vec3 vStoneTexturePosition;
+attribute float stoneOcclusion;
+varying float vStoneOcclusion;
 varying vec3 vStoneTextureNormal;
 #ifdef STONE_SNOW
 uniform float uStoneSnowAmount;
@@ -143,7 +150,7 @@ float stoneNoise3(vec3 p) {
     u.z
   );
 }
-
+${STONE_PATINA_COMMON}
 #ifdef STONE_FISSURES
 uniform int uStoneFissureCount;
 uniform float uStoneFissureWidth;
@@ -365,7 +372,8 @@ export const STONE_COVER_COLOR = `
   float floorEdge = floorAbove + (floorNoise - 0.5) * uFloorBlendHeight * 1.3 +
     (stoneRelief - 0.5) * uFloorBlendHeight * 0.8;
   stoneContact = (1.0 - smoothstep(0.0, max(uFloorBlendHeight, 0.001), floorEdge)) * floorInside;
-  float floorCoat = stoneContact * uFloorBlendStrength;
+  stoneContact *= smoothstep(-0.55, 0.1, normalize(vStoneWorldNormal).y);
+  float floorCoat = stoneContact * uFloorBlendStrength * (1.0 - stoneMossCover);
   float stoneGrip = clamp(dot(diffuseColor.rgb, STONE_LUMA) * 3.2 + 0.45, 0.72, 1.28);
   diffuseColor.rgb = mix(diffuseColor.rgb, stoneFloorColor() * stoneGrip, floorCoat);
   stoneRoughness = mix(stoneRoughness, 0.95, floorCoat);
@@ -441,7 +449,7 @@ outgoingLight += stoneGlow;
 #elif STONE_DEBUG == 4
   outgoingLight = vec3(stoneRelief);
 #elif STONE_DEBUG == 5
-  outgoingLight = vec3(vStoneLichen, vStoneMoss, 0.05);
+  outgoingLight = vec3(vStoneLichen, max(vStoneMoss * 0.3, stoneMossCover), 0.05);
 #elif STONE_DEBUG == 6
   outgoingLight = mix(vec3(0.3, 0.12, 0.04), vec3(0.8, 0.75, 0.65), vStoneWeathering);
 #elif STONE_DEBUG == 7
@@ -466,6 +474,9 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.style === 'toon' ? '#define STONE_TOON' : '',
     layers.style === 'clay' ? '#define STONE_CLAY' : '',
     layers.fissures ? '#define STONE_FISSURES' : '',
+    layers.rich ? '#define STONE_RICH' : '',
+    layers.patina ? '#define STONE_PATINA' : '',
+    layers.carpet ? '#define STONE_CARPET' : '',
     layers.paint ? '#define STONE_PAINT' : '',
     layers.veins ? '#define STONE_VEINS' : '',
     layers.dust ? '#define STONE_DUST' : '',
@@ -477,8 +488,9 @@ export function stoneLayerDefines(layers: StoneLayers): string {
 }
 
 export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
-  const { fissures, paint, veins, dust, snow, floor } = layers;
+  const { fissures, paint, veins, dust, snow, floor, patina, carpet } = layers;
   return {
+    ...stonePatinaUniforms(patina, carpet),
     uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
     uStoneBands: { value: layers.bands },
     ...(fissures && {

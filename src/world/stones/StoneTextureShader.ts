@@ -11,6 +11,8 @@ export interface StoneSurfaceTexture {
   readonly strength: number;
   readonly tint: number;
   readonly normalStrength: number;
+  /** Share of a second, finer copy of the relief. */
+  readonly detail: number;
   /** Repeat period in metres. */
   readonly size: number;
 }
@@ -36,6 +38,8 @@ uniform float uStoneTextureStrength;
 uniform float uStoneTextureTint;
 uniform float uStoneTextureNormalStrength;
 uniform float uStoneTextureScale;
+uniform float uStoneTextureDetail;
+const float STONE_DETAIL_REPEAT = 4.7;
 const vec2 STONE_DETAIL_RANGE = vec2(0.3, 2.2);
 `;
 
@@ -85,6 +89,28 @@ stoneTilt = (
   vec3(stoneSlopeY.x, 0.0, -stoneTextureSign.y * stoneSlopeY.y) * stoneTextureBlend.y +
   vec3(stoneTextureSign.z * stoneSlopeZ.x, stoneSlopeZ.y, 0.0) * stoneTextureBlend.z
 ) * uStoneTextureNormalStrength * stoneTextureFade;
+#ifdef STONE_RICH
+{
+  float fineShare = uStoneTextureDetail *
+    (1.0 - smoothstep(0.004, 0.02, length(fwidth(vStoneTexturePosition)) * uStoneTextureScale * 2.4));
+  vec2 fineX = stoneTextureUvX.yx * STONE_DETAIL_REPEAT + 0.37;
+  vec2 fineY = stoneTextureUvY.yx * STONE_DETAIL_REPEAT + 0.37;
+  vec2 fineZ = stoneTextureUvZ.yx * STONE_DETAIL_REPEAT + 0.37;
+  vec3 fineArm =
+    texture2D(uStoneTextureArm, fineX).rgb * stoneTextureBlend.x +
+    texture2D(uStoneTextureArm, fineY).rgb * stoneTextureBlend.y +
+    texture2D(uStoneTextureArm, fineZ).rgb * stoneTextureBlend.z;
+  vec2 fineSlopeX = texture2D(uStoneTextureNormal, fineX).yx * 2.0 - 1.0;
+  vec2 fineSlopeY = texture2D(uStoneTextureNormal, fineY).yx * 2.0 - 1.0;
+  vec2 fineSlopeZ = texture2D(uStoneTextureNormal, fineZ).yx * 2.0 - 1.0;
+  stoneTilt += (
+    vec3(0.0, fineSlopeX.y, -stoneTextureSign.x * fineSlopeX.x) * stoneTextureBlend.x +
+    vec3(fineSlopeY.x, 0.0, -stoneTextureSign.y * fineSlopeY.y) * stoneTextureBlend.y +
+    vec3(stoneTextureSign.z * fineSlopeZ.x, fineSlopeZ.y, 0.0) * stoneTextureBlend.z
+  ) * uStoneTextureNormalStrength * fineShare * 0.8;
+  diffuseColor.rgb *= mix(1.0, fineArm.r * mix(0.72, 1.25, fineArm.b), fineShare);
+}
+#endif
 stoneUp += stoneTilt.y;
 `;
 
@@ -100,6 +126,7 @@ export function stoneTextureUniforms(
     uStoneTextureStrength: { value: surface.strength },
     uStoneTextureTint: { value: surface.tint },
     uStoneTextureNormalStrength: { value: surface.normalStrength },
-    uStoneTextureScale: { value: 1 / surface.size }
+    uStoneTextureScale: { value: 1 / surface.size },
+    uStoneTextureDetail: { value: surface.detail }
   };
 }

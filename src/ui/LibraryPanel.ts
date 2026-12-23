@@ -1,6 +1,7 @@
 import { startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
 import { FACETED_ROCK_IDS } from '../config/facetedRockConfig';
+import { FORMATION_IDS } from '../config/formationConfig';
 import { FRACTURED_ROCK_IDS } from '../config/fracturedRockConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -35,6 +36,7 @@ const formTile = (id: StoneFormId): Tile => ({
 });
 
 const SHAPE_SHELVES: readonly { readonly label: string; readonly tiles: readonly Tile[] }[] = [
+  { label: 'Formations', tiles: FORMATION_IDS.map(formTile) },
   { label: 'Simple', tiles: STONE_ARCHETYPE_IDS.map(formTile) },
   { label: 'Carved', tiles: FACETED_ROCK_IDS.map(formTile) },
   { label: 'Fractured', tiles: FRACTURED_ROCK_IDS.map(formTile) },

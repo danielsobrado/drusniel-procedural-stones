@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
+import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import type { StoneDebugView, StoneLayers, StoneSnow, StoneStyle } from '../world/stones/StoneLayerShader';
 import { findStage } from './StoneGeneration';
 import { stageParam, type StoneStage, type StoneStageKind } from './StoneStages';
@@ -10,6 +12,8 @@ export interface LayerContext {
   readonly bands: number;
   readonly debugView: StoneDebugView;
   readonly maxSlope: number;
+  /** Compile the finest surface layers. */
+  readonly rich?: boolean;
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
 }
 
@@ -36,6 +40,39 @@ export function resolveSnow(stages: readonly StoneStage[]): StoneSnow | undefine
   };
 }
 
+/** Styles whose moss is a carpet with height rather than flat colonies. */
+const CARPET_STYLES: ReadonlySet<StoneStyle> = new Set(['realistic', 'stylised', 'clay']);
+
+export function resolveCarpet(
+  stages: readonly StoneStage[],
+  style: StoneStyle
+): StoneCarpet | undefined {
+  const growth = reader(stages, 'moss-lichen');
+  if (growth === undefined || !CARPET_STYLES.has(style)) {
+    return undefined;
+  }
+  const { colors } = DRESSING_CONFIG.moss;
+  const { pale, grey, ochre, dark } = DRESSING_CONFIG.lichen;
+  const freshness = growth('freshness');
+  const dry = new THREE.Color(colors.dry);
+  const aged = (color: string, share: number): THREE.Color =>
+    new THREE.Color(color).lerp(dry, (1 - freshness) * share);
+  return {
+    cover: growth('moss') * (0.45 + 0.55 * growth('mossCoverage')),
+    patchiness: growth('patchiness'),
+    patchSize: growth('patchSize'),
+    thickness: growth('thickness'),
+    mossColors: {
+      deep: aged(colors.deep, 0.35),
+      mid: aged(colors.mid, 0.8),
+      fresh: aged(colors.fresh, 1)
+    },
+    lichen: growth('lichen'),
+    rosetteSize: growth('rosetteSize'),
+    lichenColors: [pale, grey, ochre, dark].map((color) => new THREE.Color(color))
+  };
+}
+
 /** Translate the enabled stages into shader layers. */
 export function resolveStoneLayers(
   stages: readonly StoneStage[],
@@ -43,10 +80,20 @@ export function resolveStoneLayers(
 ): StoneLayers {
   const fissures = reader(stages, 'fissures');
   const paint = reader(stages, 'paint');
+  const patina = reader(stages, 'patina');
   const veins = reader(stages, 'minerals');
   const dust = reader(stages, 'dust');
   return {
     ...context,
+    carpet: resolveCarpet(stages, context.style),
+    patina: patina && {
+      stain: patina('stain'),
+      iron: patina('iron'),
+      streaks: patina('streaks'),
+      crust: patina('crust'),
+      cavity: patina('cavity'),
+      scale: patina('scale')
+    },
     fissures: fissures && {
       count: Math.round(fissures('count')),
       width: fissures('width'),
