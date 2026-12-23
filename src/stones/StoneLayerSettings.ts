@@ -111,6 +111,7 @@ export function resolveStoneLayers(
   const paint = reader(stages, 'paint');
   const patina = reader(stages, 'patina');
   const veins = reader(stages, 'minerals');
+  const ice = reader(stages, 'ice');
   const dust = reader(stages, 'dust');
   return {
     ...context,
@@ -158,6 +159,14 @@ export function resolveStoneLayers(
         veins('lightness'),
         THREE.SRGBColorSpace
       )
+    },
+    ice: ice && {
+      amount: ice('amount'),
+      depth: ice('depth'),
+      cracks: ice('cracks'),
+      rim: ice('rim'),
+      rock: ice('rock'),
+      color: new THREE.Color().setHSL(ice('hue') / 360, 0.75, 0.42)
     },
     dust: dust && { amount: dust('amount'), coverage: dust('coverage') },
     snow: resolveSnow(stages)

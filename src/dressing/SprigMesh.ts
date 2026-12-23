@@ -43,6 +43,8 @@ export interface SprigStyle {
   /** Lit by roughness and the sky map, or as plain matte colour. */
   readonly physical: boolean;
   readonly castShadow?: boolean;
+  /** Snow lying on boughs, 0 to 1. */
+  readonly snow?: number;
   /** Floor uniforms and the share of colour taken from the ground. */
   readonly ground?: {
     readonly uniforms: Readonly<Record<string, THREE.IUniform>>;
@@ -116,7 +118,7 @@ vSprigGlow = rise * rise * sprigNormal.w;
 vSprigGlow = 0.0;
 vSprigPlace = transformed;
 #endif
-#ifdef SPRIG_CARD
+#if defined(SPRIG_CARD) && !defined(SPRIG_SNOWY)
 // Tips yellow and brown at random.
 sprigBase = mix(
   sprigBase, sprigBase * vec3(1.5, 1.05, 0.6), rise * smoothstep(0.55, 1.0, fract(sprigDirection.w * 7.31))
@@ -136,6 +138,7 @@ varying vec3 vSprigColor;
 varying vec2 vSprigUv;
 varying float vSprigGlow;
 uniform sampler2D uSprigMap;
+uniform float uSprigSnow;
 #ifdef SPRIG_STONE
 varying vec3 vSprigPlace;
 
@@ -163,7 +166,16 @@ const FRAGMENT_COLOR = `
 diffuseColor.rgb = vSprigColor;
 #ifdef SPRIG_CARD
   vec4 sprigTexel = texture2D(uSprigMap, vSprigUv);
+  #ifdef SPRIG_SNOWY
+    diffuseColor.rgb *= sprigTexel.r * 1.28;
+    float sprigSnow = smoothstep(0.0, 0.25, sprigTexel.b - 1.0 + uSprigSnow) * step(0.001, uSprigSnow);
+    // Snow lies on top; from below only the shaded needles show.
+    diffuseColor.rgb = gl_FrontFacing
+      ? mix(diffuseColor.rgb, vec3(0.78, 0.84, 0.92) * mix(0.62, 1.0, sprigTexel.b), sprigSnow)
+      : diffuseColor.rgb * 0.6;
+  #else
   diffuseColor.rgb *= sprigTexel.rgb * 1.28;
+  #endif
   diffuseColor.a = sprigTexel.a;
 #endif
 #ifdef SPRIG_STONE
@@ -214,7 +226,7 @@ function createDepthMaterial(texture: THREE.Texture | undefined): THREE.Material
   return material;
 }
 
-function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material {
+function createMaterial({ shape, physical, ground, snow }: SprigStyle): THREE.Material {
   const material = physical
     ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 })
     : new THREE.MeshLambertMaterial();
@@ -222,7 +234,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
   const solid = shape === 'pebble' || faced;
   const texture = sprigTexture(shape);
   material.name = `lab-sprig-${shape}`;
-  material.side = solid ? THREE.FrontSide : THREE.DoubleSide;
+  material.side = solid && texture === undefined ? THREE.FrontSide : THREE.DoubleSide;
   material.defines = {
     ...material.defines,
     SPRIG_ROOT_SHADE: solid ? '0.4' : physical ? '0.1' : '0.45',
@@ -231,6 +243,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
     ...(solid && { SPRIG_SOLID: '' }),
     ...(faced && { SPRIG_FACED: '' }),
     ...(STONE_SHAPES.has(shape) && { SPRIG_STONE: '' }),
+    ...(snow !== undefined && { SPRIG_SNOWY: '' }),
     ...(ground && { SPRIG_GROUND: '' })
   };
   if (texture !== undefined) {
@@ -240,7 +253,8 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ground?.uniforms, {
       uSprigTint: { value: ground?.tint ?? 0 },
-      uSprigMap: { value: texture ?? null }
+      uSprigMap: { value: texture ?? null },
+      uSprigSnow: { value: snow ?? 0 }
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${VERTEX_COMMON}`)
@@ -256,7 +270,7 @@ function createMaterial({ shape, physical, ground }: SprigStyle): THREE.Material
       .replace('#include <opaque_fragment>', `${FRAGMENT_GLOW}#include <opaque_fragment>`)
       .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL);
   };
-  material.customProgramCacheKey = () => 'lab-sprig-v3';
+  material.customProgramCacheKey = () => 'lab-sprig-v4';
   return material;
 }
 

@@ -296,9 +296,11 @@ interface RockBody<Part> {
 function meshMantle<Part>(
   kind: MantleKind, { field, around, floor, coarse }: RockBody<Part>, seed: number, controls: FormationControls
 ): CreasedMesh {
-  const { cushion, snowpack, snowPillow, detail } = controls;
+  const { cushion, snowpack, snowPillow, snowSlip, detail } = controls;
   const depth = kind === 'moss' ? cushion : snowpack;
-  const form = settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0);
+  const settled = settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0);
+  const slip = kind === 'snow' ? snowSlip : 0;
+  const form = { ...settled, hold: [settled.hold[0] + slip, settled.hold[1] + slip] as const };
   const mantle = new MantleField(field, around, form, depth, seed);
   const rock: NearbyRock = {
     distance: (x, y, z) => Math.min(field.surface(x, y, z, field.parts), around(x, y, z))

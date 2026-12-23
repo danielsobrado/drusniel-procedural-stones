@@ -240,13 +240,15 @@ export function computeGroundField(
   return { extent, resolution, data };
 }
 
-/** Floor height anywhere: baked near the stones, analytic beyond them. */
-export function groundHeightAt(field: GroundField, x: number, z: number, relief: number): number {
+/** Floor height anywhere: baked near the stones, given by `beyond` farther out. */
+export function groundHeightAt(
+  field: GroundField, x: number, z: number, beyond: (x: number, z: number) => number
+): number {
   const { extent, resolution, data } = field;
   const column = ((x + extent) / (2 * extent)) * resolution - 0.5;
   const row = ((z + extent) / (2 * extent)) * resolution - 0.5;
   if (column < 0 || row < 0 || column >= resolution - 1 || row >= resolution - 1) {
-    return floorRelief(x, z, relief);
+    return beyond(x, z);
   }
   const x0 = Math.floor(column);
   const z0 = Math.floor(row);

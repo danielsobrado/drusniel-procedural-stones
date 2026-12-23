@@ -24,7 +24,7 @@ export interface MantleForm {
 }
 
 /** The same layer when deep and settled: whole, smooth and hanging over every edge. */
-export interface PillowForm extends Pick<MantleForm, 'hold' | 'fray' | 'lumps' | 'lump'> {
+export interface PillowForm extends Pick<MantleForm, 'cell' | 'hold' | 'fray' | 'lumps' | 'lump'> {
   /** Looking height, closed gaps and rounding, per metre of depth. */
   readonly roll: number;
   readonly bridge: number;
@@ -36,6 +36,7 @@ export function settleMantle(form: MantleForm, pillow: PillowForm, depth: number
   const mix = (from: number, to: number): number => from + (to - from) * amount;
   return {
     ...form,
+    cell: mix(form.cell, pillow.cell),
     hold: [mix(form.hold[0], pillow.hold[0]), mix(form.hold[1], pillow.hold[1])],
     fray: mix(form.fray, pillow.fray),
     lumps: mix(form.lumps, pillow.lumps),

@@ -147,6 +147,20 @@ function plumeHead(): Stroke[] {
   return strokes;
 }
 
+/** Dense needles on side twigs that sweep towards the tip. */
+const needles = (): Stroke[] =>
+  pinnate(22, 0.5, (t) => 0.92 * (0.45 + 0.55 * Math.sin(Math.PI * (0.2 + 0.62 * t))) * (1 - 0.55 * t ** 3), [0.05, 0.016], 7, 0.45);
+
+/** Share of snow lying along the spine of a bough, in lumps with a torn edge. */
+function snowOnBough(x: number, y: number): number {
+  const lumps = 0.12 * Math.sin(y * 21 + 1.3) + 0.08 * Math.sin(y * 47 + x * 3) + 0.05 * Math.sin(x * 23 + y * 31);
+  const wide = 0.72 * (0.55 + 0.45 * Math.sin(Math.PI * (0.18 + 0.66 * y))) * (1 - 0.5 * y ** 4);
+  return Math.min(1, Math.max(0, (wide + lumps - Math.abs(x)) * 4 + 0.35)) * (y > 0.04 ? 1 : 0);
+}
+
+/** Shapes whose blue channel holds snow instead of light. */
+const SNOWY: ReadonlySet<SprigShape> = new Set(['fir', 'farFir']);
+
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   frond: plume,
   tuft: plume,
@@ -155,7 +169,9 @@ const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   spray: leafy,
   scrub: brush,
   sward: turf,
-  plume: plumeHead
+  plume: plumeHead,
+  fir: needles,
+  farFir: needles
 };
 
 /** Coverage and brightness of a stroke at a point of the card. */
@@ -178,7 +194,7 @@ function coverage(stroke: Stroke, x: number, y: number): readonly [number, numbe
   ];
 }
 
-function draw(strokes: readonly Stroke[]): THREE.DataTexture {
+function draw(strokes: readonly Stroke[], snowy: boolean): THREE.DataTexture {
   const data = new Uint8Array(WIDTH * HEIGHT * 4);
   for (let row = 0; row < HEIGHT; row += 1) {
     for (let column = 0; column < WIDTH; column += 1) {
@@ -195,6 +211,11 @@ function draw(strokes: readonly Stroke[]): THREE.DataTexture {
       }
       const offset = (row * WIDTH + column) * 4;
       data.fill(Math.min(255, light * 200), offset, offset + 3);
+      if (snowy) {
+        const snow = snowOnBough(x, y);
+        data[offset + 2] = snow * 255;
+        alpha = Math.max(alpha, snow);
+      }
       data[offset + 3] = Math.min(1, Math.max(0, alpha)) * 255;
     }
   }
@@ -217,7 +238,7 @@ export function sprigTexture(shape: SprigShape): THREE.DataTexture | undefined {
   }
   let texture = drawn.get(shape);
   if (texture === undefined) {
-    texture = draw(drawing());
+    texture = draw(drawing(), SNOWY.has(shape));
     drawn.set(shape, texture);
   }
   return texture;

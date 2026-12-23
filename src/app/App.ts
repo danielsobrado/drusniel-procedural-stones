@@ -102,7 +102,18 @@ const FLOOR_SHAPE_KEYS = new Set([
   'driftReach',
   'scoop',
   'scoopWidth',
-  'growth'
+  'growth',
+  'duneSoftness',
+  'water',
+  'waterLevel',
+  'waterBearing',
+  'waterStart',
+  'trees',
+  'treeSize',
+  'treeStart',
+  'treeBearing',
+  'treeArc',
+  'treeSnow'
 ]);
 const FIELD_RADIUS = 60;
 const CLUSTER_CLOSENESS = 2.3;
@@ -416,7 +427,7 @@ export class App {
     const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options]);
     if (rebuilt || outfit !== this.dressed) {
       this.dressed = outfit;
-      this.renderer.dressStage(bare ? { ...floor, cover: 0 } : floor, carpet, options);
+      this.renderer.dressStage(bare ? { ...floor, cover: 0, trees: 0 } : floor, carpet, options);
     }
   }
 

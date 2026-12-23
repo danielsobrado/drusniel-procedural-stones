@@ -9,6 +9,8 @@ export interface DuneSettings {
   readonly length: number;
   /** Direction the wind comes from, in radians. */
   readonly bearing: number;
+  /** 0 keeps the crests sharp, 1 rolls them over. */
+  readonly softness?: number;
 }
 
 /** Sand blown against the foot of the rocks. */
@@ -59,7 +61,9 @@ export function duneHeight(x: number, z: number, dunes: DuneSettings, stage: num
   const swell = 0.5 + 0.5 * Math.sin((across / SWELL.period) * TURN + row * SWELL.step);
   const up = share / CREST;
   const down = (1 - share) / (1 - CREST);
-  const shape = share < CREST ? up * up * (1.5 - 0.5 * up) : down * (0.6 + 0.4 * down);
+  const sharp = share < CREST ? up * up * (1.5 - 0.5 * up) : down * (0.6 + 0.4 * down);
+  const swept = share < CREST ? up : down;
+  const shape = sharp + (swept * swept * (3 - 2 * swept) - sharp) * (dunes.softness ?? 0);
   const open = smooth(stage * DUNE_STAGE.start, stage * DUNE_STAGE.end, Math.hypot(x, z));
   return dunes.height * shape * (SWELL.least + (1 - SWELL.least) * swell) * open;
 }
@@ -71,6 +75,7 @@ export const DUNE_SHADER = `
 /** Height, length and wind direction. */
 uniform vec4 uFloorDunes;
 uniform float uFloorStage;
+uniform float uFloorDuneSoftness;
 
 float duneHeight(vec2 point) {
   float along = dot(point, uFloorDunes.zw) / uFloorDunes.y;
@@ -84,6 +89,8 @@ float duneHeight(vec2 point) {
   float up = share / ${float(CREST)};
   float down = (1.0 - share) / ${float(1 - CREST)};
   float shape = share < ${float(CREST)} ? up * up * (1.5 - 0.5 * up) : down * (0.6 + 0.4 * down);
+  float swept = share < ${float(CREST)} ? up : down;
+  shape = mix(shape, swept * swept * (3.0 - 2.0 * swept), uFloorDuneSoftness);
   float open = smoothstep(uFloorStage * ${float(DUNE_STAGE.start)}, uFloorStage * ${float(DUNE_STAGE.end)}, length(point));
   return uFloorDunes.x * shape * mix(${float(SWELL.least)}, 1.0, swell) * open;
 }

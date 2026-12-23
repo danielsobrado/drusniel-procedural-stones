@@ -4,6 +4,7 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { scatterCover, type CoverGround } from './GroundScatter';
 import { scatterMoss } from './MossScatter';
+import { scatterTrees, type TreeSettings } from './TreeScatter';
 import { bakeOcclusion } from './RockOcclusion';
 import { createSprigMesh, DRESSING_NAME, type SprigList, type SprigStyle } from './SprigMesh';
 
@@ -21,6 +22,7 @@ export interface DressingPlan {
   readonly groundUniforms: Readonly<Record<string, THREE.IUniform>>;
   readonly cover: number;
   readonly coverSize: number;
+  readonly trees?: TreeSettings;
   readonly carpet: StoneCarpet | undefined;
   readonly sheets: StoneSheeting | undefined;
   readonly physical: boolean;
@@ -167,6 +169,14 @@ export class StageDressing {
           ground: { uniforms: plan.groundUniforms, tint: layer.tint }
         }
       });
+    }
+    if (plan.trees !== undefined && plan.trees.amount > 0) {
+      const { near, far } = yield* scatterTrees(ground, plan.trees);
+      const shared = { physical, snow: plan.trees.snow };
+      planted.push(
+        { list: near, style: { ...shared, shape: 'fir', castShadow: true }, parent: this.cover },
+        { list: far, style: { ...shared, shape: 'farFir' }, parent: this.cover }
+      );
     }
     this.clear();
     for (const { list, style, parent } of planted) {

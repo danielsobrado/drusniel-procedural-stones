@@ -8,6 +8,7 @@ const SHADER_STAGES: ReadonlySet<StoneStageKind> = new Set([
   'texture',
   'patina',
   'minerals',
+  'ice',
   'dust',
   'snow',
   'paint',
@@ -40,5 +41,6 @@ export function geometryKey(state: ProjectState, detail: number): string {
 export function groundKey({ floor }: ProjectState): string {
   const drift = floor.drift > 0 && [floor.drift, floor.driftReach, floor.windBearing];
   const scoop = floor.scoop > 0 && [floor.scoop, floor.scoopWidth];
-  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop]);
+  const shore = floor.water > 0 && [floor.water, floor.waterBearing, floor.waterStart];
+  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore]);
 }

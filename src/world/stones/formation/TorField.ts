@@ -51,6 +51,8 @@ export interface TorRelief {
   readonly swellPeriod: number;
   /** Radius of the edges between flat breaks. */
   readonly round: number;
+  /** Reach over which masses flow into each other; 0 leaves a crease between them. */
+  readonly blend?: number;
 }
 
 const FAR = 1e3;
@@ -74,6 +76,10 @@ function roundMax(a: number, b: number, radius: number): number {
   return overlap <= 0 ? larger : larger + (overlap * overlap) / (4 * radius);
 }
 
+function smoothMin(a: number, b: number, radius: number): number {
+  return radius === 0 ? Math.min(a, b) : -roundMax(-a, -b, radius);
+}
+
 /** Distance field of one or more masses joined into a solid. */
 export class TorField implements SolidField<Placed> {
   public readonly parts: readonly Placed[];
@@ -81,6 +87,7 @@ export class TorField implements SolidField<Placed> {
   public readonly slack: number;
   /** Relief cuts inwards; only the swell reaches out. */
   public readonly proud: number;
+  private readonly blend: number;
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
@@ -98,8 +105,9 @@ export class TorField implements SolidField<Placed> {
       0,
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
-    this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift;
-    this.proud = relief.swell;
+    this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.blend = relief.blend ?? 0;
+    this.proud = relief.swell + this.blend / 4;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
     const end = (side: 0 | 1, axis: 0 | 1 | 2): number =>
       boxes.reduce(
@@ -127,7 +135,7 @@ export class TorField implements SolidField<Placed> {
   public shape(x: number, y: number, z: number, parts: readonly Placed[] = this.parts): number {
     let distance = FAR;
     for (const part of parts) {
-      distance = Math.min(distance, this.massDistance(part, x, y, z));
+      distance = smoothMin(distance, this.massDistance(part, x, y, z), this.blend);
     }
     return distance;
   }
@@ -147,9 +155,10 @@ export class TorField implements SolidField<Placed> {
         (fieldNoise(x / relief.swellPeriod, y / relief.swellPeriod, z / relief.swellPeriod, part.seed) - 0.5) *
         2 *
         relief.swell;
-      distance = Math.min(
+      distance = smoothMin(
         distance,
-        this.massDistance(part, x, y, z) + (back + swell) * part.share + this.splitDepth(part, x, y, z)
+        this.massDistance(part, x, y, z) + (back + swell) * part.share + this.splitDepth(part, x, y, z),
+        this.blend
       );
     }
     return distance;

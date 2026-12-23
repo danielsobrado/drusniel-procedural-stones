@@ -87,6 +87,8 @@ const DEGREE = Math.PI / 180;
 const AIR_DENSITY = 0.3;
 const AIR_FALLOFF = 5;
 const CAMERA_CLEARANCE = 0.12;
+/** Height above the water at which plants begin, in metres. */
+const SHORE_BARE = 0.15;
 /** Part of the ground cover that grows on the bank. */
 const BANK_SHARE = 0.1;
 
@@ -540,6 +542,7 @@ export class LabRenderer {
             ? { bearing: settings.bankBearing * DEGREE, share: BANK_SHARE }
             : undefined,
         heightAt: (x, z) => this.floor.landAt(x, z),
+        shoreAt: settings.water > 0 ? settings.waterLevel + SHORE_BARE : undefined,
         lightAt: (x, z) => this.floor.lightAt(x, z),
         clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
       },
@@ -547,7 +550,15 @@ export class LabRenderer {
       growth: settings.growth,
       groundUniforms: this.floor.stoneUniforms,
       cover: settings.cover,
-      coverSize: settings.coverSize
+      coverSize: settings.coverSize,
+      trees: {
+        amount: settings.trees,
+        size: settings.treeSize,
+        start: settings.treeStart,
+        bearing: settings.treeBearing * DEGREE,
+        arc: settings.treeArc * DEGREE,
+        snow: settings.treeSnow
+      }
     });
   }
 
