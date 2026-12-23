@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { FORMATION_CONFIG, type FormationControls, type FormationId } from '../src/config/formationConfig';
+import { DESERT_PRESETS } from '../src/stones/presets/desert';
+import { generateFormation, type Formation } from '../src/world/stones/formation/FormationMesh';
+import { planFormation } from '../src/world/stones/formation/FormationLayout';
+import { windDepth, windReach, type WindRelief } from '../src/world/stones/formation/WindRelief';
+
+const SEED = 3;
+const FAR = FORMATION_CONFIG.mesh.farDetail;
+const NEAR_BUDGET = 160000;
+const BUILD_TIMEOUT = 40000;
+
+/** Meshes of the kinds that wind does not carve, at far detail. */
+const ESTABLISHED: Readonly<Partial<Record<FormationId, readonly number[]>>> = {
+  'hero-cliff': [35166363, 1450311621, 853031647, 3742818653, 2101358691, 1818145329, 480012977, 2923438964, 4153866787, 1091698127, 2116775809, 217943712, 3556856691, 2396109021, 2249409758, 2917714246],
+  'spire-group': [4034584405, 3248364506, 2697454567],
+  'basalt-columns': [4184879087, 1995190627, 2144129381, 4277935586],
+  'mossy-ledges': [4273081564, 2356212167, 3768889712, 2566071928, 4208322139, 3733866690, 159765282, 533208920, 598130797, 605324994, 3304640238, 1480579751, 2651874937],
+  'granite-tor': [1792970084, 2656057525, 2782744440, 135259499, 1238767246, 1322394981, 2687384882, 3642969004, 1306852443, 798791303]
+};
+
+const DESERT_KINDS = DESERT_PRESETS.map(({ archetype }) => archetype as FormationId);
+
+function build(id: FormationId, changes: Partial<FormationControls> = {}): Formation {
+  return generateFormation(id, SEED, { ...FORMATION_CONFIG.kinds[id].defaults, detail: FAR, ...changes });
+}
+
+const fingerprints = ({ pieces }: Formation): number[] => pieces.map(({ mesh }) => mesh.metrics.fingerprint);
+
+describe('wind-carved rock', { timeout: BUILD_TIMEOUT }, () => {
+  it.each(Object.keys(ESTABLISHED) as FormationId[])('leaves the meshes of %s as they are', (id) => {
+    expect(fingerprints(build(id))).toEqual(ESTABLISHED[id]);
+  });
+
+  it.each(DESERT_KINDS)('changes %s with every wind control', (id) => {
+    const { bedding, undercut, overhang, pockets } = FORMATION_CONFIG.kinds[id].defaults;
+    const plain = fingerprints(build(id));
+    for (const change of [
+      { bedding: bedding + 0.2 },
+      { bedThickness: 2 },
+      { undercut: undercut + 0.5 },
+      { pockets: pockets + 0.4 }
+    ]) {
+      expect(fingerprints(build(id, change))).not.toEqual(plain);
+    }
+    const heads = planFormation(id, SEED).bodies.some(({ shafts }) => shafts.some(({ waist }) => (waist?.overhang ?? 0) > 0));
+    if (heads) {
+      expect(fingerprints(build(id, { overhang: overhang + 0.5 }))).not.toEqual(plain);
+    }
+  });
+
+  it.each(DESERT_KINDS)('keeps %s within the near budget', (id) => {
+    const { pieces } = generateFormation(id, SEED);
+    expect(pieces.reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0)).toBeLessThan(NEAR_BUDGET);
+  });
+
+  it('carves towers of other kinds on request', () => {
+    const plain = fingerprints(build('hero-cliff'));
+    for (const change of [{ bedding: 0.3 }, { undercut: 0.5 }, { overhang: 0.5 }, { pockets: 0.3 }, { arches: 1 }]) {
+      expect(fingerprints(build('hero-cliff', change))).not.toEqual(plain);
+    }
+  });
+
+  it('opens as many holes as asked for', () => {
+    const holes = (arches: number): number =>
+      planFormation('wind-arches', SEED, { ...FORMATION_CONFIG.kinds['wind-arches'].defaults, arches }).bodies
+        .flatMap((body) => body.holes ?? []).length;
+    expect(holes(0)).toBe(0);
+    expect(holes(1)).toBe(1);
+  });
+
+  it('never carves deeper than it says', () => {
+    const wind: WindRelief = { seed: 5, bedding: 0.4, bedThickness: 0.9, dipX: 0.04, dipZ: 0, pockets: 0.3, pocketSize: 0.6 };
+    for (let step = 0; step < 4000; step += 1) {
+      const depth = windDepth(((step * 0.618) % 1) * 20, ((step * 0.414) % 1) * 12, ((step * 0.732) % 1) * 20, wind);
+      expect(depth).toBeGreaterThanOrEqual(0);
+      expect(depth).toBeLessThanOrEqual(windReach(wind));
+    }
+  });
+});

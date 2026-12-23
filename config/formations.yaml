@@ -286,7 +286,7 @@ kinds:
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 13, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.25, fluteFrequency: 0.8, cleft: 0.15, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.9, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.34, bedThickness: 1.2, undercut: 0.3, overhang: 0.8, pockets: 0, arches: 1, detail: 0.85 }
+    defaults: { columns: 8, height: 13, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.25, fluteFrequency: 0.8, cleft: 0.15, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.9, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.34, bedThickness: 1.2, undercut: 0.3, overhang: 0.8, pockets: 0, arches: 1, detail: 0.8 }
     view: { azimuth: 4, elevation: 1, distance: 22, target: [-0.6, 6.2, 0], fov: 45 }
     masses:
       - { at: [-8.6, -0.4], rise: [0, 9.2], radii: [2.7, 3], taper: 0.15 }
