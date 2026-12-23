@@ -1,5 +1,6 @@
 import type { ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
+import { isFormationId } from '../config/formationConfig';
 import type { StoneStageKind } from '../stones/StoneStages';
 
 /** Stages that only change the shader. Any other stage is taken to change the mesh. */
@@ -20,16 +21,16 @@ function isShaped({ archetype, modelKey }: ProjectState, kind: StoneStageKind): 
 }
 
 /** Identity of the meshes a project asks for, whatever their material. */
-export function geometryKey(state: ProjectState, draft: boolean): string {
+export function geometryKey(state: ProjectState, formationDetail: number): string {
   const { mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey } = state;
   const sculpted = state.sculpt.active || state.sculptLayer !== null;
   return JSON.stringify([
-    [mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey, draft],
+    [mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey],
     state.stages.filter(({ kind, enabled }) => enabled && isShaped(state, kind)),
     mode === 'single'
       ? [state.formationPair, sculpted && [state.brush.resolution, state.sculptLayer]]
       : [state.cluster, state.floor.relief],
-    state.formation,
+    isFormationId(archetype) && [state.formation, formationDetail],
     mode === 'walk' && [state.walk, state.arena]
   ]);
 }

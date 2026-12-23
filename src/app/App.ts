@@ -438,7 +438,7 @@ export class App {
   }
 
   private sceneKey(state: ProjectState, draft: boolean): string {
-    return `${geometryKey(state, draft)}${groundKey(state)}`;
+    return `${geometryKey(state, this.formationDetail(state, draft))}${groundKey(state)}`;
   }
 
   /** Whether everything asked for is on stage. */
@@ -466,12 +466,12 @@ export class App {
     const turn = this.renderer.stoneGroup.rotation.y;
     const failed = (error: Error): void => this.reportBuildFailure(error);
     if (state.mode === 'walk' && state.arena.place === 'course') {
-      const job = { state, draft: false, turn: 0 };
+      const job = { state, draft: false, detail: 1, turn: 0 };
       this.builder.request('course', job, (course) => void this.stageCourse(state, course), failed);
       return;
     }
 
-    const whole = geometryKey(state, false);
+    const whole = this.sceneKey(state, false);
     const firstLook =
       state.mode === 'cluster' && isFormationId(state.archetype) && this.roughed !== whole;
     const draft = this.shapingFormation || firstLook;
@@ -485,7 +485,12 @@ export class App {
     }
     this.builder.request(
       'preview',
-      { state: state.mode === 'walk' ? { ...state, floor: this.walkFloor(state) } : state, draft, turn },
+      {
+        state: state.mode === 'walk' ? { ...state, floor: this.walkFloor(state) } : state,
+        draft,
+        detail: this.formationDetail(state, draft),
+        turn
+      },
       (packet) => {
         void this.stageScene(state, packet, key);
         if (draft) {
@@ -691,6 +696,12 @@ export class App {
       }
       this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
     }
+  }
+
+  /** Mesh density the device can afford, and less for a draft. */
+  private formationDetail({ surface }: ProjectState, draft: boolean): number {
+    const { rockDetail } = this.renderer.qualityTier(surface.quality);
+    return rockDetail * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
   }
 
   private awaitModel(key: string): void {

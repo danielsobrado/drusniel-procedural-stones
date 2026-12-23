@@ -20,7 +20,7 @@ function project(preset: string, change: (state: ProjectState) => void = () => u
   return normalizeProject(state);
 }
 
-const job = (state: ProjectState): PreviewJob => ({ state, draft: false, turn: 0 });
+const job = (state: ProjectState): PreviewJob => ({ state, draft: false, detail: 1, turn: 0 });
 
 function setParam(state: ProjectState, kind: string, key: string, value: number): void {
   const stage = state.stages.find((entry) => entry.kind === kind);
@@ -33,16 +33,16 @@ function setParam(state: ProjectState, kind: string, key: string, value: number)
 describe('preview keys', () => {
   const plain = project('meadow-boulder');
   const keyWith = (change: (state: ProjectState) => void): string =>
-    geometryKey(project('meadow-boulder', change), false);
+    geometryKey(project('meadow-boulder', change), 1);
 
   it('stay the same for changes that only touch the shader', () => {
-    expect(keyWith((state) => setParam(state, 'texture', 'tint', 0.9))).toBe(geometryKey(plain, false));
-    expect(keyWith((state) => { state.surface.style = 'toon'; })).toBe(geometryKey(plain, false));
+    expect(keyWith((state) => setParam(state, 'texture', 'tint', 0.9))).toBe(geometryKey(plain, 1));
+    expect(keyWith((state) => { state.surface.style = 'toon'; })).toBe(geometryKey(plain, 1));
   });
 
   it('change with the shape, its colours and the ground', () => {
-    expect(keyWith((state) => setParam(state, 'shape', 'heightScale', 1.5))).not.toBe(geometryKey(plain, false));
-    expect(keyWith((state) => { state.paletteKey = 'basalt'; })).not.toBe(geometryKey(plain, false));
+    expect(keyWith((state) => setParam(state, 'shape', 'heightScale', 1.5))).not.toBe(geometryKey(plain, 1));
+    expect(keyWith((state) => { state.paletteKey = 'basalt'; })).not.toBe(geometryKey(plain, 1));
     expect(groundKey(project('meadow-boulder', (state) => { state.floor.berm = 0.3; }))).not.toBe(groundKey(plain));
   });
 });

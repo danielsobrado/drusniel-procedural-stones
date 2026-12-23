@@ -25,6 +25,8 @@ export interface PreviewJob {
   readonly state: ProjectState;
   /** Build a coarse mesh, for a control that is still being dragged. */
   readonly draft: boolean;
+  /** Scales the mesh density of formations. */
+  readonly detail: number;
   /** How far the turntable has turned the stones, in radians. */
   readonly turn: number;
 }
@@ -40,20 +42,20 @@ const placeholder = new THREE.Material();
 let latest: { readonly key: string; readonly preview: StonePreviewResult } | undefined;
 
 /** Ground changes ask for the same stones again, so the last scene is kept. */
-function stonesOf(state: ProjectState, draft: boolean): StonePreviewResult {
-  const key = geometryKey(state, draft);
+function stonesOf(state: ProjectState, detail: number): StonePreviewResult {
+  const key = geometryKey(state, detail);
   if (latest?.key !== key) {
     const preview =
       state.mode === 'single'
         ? buildSinglePreview(state, placeholder)
-        : buildClusterPreview(state, placeholder, draft);
+        : buildClusterPreview(state, placeholder, detail);
     latest = { key, preview };
   }
   return latest.preview;
 }
 
-function buildPreview({ state, draft, turn }: PreviewJob): PreviewPacket {
-  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, draft);
+function buildPreview({ state, draft, detail, turn }: PreviewJob): PreviewPacket {
+  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, detail);
   const turned = new THREE.Matrix4().makeRotationY(turn);
   const ground = computeGroundField(
     meshes.map((mesh) => {
