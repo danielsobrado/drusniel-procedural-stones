@@ -12,6 +12,7 @@ const CENTRING = 0.08;
 /** Corners stay this far inside their cell, so neighbouring triangles never fold over. */
 const MARGIN = 0.02;
 const PROBE = 0.06;
+const TRUSTED_AGREEMENT = 0.8;
 const EDGES = [
   [0, 1, 0], [2, 3, 0], [4, 5, 0], [6, 7, 0],
   [0, 2, 1], [1, 3, 1], [4, 6, 1], [5, 7, 1],
@@ -284,7 +285,8 @@ function solveCorner(crossings: readonly number[], found: readonly number[], out
   out[2] = mz + (cz * bx + (xy * xz - xx * yz) * by + (xx * yy - xy * xy) * bz) / determinant;
 }
 
-function facing(positions: readonly number[], a: number, b: number, c: number, normal: readonly number[]): number {
+/** Normal of a triangle by its own corners. */
+function triangleNormal(positions: readonly number[], a: number, b: number, c: number): [number, number, number] {
   const [i, j, k] = [a * 3, b * 3, c * 3];
   const ux = positions[j] - positions[i];
   const uy = positions[j + 1] - positions[i + 1];
@@ -295,7 +297,8 @@ function facing(positions: readonly number[], a: number, b: number, c: number, n
   const nx = uy * vz - uz * vy;
   const ny = uz * vx - ux * vz;
   const nz = ux * vy - uy * vx;
-  return (nx * normal[0] + ny * normal[1] + nz * normal[2]) / (Math.hypot(nx, ny, nz) || 1);
+  const length = Math.hypot(nx, ny, nz) || 1;
+  return [nx / length, ny / length, nz / length];
 }
 
 /** Split a quad along the diagonal whose triangles follow the surface best. */
@@ -308,12 +311,20 @@ function pushQuad(
   facings: number[]
 ): void {
   const normal = [crossings[crossing + 3], crossings[crossing + 4], crossings[crossing + 5]];
-  const first = Math.min(facing(positions, a, b, c, normal), facing(positions, a, c, d, normal));
-  const second = Math.min(facing(positions, b, c, d, normal), facing(positions, b, d, a, normal));
-  if (first >= second) {
-    indices.push(a, b, c, a, c, d);
-  } else {
-    indices.push(b, c, d, b, d, a);
+  const agreement = (own: readonly number[]): number =>
+    own[0] * normal[0] + own[1] * normal[1] + own[2] * normal[2];
+  const cuts = [
+    [a, b, c, a, c, d],
+    [b, c, d, b, d, a]
+  ].map((corners) => {
+    const first = triangleNormal(positions, corners[0], corners[1], corners[2]);
+    const second = triangleNormal(positions, corners[3], corners[4], corners[5]);
+    return { corners, normals: [first, second], worst: Math.min(agreement(first), agreement(second)) };
+  });
+  const { corners, normals } = cuts[0].worst >= cuts[1].worst ? cuts[0] : cuts[1];
+  indices.push(...corners);
+  for (const own of normals) {
+    // Where the mesh cuts a corner of the surface, it is lit as the triangle it is.
+    facings.push(...(agreement(own) < TRUSTED_AGREEMENT ? own : normal));
   }
-  facings.push(...normal, ...normal);
 }

@@ -12,10 +12,14 @@ import { CollisionWorld } from '../src/walk/CollisionWorld';
 import { analyseWalkability } from '../src/walk/Walkability';
 import { WalkerBody } from '../src/walk/WalkerBody';
 import { generateFormation, generateFormationPiece, type Formation } from '../src/world/stones/formation/FormationMesh';
+import { jointPlan } from '../src/world/stones/formation/JointPlan';
+import { StoneRandom } from '../src/world/stones/StoneRandom';
 import { planFormation } from '../src/world/stones/formation/FormationLayout';
 
 const NEAR_BUDGET = 250000;
 const SEED = 3;
+/** Whole scenes take seconds to build on a busy machine. */
+const BUILD_TIMEOUT = 40000;
 const FAR = FORMATION_CONFIG.mesh.farDetail;
 
 function controls(id: (typeof FORMATION_IDS)[number], changes: Partial<FormationControls> = {}): FormationControls {
@@ -30,7 +34,7 @@ function fingerprints({ pieces }: Formation): number[] {
   return pieces.map(({ mesh }) => mesh.metrics.fingerprint);
 }
 
-describe('rock formations', () => {
+describe('rock formations', { timeout: BUILD_TIMEOUT }, () => {
   it.each(FORMATION_IDS)('builds finite, indexed %s pieces', (id) => {
     const formation = generateFormation(id, SEED, controls(id));
     expect(formation.pieces.length).toBeGreaterThan(1);
@@ -78,8 +82,32 @@ describe('rock formations', () => {
     expect(count('block', { shoulders: 0 })).toBe(0);
     expect(count('ledge', { ledgeLevels: 2 })).toBe(2);
     expect(count('paving', { paving: 0 })).toBe(0);
+    expect(planFormation('hero-cliff', SEED, controls('hero-cliff', { rubble: 0 })).groups).toHaveLength(0);
     const bare = generateFormation('hero-cliff', SEED, controls('hero-cliff', { moss: 0 }));
     expect(bare.pieces.every(({ mesh }) => mesh.mosses.every((moss) => moss === 0))).toBe(true);
+  });
+
+  it('packs basalt from single blocks that share no body', () => {
+    const { bodies, groups } = planFormation('basalt-columns', SEED, controls('basalt-columns'));
+    expect(bodies).toHaveLength(0);
+    const upright = groups.flatMap(({ blocks }) => blocks).filter(({ axis }) => axis[1] > 0.99);
+    expect(upright.length).toBeGreaterThan(200);
+  });
+
+  it('splits a bed into slabs of very unequal size that never overlap', () => {
+    const cells = jointPlan(
+      { minX: -6, maxX: 6, minZ: -3, maxZ: 3, area: [0.5, 12], gap: 0, strike: 0.2 },
+      StoneRandom.fromSeed(SEED)
+    );
+    const holds = (x: number, z: number) =>
+      cells.filter((cell) =>
+        cell.sides.every(({ nx, nz, reach }) => (x - cell.x) * nx + (z - cell.z) * nz < reach - 1e-6)
+      ).length;
+    for (let step = 0; step < 200; step += 1) {
+      expect(holds(((step * 0.618) % 1) * 11 - 5.5, ((step * 0.414) % 1) * 5 - 2.5)).toBeLessThanOrEqual(1);
+    }
+    const radii = cells.map(({ radius }) => radius);
+    expect(Math.max(...radii) / Math.min(...radii)).toBeGreaterThan(2);
   });
 
   it('gives ledges tops that can be walked on', () => {
