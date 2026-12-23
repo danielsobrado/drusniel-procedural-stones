@@ -17,12 +17,12 @@ export interface FractureRelief {
 
 const UNIT = 1 / 4294967296;
 const JITTER = 0.84;
+/** Two layers of blocks are searched, so upright shifts stay small enough for the nearest to be among them. */
+const LAYER_JITTER = 0.3;
 /** Joints farther away than this do not shape the surface at a point. */
 const REACH = 0.36;
-/** Farther than this from a block's own face, neighbours are not looked up. */
-const DEEP = 0.8;
 /** Steps smaller than this between two blocks are not worth a break. */
-const FLUSH = 0.03;
+export const FLUSH = 0.03;
 const AROUND = 18;
 const PATCHES = 512;
 /** Least that a block stands back, unless it holds its place. */
@@ -144,7 +144,7 @@ class JointSet {
       return {
         key,
         u: ix + 0.5 + ((key & 1023) / 1023 - 0.5) * JITTER,
-        v: iy + 0.5 + ((key >>> 22) / 1023 - 0.5) * JITTER,
+        v: iy + 0.5 + ((key >>> 22) / 1023 - 0.5) * LAYER_JITTER,
         w: iz + 0.5 + (((key >>> 10) & 1023) / 1023 - 0.5) * JITTER
       };
     });
@@ -201,6 +201,8 @@ const wayTo = (of: Facet['of'], at: number): Facet => ({ away: 0, joint: 0, bed:
  */
 export class FractureField {
   public count = 0;
+  /** Most that two blocks can stand apart. */
+  public readonly reach: number;
   /** Blocks and beds within reach of the point, its own first. */
   public readonly facets: Facet[] = [];
   private readonly coarse: JointSet;
@@ -226,6 +228,7 @@ export class FractureField {
     private readonly wind: WindRelief | undefined
   ) {
     const { spacing, height, seed } = relief;
+    this.reach = FractureField.reachOf(relief, wind);
     this.coarse = new JointSet(spacing, height, seed);
     this.fine = new JointSet(spacing * FINE.joints, height * FINE.joints, seed + 7);
   }
@@ -346,7 +349,8 @@ export class FractureField {
 export function foldFacets(field: FractureField, faceOf: (facet: Facet) => number): number {
   const { facets } = field;
   const own = faceOf(facets[0]);
-  if (Math.abs(own) > DEEP) {
+  // No neighbour steps this far, so none can meet the surface here.
+  if (Math.abs(own) > field.reach) {
     return own;
   }
   let distance = own;

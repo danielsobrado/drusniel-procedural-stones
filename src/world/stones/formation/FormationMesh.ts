@@ -134,9 +134,9 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
-  // A bed that rests on others has no foot in the floor of its own.
+  // A bed or roof that rests on others has no foot in the floor of its own.
   const lowest = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity);
-  const loose = body.relief.wind === undefined ? lowest + LOOSE_RISE : 0;
+  const loose = body.relief.wind === undefined || lowest > 0 ? lowest + LOOSE_RISE : 0;
   const { wind } = FORMATION_CONFIG.layout;
   const widest = body.relief.fracture === undefined ? wind.smooth : wind.fracture.smooth;
   const smooth = body.relief.wind && Math.cos((widest * Math.PI) / 180);
