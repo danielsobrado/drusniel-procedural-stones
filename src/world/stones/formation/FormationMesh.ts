@@ -23,6 +23,7 @@ import { splitCreases, type CreasedMesh } from './CreaseNormals';
 import { meshField, type FacetNet } from './DualContour';
 import { ShaftIndex } from './ShaftIndex';
 import { planTor, torDistance } from './TorLayout';
+import { bedShade, type WindRelief } from './WindRelief';
 
 const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
@@ -44,6 +45,7 @@ const BLOCKS_PER_MESH = 420;
 const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.16;
+const OCCLUSION_REACH = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([reach]) => reach));
 const MOSS_FINE_SHARE = 0.16;
 
 export interface FormationPiece {
@@ -125,10 +127,11 @@ function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: nu
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
   // A bed that rests on others has no foot in the floor of its own.
   const loose = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity) + LOOSE_RISE;
-  let cell = cells[body.part] / Math.max(MINIMUM_DETAIL, detail);
+  const smooth = body.relief.wind && Math.cos((FORMATION_CONFIG.layout.wind.smooth * Math.PI) / 180);
+  let cell = (body.cell ?? cells[body.part]) / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
     const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
-    const mesh = splitCreases(withoutHidden(solid, at, index, cover));
+    const mesh = splitCreases(withoutHidden(solid, at, index, cover), smooth);
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return mesh;
     }
@@ -144,6 +147,28 @@ interface Surroundings {
   /** The surface shader alone decides where moss grows. */
   readonly openGround?: boolean;
   readonly bedding?: number;
+  readonly wind?: WindRelief;
+}
+
+/** Nearby rock as the wind has carved it, so that beds shade each other. */
+function carvedRock(bodies: readonly FormationBody[], index: ShaftIndex): NearbyRock {
+  const fields = bodies.map((body) => new BodyField(body));
+  return {
+    distance: (x, y, z, except = -1) => {
+      const coarse = index.distance(x, y, z, except);
+      const reach = OCCLUSION_REACH;
+      if (coarse >= reach) {
+        return coarse;
+      }
+      return fields.reduce((nearest, field, body) => {
+        const { min, max } = field.bounds;
+        const outside =
+          body === except ||
+          x < min[0] - reach || x > max[0] + reach || y > max[1] + reach || z < min[2] - reach || z > max[2] + reach;
+        return outside ? nearest : Math.min(nearest, field.surface(x, y, z));
+      }, reach);
+    }
+  };
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -189,7 +214,8 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const run = fieldNoise(x * 2.4, y * 0.14, z * 2.4, seed + 53) - 0.5;
     const streak = 1 + run * steep * (0.35 + 0.65 * calm);
 
-    tones[vertex] = clamp01(resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
+    const bed = around.wind === undefined ? 1 : 1 + bedShade(x, y, z, around.wind) * FORMATION_CONFIG.layout.wind.shade;
+    tones[vertex] = clamp01(bed * resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
     wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - (packed ? 0 : TOP_CALM) * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
@@ -288,9 +314,11 @@ export function generateFormation(
     ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
+  const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
+  const around = wind === undefined ? index : carvedRock(bodies, index);
   const pieces = meshes.map(({ part, mesh }) => ({
     part,
-    mesh: dress(mesh, part, { index, seed, height, moss: controls.moss })
+    mesh: dress(mesh, part, { index: around, wind: part === 'rubble' ? undefined : wind, seed, height, moss: controls.moss })
   }));
   return {
     pieces,

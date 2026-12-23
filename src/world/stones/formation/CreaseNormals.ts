@@ -22,7 +22,7 @@ const SMOOTH_COSINE = Math.cos((30 * Math.PI) / 180);
 const BREAK_GAIN = 1.7;
 
 /** Give every vertex one normal per smooth group of the faces around it. */
-export function splitCreases({ positions, indices, facings }: FacetNet): CreasedMesh {
+export function splitCreases({ positions, indices, facings }: FacetNet, smoothCosine = SMOOTH_COSINE): CreasedMesh {
   const count = positions.length / 3;
   const groups: NormalGroup[][] = Array.from({ length: count }, () => []);
   const sums: number[] = [];
@@ -34,7 +34,7 @@ export function splitCreases({ positions, indices, facings }: FacetNet): Creased
     const vertex = indices[corner];
     const face = Math.floor(corner / 3) * 3;
     const [nx, ny, nz] = [facings[face], facings[face + 1], facings[face + 2]];
-    let group = groups[vertex].find(({ x, y, z }) => x * nx + y * ny + z * nz > SMOOTH_COSINE);
+    let group = groups[vertex].find(({ x, y, z }) => x * nx + y * ny + z * nz > smoothCosine);
     if (group === undefined) {
       group = { x: nx, y: ny, z: nz, vertex: source.length };
       groups[vertex].push(group);

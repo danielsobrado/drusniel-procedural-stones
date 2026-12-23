@@ -9,7 +9,12 @@ export const FORMATION_IDS = [
   'spire-group',
   'basalt-columns',
   'mossy-ledges',
-  'granite-tor'
+  'granite-tor',
+  'red-basin',
+  'desert-pillars',
+  'wind-arches',
+  'canyon-wall',
+  'mushroom-rocks'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -52,6 +57,16 @@ export interface FormationControls {
   readonly moss: number;
   /** Amount of loose rock in the joints and below drops. */
   readonly rubble: number;
+  /** Depth to which soft beds are eaten back, and the mean thickness of a bed. */
+  readonly bedding: number;
+  readonly bedThickness: number;
+  /** Depth eaten out of the foot, and from below jutting heads. */
+  readonly undercut: number;
+  readonly overhang: number;
+  /** Depth of rounded wind hollows. */
+  readonly pockets: number;
+  /** Openings worn right through the rock. */
+  readonly arches: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -70,9 +85,80 @@ export interface FormationSpec {
   readonly glyph: string;
   readonly paletteKey: StonePaletteKey;
   readonly textureKey: RockTextureKey;
-  readonly columnStyle: 'fluted' | 'prismatic' | 'massive';
+  readonly columnStyle: 'fluted' | 'prismatic' | 'massive' | 'weathered';
   readonly defaults: FormationControls;
   readonly view: FormationView;
+  /** Masses and openings of a weathered scene, in metres at the default size, front towards +z. */
+  readonly masses?: readonly WindMassSpec[];
+  readonly holes?: readonly WindHoleSpec[];
+}
+
+/** One rounded mass worn by wind. */
+export interface WindMassSpec {
+  readonly at: Range;
+  /** Foot and top; a foot above 0 leaves open air below. */
+  readonly rise: Range;
+  readonly radii: Range;
+  /** Degrees. */
+  readonly yaw?: number;
+  /** Share of the width lost towards the top; negative values widen it. */
+  readonly taper?: number;
+  /** Drift per metre of height. */
+  readonly lean?: Range;
+  readonly tilt?: Range;
+  /** Thickness of the head that juts out over the waist. */
+  readonly head?: number;
+  readonly flare?: number;
+  readonly sides?: number;
+  /** Break across the crown: normal, and distance from the middle of the top. */
+  readonly cut?: readonly [number, number, number, number];
+  /** Masses with the same number melt together. */
+  readonly body?: number;
+}
+
+export interface WindHoleSpec {
+  readonly at: Vector;
+  /** Degrees between the tunnel and the view from the front. */
+  readonly yaw?: number;
+  /** Half width and half height. */
+  readonly size: Range;
+  readonly body?: number;
+}
+
+/** Shared form of rock worn by wind. Lengths are in metres. */
+export interface WindLayoutConfig {
+  readonly cell: number;
+  readonly jitter: number;
+  /** Steepest that beds dip, per metre. */
+  readonly dip: number;
+  readonly tilt: number;
+  readonly sides: number;
+  readonly sideJitter: number;
+  /** Farthest corner of a mass, as a share of its longer radius. */
+  readonly corner: number;
+  readonly edgeRound: number;
+  readonly crownRound: number;
+  readonly footRound: number;
+  /** Most that carving takes off a mass, as a share of its half width. */
+  readonly core: number;
+  readonly undercutHeight: number;
+  readonly pocketSize: number;
+  /** Fillet between masses at cleft 0 and at cleft 1. */
+  readonly merge: Range;
+  /** Widest angle, in degrees, over which edges are shaded round. */
+  readonly smooth: number;
+  readonly relief: {
+    readonly breaks: number;
+    readonly block: Range;
+    readonly crack: number;
+    readonly top: number;
+    readonly warp: number;
+    readonly swell: number;
+  };
+  /** Thickness and edge wear of fallen slabs as shares of their width, and how far they lie from the rock. */
+  readonly slab: { readonly flat: Range; readonly bevel: number; readonly fan: number };
+  /** Contrast between beds. */
+  readonly shade: number;
 }
 
 /** One authored mass of a tor, in metres at the authored size. */
@@ -168,6 +254,7 @@ export interface FormationConfig {
   >;
   readonly layout: {
     readonly tor: TorLayoutConfig;
+    readonly wind: WindLayoutConfig;
     readonly companions: {
       readonly count: Range;
       readonly reach: Range;
