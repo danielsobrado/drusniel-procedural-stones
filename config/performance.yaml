@@ -13,5 +13,7 @@ benchmark:
   height: 720
   warmupFrames: 3
   frames: 12
+  # Longest run of frames before the page gets a turn.
+  sliceMs: 24
   detailLevels: [3, 6, 11, 20, 32]
   instanceCounts: [1, 50, 200, 800]

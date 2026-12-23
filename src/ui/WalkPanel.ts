@@ -38,9 +38,9 @@ export class WalkPanel {
     this.host.innerHTML = `
       <div class="walk-report">
         <div class="walk-actions">
-          <button class="compact-button" data-walk="analyse" title="Run the whole course at once">Analyse</button>
-          <button class="compact-button" data-walk="watch" title="Watch the pilot walk the course">Watch</button>
-          <button class="compact-button" data-walk="restart" title="Back to the start">Restart</button>
+          <button class="button" data-walk="analyse" title="Run the whole course at once">Analyse</button>
+          <button class="button" data-walk="watch" title="Watch the pilot walk the course">Watch</button>
+          <button class="button" data-walk="restart" title="Back to the start">Restart</button>
         </div>
         <p class="walk-readout" data-role="readout"></p>
         <div data-role="results"></div>

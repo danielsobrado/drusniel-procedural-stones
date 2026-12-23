@@ -12,7 +12,9 @@ const CONFIGURATIONS = [
   { source: 'config/looks.yaml', output: 'src/config/looks.generated.json' },
   { source: 'config/dressing.yaml', output: 'src/config/dressing.generated.json' },
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },
-  { source: 'config/performance.yaml', output: 'src/config/performance.generated.json' }
+  { source: 'config/performance.yaml', output: 'src/config/performance.generated.json' },
+  { source: 'config/interface.yaml', output: 'src/config/interface.generated.json' },
+  { source: 'config/credits.yaml', output: 'src/config/credits.generated.json' }
 ];
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
