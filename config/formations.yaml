@@ -61,6 +61,27 @@ layout:
     setback: 0.16
     beds: [[-0.1, 0.12, 1, 0.97], [0.1, 0.3, 0.72, 0.75], [0.26, 0.5, 0.42, 0.6]]
   prism: { jitter: 0.4, gap: 0.004, round: 0.028, perColumn: 14, plateaus: 7, fall: 0.9, drum: [0.22, 2.6], slip: 0.012, step: 0.28, slope: 0.4, jointTilt: 0.13, jointWidth: 0.016, dome: 0.1 }
+  # Rock worn by wind, built from the masses listed with each weathered kind.
+  wind:
+    cell: 0.115
+    jitter: 0.06
+    dip: 0.05
+    tilt: 0.12
+    sides: 7
+    sideJitter: 0.24
+    corner: 1.25
+    edgeRound: 0.22
+    crownRound: 0.24
+    footRound: 1.3
+    core: 0.8
+    crownBreaks: { count: [2, 4], rise: [0.5, 1.8], reach: [-0.1, 0.6] }
+    undercutHeight: 2.4
+    pocketSize: 0.62
+    merge: [1.7, 0.15]
+    smooth: 34
+    relief: { breaks: 0.6, block: [1.15, 1.7], crack: 0.1, top: 0.2, warp: 0.24, swell: 0.22 }
+    slab: { flat: [0.16, 0.42], bevel: 0.16, fan: 2.6 }
+    shade: 0.16
   # Rounded granite masses, authored for a column width and height of `size`, with
   # +z towards the viewer. The controls act on them as follows: columns is the
   # number of masses, ledge height the distance between joints, cracks the share
@@ -150,7 +171,7 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 5, height: 11.5, heightVariation: 0.32, columnWidth: 4.6, spread: 0.84, fluting: 0.4, fluteFrequency: 1.5, cleft: 0.7, crown: 0.04, taper: 0.56, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 2, ledgeHeight: 0.86, ledgeDepth: 2.3, walkability: 0.85, paving: 4, cracks: 0.25, moss: 0.6, rubble: 1, detail: 1 }
+    defaults: { columns: 5, height: 11.5, heightVariation: 0.32, columnWidth: 4.6, spread: 0.84, fluting: 0.4, fluteFrequency: 1.5, cleft: 0.7, crown: 0.04, taper: 0.56, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 2, ledgeHeight: 0.86, ledgeDepth: 2.3, walkability: 0.85, paving: 4, cracks: 0.25, moss: 0.6, rubble: 1, bedding: 0, bedThickness: 1.1, undercut: 0, overhang: 0, pockets: 0, arches: 0, detail: 1 }
     view: { azimuth: -9, elevation: 4, distance: 16, target: [-1, 3.3, 0], fov: 45 }
   spire-group:
     label: Spire group
@@ -158,7 +179,7 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: basalt
     columnStyle: fluted
-    defaults: { columns: 3, height: 14.5, heightVariation: 0.55, columnWidth: 7, spread: 1.3, fluting: 0.05, fluteFrequency: 1.6, cleft: 0.3, crown: 0.02, taper: 0.9, lean: 0.05, erosion: 0.75, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.8, walkability: 0.3, paving: 0, cracks: 1, moss: 0.6, rubble: 2, detail: 1 }
+    defaults: { columns: 3, height: 14.5, heightVariation: 0.55, columnWidth: 7, spread: 1.3, fluting: 0.05, fluteFrequency: 1.6, cleft: 0.3, crown: 0.02, taper: 0.9, lean: 0.05, erosion: 0.75, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.8, walkability: 0.3, paving: 0, cracks: 1, moss: 0.6, rubble: 2, bedding: 0, bedThickness: 1.1, undercut: 0, overhang: 0, pockets: 0, arches: 0, detail: 1 }
     view: { azimuth: 14, elevation: 6, distance: 22, target: [0, 5, 0], fov: 45 }
   basalt-columns:
     label: Basalt columns
@@ -166,7 +187,7 @@ kinds:
     paletteKey: basalt
     textureKey: basalt
     columnStyle: prismatic
-    defaults: { columns: 9, height: 6.6, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.05, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.3, rubble: 1.1, detail: 1 }
+    defaults: { columns: 9, height: 6.6, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.05, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.3, rubble: 1.1, bedding: 0, bedThickness: 1.1, undercut: 0, overhang: 0, pockets: 0, arches: 0, detail: 1 }
     view: { azimuth: 28, elevation: 21, distance: 12.5, target: [0.2, 1.6, 0.4], fov: 45 }
   mossy-ledges:
     label: Mossy ledges
@@ -174,7 +195,7 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 5, height: 4.6, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.1, fluteFrequency: 1.4, cleft: 0.8, crown: 0.05, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, rubble: 1, detail: 1 }
+    defaults: { columns: 5, height: 4.6, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.1, fluteFrequency: 1.4, cleft: 0.8, crown: 0.05, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, rubble: 1, bedding: 0, bedThickness: 1.1, undercut: 0, overhang: 0, pockets: 0, arches: 0, detail: 1 }
     view: { azimuth: 16, elevation: 9, distance: 13, target: [0, 1.6, 1.5], fov: 45 }
   granite-tor:
     label: Granite tor
@@ -182,5 +203,122 @@ kinds:
     paletteKey: graniteGrey
     textureKey: crag
     columnStyle: massive
-    defaults: { columns: 9, height: 9.2, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.5, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.54, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.52, moss: 0.8, rubble: 1, detail: 1 }
+    defaults: { columns: 9, height: 9.2, heightVariation: 0, columnWidth: 6, spread: 1, fluting: 0, fluteFrequency: 1, cleft: 0.5, crown: 0, taper: 0, lean: 0, erosion: 0.5, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.54, ledgeDepth: 1, walkability: 0, paving: 0, cracks: 0.52, moss: 0.8, rubble: 1, bedding: 0, bedThickness: 1.1, undercut: 0, overhang: 0, pockets: 0, arches: 0, detail: 1 }
     view: { azimuth: 2, elevation: 1, distance: 17, target: [0.6, 3.6, 0], fov: 45 }
+  red-basin:
+    label: Red basin
+    glyph: "◭"
+    paletteKey: ironSandstone
+    textureKey: beddedSandstone
+    columnStyle: weathered
+    defaults: { columns: 8, height: 10.5, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.18, fluteFrequency: 0.7, cleft: 0.5, crown: 0.15, taper: 0.5, lean: 0.1, erosion: 0.85, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.38, bedThickness: 0.75, undercut: 0.4, overhang: 0.8, pockets: 0, arches: 0, detail: 1 }
+    view: { azimuth: -10, elevation: 7, distance: 21, target: [1.2, 4.6, 0], fov: 45 }
+    masses:
+      - { at: [-0.6, -1.4], rise: [0, 11.6], radii: [2.2, 1.8], taper: 0.55, lean: [0.09, 0], cut: [-0.9, 0.43, 0.1, -0.15], sides: 5 }
+      - { at: [1, -1.6], rise: [0, 9.2], radii: [1.8, 1.6], taper: 0.5, lean: [0.03, 0], cut: [0.9, 0.43, 0, -0.05], sides: 5 }
+      - { at: [-1.9, -1], rise: [0, 6.4], radii: [1.6, 1.6], taper: 0.5, lean: [0.08, 0] }
+      - { at: [-1, 2.4], rise: [0, 6.2], radii: [2.1, 1.7], taper: 0.75, lean: [0.1, -0.04], cut: [-0.9, 0.43, 0, -0.1], sides: 5, body: 1 }
+      - { at: [0.9, 2.2], rise: [0, 5], radii: [1.3, 1.2], taper: 0.5, lean: [0.02, 0], cut: [0.86, 0.5, 0, 0.1], sides: 5, body: 1 }
+      - { at: [0.4, 2.6], rise: [0, 4.2], radii: [2.1, 1.9], taper: 0.55, body: 1 }
+      - { at: [-0.8, 3.2], rise: [0, 2.9], radii: [3.2, 2.4], taper: 0.2, body: 1 }
+      - { at: [-2.4, 3], rise: [0, 1.9], radii: [2.6, 2.2], taper: 0.3, body: 1 }
+      - { at: [3.8, -0.6], rise: [0, 5.4], radii: [3.4, 3], head: 1.1, tilt: [0.07, -0.02], body: 2 }
+      - { at: [6.4, 0], rise: [0, 4.4], radii: [2.8, 2.6], head: 0.9, tilt: [0.05, 0], body: 2 }
+      - { at: [3.6, 1.8], rise: [0, 3.7], radii: [3, 2.2], taper: 0.15, head: 0.8, body: 2 }
+      - { at: [6.6, 2], rise: [0, 2.9], radii: [3.2, 2.6], taper: 0.15, body: 2 }
+      - { at: [9.4, 0.2], rise: [0, 2.3], radii: [3, 2.8], head: 0.8, body: 2 }
+      - { at: [7.8, 0.6], rise: [3.3, 4.3], radii: [3.4, 2.6], tilt: [0.05, -0.03], head: 0, body: 2 }
+      - { at: [4.4, 2.4], rise: [2.5, 3.4], radii: [3.6, 2.5], tilt: [0.03, -0.04], head: 0, body: 2 }
+      - { at: [4.4, 3.7], rise: [0, 1.8], radii: [3.6, 2], taper: 0.2, body: 2 }
+      - { at: [8.4, 3.8], rise: [0, 1.2], radii: [3, 1.8], taper: 0.2, body: 2 }
+      - { at: [-3.6, -0.2], rise: [0, 4.4], radii: [2.6, 2.6], taper: 0.15, head: 0.9, tilt: [-0.08, 0], body: 3 }
+      - { at: [-5.2, 0.8], rise: [0, 2.8], radii: [2.6, 2.4], taper: 0.2, head: 0.7, body: 3 }
+      - { at: [-7.4, 0.4], rise: [0, 1.5], radii: [2.8, 2.2], taper: 0.3, body: 3 }
+      - { at: [-5.4, 0.4], rise: [2.6, 3.4], radii: [2.8, 2.4], tilt: [-0.06, 0], head: 0, body: 3 }
+  wind-arches:
+    label: Wind arches
+    glyph: "∩"
+    paletteKey: ironSandstone
+    textureKey: beddedSandstone
+    columnStyle: weathered
+    defaults: { columns: 8, height: 11, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.1, fluteFrequency: 0.8, cleft: 0.5, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.38, bedThickness: 0.9, undercut: 0.3, overhang: 0.8, pockets: 0, arches: 1, detail: 0.9 }
+    view: { azimuth: -20, elevation: -3, distance: 23, target: [0.8, 5.4, 0], fov: 45 }
+    masses:
+      - { at: [-8.6, 0.6], rise: [0, 7.4], radii: [1.9, 1.8], taper: -0.4, lean: [0.22, 0], flare: 0.7 }
+      - { at: [-0.6, 0.6], rise: [0, 9], radii: [2.5, 2.3], taper: -0.2, lean: [0.03, 0], flare: 0.8 }
+      - { at: [8.2, -1.8], rise: [0, 7.6], radii: [2.1, 1.9], taper: -0.4, lean: [-0.12, 0], flare: 0.6, body: 1 }
+      - { at: [-7, 0.4], rise: [6.4, 9], radii: [3.8, 2.6], tilt: [0.06, 0], head: 0 }
+      - { at: [-3.4, 0.2], rise: [7, 9.8], radii: [3.6, 2.6], tilt: [0.08, 0] }
+      - { at: [0, 0.4], rise: [6.8, 11.2], radii: [4, 3.6], head: 0 }
+      - { at: [3.6, 0], rise: [7.4, 11.2], radii: [4.2, 3.4], tilt: [0.06, 0], head: 0, body: 1 }
+      - { at: [7.6, -1.2], rise: [7, 10.2], radii: [4, 2.8], tilt: [-0.1, 0], head: 0, body: 1 }
+      - { at: [11.8, -1.6], rise: [7, 8.7], radii: [3.4, 1.7], tilt: [-0.08, 0], body: 1 }
+      - { at: [14.6, -1.6], rise: [7.2, 8], radii: [2.6, 1], tilt: [-0.04, 0], body: 1 }
+      - { at: [0.4, 2], rise: [0, 2.8], radii: [2.6, 1.9], taper: 0.5 }
+      - { at: [-10.4, 1], rise: [0, 1.9], radii: [2.8, 1.9], taper: 0.4 }
+      - { at: [8.6, -0.6], rise: [0, 2.2], radii: [2.9, 2], taper: 0.4, body: 1 }
+    holes:
+      - { at: [11, 8.1, -1.6], size: [0.8, 0.5], body: 1 }
+  desert-pillars:
+    label: Desert pillars
+    glyph: "⫿"
+    paletteKey: ironSandstone
+    textureKey: beddedSandstone
+    columnStyle: weathered
+    defaults: { columns: 8, height: 16, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.15, fluteFrequency: 0.8, cleft: 0.5, crown: 0.15, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.36, bedThickness: 1.1, undercut: 0.5, overhang: 0.9, pockets: 0, arches: 0, detail: 0.85 }
+    view: { azimuth: 4, elevation: 2, distance: 27, target: [0.6, 6.8, 0], fov: 45 }
+    masses:
+      - { at: [2.4, -0.5], rise: [0, 17], radii: [3.2, 2.5], taper: 0.2, cut: [-0.72, 0.69, 0, 0.7] }
+      - { at: [4.8, -0.2], rise: [0, 11.4], radii: [2.4, 2.1], taper: 0.35, cut: [0.7, 0.7, 0, 0.6] }
+      - { at: [6.4, 0.6], rise: [0, 7.8], radii: [2.3, 2], taper: 0.4 }
+      - { at: [0.4, 0.8], rise: [0, 4.8], radii: [2.4, 2], taper: 0.3 }
+      - { at: [-8, 0], rise: [0, 11.4], radii: [2.7, 2.4], taper: 0.78, lean: [0.04, 0], body: 1 }
+      - { at: [-7.5, 0], rise: [9.6, 12.8], radii: [1.6, 1.5], head: 0, body: 1 }
+      - { at: [-9.2, 0.6], rise: [0, 5.6], radii: [2.3, 2.1], taper: 0.5, body: 1 }
+      - { at: [-3.6, 2.6], rise: [0, 6.6], radii: [2.9, 2.3], taper: 0.3, head: 0.8, body: 2 }
+      - { at: [-1.7, 3.2], rise: [0, 3], radii: [2.3, 1.9], taper: 0.4, body: 2 }
+      - { at: [-3.4, -7], rise: [0, 11.5], radii: [1.8, 1.7], taper: 0.4, body: 3 }
+      - { at: [-1, -7], rise: [0, 7], radii: [3.6, 2], head: 1.2, body: 3 }
+      - { at: [13.4, -1], rise: [0, 14], radii: [3, 2.8], taper: 0.05, head: 3.4, body: 4 }
+  canyon-wall:
+    label: Canyon wall
+    glyph: "▥"
+    paletteKey: ironSandstone
+    textureKey: beddedSandstone
+    columnStyle: weathered
+    defaults: { columns: 8, height: 13, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0.25, fluteFrequency: 0.8, cleft: 0.15, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.9, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.34, bedThickness: 1.2, undercut: 0.3, overhang: 0.8, pockets: 0, arches: 1, detail: 0.8 }
+    view: { azimuth: 4, elevation: 1, distance: 22, target: [-0.6, 6.2, 0], fov: 45 }
+    masses:
+      - { at: [-8.6, -0.4], rise: [0, 9.2], radii: [2.7, 3], taper: 0.15 }
+      - { at: [-5.2, 0.2], rise: [0, 9.7], radii: [2.9, 3], taper: 0.15 }
+      - { at: [-1.8, 0.4], rise: [0, 8.8], radii: [2.8, 2.9], taper: 0.2 }
+      - { at: [-9.6, -3.4], rise: [0, 15], radii: [2.2, 2.2], taper: 0.15 }
+      - { at: [-7, -3.6], rise: [0, 14.2], radii: [2, 2.2], taper: 0.15 }
+      - { at: [-4.8, -3.8], rise: [0, 12.4], radii: [1.8, 2.1], taper: 0.2 }
+      - { at: [1, -1.8], rise: [0, 12.4], radii: [4.2, 2.8], taper: 0.6, lean: [-0.08, 0], body: 1 }
+      - { at: [-1.1, -1.7], rise: [11, 13.4], radii: [2.2, 1.7], tilt: [-0.15, 0], head: 0, body: 1 }
+      - { at: [4, -1.6], rise: [0, 8], radii: [3.2, 2.2], taper: 0.3, tilt: [-0.2, 0], body: 1 }
+      - { at: [7.4, -1.6], rise: [3.6, 6.4], radii: [3.8, 1.7], tilt: [-0.16, 0], body: 1 }
+      - { at: [10, -1.6], rise: [0, 4.6], radii: [2.1, 1.7], taper: 0.2, body: 1 }
+      - { at: [2.4, 1.6], rise: [0, 6.4], radii: [2.6, 1.7], taper: 0.35, lean: [0.24, 0], yaw: 30, cut: [-0.8, 0.6, 0, 0.1], sides: 5, body: 2 }
+      - { at: [5.4, 1.8], rise: [0, 1.8], radii: [3.2, 2.2], taper: 0.2, body: 2 }
+      - { at: [-2, 3.2], rise: [0, 1.5], radii: [5, 2.2], taper: 0.2, head: 0.5, body: 2 }
+    holes:
+      - { at: [4.4, 2.6, -1.6], size: [1.4, 2.1], body: 1 }
+  mushroom-rocks:
+    label: Mushroom rocks
+    glyph: "⏉"
+    paletteKey: ironSandstone
+    textureKey: beddedSandstone
+    columnStyle: weathered
+    defaults: { columns: 8, height: 6, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.5, crown: 0.3, taper: 0.5, lean: 0.1, erosion: 0.8, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.26, bedThickness: 0.7, undercut: 0.6, overhang: 1.3, pockets: 0.2, arches: 0, detail: 0.9 }
+    view: { azimuth: 10, elevation: 5, distance: 17, target: [0, 2.6, 0], fov: 45 }
+    masses:
+      - { at: [1.6, 0.6], rise: [0, 6], radii: [3.1, 2.8], head: 1.6 }
+      - { at: [-3, -1.4], rise: [0, 4.8], radii: [2.6, 2.4], head: 1.3, body: 1 }
+      - { at: [7.4, -2.4], rise: [0, 5.4], radii: [3.2, 2.8], head: 1.3, taper: 0.3, body: 2 }
+      - { at: [-8.2, 1.4], rise: [0, 4.4], radii: [4.4, 3.2], head: 2.4, taper: 0.2, body: 3 }
+      - { at: [-0.8, 3.4], rise: [0, 1.1], radii: [3, 1.9], taper: 0.2, body: 4 }
+      - { at: [5.2, 3.2], rise: [0, 0.9], radii: [2.6, 1.7], taper: 0.2, body: 4 }
+      - { at: [-3.4, -8], rise: [0, 12], radii: [4, 3.2], taper: 0.4, body: 5 }
+      - { at: [3.6, -9], rise: [0, 8.4], radii: [4, 3.2], head: 1.8, taper: 0.2, body: 5 }

@@ -846,6 +846,42 @@
       "step": 0.01,
       "default": 1
     },
+    "bedding": {
+      "min": 0,
+      "max": 1.2,
+      "step": 0.01,
+      "default": 0
+    },
+    "bedThickness": {
+      "min": 0.3,
+      "max": 4,
+      "step": 0.05,
+      "default": 1.1
+    },
+    "undercut": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "overhang": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "pockets": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "arches": {
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

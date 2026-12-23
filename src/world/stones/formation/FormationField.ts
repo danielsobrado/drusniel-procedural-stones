@@ -3,6 +3,7 @@ import type { SolidField } from './DualContour';
 import { sampleBlocks, type BlockSample } from './BlockRelief';
 import { fieldNoise } from './FieldNoise';
 import type { PlanSide } from './PlanCells';
+import { holeDistance, windDepth, windReach, type WindHole, type WindRelief } from './WindRelief';
 
 /** A length of a shaft between two cross-joints, shifted and set back from the rest. */
 export interface Segment {
@@ -18,6 +19,16 @@ export interface CrownCut {
   readonly ny: number;
   readonly nz: number;
   readonly reach: number;
+}
+
+/** How wind has narrowed a shaft between its foot and its head; depths in metres. */
+export interface WindWaist {
+  /** Depth eaten at the foot, and the height at which that ends. */
+  readonly undercut: number;
+  readonly undercutTo: number;
+  /** Depth eaten below the head, and the height at which the head juts out. */
+  readonly overhang: number;
+  readonly headFrom: number;
 }
 
 /** A convex prism broken into segments, with a cut crown, taper, flare and lean. */
@@ -46,6 +57,11 @@ export interface Shaft {
   /** Depth below the top at which the joint to the neighbours closes; 0 keeps it open. */
   readonly seal: number;
   readonly gap: number;
+  readonly waist?: WindWaist;
+  /** Most that carving takes off the sides, so that slim necks hold; depths level off towards it. */
+  readonly core?: number;
+  /** Radius of the edge round the underside of a shaft that hangs over open air. */
+  readonly footRound?: number;
 }
 
 export interface Relief {
@@ -63,6 +79,9 @@ export interface Relief {
   readonly topRelief: number;
   /** How far outlines wander from their straight sides, in metres. */
   readonly warp: number;
+  /** Depth of broad, smooth hollows, in metres. */
+  readonly swell?: number;
+  readonly wind?: WindRelief;
 }
 
 /** One body of a formation: shafts joined together and carved as one. */
@@ -72,6 +91,9 @@ export interface FormationBody {
   /** Radius of the fillet where two shafts meet. */
   readonly merge: number;
   readonly relief: Relief;
+  readonly holes?: readonly WindHole[];
+  /** Size of a mesh cell at detail 1, where it differs from the part's own. */
+  readonly cell?: number;
 }
 
 export interface Bounds {
@@ -96,6 +118,17 @@ const FULL_RELIEF_RADIUS = 2.2;
 const CHIP = { scale: 2.1, depth: 0.3, reach: 0.32 } as const;
 const CRACK_WIDTH = 0.17;
 const TOP_PERIOD = 1.7;
+const SWELL_PERIOD = 2.9;
+/** Heights over which a head narrows into its waist, and an undercut fades out. */
+const HEAD_RAMP = 0.9;
+/** Share of an undercut left at the very foot, where sand protects the rock. */
+const FOOT_KEPT = 0.55;
+/** Share of the waist that has worn back at the foot of a shaft. */
+const WAIST_FOOT = 0.45;
+const WORN_PERIOD = 3.4;
+/** Depth of the steps across a top, as a share of the breaks in the sides. */
+const PLATE_SHARE = 0.45;
+const HOLE_ROUND = 0.5;
 const BLOCK_TURN = [0.86, 0.51] as const;
 
 /** Larger of two distances with a rounded corner of the given radius. */
@@ -105,6 +138,21 @@ function roundMax(a: number, b: number, radius: number): number {
   return overlap <= 0 || radius <= 0 ? larger : larger + (overlap * overlap) / (4 * radius);
 }
 
+/** Depth taken off a shaft's sides at a height. */
+function waistDepth({ undercut, undercutTo, overhang, headFrom }: WindWaist, y: number): number {
+  let depth = 0;
+  if (undercut > 0 && y < undercutTo) {
+    const share = Math.max(0, y) / undercutTo;
+    depth += undercut * (1 - share * share) * (FOOT_KEPT + (1 - FOOT_KEPT) * Math.min(1, share * 4));
+  }
+  if (overhang > 0 && y < headFrom) {
+    const below = Math.min(1, (headFrom - y) / HEAD_RAMP);
+    const down = Math.max(0, y) / Math.max(headFrom, HEAD_RAMP);
+    depth += overhang * below * (2 - below) * (WAIST_FOOT + (1 - WAIST_FOOT) * down);
+  }
+  return depth;
+}
+
 /** Signed distance estimate to one shaft, with relief added to its sides and top. */
 export function shaftDistance(
   shaft: Shaft,
@@ -112,7 +160,8 @@ export function shaftDistance(
   y: number,
   z: number,
   side: number,
-  top: number
+  top: number,
+  worn = 1
 ): number {
   const { foot, sides, edgeRound, segments } = shaft;
   const rise = y > foot ? y - foot : 0;
@@ -143,6 +192,13 @@ export function shaftDistance(
     const height = Math.max(0, y - shaft.rootLevel);
     inset -= shaft.flare / (1 + height * height * 1.3);
   }
+  if (shaft.waist !== undefined) {
+    inset += waistDepth(shaft.waist, y) * worn;
+  }
+  if (shaft.core !== undefined && inset > 0) {
+    const most = shaft.core * size;
+    inset = (inset * most) / (inset + most);
+  }
   let distance = -FAR;
   for (const { nx, nz, reach } of sides) {
     distance = roundMax(distance, localX * nx + localZ * nz - reach * size, edgeRound);
@@ -153,9 +209,10 @@ export function shaftDistance(
     shaft.crownRound
   );
   for (const { nx, ny, nz, reach } of shaft.cuts) {
-    distance = Math.max(distance, localX * nx + over * ny + localZ * nz - reach);
+    const cut = localX * nx + over * ny + localZ * nz - reach;
+    distance = shaft.core === undefined ? Math.max(distance, cut) : roundMax(distance, cut + top, shaft.crownRound);
   }
-  return Math.max(distance, foot - y);
+  return roundMax(distance, foot - y, shaft.footRound ?? 0);
 }
 
 /** Groove depth in 0..1: thin at the bottom, with flat ribs between grooves. */
@@ -173,7 +230,10 @@ export class BodyField implements SolidField<Shaft> {
 
   public constructor(public readonly body: FormationBody) {
     const { fluting, breaks, crackDepth, topRelief, warp } = body.relief;
-    this.slack = fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + warp * 1.4 + body.merge * 0.25;
+    const { swell = 0, wind } = body.relief;
+    this.slack =
+      fluting + breaks * (1.2 + CHIP.depth) + crackDepth + topRelief + warp * 1.4 + body.merge * 0.25 +
+      swell + (wind === undefined ? 0 : windReach(wind));
     this.bounds = shaftBounds(body.shafts, breaks * 0.3 + warp * 1.4 + 0.1);
   }
 
@@ -187,7 +247,11 @@ export class BodyField implements SolidField<Shaft> {
 
   /** Distance without relief, for coarse tests. */
   public shape(x: number, y: number, z: number, shafts = this.body.shafts): number {
-    return this.join(x, y, z, 0, 0, shafts);
+    let distance = this.join(x, y, z, 0, 0, shafts);
+    for (const hole of this.body.holes ?? []) {
+      distance = Math.max(distance, -holeDistance(x, y, z, hole, this.body.relief.seed));
+    }
+    return distance;
   }
 
   /** Distance with grooves, broken blocks and open joints. */
@@ -231,14 +295,29 @@ export class BodyField implements SolidField<Shaft> {
         side += groove(noise) * fluting * Math.min(1, (patch - 0.42) * 6);
       }
     }
+    const plates = relief.wind === undefined ? 0 : side * PLATE_SHARE;
+    if (relief.swell) {
+      side += fieldNoise(x / SWELL_PERIOD, y / SWELL_PERIOD, z / SWELL_PERIOD, seed + 31) * relief.swell;
+    }
+    if (relief.wind !== undefined) {
+      side += windDepth(x, y, z, relief.wind);
+    }
     const top =
       topRelief > 0
         ? (fieldNoise(x / TOP_PERIOD, 0.5, z / TOP_PERIOD, seed + 21) - 0.5) * 2 * topRelief
         : 0;
-    return this.join(x, y, z, side, top, shafts);
+    // Tops break along the same blocks as sides, into low plates.
+    // One side of a rock faces the wind more than the other.
+    const worn =
+      relief.wind === undefined ? 1 : 0.3 + 1.4 * fieldNoise(x / WORN_PERIOD, 0.5, z / WORN_PERIOD, seed + 37);
+    let distance = this.join(x, y, z, side, top + plates, shafts, worn);
+    for (const hole of this.body.holes ?? []) {
+      distance = roundMax(distance, -holeDistance(x, y, z, hole, seed), HOLE_ROUND);
+    }
+    return distance;
   }
 
-  private join(x: number, y: number, z: number, side: number, top: number, shafts: readonly Shaft[]): number {
+  private join(x: number, y: number, z: number, side: number, top: number, shafts: readonly Shaft[], worn = 1): number {
     const { merge } = this.body;
     let distance = FAR;
     for (const shaft of shafts) {
@@ -246,7 +325,7 @@ export class BodyField implements SolidField<Shaft> {
       const away = Math.hypot(x - shaft.x - shaft.leanX * rise, z - shaft.z - shaft.leanZ * rise);
       if (away - shaft.radius < distance + merge) {
         const share = Math.min(1, shaft.radius / FULL_RELIEF_RADIUS);
-        distance = -roundMax(-distance, -shaftDistance(shaft, x, y, z, side * share, top), merge);
+        distance = -roundMax(-distance, -shaftDistance(shaft, x, y, z, side * share, top, worn), merge);
       }
     }
     return distance;

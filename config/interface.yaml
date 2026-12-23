@@ -33,6 +33,7 @@ stageFamilies:
   strata: [fractured]
 
 palettes:
+  ironSandstone: Iron sandstone
   meadowSage: Meadow sage
   steppeTan: Steppe tan
   graniteGrey: Granite grey
@@ -73,6 +74,12 @@ labels:
     ledgeDepth: Ledge depth (m)
     walkability: Level tops
     paving: Paving width (m)
+    bedding: Bedding depth (m)
+    bedThickness: Bed thickness (m)
+    undercut: Undercut foot (m)
+    overhang: Overhang (m)
+    pockets: Wind pockets (m)
+    arches: Openings
     moss: Moss on tops
     detail: Mesh detail
   field:

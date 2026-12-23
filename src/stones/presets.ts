@@ -4,6 +4,7 @@ import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';
+import { DESERT_PRESETS } from './presets/desert';
 
 export interface StonePresetStageOverride {
   readonly enabled?: boolean;
@@ -558,5 +559,6 @@ export const STONE_PRESETS: readonly StonePreset[] = [
       'moss-lichen': { enabled: true, params: { moss: 0.1, mossCoverage: 0, lichen: 0.7 } },
       weathering: { enabled: true, params: { strength: 1.5, edgeWearScale: 1, bias: 0.3 } }
     }
-  }
+  },
+  ...DESERT_PRESETS
 ];

@@ -270,6 +270,20 @@ export const STONE_PALETTES = {
     "#262b27",
     0.4,
   ),
+  ironSandstone: palette(
+    "iron-sandstone",
+    "#5e2614",
+    "#a34a24",
+    "#c86f3c",
+    "#dd9a63",
+    "#666a43",
+    "#b4aa74",
+    0.5,
+    "#d08a55",
+    "#7a2c16",
+    "#2c110b",
+    0.6,
+  ),
 } as const;
 
 export type StonePaletteKey = keyof typeof STONE_PALETTES;

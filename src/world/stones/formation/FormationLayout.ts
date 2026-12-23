@@ -2,7 +2,8 @@ import {
   FORMATION_CONFIG,
   type FormationControls,
   type FormationId,
-  type FormationPart
+  type FormationPart,
+  type FormationSpec
 } from '../../../config/formationConfig';
 import { StoneRandom } from '../StoneRandom';
 import { normalize, type Vector3 } from '../faceted/ConvexCut';
@@ -11,6 +12,8 @@ import type { CrownCut, FormationBody, Segment, Shaft } from './FormationField';
 import { jointPlan } from './JointPlan';
 import { planCells, type PlanCell, type PlanSide } from './PlanCells';
 import { ShaftIndex } from './ShaftIndex';
+import { windBodies, windRelief, windWaist } from './WindLayout';
+import type { WindHole, WindRelief } from './WindRelief';
 
 const TWO_PI = Math.PI * 2;
 const SEED_LIMIT = 0x7fffffff;
@@ -25,6 +28,9 @@ const PRISM_FOOT = -0.4;
 /** How far loose rock runs out past the rock itself, in column widths. */
 const SCREE_FAN = 0.3;
 const FAR_BELOW = 100;
+/** Half height and edge wear of loose blocks, as shares of their width. */
+const LOOSE_FLAT = [0.35, 0.75] as const;
+const LOOSE_BEVEL = 0.08;
 /** Towers farther apart than this many widths stand alone. */
 const CURTAIN_SPREAD = 1;
 /** Level room a person needs, and how uneven it may be. */
@@ -108,12 +114,15 @@ class FormationPlanner {
   private readonly groups: BlockGroup[] = [];
   private readonly prismShafts: Shaft[] = [];
   private readonly root = -FORMATION_CONFIG.mesh.root;
+  private readonly wind: WindRelief | undefined;
+  private holes: readonly WindHole[] = [];
 
   public constructor(
     private readonly controls: FormationControls,
     seed: number
   ) {
     this.random = StoneRandom.fromSeed(seed).fork('formation');
+    this.wind = windRelief(controls, this.random.fork('wind'));
   }
 
   public fluted(): FormationPlan {
@@ -123,6 +132,7 @@ class FormationPlanner {
     const behind = Math.floor(columns * backRow.share);
     const inFront = columns - behind;
     const step = controls.columnWidth * controls.spread;
+    this.holes = this.openings(step);
     this.stackRow('front', inFront, step, 0, 1);
     this.stackRow('back', behind, step * 1.12, -controls.columnWidth * backRow.offset, backRow.height);
 
@@ -135,6 +145,55 @@ class FormationPlanner {
     const fan = controls.columnWidth * SCREE_FAN;
     this.rubble(index, stand, half + reach * SIDE_STEP + fan, front - controls.columnWidth, front + reach + fan);
     return this.plan(index, stand);
+  }
+
+  /** An authored desert scene: rounded masses carved by one stack of beds, with slabs fallen round them. */
+  public weathered(spec: FormationSpec): FormationPlan {
+    const { controls } = this;
+    const { relief, slab } = FORMATION_CONFIG.layout.wind;
+    const random = this.random.fork('weathered');
+    this.bodies.push(
+      ...windBodies(
+        spec,
+        controls,
+        {
+          seed: random.integer(0, SEED_LIMIT),
+          fluting: controls.fluting,
+          fluteFrequency: controls.fluteFrequency,
+          breaks: controls.erosion * relief.breaks,
+          blockWidth: relief.block[0],
+          blockHeight: relief.block[1],
+          crackDepth: controls.cracks > 0 ? relief.crack : 0,
+          crackShare: controls.cracks * 0.55,
+          topRelief: relief.top * (1 - controls.walkability * 0.7),
+          warp: relief.warp,
+          swell: controls.erosion * relief.swell,
+          wind: this.wind
+        },
+        random
+      )
+    );
+    const index = this.index();
+    const shafts = this.bodies.flatMap((body) => body.shafts);
+    const reachOf = (axis: 'x' | 'z'): number => Math.max(...shafts.map((shaft) => Math.abs(shaft[axis]) + shaft.radius));
+    const [halfX, halfZ] = [reachOf('x'), reachOf('z')];
+    const stand = this.standNear(index, halfX * 0.3, halfZ);
+    this.rubble(index, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, slab.flat, slab.bevel);
+    return this.plan(index, stand);
+  }
+
+  /** Openings through a row of towers, each beside the middle of one. */
+  private openings(step: number): WindHole[] {
+    const { arches, height, columnWidth } = this.controls;
+    return Array.from({ length: Math.round(arches) }, (_, index) => ({
+      x: (index - (arches - 1) / 2) * step,
+      y: height * 0.24,
+      z: 0,
+      alongX: 0,
+      alongZ: 1,
+      halfWidth: columnWidth * 0.2,
+      halfHeight: height * 0.16
+    }));
   }
 
   public prismatic(): FormationPlan {
@@ -311,8 +370,12 @@ class FormationPlanner {
     const random = this.random.fork(`body:${label}`);
     this.bodies.push({
       part,
-      shafts,
+      shafts:
+        part === 'stack'
+          ? shafts.map((shaft) => ({ ...shaft, waist: windWaist(this.controls, shaft.top, shaft.radius, shaft.radius) }))
+          : shafts,
       merge: part === 'stack' ? lerp(MERGE, cleft) : 0,
+      holes: part === 'stack' ? this.holes : [],
       relief: {
         seed: random.integer(0, SEED_LIMIT),
         fluting: fluting * share.flute,
@@ -323,7 +386,8 @@ class FormationPlanner {
         crackDepth: cracks > 0 ? share.crack : 0,
         crackShare: cracks * 0.55,
         topRelief: share.top * (1 - walkability * 0.7),
-        warp: share.warp
+        warp: share.warp,
+        wind: this.wind
       }
     });
   }
@@ -652,7 +716,7 @@ class FormationPlanner {
   }
 
   /** Broken rock: chips in the joints, blocks at the foot of every drop. */
-  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number): void {
+  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number, flat: Range = LOOSE_FLAT, bevel = LOOSE_BEVEL): void {
     const { rubble } = this.controls;
     const { scree } = FORMATION_CONFIG.layout;
     const random = this.random.fork('rubble');
@@ -684,19 +748,19 @@ class FormationPlanner {
       if (index.distance(x, ground + size * 0.5, z) < Math.min(size * 0.45, 0.4)) {
         continue;
       }
-      blocks.push(this.looseBlock(random.fork(`block:${attempt}`), [x, ground + size * scree.rise, z], size));
+      blocks.push(this.looseBlock(random.fork(`block:${attempt}`), [x, ground + size * scree.rise, z], size, flat, bevel));
     }
     this.groups.push({ part: 'rubble', blocks });
   }
 
-  private looseBlock(random: StoneRandom, centre: Vector3, size: number): RockBlock {
+  private looseBlock(random: StoneRandom, centre: Vector3, size: number, flat: Range, bevel: number): RockBlock {
     return {
       seed: random.integer(0, SEED_LIMIT),
       centre,
       sides: roughSides(random, random.integer(4, 6), size * random.range(0.8, 1.35), size * random.range(0.6, 1)),
-      halfHeight: size * random.range(0.35, 0.75),
+      halfHeight: size * pick(random, flat),
       axis: normalize([random.signed(0.45), 1, random.signed(0.45)]),
-      bevel: size * 0.08,
+      bevel: size * bevel,
       chips: random.integer(1, 4),
       chipDepth: 0.55
     };
@@ -710,5 +774,13 @@ export function planFormation(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): FormationPlan {
   const planner = new FormationPlanner(controls, seed);
-  return FORMATION_CONFIG.kinds[id].columnStyle === 'prismatic' ? planner.prismatic() : planner.fluted();
+  const spec = FORMATION_CONFIG.kinds[id];
+  switch (spec.columnStyle) {
+    case 'prismatic':
+      return planner.prismatic();
+    case 'weathered':
+      return planner.weathered(spec);
+    default:
+      return planner.fluted();
+  }
 }
