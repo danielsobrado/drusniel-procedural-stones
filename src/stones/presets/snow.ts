@@ -16,11 +16,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     paletteKey: 'alpineSlate',
     textureKey: 'granite',
     mode: 'cluster',
-    backdrop: 'desert-noon',
-    skyline: 'peaks',
-    environment: 'golden',
-    sky: 'sky',
-    light: { azimuth: 262, elevation: 17, sun: 1.7, ambient: 0.1, sky: 1.5, exposure: 0.72, air: 0.4, airStart: 1, airGround: 0.4, airGlow: 0.9, veil: 0.2, veilStart: 1.1, veilGround: 0.4, rim: 0.7 },
+    ambience: 'northern-day',
     floor: {
       key: 'snow', apron: 'snow', relief: 1.1, normalStrength: 0.35, variation: 0.3, berm: 0.5, bermWidth: 1.8, blendHeight: 0.22, blendStrength: 1,
       occlusion: 0.3, brightness: 0.85, cover: 0.7, coverSize: 0.6, growth: 'frost', dunes: 5, duneLength: 34, duneSoftness: 1, windBearing: 300,

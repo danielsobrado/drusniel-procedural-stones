@@ -18,14 +18,12 @@ const DESERT_FLOOR = {
 } as const satisfies StonePreset['floor'];
 
 const NOON = {
-  backdrop: 'desert-noon',
-  light: { azimuth: 272, elevation: 30, sun: 2.6, ambient: 0.9, sky: 0.7, air: 0.6, airStart: 1.2, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3, veil: 0.5, veilStart: 1.2, veilGround: 0.45, rim: 1, scatter: 0.1, bounce: 0.7 }
+  ambience: 'desert-noon'
 } as const satisfies Partial<StonePreset>;
 
 const STORM = {
-  backdrop: 'desert-storm',
-  floor: { ...DESERT_FLOOR, brightness: 0.6, tintHue: 16, tintDepth: 0.85 },
-  light: { azimuth: 174, elevation: 18, sun: 1.9, ambient: 0.8, sky: 0.7, air: 0.55, airStart: 0.6, airGround: 0.25, airGlow: 0.8, sunDisc: 2.4, sunGlow: 0.9, veil: 0.68, veilStart: 0.5, veilGround: 0.35, rim: 1.3, scatter: 0.4, bounce: 0.6 }
+  ambience: 'dust-storm',
+  floor: { ...DESERT_FLOOR, brightness: 0.6, tintHue: 16, tintDepth: 0.85 }
 } as const satisfies Partial<StonePreset>;
 
 const DESERT_BASE = {
