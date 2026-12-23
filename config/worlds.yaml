@@ -3,10 +3,10 @@
 worlds:
   - label: Desert
     description: Banded sandstone, dry slabs and blown sand.
-    presets: [sandstone-ledge, desert-slab, capstone-outcrop]
+    presets: [sandstone-ledge, desert-slab]
   - label: Highland
     description: Moss-covered cliffs, terraces and moorland tors.
-    presets: [hero-cliff, mossy-ledges, moorland-tor, moss-blanket, mossy-river-boulder, lichen-garden]
+    presets: [hero-cliff, mossy-ledges, moorland-tor, moss-blanket, mossy-river-boulder, lichen-garden, capstone-outcrop]
   - label: Alpine and snow
     description: Frost-split granite under snow and cold light.
     presets: [winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]

@@ -5,8 +5,7 @@
       "description": "Banded sandstone, dry slabs and blown sand.",
       "presets": [
         "sandstone-ledge",
-        "desert-slab",
-        "capstone-outcrop"
+        "desert-slab"
       ]
     },
     {
@@ -18,7 +17,8 @@
         "moorland-tor",
         "moss-blanket",
         "mossy-river-boulder",
-        "lichen-garden"
+        "lichen-garden",
+        "capstone-outcrop"
       ]
     },
     {
