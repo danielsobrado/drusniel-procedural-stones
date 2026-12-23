@@ -17,7 +17,7 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
   }
 }
 
-/** Load a preset over a project, keeping the scene around the stone. */
+/** Load a preset with its floor, light and sky over a project. */
 export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
   draft.archetype = preset.archetype;
   draft.modelKey = null;

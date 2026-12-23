@@ -8,6 +8,13 @@ import {
   type StoneSurfaceTexture,
 } from "./StoneTextureShader";
 import {
+  STONE_CARPET_COLOR,
+  STONE_HEIGHT_NORMAL,
+  STONE_OCCLUSION,
+  STONE_PATINA_COLOR,
+  STONE_PATINA_SETUP,
+} from "./StonePatinaShader";
+import {
   STONE_COVER_COLOR,
   STONE_LAYER_FRAGMENT_COMMON,
   STONE_LAYER_NORMAL,
@@ -55,6 +62,7 @@ vStoneBedding = stoneBedding;
 vStoneWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vStoneWorldNormal = mat3(modelMatrix) * objectNormal;
 vStoneMoss = stoneMoss;
+vStoneOcclusion = stoneOcclusion;
 vStoneLichen = stoneLichen;
 vStoneGrowthSeed = stoneGrowthSeed;
 vStoneGrowthPosition = stoneGrowthPosition;
@@ -257,6 +265,7 @@ if (stoneDetailWeight > 0.001) {
   }
 }
 
+#ifndef STONE_CARPET
 if ((vStoneMoss + vStoneLichen) > 0.001) {
   float stoneMossCoverage = vStoneMoss;
   float stoneLichenCoverage = vStoneLichen;
@@ -420,6 +429,7 @@ if ((vStoneMoss + vStoneLichen) > 0.001) {
     stoneMossCoverage
   );
 }
+#endif
 `;
 
 const GRAIN_FRAGMENT_COMMON = `
@@ -648,7 +658,7 @@ export function applyStoneSurfaceShader(
     let fragmentCommon = GROWTH_FRAGMENT_COMMON;
     let colorFragment = GROWTH_COLOR;
     let normalFragment = "";
-    colorFragment += WET_COLOR;
+    colorFragment += STONE_CARPET_COLOR + WET_COLOR;
     Object.assign(shader.uniforms, stoneLayerUniforms(layers));
     let baseColor = "";
     if (surfaceTexture) {
@@ -677,13 +687,15 @@ export function applyStoneSurfaceShader(
     }
 
     const defines = stoneLayerDefines(layers);
-    normalFragment += STONE_LAYER_NORMAL;
+    normalFragment += STONE_LAYER_NORMAL + STONE_HEIGHT_NORMAL;
     colorFragment =
       STONE_LAYER_SETUP +
+      STONE_PATINA_SETUP +
       baseColor +
       STONE_FISSURE_COLOR +
       STONE_PAINT_COLOR +
       STONE_VEIN_COLOR +
+      STONE_PATINA_COLOR +
       colorFragment +
       STONE_COVER_COLOR;
     const stylised = isPhysicalStyle(layers.style)
@@ -720,13 +732,17 @@ export function applyStoneSurfaceShader(
         `#include <normal_fragment_begin>${normalFragment}`,
       )
       .replace(
+        "#include <aomap_fragment>",
+        `#include <aomap_fragment>${STONE_OCCLUSION}`,
+      )
+      .replace(
         "#include <opaque_fragment>",
         `${stylised}${STONE_LAYER_OUTPUT}#include <opaque_fragment>`,
       );
   };
 
   material.customProgramCacheKey = () =>
-    `world-stone-surface-v19-side-fill:${grainTexture ? "grain" : "growth"}:${surfaceTexture ? "scan" : "plain"}:${stoneLayerDefines(layers)}`;
+    `world-stone-surface-v20-carpet:${grainTexture ? "grain" : "growth"}:${surfaceTexture ? "scan" : "plain"}:${stoneLayerDefines(layers)}`;
   material.needsUpdate = true;
 }
 

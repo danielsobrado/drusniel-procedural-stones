@@ -13,6 +13,7 @@ import {
 } from '../config/rockTextureConfig';
 import { isFormationId } from '../config/formationConfig';
 import { SCULPT_TOOLS } from '../sculpt/SculptBrush';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import {
   isPhysicalStyle,
@@ -111,7 +112,10 @@ const FLOOR_LABELS: Record<string, string> = {
   blendStrength: 'Blend amount',
   occlusion: 'Contact shade',
   variation: 'Patchiness',
-  brightness: 'Brightness'
+  brightness: 'Brightness',
+  cover: 'Plants and litter',
+  coverSize: 'Plant size',
+  hills: 'Distant hills'
 };
 
 const LIGHT_LABELS: Record<string, string> = {
@@ -120,7 +124,8 @@ const LIGHT_LABELS: Record<string, string> = {
   sun: 'Sun',
   ambient: 'Fill',
   sky: 'Sky',
-  exposure: 'Exposure'
+  exposure: 'Exposure',
+  haze: 'Haze'
 };
 
 const BRUSH_LABELS: Record<string, string> = {
@@ -446,11 +451,13 @@ export class Inspector {
   }
 
   private viewportSection(state: ProjectState): string {
-    const { style, debugView, sky, backdrop } = state.surface;
+    const { style, debugView, sky, backdrop, quality } = state.surface;
+    const qualities = [{ id: 'auto', label: 'Automatic' }, ...labelled(DRESSING_CONFIG.quality)];
     return `
       <section class="inspector-section parameter-section">
         <div class="section-heading"><span>Shading and light</span></div>
         ${selectRow('data-setting-select="surface:debugView"', 'View', STONE_DEBUG_VIEWS, debugView)}
+        ${selectRow('data-setting-select="surface:quality"', 'Quality', qualities, quality)}
         ${selectRow('data-setting-select="surface:backdrop"', 'Backdrop', labelled(LOOKS_CONFIG.backdrops), backdrop)}
         ${isPhysicalStyle(style) || backdrop === 'sky' ? selectRow('data-setting-select="surface:sky"', 'Sky', labelled(ROCK_TEXTURE_CONFIG.skies), sky) : ''}
         ${selectRow('data-environment', 'Light colours', ENVIRONMENT_OPTIONS, state.environment)}

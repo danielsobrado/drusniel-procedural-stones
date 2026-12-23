@@ -21,6 +21,7 @@ export function resolveSurfaceTexture(
     strength: stageParam(stage, 'strength', 'texture'),
     tint: stageParam(stage, 'tint', 'texture'),
     normalStrength: stageParam(stage, 'normalStrength', 'texture'),
-    size: stageParam(stage, 'size', 'texture')
+    size: stageParam(stage, 'size', 'texture'),
+    detail: stageParam(stage, 'detail', 'texture')
   };
 }

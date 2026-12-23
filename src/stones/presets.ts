@@ -25,6 +25,7 @@ export interface StonePreset {
   readonly look?: StoneStyle;
   readonly backdrop?: string;
   readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  /** Sky map behind and over the stone. */
   readonly sky?: string;
   /** Sun, fill and exposure; anything left out returns to its default. */
   readonly light?: Readonly<Record<string, number>>;
@@ -186,11 +187,17 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'alpine-granite-block',
     paletteKey: 'alpineSlate',
     textureKey: 'basalt',
-    floor: { key: 'grass', apron: 'soil' },
+    floor: { key: 'grass', apron: 'grass', berm: 0.2, bermWidth: 0.5 },
     seed: 0,
+    valueScale: 1.12,
+    light: { azimuth: 318, elevation: 38 },
     stages: {
-      texture: { enabled: true },
-      'moss-lichen': { enabled: true, params: { moss: 0.1, mossCoverage: 0, lichen: 0.25 } }
+      shape: { params: { embedScale: 2 } },
+      texture: { enabled: true, params: { strength: 1.1, normalStrength: 1.5, detail: 0.8 } },
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0.5, mossCoverage: 0.35, lichen: 0.75, thickness: 0.022, freshness: 0.45, patchiness: 1 }
+      }
     }
   },
   {
@@ -246,12 +253,61 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
-    floor: { key: 'moss', apron: 'riverPebbles' },
+    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2 },
+    sky: 'forest',
+    light: { azimuth: 325, elevation: 56, sun: 1.3, sky: 0.35, haze: 0.8 },
     seed: 0,
     stages: {
       texture: { enabled: true },
-      'moss-lichen': { enabled: true, params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.05 } },
-      wetness: { enabled: true, params: { waterline: 0.3, strength: 1 } }
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.25, thickness: 0.045, freshness: 0.75 }
+      },
+      wetness: { enabled: true, params: { waterline: 0.12, strength: 0.6 } }
+    }
+  },
+  {
+    id: 'moss-blanket',
+    name: 'Moss-blanketed boulder',
+    description: 'Woodland boulder under a deep feathery moss cap, bare only where it overhangs.',
+    tags: ['fractured', 'moss', 'forest', 'boulder'],
+    archetype: 'basalt-river-boulder',
+    paletteKey: 'sandstone',
+    textureKey: 'crag',
+    floor: { key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 2, berm: 0.16, bermWidth: 0.5 },
+    sky: 'forest',
+    light: { azimuth: 335, elevation: 58, sun: 1.6, sky: 0.28, haze: 0.8 },
+    seed: 0,
+    valueScale: 1,
+    stages: {
+      shape: { params: { embedScale: 1.8, heightScale: 1.1 } },
+      strata: { params: { depth: 0.5 } },
+      texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
+      patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0.95, mossCoverage: 0.5, lichen: 0.3, thickness: 0.045, freshness: 0.7, patchiness: 0.6 }
+      }
+    }
+  },
+  {
+    id: 'lichen-garden',
+    name: 'Lichen garden',
+    description: 'Rust-stained stone crowded with pale rosettes, black crust and ochre dots.',
+    tags: ['fractured', 'lichen', 'closeup', 'dry'],
+    archetype: 'limestone-kopje-block',
+    paletteKey: 'sandstone',
+    textureKey: 'dryBoulder',
+    floor: { key: 'gravel', apron: 'gravel' },
+    seed: 3,
+    stages: {
+      shape: { params: { embedScale: 1.6 } },
+      texture: { enabled: true, params: { size: 1.2, normalStrength: 1.4, detail: 0.9 } },
+      patina: { enabled: true, params: { stain: 0.5, iron: 0.9, streaks: 0.2, crust: 0.2 } },
+      'moss-lichen': {
+        enabled: true,
+        params: { moss: 0, mossCoverage: 0, lichen: 1, rosetteSize: 0.17 }
+      }
     }
   },
   {

@@ -1,0 +1,81 @@
+# Small things that make a stone belong to its place: moss fronds on the rock,
+# plants and litter on the ground, and how much of it each device can afford.
+
+# Counts are upper limits for a whole scene. `rays` is the ray budget for baked
+# occlusion; `rich` turns on the finest surface layers.
+quality:
+  low: { label: Low, fronds: 3500, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
+  medium: { label: Medium, fronds: 11000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
+  high: { label: High, fronds: 24000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
+
+occlusion:
+  # Share of the scene radius a ray may travel, within these limits in metres.
+  reach: 0.45
+  reachLimits: [0.5, 3]
+  # How much light the ground itself gives back to what faces it.
+  groundBounce: 0.35
+  raysPerVertex: [6, 40]
+
+moss:
+  colors:
+    deep: "#25330c"
+    mid: "#4c7016"
+    fresh: "#8fae2c"
+    dry: "#8a7a2c"
+  # Frond length as a multiple of the moss thickness, and its smallest spacing.
+  frondLength: 1.5
+  spacing: 0.4
+  # Large scenes stretch their fronds to cover more, up to this factor.
+  maxGrowth: 1.7
+  # Below this thickness in metres moss stays a flat carpet.
+  frondThreshold: 0.012
+
+lichen:
+  pale: "#b9c3a6"
+  grey: "#8d9690"
+  ochre: "#c98a1e"
+  dark: "#23211f"
+
+# What grows or lies on each ground. Amounts are instances at full cover.
+#   size: metres; spread: reach in scene radii, outside `inner` metres; crowd: pull towards the stones;
+#   tint: share of colour taken from the ground beneath.
+cover:
+  grass:
+    - { shape: blades, amount: 20000, size: [0.08, 0.2], spread: 3, crowd: 0.5, tint: 0.55, colors: ["#4c6420", "#6f8430", "#8d8f45"] }
+    - { shape: blades, amount: 1600, size: [0.18, 0.36], spread: 2.2, crowd: 0.9, tint: 0.1, colors: ["#6d7c2f", "#a39a58", "#54702a"] }
+    - { shape: bush, amount: 220, inner: 34, size: [1.5, 6.5], spread: 45, crowd: 0.3, tint: 0, colors: ["#2f3f1a", "#46562a", "#5a6234"] }
+    - { shape: pebble, amount: 160, size: [0.02, 0.09], spread: 1.7, crowd: 0.8, tint: 0, colors: ["#77736a", "#5d5a54", "#8c8475"] }
+  moss:
+    - { shape: frond, amount: 16000, size: [0.05, 0.11], spread: 2.4, crowd: 0.35, tint: 0.1, colors: ["#3f5512", "#6d8420", "#8a9a2c"] }
+    - { shape: trunk, amount: 260, inner: 4.5, size: [13, 22], spread: 22, crowd: 0.2, tint: 0, colors: ["#2f2821", "#4a3f33", "#3a3a2c"] }
+    - { shape: bush, amount: 700, inner: 5.5, size: [0.5, 2], spread: 14, crowd: 0.7, tint: 0, colors: ["#22340f", "#364f16", "#556b22"] }
+    - { shape: fern, amount: 55, size: [0.12, 0.3], spread: 2, crowd: 0.55, tint: 0, colors: ["#33480f", "#566d1c"] }
+    - { shape: blades, amount: 900, size: [0.1, 0.26], spread: 2, crowd: 0.6, tint: 0, colors: ["#5d7a2a", "#7d8f3f"] }
+    - { shape: leaf, amount: 500, size: [0.03, 0.08], spread: 2, crowd: 0.4, tint: 0, colors: ["#7a5534", "#5b3d25", "#97744a"] }
+    - { shape: twig, amount: 160, size: [0.1, 0.4], spread: 1.8, crowd: 0.4, tint: 0, colors: ["#4b3a2a", "#6a543c"] }
+  leafLitter: &litter
+    - { shape: leaf, amount: 5000, size: [0.04, 0.1], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#8a5a2c", "#a8763a", "#5f3d20", "#7b6a2e"] }
+    - { shape: twig, amount: 300, size: [0.1, 0.4], spread: 2, crowd: 0.3, tint: 0, colors: ["#4b3a2a", "#6a543c"] }
+    - { shape: fern, amount: 120, size: [0.2, 0.45], spread: 2, crowd: 0.5, tint: 0, colors: ["#4b7028", "#6a8a35"] }
+  needleLitter: *litter
+  soil: &stones
+    - { shape: pebble, amount: 900, size: [0.015, 0.09], spread: 1.9, crowd: 0.7, tint: 0.3, colors: ["#6f675b", "#58524a", "#887c6a"] }
+    - { shape: blades, amount: 260, size: [0.06, 0.18], spread: 1.8, crowd: 0.7, tint: 0, colors: ["#6d7c2f", "#98915a"] }
+  gravel: *stones
+  dryEarth: *stones
+  mud: *stones
+  sand:
+    - { shape: pebble, amount: 300, size: [0.01, 0.06], spread: 1.9, crowd: 0.8, tint: 0.5, colors: ["#a08a68", "#84725a"] }
+
+# Plants thin out to this share of their size at the rim of the cover.
+coverEdge: 0.35
+# Ground cover is at least this dense, in instances per square metre, or it grows larger.
+coverDensity: 180
+# Farthest that nearby plants reach beyond the stones, in metres.
+coverReach: 9
+
+# Distant land, as shares of the scene radius and metres.
+hills:
+  start: 9
+  period: 130
+  height: 26

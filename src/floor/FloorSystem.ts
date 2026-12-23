@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
+import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { surfaceMaps } from '../stones/SurfaceMaps';
 import {
@@ -40,6 +42,11 @@ export interface FloorSettings {
   /** Large soft patches that hide the repeat. */
   readonly variation: number;
   readonly brightness: number;
+  /** Plants and litter, as a share of the configured amount. */
+  readonly cover: number;
+  readonly coverSize: number;
+  /** Height of the distant land, as a share of the configured height. */
+  readonly hills: number;
 }
 
 function createFieldTexture(): THREE.DataTexture {
@@ -59,6 +66,22 @@ function createFieldTexture(): THREE.DataTexture {
 function spread(share: number, extent: number): number {
   const near = extent * 0.75;
   return near * share + (HORIZON - near) * share ** 5;
+}
+
+const HILL_SEED = 911;
+
+/** Rolling land on the horizon, level around the stage. */
+function distantHills(x: number, z: number, start: number): number {
+  const { period, height } = DRESSING_CONFIG.hills;
+  const distance = Math.hypot(x, z);
+  if (distance <= start) {
+    return 0;
+  }
+  const rise = Math.min(1, (distance - start) / (start * 6 + period));
+  const shape =
+    valueNoise3(x / period, 0.5, z / period, HILL_SEED) * 0.75 +
+    valueNoise3(x / (period * 0.31), 1.5, z / (period * 0.31), HILL_SEED) * 0.25;
+  return rise * rise * (3 - 2 * rise) * shape * height * (1 + distance / 420);
 }
 
 /** The ground: its mesh, its surface and what it tells the stones on it. */
@@ -87,6 +110,8 @@ export class FloorSystem {
   };
   private field: GroundField | null = null;
   private relief = 0;
+  private hills = 0;
+  private hillStart = 0;
 
   public constructor() {
     const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
@@ -152,6 +177,7 @@ export class FloorSystem {
   /** Rebuild the ground around the given stones. */
   public settle(sources: readonly FootprintSource[], reach: number, settings: FloorSettings): void {
     this.relief = settings.relief;
+    this.hills = settings.hills;
     this.field = computeGroundField(sources, {
       extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
       resolution: FIELD_RESOLUTION,
@@ -166,6 +192,7 @@ export class FloorSystem {
       target[index] = THREE.DataUtils.toHalfFloat(value);
     });
     this.fieldTexture.needsUpdate = true;
+    this.hillStart = this.field.extent * DRESSING_CONFIG.hills.start * 0.2;
     this.shapeMesh(this.field);
   }
 
@@ -182,6 +209,24 @@ export class FloorSystem {
       : groundHeightAt(this.field, x, z, this.relief);
   }
 
+  /** Height including the distant land, which nothing on stage stands on. */
+  public landAt(x: number, z: number): number {
+    return this.heightAt(x, z) + distantHills(x, z, this.hillStart) * this.hills;
+  }
+
+  /** Metres to the nearest stone; 0 beneath one and unbounded off the field. */
+  public clearanceAt(x: number, z: number): number {
+    if (this.field === null) {
+      return Infinity;
+    }
+    const { extent, resolution, data } = this.field;
+    const column = Math.floor(((x + extent) / (2 * extent)) * resolution);
+    const row = Math.floor(((z + extent) / (2 * extent)) * resolution);
+    return column < 0 || row < 0 || column >= resolution || row >= resolution
+      ? Infinity
+      : data[(row * resolution + column) * 4 + 3];
+  }
+
   public dispose(): void {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
@@ -193,15 +238,16 @@ export class FloorSystem {
     const normals = this.mesh.geometry.getAttribute('normal');
     const row = GRID_SEGMENTS + 1;
     const normal = new THREE.Vector3();
+    const surface = (x: number, z: number): number => this.landAt(x, z);
     for (let index = 0; index < positions.count; index += 1) {
       const x = spread(((index % row) / GRID_SEGMENTS) * 2 - 1, field.extent);
       const z = spread((Math.floor(index / row) / GRID_SEGMENTS) * 2 - 1, field.extent);
-      const height = this.heightAt(x, z);
+      const height = surface(x, z);
       normal
         .set(
-          this.heightAt(x - NORMAL_STEP, z) - this.heightAt(x + NORMAL_STEP, z),
+          surface(x - NORMAL_STEP, z) - surface(x + NORMAL_STEP, z),
           NORMAL_STEP * 2,
-          this.heightAt(x, z - NORMAL_STEP) - this.heightAt(x, z + NORMAL_STEP)
+          surface(x, z - NORMAL_STEP) - surface(x, z + NORMAL_STEP)
         )
         .normalize();
       positions.setXYZ(index, x, height, z);

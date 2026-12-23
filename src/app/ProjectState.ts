@@ -3,6 +3,7 @@ import { isSculptLayer } from '../sculpt/SculptCodec';
 import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
+import { QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import {
@@ -58,6 +59,8 @@ export interface LightSettings {
   ambient: number;
   sky: number;
   exposure: number;
+  /** Thickness of the air between the stage and the horizon. */
+  haze: number;
 }
 
 export interface BrushSettings {
@@ -87,6 +90,8 @@ export interface SurfaceSettings {
   backdrop: string;
   debugView: StoneDebugView;
   sky: string;
+  /** How much fine detail to draw. */
+  quality: QualityLevel;
   /** Show a person beside a formation. */
   figure: boolean;
 }
@@ -188,7 +193,7 @@ export function createDefaultProject(): ProjectState {
     },
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
-    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', figure: true },
+    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', ...tableDefaults<Omit<FloorSettings, 'key' | 'apron'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
     sculpt: { active: false, tool: 'grab', symmetry: false },
@@ -259,6 +264,11 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
       backdrop: choice(raw.surface.backdrop, LOOKS_CONFIG.backdrops, base.surface.backdrop),
       debugView: choice(raw.surface.debugView, byId(STONE_DEBUG_VIEWS), base.surface.debugView),
       sky: choice(raw.surface.sky, skies, base.surface.sky),
+      quality: choice(
+        raw.surface.quality,
+        Object.fromEntries(QUALITY_LEVELS.map((level) => [level, true])),
+        base.surface.quality
+      ),
       figure: booleanOr(raw.surface.figure, base.surface.figure)
     };
   }
