@@ -1,0 +1,32 @@
+# Walking test: the walker, its automatic pilot and the platform course.
+
+walker:
+  model: ./models/walker/knight.glb
+  modelScale: 0.68
+  radius: 0.3
+  height: 1.7
+  walkSpeed: 2.2
+  runSpeed: 4.6
+  acceleration: 22
+  airControl: 0.35
+  substep: 0.008333
+  killDepth: -6
+
+pilot:
+  arriveDistance: 0.45
+  probeDistance: 0.42
+  probeDrop: 0.55
+  stallTime: 0.22
+  legTimeout: 9
+
+# Each section repeats one obstacle at rising difficulty. Distances in metres,
+# slopes in degrees.
+course:
+  start: { radius: 1.7, top: 0.7 }
+  thickness: 0.9
+  sections:
+    - { id: stones, label: Stepping stones, radius: 0.8, gaps: [0.15, 0.25, 0.35, 0.45] }
+    - { id: steps, label: Steps, radius: 1, rises: [0.15, 0.25, 0.35, 0.5, 0.75] }
+    - { id: slopes, label: Slopes, radius: 1.6, slopes: [12, 22, 32, 42] }
+    - { id: gaps, label: Jumps, radius: 1.1, gaps: [0.7, 1.1, 1.5, 1.9] }
+    - { id: drops, label: Drops, radius: 1.1, rises: [-0.4, -0.8, -1.2] }

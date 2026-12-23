@@ -1,0 +1,515 @@
+import type * as THREE from 'three';
+
+export const STONE_DEBUG_VIEWS = [
+  { id: 'none', label: 'Final' },
+  { id: 'albedo', label: 'Albedo' },
+  { id: 'normal', label: 'Normals' },
+  { id: 'roughness', label: 'Roughness' },
+  { id: 'relief', label: 'Relief height' },
+  { id: 'growth', label: 'Moss and lichen' },
+  { id: 'weathering', label: 'Weathering' },
+  { id: 'cover', label: 'Snow and dust' },
+  { id: 'contact', label: 'Floor contact' },
+  { id: 'slope', label: 'Walkable slope' }
+] as const;
+
+export type StoneDebugView = (typeof STONE_DEBUG_VIEWS)[number]['id'];
+
+export const STONE_STYLES = [
+  'realistic',
+  'stylised',
+  'painted',
+  'toon',
+  'lowpoly',
+  'clay'
+] as const;
+
+export type StoneStyle = (typeof STONE_STYLES)[number];
+
+/** Styles lit by the sky through roughness instead of the stylised terms. */
+export function isPhysicalStyle(style: StoneStyle): boolean {
+  return style === 'realistic' || style === 'clay';
+}
+
+export interface StoneFissures {
+  readonly count: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly length: number;
+  readonly wander: number;
+  readonly branches: number;
+  readonly pits: number;
+}
+
+export interface StonePaint {
+  readonly gradient: number;
+  readonly warmth: number;
+  readonly brush: number;
+  readonly facets: number;
+}
+
+export interface StoneVeins {
+  readonly amount: number;
+  readonly scale: number;
+  readonly width: number;
+  readonly glow: number;
+  readonly color: THREE.Color;
+}
+
+export interface StoneDust {
+  readonly amount: number;
+  readonly coverage: number;
+}
+
+export interface StoneSnow {
+  readonly amount: number;
+  readonly skirt: number;
+  readonly thickness: number;
+  /** Direction the wind blows towards, on the floor plane. */
+  readonly wind: THREE.Vector2;
+}
+
+/** Optional layers over the palette surface; each costs nothing while absent. */
+export interface StoneLayers {
+  readonly style: StoneStyle;
+  /** Light steps of the toon style. */
+  readonly bands: number;
+  readonly debugView: StoneDebugView;
+  /** Steepest walkable slope in degrees, for the slope view. */
+  readonly maxSlope: number;
+  readonly fissures?: StoneFissures;
+  readonly paint?: StonePaint;
+  readonly veins?: StoneVeins;
+  readonly dust?: StoneDust;
+  readonly snow?: StoneSnow;
+  /** Uniforms shared with the floor the stone stands on. */
+  readonly floor?: Readonly<Record<string, THREE.IUniform>>;
+}
+
+export const STONE_LAYER_VERTEX_COMMON = `
+varying vec3 vStoneTexturePosition;
+varying vec3 vStoneTextureNormal;
+#ifdef STONE_SNOW
+uniform float uStoneSnowAmount;
+uniform float uStoneSnowThickness;
+#endif
+`;
+
+/** Snow has volume: ledges that hold it are lifted a little. */
+export const STONE_LAYER_VERTEX_LIFT = `
+#ifdef STONE_SNOW
+transformed.y += smoothstep(0.45, 0.9, objectNormal.y) *
+  uStoneSnowAmount * uStoneSnowThickness;
+#endif
+`;
+
+export const STONE_LAYER_FRAGMENT_COMMON = `
+uniform mat3 normalMatrix;
+varying vec3 vStoneTexturePosition;
+varying vec3 vStoneTextureNormal;
+
+const vec3 STONE_LUMA = vec3(0.2126, 0.7152, 0.0722);
+const float STONE_BASE_ROUGHNESS = 0.88;
+
+float stoneRoughness = STONE_BASE_ROUGHNESS;
+float stoneRelief = 0.5;
+float stoneUp = 0.0;
+float stoneCover = 0.0;
+float stoneContact = 0.0;
+vec3 stoneTilt = vec3(0.0);
+vec3 stoneGlow = vec3(0.0);
+
+float stoneHash3(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+
+float stoneNoise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(
+      mix(stoneHash3(i), stoneHash3(i + vec3(1.0, 0.0, 0.0)), u.x),
+      mix(stoneHash3(i + vec3(0.0, 1.0, 0.0)), stoneHash3(i + vec3(1.0, 1.0, 0.0)), u.x),
+      u.y
+    ),
+    mix(
+      mix(stoneHash3(i + vec3(0.0, 0.0, 1.0)), stoneHash3(i + vec3(1.0, 0.0, 1.0)), u.x),
+      mix(stoneHash3(i + vec3(0.0, 1.0, 1.0)), stoneHash3(i + vec3(1.0)), u.x),
+      u.y
+    ),
+    u.z
+  );
+}
+
+#ifdef STONE_FISSURES
+uniform int uStoneFissureCount;
+uniform float uStoneFissureWidth;
+uniform float uStoneFissureDepth;
+uniform float uStoneFissureLength;
+uniform float uStoneFissureWander;
+uniform float uStoneFissureBranches;
+uniform float uStoneFissurePits;
+
+float stoneHash1(float value) {
+  return fract(sin(value * 91.345) * 47453.545);
+}
+
+/** Straight runs with sharp turns, as a crack travels. */
+float stoneZigzag(float along, float key) {
+  float cell = floor(along);
+  float from = stoneHash1(cell + key * 17.1) - 0.5;
+  float to = stoneHash1(cell + 1.0 + key * 17.1) - 0.5;
+  return mix(from, to, along - cell);
+}
+#endif
+#ifdef STONE_PAINT
+uniform vec4 uStonePaint;
+#endif
+#ifdef STONE_TOON
+uniform float uStoneBands;
+#endif
+#ifdef STONE_VEINS
+uniform float uStoneVeinAmount;
+uniform float uStoneVeinScale;
+uniform float uStoneVeinWidth;
+uniform float uStoneVeinGlow;
+uniform vec3 uStoneVeinColor;
+#endif
+#ifdef STONE_DUST
+uniform float uStoneDustAmount;
+uniform float uStoneDustCoverage;
+#endif
+#ifdef STONE_SNOW
+uniform float uStoneSnowAmount;
+uniform float uStoneSnowSkirt;
+uniform vec2 uStoneSnowWind;
+const vec3 STONE_SNOW_COLOR = vec3(0.82, 0.87, 0.92);
+#endif
+#ifdef STONE_FLOOR
+uniform sampler2D uFloorField;
+uniform sampler2D uFloorColor;
+uniform float uFloorExtent;
+uniform float uFloorTile;
+uniform float uFloorBlendHeight;
+uniform float uFloorBlendStrength;
+uniform float uFloorOcclusion;
+uniform float uFloorBrightness;
+
+vec3 stoneFloorColor() {
+  return texture2D(uFloorColor, vStoneWorldPosition.xz / uFloorTile).rgb * uFloorBrightness;
+}
+#endif
+#if STONE_DEBUG == 9
+uniform float uStoneWalkableUp;
+#endif
+`;
+
+/** Runs before any surface colour, so later layers can rely on these values. */
+export const STONE_LAYER_SETUP = `
+stoneUp = normalize(vStoneWorldNormal).y;
+`;
+
+/** Veins belong to the rock itself: growth, dust and snow all lie over them. */
+export const STONE_VEIN_COLOR = `
+#ifdef STONE_VEINS
+{
+  vec3 veinPoint = vStoneTexturePosition * uStoneVeinScale;
+  vec3 veinWarp = vec3(
+    stoneNoise3(veinPoint * 0.9 + 3.1),
+    stoneNoise3(veinPoint * 0.9 + 17.7),
+    stoneNoise3(veinPoint * 0.9 + 41.3)
+  );
+  vec3 veinWarped = veinPoint + veinWarp * 1.6;
+  float veinRidge = abs(stoneNoise3(veinWarped) - 0.5) * 2.0;
+  float veinFine = abs(stoneNoise3(veinWarped * 2.3 + 9.0) - 0.5) * 2.0;
+  float veinPatch = smoothstep(
+    1.0 - uStoneVeinAmount,
+    1.25 - uStoneVeinAmount,
+    stoneNoise3(veinPoint * 0.45 + 23.0) * 0.8 + 0.2
+  );
+  float vein = max(
+    1.0 - smoothstep(uStoneVeinWidth * 0.35, uStoneVeinWidth, veinRidge),
+    (1.0 - smoothstep(uStoneVeinWidth * 0.2, uStoneVeinWidth * 0.6, veinFine)) * 0.6
+  ) * veinPatch;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uStoneVeinColor, vein * 0.9);
+  stoneRoughness = mix(stoneRoughness, 0.32, vein);
+  stoneGlow = uStoneVeinColor * uStoneVeinGlow * vein;
+}
+#endif
+`;
+
+/** Crack lines cut through anchors scattered over the body, measured in metres. */
+export const STONE_FISSURE_COLOR = `
+#ifdef STONE_FISSURES
+{
+  vec3 crackPoint = vStoneTexturePosition - vStoneGrowthSeed * vec3(17.3, 9.1, 23.7);
+  float crackHeight = crackPoint.y / max(vStoneGrowthPosition.y, 0.01);
+  float crackRadius = length(crackPoint.xz) / max(length(vStoneGrowthPosition.xz), 0.01) * 0.5;
+  float crackReach = uStoneFissureLength * max(crackRadius, crackHeight * 0.5) * 1.5;
+  // Interpolation jitters the seed; rounding restores the exact stone number.
+  float crackStone = mod(floor(vStoneGrowthSeed * 104729.0 + 0.5), 251.0);
+  float crackPixel = length(fwidth(vStoneWorldPosition)) * 0.6;
+  float crackGroove = 0.0;
+  float crackLip = 0.0;
+  vec3 crackTilt = vec3(0.0);
+  for (int index = 0; index < 8; index += 1) {
+    if (index >= uStoneFissureCount) break;
+    float key = float(index) * 3.7 + crackStone * 1.13;
+    float azimuth = float(index) * 2.399 + stoneHash1(key) * 1.6;
+    float level = mix(0.3, 0.86, stoneHash1(key + 1.3));
+    vec3 outward = vec3(cos(azimuth), 0.0, sin(azimuth));
+    vec3 anchor = outward * crackRadius * 0.75 + vec3(0.0, level * crackHeight, 0.0);
+    float turn = (stoneHash1(key + 2.1) - 0.5) * 2.2;
+    vec3 sideways = vec3(-outward.z, 0.0, outward.x);
+    vec3 across = vec3(0.0, cos(turn), 0.0) + sideways * sin(turn);
+    vec3 along = cross(outward, across);
+    vec3 offset = crackPoint - anchor;
+    float reach = crackReach * mix(0.55, 1.0, stoneHash1(key + 4.9));
+    float travelled = dot(offset, along);
+    float inside = 1.0 - smoothstep(0.55, 1.0, length(offset) / reach);
+    if (inside <= 0.0 || dot(offset + outward * reach * 0.35, outward) < 0.0) continue;
+
+    float bend = reach * uStoneFissureWander * 0.5;
+    float height = dot(offset, across);
+    float mainLine = height - stoneZigzag(travelled / reach * 3.2, key) * bend;
+    float forkStart = (stoneHash1(key + 6.2) - 0.5) * reach * 0.6;
+    float forkSide = stoneHash1(key + 7.7) > 0.5 ? 1.0 : -1.0;
+    float forkRun = (travelled - forkStart) * forkSide;
+    float forkLine = height -
+      stoneZigzag(forkStart / reach * 3.2, key) * bend -
+      forkRun * mix(0.6, 1.5, stoneHash1(key + 8.4)) -
+      stoneZigzag(forkRun / reach * 5.0, key + 5.0) * bend * 0.4;
+    bool forked = stoneHash1(key + 9.1) < uStoneFissureBranches && forkRun > 0.0 &&
+      forkRun < reach * 0.34;
+    float line = forked && abs(forkLine) < abs(mainLine) ? forkLine : mainLine;
+
+    float width = uStoneFissureWidth * mix(0.35, 1.0, inside) * clamp(crackReach, 0.35, 1.4);
+    float soft = max(crackPixel, width * 0.35);
+    float groove = 1.0 - smoothstep(width - soft, width + soft, abs(line));
+    float lip = (1.0 - smoothstep(width * 1.6, width * 3.6, abs(line))) * (1.0 - groove);
+    crackGroove = max(crackGroove, groove * step(0.001, inside));
+    crackLip = max(crackLip, lip * inside);
+    crackTilt += across * sign(line) * lip * -0.6 * inside;
+  }
+
+  vec3 pitCell = crackPoint * 4.2;
+  vec3 pitId = floor(pitCell);
+  float pitRoll = stoneHash3(pitId + 5.0);
+  vec3 pitCentre = vec3(0.5) + (vec3(
+    stoneHash3(pitId + 11.0), stoneHash3(pitId + 23.0), stoneHash3(pitId + 37.0)
+  ) - 0.5) * 0.5;
+  float pitSize = mix(0.08, 0.2, stoneHash3(pitId + 51.0));
+  float pitDistance = length(fract(pitCell) - pitCentre) / pitSize;
+  float pit = (1.0 - smoothstep(0.55, 1.0, pitDistance)) * step(1.0 - uStoneFissurePits * 0.4, pitRoll);
+
+  float carved = clamp(max(crackGroove, pit * 0.55) * uStoneFissureDepth, 0.0, 1.0);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.3, 0.25, 0.24), carved);
+  diffuseColor.rgb *= 1.0 + crackLip * 0.22 * min(uStoneFissureDepth, 1.0);
+  stoneTilt += crackTilt * uStoneFissureDepth;
+  stoneRoughness = mix(stoneRoughness, 1.0, carved);
+  stoneRelief = mix(stoneRelief, 0.0, carved);
+}
+#endif
+`;
+
+export const STONE_PAINT_COLOR = `
+#ifdef STONE_PAINT
+{
+  float paintLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
+  float paintShade = (1.0 - smoothstep(0.0, 0.8, paintLevel)) * uStonePaint.x;
+  vec3 paintDark = mix(vec3(0.42), vec3(0.52, 0.37, 0.31), uStonePaint.y);
+  diffuseColor.rgb *= mix(vec3(1.0), paintDark, paintShade);
+
+  vec3 paintNormal = normalize(vStoneWorldNormal);
+  float paintFacing = paintNormal.y * 0.6 + paintNormal.x * 0.28 - paintNormal.z * 0.12;
+  vec3 paintFacet = mix(vec3(0.84, 0.81, 0.82), vec3(1.09, 1.1, 1.1), paintFacing * 0.5 + 0.5);
+  diffuseColor.rgb *= mix(vec3(1.0), paintFacet, uStonePaint.w);
+
+  vec3 brushPoint = vStoneTexturePosition * vec3(2.1, 0.9, 2.1);
+  float brush = stoneNoise3(brushPoint) * 0.6 + stoneNoise3(brushPoint * 2.7 + 4.0) * 0.4;
+  diffuseColor.rgb *= 1.0 + (smoothstep(0.25, 0.75, brush) - 0.5) * 0.3 * uStonePaint.z;
+}
+#endif
+`;
+
+export const STONE_COVER_COLOR = `
+#ifdef STONE_DUST
+{
+  float dustNoise = stoneNoise3(vStoneWorldPosition * 3.1);
+  float dustSignal = stoneUp + (0.5 - stoneRelief) * 0.7 + (dustNoise - 0.5) * 0.5;
+  float dustEdge = mix(1.15, 0.1, uStoneDustCoverage);
+  float dust = smoothstep(dustEdge, dustEdge + 0.35, dustSignal) * uStoneDustAmount;
+  #ifdef STONE_FLOOR
+    vec3 dustColor = stoneFloorColor();
+  #else
+    vec3 dustColor = vec3(0.24, 0.19, 0.13);
+  #endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, dustColor, dust * 0.85);
+  stoneRoughness = mix(stoneRoughness, 0.96, dust);
+  stoneTilt *= 1.0 - dust * 0.6;
+  stoneCover = dust;
+}
+#endif
+
+#ifdef STONE_FLOOR
+{
+  vec2 floorUv = vStoneWorldPosition.xz / (2.0 * uFloorExtent) + 0.5;
+  vec4 floorSample = texture2D(uFloorField, floorUv);
+  float floorInside = step(max(abs(floorUv.x - 0.5), abs(floorUv.y - 0.5)), 0.49);
+  float floorAbove = vStoneWorldPosition.y - floorSample.r;
+  float floorNoise = stoneNoise3(vStoneWorldPosition * 5.3) * 0.6 +
+    stoneNoise3(vStoneWorldPosition * 13.0) * 0.4;
+  float floorEdge = floorAbove + (floorNoise - 0.5) * uFloorBlendHeight * 1.3 +
+    (stoneRelief - 0.5) * uFloorBlendHeight * 0.8;
+  stoneContact = (1.0 - smoothstep(0.0, max(uFloorBlendHeight, 0.001), floorEdge)) * floorInside;
+  float floorCoat = stoneContact * uFloorBlendStrength;
+  float stoneGrip = clamp(dot(diffuseColor.rgb, STONE_LUMA) * 3.2 + 0.45, 0.72, 1.28);
+  diffuseColor.rgb = mix(diffuseColor.rgb, stoneFloorColor() * stoneGrip, floorCoat);
+  stoneRoughness = mix(stoneRoughness, 0.95, floorCoat);
+  float floorShade = (1.0 - smoothstep(0.0, 0.55, floorAbove)) * floorInside;
+  diffuseColor.rgb *= 1.0 - floorShade * uFloorOcclusion * 0.6;
+}
+#endif
+
+#ifdef STONE_SNOW
+{
+  float snowNoise = stoneNoise3(vStoneWorldPosition * 2.3) * 0.65 +
+    stoneNoise3(vStoneWorldPosition * 7.9) * 0.35 - 0.5;
+  float snowFacing = dot(normalize(vStoneWorldNormal).xz, uStoneSnowWind);
+  float snowLee = clamp(snowFacing, 0.0, 1.0);
+  float snowScour = clamp(-snowFacing, 0.0, 1.0);
+  float snowHollow = 0.5 - stoneRelief;
+  float snowStart = 0.58 + (1.0 - uStoneSnowAmount) * 0.36 - snowLee * 0.1 + snowScour * 0.09;
+  float snowSignal = stoneUp + snowHollow * 0.45 + snowNoise * 0.38;
+  float snowCap = smoothstep(snowStart, snowStart + 0.12, snowSignal) *
+    smoothstep(0.02, 0.2, uStoneSnowAmount);
+  float snowLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
+  float snowSkirtTop = max(
+    0.001,
+    (0.12 + snowLee * 0.26 - snowScour * 0.08) * (1.0 + snowNoise) *
+      sqrt(uStoneSnowAmount) * uStoneSnowSkirt
+  );
+  float snowSkirt = (1.0 - smoothstep(snowSkirtTop - 0.044, snowSkirtTop, snowLevel)) *
+    smoothstep(-0.4, 0.2, stoneUp) * smoothstep(0.2, 0.5, uStoneSnowAmount);
+  float snowCrack = smoothstep(0.3, 0.5, snowHollow) * smoothstep(-0.05, 0.5, stoneUp) *
+    uStoneSnowAmount * (1.0 - snowScour * 0.42);
+  float snow = clamp(max(max(snowCap, snowSkirt), snowCrack), 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, STONE_SNOW_COLOR, snow);
+  stoneRoughness = mix(stoneRoughness, 0.72, snow);
+  stoneTilt *= 1.0 - snow * 0.85;
+  stoneGlow *= 1.0 - snow;
+  stoneCover = max(stoneCover, snow);
+}
+#endif
+
+#ifdef STONE_CLAY
+diffuseColor.rgb = vec3(0.52, 0.5, 0.48);
+stoneRoughness = 0.8;
+#endif
+`;
+
+export const STONE_LAYER_NORMAL = `
+normal = normalize(normal + normalMatrix * stoneTilt);
+`;
+
+export const STONE_LAYER_ROUGHNESS = `
+#ifdef STONE_PHYSICAL
+roughnessFactor = clamp(mix(stoneRoughness, 0.16, vStoneWet * 0.8), 0.05, 1.0);
+#endif
+`;
+
+export const STONE_LAYER_OUTPUT = `
+#ifdef STONE_TOON
+{
+  float toonAlbedo = max(dot(diffuseColor.rgb, STONE_LUMA), 0.001);
+  float toonLight = dot(outgoingLight, STONE_LUMA) / toonAlbedo;
+  float toonStep = clamp(toonLight, 0.0, 1.35) / 1.35 * uStoneBands;
+  float toonLevel = floor(toonStep) + smoothstep(0.42, 0.58, fract(toonStep));
+  outgoingLight = diffuseColor.rgb * mix(0.3, 1.25, clamp(toonLevel / uStoneBands, 0.0, 1.0));
+}
+#endif
+outgoingLight += stoneGlow;
+#if STONE_DEBUG == 1
+  outgoingLight = diffuseColor.rgb;
+#elif STONE_DEBUG == 2
+  outgoingLight = normal * 0.5 + 0.5;
+#elif STONE_DEBUG == 3
+  outgoingLight = vec3(stoneRoughness);
+#elif STONE_DEBUG == 4
+  outgoingLight = vec3(stoneRelief);
+#elif STONE_DEBUG == 5
+  outgoingLight = vec3(vStoneLichen, vStoneMoss, 0.05);
+#elif STONE_DEBUG == 6
+  outgoingLight = mix(vec3(0.3, 0.12, 0.04), vec3(0.8, 0.75, 0.65), vStoneWeathering);
+#elif STONE_DEBUG == 7
+  outgoingLight = mix(vec3(0.04), vec3(0.5, 0.75, 1.0), stoneCover);
+#elif STONE_DEBUG == 8
+  outgoingLight = mix(vec3(0.04), vec3(1.0, 0.55, 0.15), stoneContact);
+#elif STONE_DEBUG == 9
+  float walkableUp = normalize(vStoneWorldNormal).y;
+  vec3 walkableColor = walkableUp > uStoneWalkableUp
+    ? mix(vec3(0.75, 0.6, 0.08), vec3(0.05, 0.55, 0.2), smoothstep(uStoneWalkableUp, 1.0, walkableUp))
+    : vec3(0.6, 0.06, 0.05);
+  outgoingLight = walkableColor * (0.55 + 0.45 * clamp(normal.z, 0.0, 1.0));
+#endif
+`;
+
+/** Feature switches, written ahead of both shader stages. */
+export function stoneLayerDefines(layers: StoneLayers): string {
+  const debug = STONE_DEBUG_VIEWS.findIndex(({ id }) => id === layers.debugView);
+  return [
+    `#define STONE_DEBUG ${Math.max(0, debug)}`,
+    isPhysicalStyle(layers.style) ? '#define STONE_PHYSICAL' : '',
+    layers.style === 'toon' ? '#define STONE_TOON' : '',
+    layers.style === 'clay' ? '#define STONE_CLAY' : '',
+    layers.fissures ? '#define STONE_FISSURES' : '',
+    layers.paint ? '#define STONE_PAINT' : '',
+    layers.veins ? '#define STONE_VEINS' : '',
+    layers.dust ? '#define STONE_DUST' : '',
+    layers.snow ? '#define STONE_SNOW' : '',
+    layers.floor ? '#define STONE_FLOOR' : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
+  const { fissures, paint, veins, dust, snow, floor } = layers;
+  return {
+    uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
+    uStoneBands: { value: layers.bands },
+    ...(fissures && {
+      uStoneFissureCount: { value: fissures.count },
+      uStoneFissureWidth: { value: fissures.width },
+      uStoneFissureDepth: { value: fissures.depth },
+      uStoneFissureLength: { value: fissures.length },
+      uStoneFissureWander: { value: fissures.wander },
+      uStoneFissureBranches: { value: fissures.branches },
+      uStoneFissurePits: { value: fissures.pits }
+    }),
+    ...(paint && {
+      uStonePaint: { value: [paint.gradient, paint.warmth, paint.brush, paint.facets] }
+    }),
+    ...(veins && {
+      uStoneVeinAmount: { value: veins.amount },
+      uStoneVeinScale: { value: veins.scale },
+      uStoneVeinWidth: { value: veins.width },
+      uStoneVeinGlow: { value: veins.glow },
+      uStoneVeinColor: { value: veins.color }
+    }),
+    ...(dust && {
+      uStoneDustAmount: { value: dust.amount },
+      uStoneDustCoverage: { value: dust.coverage }
+    }),
+    ...(snow && {
+      uStoneSnowAmount: { value: snow.amount },
+      uStoneSnowSkirt: { value: snow.skirt },
+      uStoneSnowThickness: { value: snow.thickness },
+      uStoneSnowWind: { value: snow.wind }
+    }),
+    ...floor
+  };
+}

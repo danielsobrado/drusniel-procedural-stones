@@ -10,14 +10,20 @@ import {
   WORLD_OVERCAST_HEMISPHERE_GROUND,
   WORLD_OVERCAST_HEMISPHERE_SKY,
   WORLD_OVERCAST_SUN,
-  WORLD_SUN_DIRECTION,
   WORLD_TONE_MAPPING
 } from '../app/WorldEnvironmentTuning';
-import type { EnvironmentPreset } from '../app/ProjectState';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import type { EnvironmentPreset, LightSettings, SurfaceSettings } from '../app/ProjectState';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { LOOKS_CONFIG } from '../config/looksConfig';
+import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
+import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
+import { GpuTimer } from './GpuTimer';
+import { OUTLINE_NAME } from './OutlineMaterial';
 import { TerrainField } from '../world/TerrainField';
 import { StoneField } from '../world/stones/StoneField';
 import { WorldStoneSystem } from '../world/stones/WorldStoneSystem';
-import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
+import type { WorldStoneAppearance } from '../world/stones/WorldStoneSystem';
 import type { WorldConfig } from '../world/WorldConfig';
 
 export interface RendererStats {
@@ -26,6 +32,22 @@ export interface RendererStats {
   drawCalls: number;
   triangles: number;
 }
+
+/** One rendered frame, for the performance screen. */
+export interface FrameSample {
+  readonly frameMs: number;
+  readonly cpuMs: number;
+  readonly updateMs: number;
+  readonly drawCalls: number;
+  readonly triangles: number;
+}
+
+const SKY_BLUR = 0.35;
+const FOG_START = 2.4;
+const FOG_END = 14;
+const PHYSICAL_HEMISPHERE = 0.25;
+const PHYSICAL_SUN = 1.05;
+const DEGREE = Math.PI / 180;
 
 interface WorldModeResources {
   readonly terrain: TerrainField;
@@ -43,7 +65,6 @@ const ENVIRONMENTS: Record<
     sun: string;
     sunIntensity: number;
     hemisphereIntensity: number;
-    ground: string;
   }
 > = {
   meadow: {
@@ -52,8 +73,7 @@ const ENVIRONMENTS: Record<
     hemisphereGround: WORLD_DEFAULT_HEMISPHERE_GROUND,
     sun: WORLD_DEFAULT_SUN,
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
-    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY,
-    ground: '#466f3a'
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY
   },
   overcast: {
     background: '#b9c8c7',
@@ -61,8 +81,15 @@ const ENVIRONMENTS: Record<
     hemisphereGround: WORLD_OVERCAST_HEMISPHERE_GROUND,
     sun: WORLD_OVERCAST_SUN,
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY * 0.62,
-    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 1.4,
-    ground: '#5d6b52'
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 1.4
+  },
+  gallery: {
+    background: '#eef1f3',
+    hemisphereSky: '#f3f6ff',
+    hemisphereGround: '#b3a79d',
+    sun: '#fffaf2',
+    sunIntensity: WORLD_DEFAULT_SUN_INTENSITY * 0.62,
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.6
   },
   studio: {
     background: '#14181f',
@@ -70,8 +97,7 @@ const ENVIRONMENTS: Record<
     hemisphereGround: '#2c3038',
     sun: '#ffffff',
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY * 0.85,
-    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 1.2,
-    ground: '#22262e'
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 1.2
   }
 };
 
@@ -79,16 +105,24 @@ export class LabRenderer {
   public readonly scene = new THREE.Scene();
   public readonly stoneGroup = new THREE.Group();
 
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly camera: THREE.PerspectiveCamera;
-  private readonly controls: OrbitControls;
+  public readonly renderer: THREE.WebGLRenderer;
+  public readonly camera: THREE.PerspectiveCamera;
+  public readonly controls: OrbitControls;
   private readonly hemisphere: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
-  private readonly ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  public readonly floor = new FloorSystem();
   private readonly host: HTMLElement;
-  private readonly canvas: HTMLCanvasElement;
+  public readonly canvas: HTMLCanvasElement;
+  private readonly gpuTimer: GpuTimer;
+  private readonly skies = new Map<string, Promise<THREE.DataTexture>>();
+  private skyKey = '';
+  private plainBackdrop: THREE.Color | null = null;
+  private frameListener: ((sample: FrameSample) => void) | null = null;
+  private gpuListener: ((milliseconds: number) => void) | null = null;
+  private updateListener: ((elapsed: number) => void) | null = null;
   private world: WorldModeResources | null = null;
   private turntable = false;
+  private followTarget = false;
   private disposed = false;
   private statsListener: ((stats: RendererStats) => void) | null = null;
   private frameCount = 0;
@@ -126,23 +160,20 @@ export class LabRenderer {
     this.scene.add(this.hemisphere);
 
     this.sun = new THREE.DirectionalLight();
-    this.sun.position.set(...WORLD_SUN_DIRECTION).normalize().multiplyScalar(60);
+    this.sun.position.set(0, 60, 0);
     this.sun.castShadow = true;
     this.configureShadow(9);
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
-    this.ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(160, 160),
-      new THREE.MeshLambertMaterial({ color: '#466f3a' })
+    this.scene.add(this.floor.mesh);
+    this.gpuTimer = new GpuTimer(
+      this.renderer.getContext() as WebGL2RenderingContext,
+      (milliseconds) => this.gpuListener?.(milliseconds)
     );
-    this.ground.rotation.x = -Math.PI / 2;
-    this.ground.receiveShadow = true;
-    this.scene.add(this.ground);
 
     this.scene.add(this.stoneGroup);
 
-    this.setEnvironment('meadow');
     this.resize();
     window.addEventListener('resize', this.resize);
     this.renderer.setAnimationLoop(this.tick);
@@ -152,17 +183,86 @@ export class LabRenderer {
     this.statsListener = listener;
   }
 
-  public setEnvironment(preset: EnvironmentPreset): void {
+  public onFrame(listener: ((sample: FrameSample) => void) | null): void {
+    this.frameListener = listener;
+  }
+
+  public onGpuTime(listener: ((milliseconds: number) => void) | null): void {
+    this.gpuListener = listener;
+  }
+
+  /** Called with the elapsed seconds before each frame is drawn. */
+  public onUpdate(listener: ((elapsed: number) => void) | null): void {
+    this.updateListener = listener;
+  }
+
+  public get gpuTimingSupported(): boolean {
+    return this.gpuTimer.supported;
+  }
+
+  /** Colours, sun and sky for the current scene, whose radius sets the fog. */
+  public setLighting(
+    preset: EnvironmentPreset,
+    light: LightSettings,
+    surface: SurfaceSettings,
+    radius: number
+  ): void {
     const environment = ENVIRONMENTS[preset];
-    this.scene.background = new THREE.Color(environment.background);
+    const physical = isPhysicalStyle(surface.style);
+    const azimuth = light.azimuth * DEGREE;
+    const elevation = light.elevation * DEGREE;
+    this.sun.position
+      .set(
+        Math.sin(azimuth) * Math.cos(elevation),
+        Math.sin(elevation),
+        Math.cos(azimuth) * Math.cos(elevation)
+      )
+      .multiplyScalar(60)
+      .add(this.sun.target.position);
+    this.sun.color.set(environment.sun);
+    this.sun.intensity = environment.sunIntensity * light.sun * (physical ? PHYSICAL_SUN : 1);
     this.hemisphere.color.set(environment.hemisphereSky);
     this.hemisphere.groundColor.set(environment.hemisphereGround);
-    this.hemisphere.intensity = environment.hemisphereIntensity;
-    this.sun.color.set(environment.sun);
-    this.sun.intensity = environment.sunIntensity;
-    if (this.world === null) {
-      (this.ground.material as THREE.MeshLambertMaterial).color.set(environment.ground);
+    this.hemisphere.intensity =
+      environment.hemisphereIntensity * light.ambient * (physical ? PHYSICAL_HEMISPHERE : 1);
+    this.renderer.toneMappingExposure = WORLD_DEFAULT_EXPOSURE * light.exposure;
+    this.scene.environmentIntensity =
+      light.sky * ROCK_TEXTURE_CONFIG.skies[surface.sky].intensity;
+    this.scene.backgroundBlurriness = SKY_BLUR;
+
+    const { color } = LOOKS_CONFIG.backdrops[surface.backdrop];
+    const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
+    const reach = Math.max(radius, 3);
+    this.scene.fog = new THREE.Fog(horizon, reach * FOG_START + 12, reach * FOG_END + 40);
+    this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
+    this.useSky(surface.sky, physical, horizon);
+  }
+
+  private useSky(key: string, lights: boolean, horizon: string): void {
+    this.skyKey = key;
+    this.scene.background = this.plainBackdrop ?? this.scene.background ?? new THREE.Color(horizon);
+    void this.loadSky(key)
+      .then((sky) => {
+        if (this.skyKey === key && !this.disposed) {
+          this.scene.environment = lights ? sky : null;
+          this.scene.background = this.plainBackdrop ?? sky;
+        }
+      })
+      .catch((error: unknown) => console.error(`Sky "${key}" could not be loaded.`, error));
+  }
+
+  private loadSky(key: string): Promise<THREE.DataTexture> {
+    let sky = this.skies.get(key);
+    if (sky === undefined) {
+      sky = new EXRLoader()
+        .loadAsync(`${ROCK_TEXTURE_CONFIG.skyDirectory}/${key}.exr`)
+        .then((texture) => {
+          texture.mapping = THREE.EquirectangularReflectionMapping;
+          return texture;
+        });
+      this.skies.set(key, sky);
     }
+    return sky;
   }
 
   public setTurntable(active: boolean): void {
@@ -185,8 +285,8 @@ export class LabRenderer {
   }
 
   /** Frame the current stone group with a comfortable margin. */
-  public frameStone(radius: number, height: number): void {
-    const distance = Math.max(radius * 3.2, height * 2.6, 1.4);
+  public frameStone(radius: number, height: number, closeness = 3.2): void {
+    const distance = Math.max(radius * closeness, height * 2.6, 1.4);
     this.controls.target.set(0, Math.max(height * 0.42, 0.2), 0);
     this.camera.position
       .set(0.55, 0.5, 1)
@@ -208,19 +308,39 @@ export class LabRenderer {
 
   public showSingleMode(): void {
     this.exitWorldMode();
-    this.ground.visible = true;
+    this.floor.mesh.visible = true;
     this.stoneGroup.visible = true;
+  }
+
+  /** Settle the floor around the stones on stage. */
+  public settleFloor(settings: FloorSettings, reach: number): void {
+    this.stoneGroup.updateMatrixWorld(true);
+    const sources = this.stoneGroup.children.flatMap((child) => {
+      if (!(child instanceof THREE.Mesh) || child.name === OUTLINE_NAME) {
+        return [];
+      }
+      const geometry = child.geometry as THREE.BufferGeometry;
+      return [
+        {
+          positions: geometry.getAttribute('position').array,
+          indices: geometry.getIndex()?.array ?? [],
+          matrix: child.matrixWorld.elements
+        }
+      ];
+    });
+    this.floor.settle(sources, reach, settings);
   }
 
   /** Stream real world stones over a lab terrain. */
   public enterWorldMode(
     config: WorldConfig,
     rollingHeight: number,
-    surfaceTexture?: StoneSurfaceTexture
+    appearance?: WorldStoneAppearance
   ): WorldModeResources {
     this.exitWorldMode();
     this.stoneGroup.visible = false;
-    this.ground.visible = false;
+    this.floor.mesh.visible = false;
+    this.floor.clearField();
 
     const terrain = new TerrainField({
       seed: config.seed,
@@ -229,7 +349,7 @@ export class LabRenderer {
       waterLevel: null
     });
     const stoneField = new StoneField(terrain, config);
-    const system = new WorldStoneSystem(this.scene, stoneField, config, false, true, surfaceTexture);
+    const system = new WorldStoneSystem(this.scene, stoneField, config, false, true, appearance);
     const groundMesh = this.buildTerrainMesh(terrain, config);
     this.scene.add(groundMesh);
 
@@ -248,9 +368,8 @@ export class LabRenderer {
     this.world.system.dispose();
     this.scene.remove(this.world.groundMesh);
     this.world.groundMesh.geometry.dispose();
-    (this.world.groundMesh.material as THREE.Material).dispose();
     this.world = null;
-    this.ground.visible = true;
+    this.floor.mesh.visible = true;
   }
 
   public clearStones(): void {
@@ -263,10 +382,18 @@ export class LabRenderer {
     }
   }
 
-  public addStoneMesh(mesh: THREE.Mesh): void {
+  public addStoneMesh(mesh: THREE.Mesh, outline?: THREE.Material): void {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.stoneGroup.add(mesh);
+    if (outline !== undefined) {
+      const shell = new THREE.Mesh(mesh.geometry, outline);
+      shell.name = OUTLINE_NAME;
+      shell.position.copy(mesh.position);
+      shell.quaternion.copy(mesh.quaternion);
+      shell.scale.copy(mesh.scale);
+      this.stoneGroup.add(shell);
+    }
   }
 
   public collectExportMeshes(): THREE.Mesh[] {
@@ -275,7 +402,8 @@ export class LabRenderer {
       root.traverse((object) => {
         if (
           object instanceof THREE.Mesh &&
-          object !== this.ground &&
+          object !== this.floor.mesh &&
+          object.name !== OUTLINE_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);
@@ -304,6 +432,7 @@ export class LabRenderer {
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('resize', this.resize);
     this.controls.dispose();
+    this.floor.dispose();
     this.renderer.dispose();
   }
 
@@ -321,10 +450,7 @@ export class LabRenderer {
     }
     positions.needsUpdate = true;
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(
-      geometry,
-      new THREE.MeshLambertMaterial({ color: '#4d7440' })
-    );
+    const mesh = new THREE.Mesh(geometry, this.floor.mesh.material);
     mesh.name = 'lab-terrain';
     mesh.receiveShadow = true;
     return mesh;
@@ -358,35 +484,61 @@ export class LabRenderer {
 
   private readonly tick = (): void => {
     const frameStart = performance.now();
+    const elapsed = frameStart - this.lastFrameStart;
+    this.lastFrameStart = frameStart;
     if (this.turntable) {
       this.stoneGroup.rotation.y += 0.004;
     }
+    this.updateListener?.(elapsed / 1000);
     this.controls.update();
     if (this.world !== null) {
-      // Follow the sun's shadow to the camera in streamed modes.
-      this.sun.target.position.set(
-        this.controls.target.x,
-        this.controls.target.y,
-        this.controls.target.z
-      );
       this.world.system.update(this.camera.position, performance.now() + 6);
     }
+    this.followWithSun();
+    const updated = performance.now();
+    this.gpuTimer.begin();
     this.renderer.render(this.scene, this.camera);
+    this.gpuTimer.end();
+    const finished = performance.now();
+
+    const { calls, triangles } = this.renderer.info.render;
+    this.frameListener?.({
+      frameMs: elapsed,
+      cpuMs: finished - frameStart,
+      updateMs: updated - frameStart,
+      drawCalls: calls,
+      triangles
+    });
 
     this.frameCount += 1;
-    const now = performance.now();
-    if (now - this.statsWindowStart >= 500 && this.statsListener !== null) {
-      const fps = (this.frameCount * 1000) / (now - this.statsWindowStart);
+    if (finished - this.statsWindowStart >= 500 && this.statsListener !== null) {
       this.statsListener({
-        fps,
-        frameMs: now - frameStart,
-        drawCalls: this.renderer.info.render.calls,
-        triangles: this.renderer.info.render.triangles
+        fps: (this.frameCount * 1000) / (finished - this.statsWindowStart),
+        frameMs: finished - frameStart,
+        drawCalls: calls,
+        triangles
       });
       this.frameCount = 0;
-      this.statsWindowStart = now;
+      this.statsWindowStart = finished;
     }
-    this.lastFrameStart = frameStart;
-    void this.lastFrameStart;
   };
+
+  /** Keep the shadow map centred on what the camera looks at. */
+  private followWithSun(): void {
+    if (this.world === null && !this.followTarget) {
+      return;
+    }
+    const offset = this.sun.position.clone().sub(this.sun.target.position);
+    this.sun.target.position.copy(this.controls.target);
+    this.sun.position.copy(this.controls.target).add(offset);
+  }
+
+  /** Follow a moving subject with the shadow map, or keep it on the stage centre. */
+  public setFollowTarget(active: boolean): void {
+    this.followTarget = active;
+    if (!active) {
+      this.sun.position.sub(this.sun.target.position);
+      this.sun.target.position.set(0, 0, 0);
+    }
+  }
 }

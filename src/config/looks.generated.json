@@ -1,0 +1,180 @@
+{
+  "looks": {
+    "realistic": {
+      "label": "Realistic",
+      "style": "realistic",
+      "stages": {
+        "texture": {
+          "enabled": true,
+          "params": {
+            "strength": 0.85,
+            "normalStrength": 1
+          }
+        },
+        "paint": {
+          "enabled": false
+        }
+      },
+      "floor": {
+        "normalStrength": 1,
+        "occlusion": 0.6,
+        "blendHeight": 0.22,
+        "blendStrength": 0.75
+      }
+    },
+    "stylised": {
+      "label": "Stylised",
+      "style": "stylised",
+      "stages": {
+        "texture": {
+          "enabled": true,
+          "params": {
+            "strength": 0.35,
+            "normalStrength": 0.45
+          }
+        },
+        "paint": {
+          "enabled": true,
+          "params": {
+            "edges": 0.45,
+            "gradient": 0.4,
+            "warmth": 0.35,
+            "brush": 0.25
+          }
+        }
+      },
+      "floor": {
+        "normalStrength": 0.7,
+        "occlusion": 0.6,
+        "blendHeight": 0.14,
+        "blendStrength": 0.6
+      }
+    },
+    "painted": {
+      "label": "Hand-painted",
+      "style": "painted",
+      "stages": {
+        "texture": {
+          "enabled": false
+        },
+        "grain": {
+          "enabled": false
+        },
+        "moss-lichen": {
+          "enabled": false
+        },
+        "fissures": {
+          "enabled": true
+        },
+        "paint": {
+          "enabled": true,
+          "params": {
+            "edges": 1,
+            "gradient": 0.65,
+            "warmth": 0.6,
+            "brush": 0.4
+          }
+        }
+      },
+      "floor": {
+        "normalStrength": 0.3,
+        "occlusion": 0.6,
+        "blendHeight": 0.05,
+        "blendStrength": 0.35
+      }
+    },
+    "toon": {
+      "label": "Toon",
+      "style": "toon",
+      "stages": {
+        "texture": {
+          "enabled": false
+        },
+        "grain": {
+          "enabled": false
+        },
+        "fissures": {
+          "enabled": true
+        },
+        "paint": {
+          "enabled": true,
+          "params": {
+            "edges": 0.7,
+            "gradient": 0.3,
+            "warmth": 0.3,
+            "brush": 0
+          }
+        }
+      },
+      "floor": {
+        "normalStrength": 0,
+        "occlusion": 0.5,
+        "blendHeight": 0.02,
+        "blendStrength": 0
+      }
+    },
+    "lowpoly": {
+      "label": "Low poly",
+      "style": "lowpoly",
+      "stages": {
+        "texture": {
+          "enabled": false
+        },
+        "grain": {
+          "enabled": false
+        },
+        "paint": {
+          "enabled": true,
+          "params": {
+            "edges": 0,
+            "gradient": 0.35,
+            "warmth": 0.3,
+            "brush": 0
+          }
+        }
+      },
+      "floor": {
+        "normalStrength": 0,
+        "occlusion": 0.5,
+        "blendHeight": 0.02,
+        "blendStrength": 0
+      }
+    },
+    "clay": {
+      "label": "Clay",
+      "style": "clay",
+      "stages": {},
+      "floor": {}
+    }
+  },
+  "toon": {
+    "bands": 3,
+    "outlineWidth": 0.012,
+    "outlineColor": "#1d1a1c"
+  },
+  "backdrops": {
+    "sky": {
+      "label": "Sky"
+    },
+    "teal": {
+      "label": "Teal",
+      "color": "#3f7d80"
+    },
+    "brown": {
+      "label": "Brown",
+      "color": "#544943"
+    },
+    "ice": {
+      "label": "Ice blue",
+      "color": "#d5deea"
+    },
+    "charcoal": {
+      "label": "Charcoal",
+      "color": "#2b2b2c"
+    },
+    "white": {
+      "label": "White",
+      "color": "#eef1f3"
+    }
+  }
+}

@@ -4,14 +4,21 @@ import {
   isFracturedRockId,
   type FracturedRockId
 } from '../config/fracturedRockConfig';
+import {
+  FACETED_ROCK_CONFIG,
+  FACETED_ROCK_IDS,
+  isFacetedRockId,
+  type FacetedRockId
+} from '../config/facetedRockConfig';
 import { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';
 
-/** Any body the pipeline can build: a clipped archetype or a fractured rock. */
-export type StoneFormId = StoneArchetypeId | FracturedRockId;
+/** Any body the pipeline can build: a clipped archetype, a fractured or a faceted rock. */
+export type StoneFormId = StoneArchetypeId | FracturedRockId | FacetedRockId;
 
 export const STONE_FORM_IDS: readonly StoneFormId[] = [
   ...STONE_ARCHETYPE_IDS,
-  ...FRACTURED_ROCK_IDS
+  ...FRACTURED_ROCK_IDS,
+  ...FACETED_ROCK_IDS
 ];
 
 export function isStoneFormId(value: unknown): value is StoneFormId {
@@ -19,6 +26,9 @@ export function isStoneFormId(value: unknown): value is StoneFormId {
 }
 
 export function stoneFormLabel(id: StoneFormId): string {
+  if (isFacetedRockId(id)) {
+    return FACETED_ROCK_CONFIG.rocks[id].label;
+  }
   return isFracturedRockId(id)
     ? FRACTURED_ROCK_CONFIG.rocks[id].label
     : id.charAt(0).toUpperCase() + id.slice(1);

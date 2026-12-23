@@ -31,6 +31,12 @@ export interface FracturedRockControls {
   readonly crackDepthScale: number;
   readonly reliefScale: number;
   readonly edgeWearScale: number;
+  readonly strataFrequencyScale: number;
+  readonly strataDepthScale: number;
+  readonly softnessScale: number;
+  readonly footScale: number;
+  /** Edge subdivisions; undefined keeps the near level of detail. */
+  readonly detail?: number;
 }
 
 export const NEUTRAL_FRACTURED_ROCK_CONTROLS: FracturedRockControls = {
@@ -48,7 +54,11 @@ export const NEUTRAL_FRACTURED_ROCK_CONTROLS: FracturedRockControls = {
   crackChance: 0,
   crackDepthScale: 1,
   reliefScale: 1,
-  edgeWearScale: 1
+  edgeWearScale: 1,
+  strataFrequencyScale: 1,
+  strataDepthScale: 1,
+  softnessScale: 1,
+  footScale: 1
 };
 
 /** Move an authored rock to a seeded sibling. Seed 0 returns the authored form. */
@@ -141,7 +151,10 @@ export function applyFracturedRockControls(
       spec.size[2] * controls.depthScale
     ],
     shatter: spec.shatter * controls.reliefScale,
-    strataDepth: spec.strataDepth * controls.reliefScale,
+    strataFreq: spec.strataFreq * controls.strataFrequencyScale,
+    strataDepth: spec.strataDepth * controls.reliefScale * controls.strataDepthScale,
+    cleaveSmooth: spec.cleaveSmooth * controls.softnessScale,
+    baseFlare: spec.baseFlare * controls.footScale,
     strataTilt: [
       spec.strataTilt[0] * controls.topTiltScale,
       spec.strataTilt[1] * controls.topTiltScale

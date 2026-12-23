@@ -6,12 +6,19 @@ import {
   fracturedRockFamily,
   isFracturedRockId
 } from '../config/fracturedRockConfig';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import {
+  FACETED_ROCK_CONFIG,
+  FACETED_ROCK_IDS,
+  isFacetedRockId
+} from '../config/facetedRockConfig';
 import type { StoneFormId } from '../stones/StoneForm';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { escapeHtml } from '../utils/html';
 
 export interface LibraryCallbacks {
   onArchetype(archetype: StoneFormId): void;
+  onModel(key: string): void;
   onPreset(preset: StonePreset): void;
   onLoadPresetFile(): void;
   onSavePresetFile(): void;
@@ -27,6 +34,9 @@ const ARCHETYPE_GLYPHS: Record<StoneArchetypeId, string> = {
 };
 
 function formGlyph(id: StoneFormId): string {
+  if (isFacetedRockId(id)) {
+    return '◈';
+  }
   return isFracturedRockId(id) ? fracturedRockFamily(id).glyph : ARCHETYPE_GLYPHS[id];
 }
 
@@ -45,6 +55,11 @@ export class LibraryPanel {
       const archetype = target?.closest<HTMLElement>('[data-archetype]');
       if (archetype) {
         this.callbacks.onArchetype(archetype.dataset.archetype as StoneFormId);
+        return;
+      }
+      const model = target?.closest<HTMLElement>('[data-model]')?.dataset.model;
+      if (model !== undefined) {
+        this.callbacks.onModel(model);
         return;
       }
       const tag = target?.closest<HTMLElement>('[data-tag]');
@@ -98,6 +113,8 @@ export class LibraryPanel {
     }
     this.lastState = state;
 
+    const isShown = (id: StoneFormId): boolean =>
+      state.modelKey === null && state.archetype === id;
     const tags = [...new Set(STONE_PRESETS.flatMap((preset) => [...preset.tags]))].sort();
 
     this.host.innerHTML = `
@@ -116,7 +133,7 @@ export class LibraryPanel {
           ${STONE_ARCHETYPE_IDS.map(
             (id) => `
             <button
-              class="object-tile compact-object-tile ${state.archetype === id ? 'is-active' : ''}"
+              class="object-tile compact-object-tile ${isShown(id) ? 'is-active' : ''}"
               data-archetype="${id}"
               data-tooltip="${id}"
               title="${id}"
@@ -127,12 +144,20 @@ export class LibraryPanel {
           `
           ).join('')}
         </div>
+        <div class="section-heading rock-heading"><span>Carved rock</span></div>
+        <div class="rock-list" role="group" aria-label="Carved rock">
+          ${FACETED_ROCK_IDS.map(
+            (id) => `
+            <button class="tag-chip rock-chip ${isShown(id) ? 'is-active' : ''}" data-archetype="${id}">${escapeHtml(FACETED_ROCK_CONFIG.rocks[id].label)}</button>
+          `
+          ).join('')}
+        </div>
         <div class="section-heading rock-heading"><span>Fractured rock</span></div>
         <div class="rock-list" role="group" aria-label="Fractured rock">
           ${FRACTURED_ROCK_IDS.map(
             (id) => `
             <button
-              class="tag-chip rock-chip ${state.archetype === id ? 'is-active' : ''}"
+              class="tag-chip rock-chip ${isShown(id) ? 'is-active' : ''}"
               data-archetype="${id}"
               title="${escapeHtml(fracturedRockFamily(id).label)}"
             >
@@ -141,6 +166,16 @@ export class LibraryPanel {
             </button>
           `
           ).join('')}
+        </div>
+        <div class="section-heading rock-heading"><span>Rock models</span></div>
+        <div class="rock-list" role="group" aria-label="Rock models">
+          ${Object.entries(ROCK_TEXTURE_CONFIG.models)
+            .map(
+              ([key, { label }]) => `
+            <button class="tag-chip rock-chip ${state.modelKey === key ? 'is-active' : ''}" data-model="${key}">${escapeHtml(label)}</button>
+          `
+            )
+            .join('')}
         </div>
         <div class="preset-file-actions" role="group" aria-label="Share stone preset">
           <button class="preset-file-button" data-action="load-preset" title="Load a stone preset from disk">Load preset…</button>

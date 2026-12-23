@@ -3,12 +3,27 @@ import type { WorldConfig } from "../WorldConfig";
 import {
   STONE_TEXTURE_COLOR,
   STONE_TEXTURE_FRAGMENT_COMMON,
-  STONE_TEXTURE_NORMAL,
   STONE_TEXTURE_VERTEX,
-  STONE_TEXTURE_VERTEX_COMMON,
   stoneTextureUniforms,
   type StoneSurfaceTexture,
 } from "./StoneTextureShader";
+import {
+  STONE_COVER_COLOR,
+  STONE_LAYER_FRAGMENT_COMMON,
+  STONE_LAYER_NORMAL,
+  STONE_LAYER_OUTPUT,
+  STONE_LAYER_ROUGHNESS,
+  STONE_LAYER_SETUP,
+  STONE_LAYER_VERTEX_COMMON,
+  STONE_LAYER_VERTEX_LIFT,
+  STONE_FISSURE_COLOR,
+  STONE_PAINT_COLOR,
+  STONE_VEIN_COLOR,
+  isPhysicalStyle,
+  stoneLayerDefines,
+  stoneLayerUniforms,
+  type StoneLayers,
+} from "./StoneLayerShader";
 
 const VERTEX_COMMON = `
 attribute float stoneWet;
@@ -579,11 +594,24 @@ const STONE_WET_SHEEN_STRENGTH = 0.28;
 const STONE_DRY_SHEEN_POWER = 16;
 const STONE_DRY_SHEEN_STRENGTH = 0.075;
 
+/** Lambert keeps the stylised look; Standard adds roughness and sky light. */
+export type StoneMaterial =
+  | THREE.MeshLambertMaterial
+  | THREE.MeshStandardMaterial;
+
+const PLAIN_LAYERS: StoneLayers = {
+  style: "stylised",
+  bands: 3,
+  debugView: "none",
+  maxSlope: 45,
+};
+
 export function applyStoneSurfaceShader(
-  material: THREE.MeshLambertMaterial,
+  material: StoneMaterial,
   config: WorldConfig,
   grainTexture?: THREE.Texture,
   surfaceTexture?: StoneSurfaceTexture,
+  layers: StoneLayers = PLAIN_LAYERS,
 ): void {
   const growthFadeEnd = config.stoneGrowthDetailFadeDistance;
   const growthFadeStart = growthFadeEnd * 0.55;
@@ -621,15 +649,12 @@ export function applyStoneSurfaceShader(
     let colorFragment = GROWTH_COLOR;
     let normalFragment = "";
     colorFragment += WET_COLOR;
-    let vertexCommon = VERTEX_COMMON;
-    let vertexPosition = VERTEX_POSITION;
+    Object.assign(shader.uniforms, stoneLayerUniforms(layers));
+    let baseColor = "";
     if (surfaceTexture) {
       Object.assign(shader.uniforms, stoneTextureUniforms(surfaceTexture));
-      vertexCommon += STONE_TEXTURE_VERTEX_COMMON;
-      vertexPosition += STONE_TEXTURE_VERTEX;
       fragmentCommon += STONE_TEXTURE_FRAGMENT_COMMON;
-      colorFragment = STONE_TEXTURE_COLOR + colorFragment;
-      normalFragment += STONE_TEXTURE_NORMAL;
+      baseColor = STONE_TEXTURE_COLOR;
     }
     if (grainTexture) {
       shader.uniforms.uStoneGrain = { value: grainTexture };
@@ -651,14 +676,41 @@ export function applyStoneSurfaceShader(
       normalFragment += GRAIN_NORMAL;
     }
 
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>${vertexCommon}`)
+    const defines = stoneLayerDefines(layers);
+    normalFragment += STONE_LAYER_NORMAL;
+    colorFragment =
+      STONE_LAYER_SETUP +
+      baseColor +
+      STONE_FISSURE_COLOR +
+      STONE_PAINT_COLOR +
+      STONE_VEIN_COLOR +
+      colorFragment +
+      STONE_COVER_COLOR;
+    const stylised = isPhysicalStyle(layers.style)
+      ? ""
+      : `${SKY_SIDE_AMBIENT}${LIGHTING_FLOOR}${SHEEN}`;
+
+    shader.vertexShader = `${defines}\n${shader.vertexShader}`
+      .replace(
+        "#include <common>",
+        `#include <common>${VERTEX_COMMON}${STONE_LAYER_VERTEX_COMMON}`,
+      )
       .replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>${vertexPosition}`,
+        `#include <begin_vertex>${STONE_LAYER_VERTEX_LIFT}${VERTEX_POSITION}${STONE_TEXTURE_VERTEX}`,
       );
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>${fragmentCommon}`)
+    shader.fragmentShader = `${defines}\n${shader.fragmentShader}`
+      .replace(
+        "#include <common>",
+        `#include <common>${fragmentCommon.replace(
+          GROWTH_FRAGMENT_COMMON,
+          `${GROWTH_FRAGMENT_COMMON}${STONE_LAYER_FRAGMENT_COMMON}`,
+        )}`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>${STONE_LAYER_ROUGHNESS}`,
+      )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>${colorFragment}`,
@@ -669,12 +721,12 @@ export function applyStoneSurfaceShader(
       )
       .replace(
         "#include <opaque_fragment>",
-        `${SKY_SIDE_AMBIENT}${LIGHTING_FLOOR}${SHEEN}#include <opaque_fragment>`,
+        `${stylised}${STONE_LAYER_OUTPUT}#include <opaque_fragment>`,
       );
   };
 
   material.customProgramCacheKey = () =>
-    `world-stone-surface-v19-side-fill:${grainTexture ? "grain" : "growth"}:${surfaceTexture ? "scan" : "plain"}`;
+    `world-stone-surface-v19-side-fill:${grainTexture ? "grain" : "growth"}:${surfaceTexture ? "scan" : "plain"}:${stoneLayerDefines(layers)}`;
   material.needsUpdate = true;
 }
 

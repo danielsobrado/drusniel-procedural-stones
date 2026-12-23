@@ -1,4 +1,5 @@
 import type { RockTextureKey } from '../config/rockTextureConfig';
+import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';
@@ -18,10 +19,89 @@ export interface StonePreset {
   readonly seed: number;
   readonly valueScale?: number;
   readonly textureKey?: RockTextureKey;
+  /** Floor surfaces the Lab shows the stone on. */
+  readonly floor?: Readonly<Record<string, string | number>>;
+  readonly look?: StoneStyle;
+  readonly backdrop?: string;
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  readonly mode?: 'single' | 'cluster';
+  readonly cluster?: Readonly<Record<string, number>>;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
 }
 
 export const STONE_PRESETS: readonly StonePreset[] = [
+  {
+    id: 'cracked-collection',
+    name: 'Cracked rock collection',
+    description: 'Hand-painted heroes, boulders and pebbles laid out by size.',
+    tags: ['carved', 'painted', 'cracks', 'scene'],
+    archetype: 'carved-monolith',
+    paletteKey: 'chalk',
+    look: 'painted',
+    backdrop: 'teal',
+    mode: 'cluster',
+    cluster: { seed: 11, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    environment: 'gallery',
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0 },
+    seed: 3
+  },
+  {
+    id: 'painted-boulder',
+    name: 'Painted boulder',
+    description: 'One carved boulder with bright edges and forked cracks.',
+    tags: ['carved', 'painted', 'cracks', 'boulder'],
+    archetype: 'carved-boulder',
+    paletteKey: 'chalk',
+    look: 'painted',
+    backdrop: 'brown',
+    mode: 'single',
+    environment: 'gallery',
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.16 },
+    seed: 4
+  },
+  {
+    id: 'blue-rock-pile',
+    name: 'Blue rock pile',
+    description: 'Merged cool-toned masses on pale ground.',
+    tags: ['carved', 'painted', 'scene'],
+    archetype: 'carved-pile',
+    paletteKey: 'coolBlue',
+    look: 'stylised',
+    backdrop: 'ice',
+    environment: 'gallery',
+    mode: 'cluster',
+    cluster: { seed: 24, budget: 12, radius: 5.5, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: -0.12 },
+    floor: { key: 'snow', apron: 'snow' },
+    seed: 9
+  },
+  {
+    id: 'dusk-trio',
+    name: 'Dusk trio',
+    description: 'Three close boulders lit in jade and gold.',
+    tags: ['carved', 'painted', 'scene'],
+    archetype: 'carved-boulder',
+    paletteKey: 'jadeDusk',
+    look: 'painted',
+    backdrop: 'charcoal',
+    mode: 'cluster',
+    cluster: { seed: 5, budget: 4, radius: 2.4, aspect: 1, tiers: 2, tierRatio: 0.7, spacing: -0.22 },
+    environment: 'gallery',
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.09 },
+    seed: 6
+  },
+  {
+    id: 'walkable-terrace',
+    name: 'Walkable terrace',
+    description: 'Stacked levels with broad flat tops made for climbing.',
+    tags: ['carved', 'levels', 'walkable'],
+    archetype: 'carved-terrace',
+    paletteKey: 'chalk',
+    look: 'stylised',
+    backdrop: 'sky',
+    mode: 'single',
+    floor: { key: 'grass', apron: 'soil' },
+    seed: 2
+  },
   {
     id: 'alpine-granite-block',
     name: 'Alpine granite block',
@@ -30,6 +110,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'alpine-granite-block',
     paletteKey: 'alpineSlate',
     textureKey: 'basalt',
+    floor: { key: 'grass', apron: 'soil' },
     seed: 0,
     stages: {
       texture: { enabled: true },
@@ -44,6 +125,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'crag-massif',
     paletteKey: 'alpineSlate',
     textureKey: 'basalt',
+    floor: { key: 'gravel', apron: 'snow' },
     seed: 0,
     stages: {
       texture: { enabled: true },
@@ -58,6 +140,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'sandstone-strata-block',
     paletteKey: 'sandstone',
     textureKey: 'crag',
+    floor: { key: 'sand', apron: 'dryEarth' },
     seed: 0,
     stages: {
       texture: { enabled: true },
@@ -72,6 +155,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'limestone-kopje-block',
     paletteKey: 'limestone',
     textureKey: 'dryBoulder',
+    floor: { key: 'dryEarth', apron: 'gravel' },
     seed: 0,
     stages: {
       texture: { enabled: true },
@@ -86,11 +170,62 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
+    floor: { key: 'moss', apron: 'riverPebbles' },
     seed: 0,
     stages: {
       texture: { enabled: true },
       'moss-lichen': { enabled: true, params: { moss: 0.9, mossCoverage: 0.5, lichen: 0.05 } },
       wetness: { enabled: true, params: { waterline: 0.3, strength: 1 } }
+    }
+  },
+  {
+    id: 'umbral-crystal',
+    name: "Umbra'kor crystal rock",
+    description: 'Dark columnar basalt with glowing veins.',
+    tags: ['basalt', 'fractured', 'glow', 'anchor'],
+    archetype: 'crag-cleft',
+    paletteKey: 'basalt',
+    textureKey: 'umbralBasalt',
+    floor: { key: 'gravel', apron: 'mud' },
+    seed: 31,
+    stages: {
+      texture: { enabled: true, params: { strength: 0.9, tint: 0.6 } },
+      minerals: {
+        enabled: true,
+        params: { amount: 0.7, scale: 1.3, width: 0.07, hue: 174, saturation: 0.75, lightness: 0.5, glow: 2.6 }
+      },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
+    id: 'winter-crag',
+    name: 'Winter crag',
+    description: 'Slate crag capped with snow, drifts banked in its lee.',
+    tags: ['alpine', 'fractured', 'snow', 'anchor'],
+    archetype: 'alpine-slate-crag',
+    paletteKey: 'alpineSlate',
+    textureKey: 'slateCliff',
+    floor: { key: 'snow', apron: 'gravel' },
+    seed: 0,
+    stages: {
+      texture: { enabled: true },
+      snow: { enabled: true, params: { amount: 0.75 } },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
+    id: 'quartz-granite',
+    name: 'Quartz-veined granite',
+    description: 'Speckled granite crossed by pale quartz.',
+    tags: ['granite', 'fractured', 'veins'],
+    archetype: 'crag-stratified',
+    paletteKey: 'graniteGrey',
+    textureKey: 'granite',
+    floor: { key: 'needleLitter', apron: 'moss' },
+    seed: 12,
+    stages: {
+      texture: { enabled: true, params: { size: 1.6, tint: 0.7 } },
+      minerals: { enabled: true, params: { amount: 0.55, scale: 1, width: 0.06 } }
     }
   },
   {

@@ -13,17 +13,27 @@ import type { StoneClusterDescriptor } from '../world/stones/StoneClusterField';
 import { clusterLocalToWorld } from '../world/stones/StoneClusterTuning';
 import { hashStoneCell } from '../world/stones/StoneRandom';
 import { FRACTURED_ROCK_CONFIG, isFracturedRockId, type FracturedRockId } from '../config/fracturedRockConfig';
+import { isFacetedRockId, type FacetedRockId } from '../config/facetedRockConfig';
+import { composeCollection } from './CollectionComposition';
 import { composeTor } from './TorComposition';
 import {
   buildStone,
   buildStoneGeometry,
   generateLabStoneMesh,
+  findStage,
+  generateStoneFormMesh,
   isClippedStone,
   resolveLabRecipe,
   type ClippedStoneSettings,
   type StoneBuildSettings
 } from './StonePipeline';
-import { createStoneMaterial, stoneShaderConfig } from './StoneMaterial';
+import { floorRelief } from '../floor/GroundField';
+import { decodeSculpt } from '../sculpt/SculptCodec';
+import { applySculptOffsets, prepareSculptMesh, sculptKey } from '../sculpt/SculptMesh';
+import type { StoneMeshData } from '../world/stones/StoneGeometry';
+import { buildModelMesh } from './ImportedModels';
+import { stoneShaderConfig } from './StoneMaterial';
+import { stageParam } from './StoneStages';
 
 export function settingsFromProject(state: ProjectState): StoneBuildSettings {
   return {
@@ -64,9 +74,17 @@ export interface PreviewBounds {
   height: number;
 }
 
+/** What brushes need to edit the previewed stone. */
+export interface SculptTarget {
+  readonly mesh: THREE.Mesh;
+  readonly base: StoneMeshData;
+  readonly key: string;
+}
+
 export interface StonePreviewResult {
   meshes: THREE.Mesh[];
   bounds: PreviewBounds;
+  sculpt?: SculptTarget;
 }
 
 function sinkY(height: number, embed: number, scale: number): number {
@@ -81,12 +99,13 @@ function placeMesh(
   yaw: number,
   scale: number,
   height: number,
-  embed: number
+  embed: number,
+  floorHeight = 0
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.scale.setScalar(scale);
   mesh.rotation.y = yaw;
-  mesh.position.set(x, sinkY(height, embed, scale), z);
+  mesh.position.set(x, floorHeight + sinkY(height, embed, scale), z);
   return mesh;
 }
 
@@ -140,15 +159,28 @@ function formationMeshes(
   return { meshes, height, radius };
 }
 
+function singleMesh(state: ProjectState, settings: StoneBuildSettings): StoneMeshData {
+  if (state.modelKey === null) {
+    return generateStoneFormMesh(settings);
+  }
+  const shape = findStage(state.stages, 'shape');
+  return buildModelMesh(state.modelKey, {
+    heightScale: stageParam(shape, 'heightScale', 'shape'),
+    depthScale: stageParam(shape, 'depthScale', 'shape')
+  });
+}
+
 /** One stone, optionally shown as its mated formation pair. */
 export function buildSinglePreview(
   state: ProjectState,
-  material: THREE.MeshLambertMaterial
+  material: THREE.Material
 ): StonePreviewResult {
   const settings = settingsFromProject(state);
-  const scale = state.scale;
+  const { scale } = state;
   const parent =
-    state.formationPair && isClippedStone(settings) ? resolveLabRecipe(settings) : undefined;
+    state.formationPair && state.modelKey === null && isClippedStone(settings)
+      ? resolveLabRecipe(settings)
+      : undefined;
 
   if (parent !== undefined && stoneFormationSplits(parent)) {
     const config = createLabWorldConfig();
@@ -159,24 +191,33 @@ export function buildSinglePreview(
     };
   }
 
-  const built = buildStone(settings);
+  let meshData = singleMesh(state, settings);
+  let sculptBase: { base: StoneMeshData; key: string } | undefined;
+  if (state.sculpt.active || state.sculptLayer !== null) {
+    const base = prepareSculptMesh(meshData, state.brush.resolution);
+    const key = sculptKey(base);
+    const offsets = decodeSculpt(state.sculptLayer, key, base.metrics.vertexCount);
+    sculptBase = { base, key };
+    meshData = offsets === undefined ? base : applySculptOffsets(base, offsets);
+  }
+  const { metrics } = meshData;
+  const mesh = placeMesh(
+    buildStoneGeometry(meshData, settings),
+    material,
+    0,
+    0,
+    0,
+    scale,
+    metrics.height,
+    metrics.embed
+  );
   return {
-    meshes: [
-      placeMesh(
-        built.geometry,
-        material,
-        0,
-        0,
-        0,
-        scale,
-        built.meshData.metrics.height,
-        built.meshData.metrics.embed
-      )
-    ],
+    meshes: [mesh],
     bounds: {
-      radius: Math.max(built.meshData.metrics.footprintRadius * scale, 0.6),
-      height: built.meshData.metrics.height * scale
-    }
+      radius: Math.max(metrics.footprintRadius * scale, 0.6),
+      height: metrics.height * scale
+    },
+    sculpt: sculptBase && { mesh, ...sculptBase }
   };
 }
 
@@ -225,7 +266,7 @@ function labClusterDescriptor(
 function buildTorPreview(
   state: ProjectState,
   rock: FracturedRockId,
-  material: THREE.MeshLambertMaterial
+  material: THREE.Material
 ): StonePreviewResult {
   const { nearDetail, debrisDetail } = FRACTURED_ROCK_CONFIG.mesh;
   const settings = settingsFromProject(state);
@@ -240,7 +281,15 @@ function buildTorPreview(
     const { metrics } = meshData;
     meshes.push(
       placeMesh(
-        geometry, material, stone.x, stone.z, stone.yaw, stone.scale, metrics.height, metrics.embed
+        geometry,
+        material,
+        stone.x,
+        stone.z,
+        stone.yaw,
+        stone.scale,
+        metrics.height,
+        metrics.embed,
+        floorRelief(stone.x, stone.z, state.floor.relief)
       )
     );
     radius = Math.max(
@@ -252,10 +301,56 @@ function buildTorPreview(
   return { meshes, bounds: { radius, height } };
 }
 
+function buildCollectionPreview(
+  state: ProjectState,
+  hero: FacetedRockId,
+  material: THREE.Material
+): StonePreviewResult {
+  const settings = settingsFromProject(state);
+  const built = new Map<string, StoneMeshData>();
+  const meshOf = (rock: FacetedRockId, seed: number): StoneMeshData => {
+    const key = `${rock}:${seed}`;
+    let mesh = built.get(key);
+    if (mesh === undefined) {
+      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed });
+      built.set(key, mesh);
+    }
+    return mesh;
+  };
+  const stones = composeCollection(
+    hero,
+    state.cluster,
+    (rock, seed) => meshOf(rock, seed).metrics.footprintRadius
+  );
+  let radius = 1;
+  let height = 1;
+  const meshes = stones.map(({ rock, seed, x, z, yaw, scale }) => {
+    const mesh = meshOf(rock, seed);
+    const { metrics } = mesh;
+    radius = Math.max(radius, Math.hypot(x, z) + metrics.footprintRadius * scale);
+    height = Math.max(height, metrics.height * scale);
+    return placeMesh(
+      buildStoneGeometry(mesh, { ...settings, archetype: rock, seed }),
+      material,
+      x,
+      z,
+      yaw,
+      scale,
+      metrics.height,
+      metrics.embed,
+      floorRelief(x, z, state.floor.relief)
+    );
+  });
+  return { meshes, bounds: { radius, height } };
+}
+
 export function buildClusterPreview(
   state: ProjectState,
-  material: THREE.MeshLambertMaterial
+  material: THREE.Material
 ): StonePreviewResult {
+  if (isFacetedRockId(state.archetype)) {
+    return buildCollectionPreview(state, state.archetype, material);
+  }
   if (isFracturedRockId(state.archetype)) {
     return buildTorPreview(state, state.archetype, material);
   }
@@ -304,7 +399,10 @@ export function buildClusterPreview(
         0.4,
         config
       );
-      meshes.push(...formed.meshes);
+      for (const mesh of formed.meshes) {
+        mesh.position.y += floorRelief(world.x, world.z, state.floor.relief);
+        meshes.push(mesh);
+      }
       maxHeight = Math.max(maxHeight, formed.height);
       maxRadius = Math.max(maxRadius, Math.hypot(world.x, world.z) + formed.radius);
     } else {
@@ -318,7 +416,8 @@ export function buildClusterPreview(
           spec.rotationY,
           scale,
           built.meshData.metrics.height,
-          built.meshData.metrics.embed
+          built.meshData.metrics.embed,
+          floorRelief(world.x, world.z, state.floor.relief)
         )
       );
       maxHeight = Math.max(maxHeight, built.meshData.metrics.height * scale);
@@ -331,5 +430,3 @@ export function buildClusterPreview(
 
   return { meshes, bounds: { radius: maxRadius, height: maxHeight } };
 }
-
-export { createStoneMaterial };

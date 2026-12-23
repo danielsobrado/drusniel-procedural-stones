@@ -1,0 +1,183 @@
+import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
+
+const CHANNELS = 4;
+const RELIEF_OCTAVES = [
+  { period: 7, weight: 0.7 },
+  { period: 2.6, weight: 0.24 },
+  { period: 0.9, weight: 0.06 }
+] as const;
+const RELIEF_SEED = 4177;
+const CONTACT_BAND = 0.35;
+const OCCLUSION_REACH = 0.45;
+const DIAGONAL = Math.SQRT2;
+const EDGE_FADE_CELLS = 6;
+
+/** A placed stone: body-space mesh and its column-major world matrix. */
+export interface FootprintSource {
+  readonly positions: ArrayLike<number>;
+  readonly indices: ArrayLike<number>;
+  readonly matrix: ArrayLike<number>;
+}
+
+export interface GroundFieldOptions {
+  /** Half width of the sampled square, centred on the origin. */
+  readonly extent: number;
+  readonly resolution: number;
+  readonly relief: number;
+  readonly berm: number;
+  readonly bermWidth: number;
+  readonly apronWidth: number;
+}
+
+export interface GroundField {
+  readonly extent: number;
+  readonly resolution: number;
+  /** Height, occlusion, apron proximity and distance to the nearest stone. */
+  readonly data: Float32Array;
+}
+
+function centredNoise(x: number, z: number): number {
+  return RELIEF_OCTAVES.reduce(
+    (sum, { period, weight }) =>
+      sum + (valueNoise3(x / period, 0.5, z / period, RELIEF_SEED) - 0.5) * 2 * weight,
+    0
+  );
+}
+
+const RELIEF_AT_ORIGIN = centredNoise(0, 0);
+
+/** Rolling floor height; zero at the origin so a single stone never floats. */
+export function floorRelief(x: number, z: number, relief: number): number {
+  return relief === 0 ? 0 : (centredNoise(x, z) - RELIEF_AT_ORIGIN) * relief;
+}
+
+function cellCentre(index: number, extent: number, resolution: number): number {
+  return ((index + 0.5) / resolution) * 2 * extent - extent;
+}
+
+/** Mark cells covered by the part of a stone that stands near the floor. */
+function rasteriseFootprint(
+  distance: Float32Array,
+  source: FootprintSource,
+  options: GroundFieldOptions
+): void {
+  const { extent, resolution, relief } = options;
+  const { positions, indices, matrix: m } = source;
+  const count = positions.length / 3;
+  const points = new Float32Array(count * 3);
+  for (let vertex = 0; vertex < count; vertex += 1) {
+    const x = positions[vertex * 3];
+    const y = positions[vertex * 3 + 1];
+    const z = positions[vertex * 3 + 2];
+    points[vertex * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
+    points[vertex * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+    points[vertex * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+  }
+  const toCell = (value: number): number => ((value + extent) / (2 * extent)) * resolution - 0.5;
+  for (let face = 0; face < indices.length; face += 3) {
+    const [a, b, c] = [indices[face] * 3, indices[face + 1] * 3, indices[face + 2] * 3];
+    const lowest = Math.min(points[a + 1], points[b + 1], points[c + 1]);
+    if (lowest > floorRelief(points[a], points[a + 2], relief) + CONTACT_BAND) {
+      continue;
+    }
+    const [ax, az] = [toCell(points[a]), toCell(points[a + 2])];
+    const [bx, bz] = [toCell(points[b]), toCell(points[b + 2])];
+    const [cx, cz] = [toCell(points[c]), toCell(points[c + 2])];
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const maxX = Math.min(resolution - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const minZ = Math.max(0, Math.floor(Math.min(az, bz, cz)));
+    const maxZ = Math.min(resolution - 1, Math.ceil(Math.max(az, bz, cz)));
+    if (area === 0) {
+      continue;
+    }
+    for (let z = minZ; z <= maxZ; z += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area;
+        const v = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
+        if (u >= 0 && v >= 0 && u + v <= 1) {
+          distance[z * resolution + x] = 0;
+        }
+      }
+    }
+  }
+}
+
+/** Two-pass chamfer distance, in cells. */
+function spreadDistance(distance: Float32Array, resolution: number): void {
+  const relax = (x: number, z: number, dx: number, dz: number, cost: number): void => {
+    const fromX = x + dx;
+    const fromZ = z + dz;
+    if (fromX < 0 || fromZ < 0 || fromX >= resolution || fromZ >= resolution) {
+      return;
+    }
+    const index = z * resolution + x;
+    distance[index] = Math.min(distance[index], distance[fromZ * resolution + fromX] + cost);
+  };
+  const sweep = (direction: 1 | -1): void => {
+    for (let row = 0; row < resolution; row += 1) {
+      const z = direction === 1 ? row : resolution - 1 - row;
+      for (let column = 0; column < resolution; column += 1) {
+        const x = direction === 1 ? column : resolution - 1 - column;
+        relax(x, z, -direction, 0, 1);
+        relax(x, z, 0, -direction, 1);
+        relax(x, z, -direction, -direction, DIAGONAL);
+        relax(x, z, direction, -direction, DIAGONAL);
+      }
+    }
+  };
+  sweep(1);
+  sweep(-1);
+}
+
+/** Bake what the floor and the stones need to know about each other. */
+export function computeGroundField(
+  sources: readonly FootprintSource[],
+  options: GroundFieldOptions
+): GroundField {
+  const { extent, resolution, relief, berm, bermWidth, apronWidth } = options;
+  const distance = new Float32Array(resolution * resolution).fill(Infinity);
+  for (const source of sources) {
+    rasteriseFootprint(distance, source, options);
+  }
+  spreadDistance(distance, resolution);
+
+  const cell = (2 * extent) / resolution;
+  const data = new Float32Array(resolution * resolution * CHANNELS);
+  for (let z = 0; z < resolution; z += 1) {
+    for (let x = 0; x < resolution; x += 1) {
+      const index = z * resolution + x;
+      const metres = Math.min(distance[index] * cell, extent * 4);
+      const border = Math.min(x, z, resolution - 1 - x, resolution - 1 - z);
+      const fade = Math.min(1, border / EDGE_FADE_CELLS);
+      const worldX = cellCentre(x, extent, resolution);
+      const worldZ = cellCentre(z, extent, resolution);
+      const offset = index * CHANNELS;
+      data[offset] =
+        floorRelief(worldX, worldZ, relief) + berm * Math.exp(-((metres / bermWidth) ** 2)) * fade;
+      data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
+      data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
+      data[offset + 3] = metres;
+    }
+  }
+  return { extent, resolution, data };
+}
+
+/** Floor height anywhere: baked near the stones, analytic beyond them. */
+export function groundHeightAt(field: GroundField, x: number, z: number, relief: number): number {
+  const { extent, resolution, data } = field;
+  const column = ((x + extent) / (2 * extent)) * resolution - 0.5;
+  const row = ((z + extent) / (2 * extent)) * resolution - 0.5;
+  if (column < 0 || row < 0 || column >= resolution - 1 || row >= resolution - 1) {
+    return floorRelief(x, z, relief);
+  }
+  const x0 = Math.floor(column);
+  const z0 = Math.floor(row);
+  const u = column - x0;
+  const v = row - z0;
+  const at = (dx: number, dz: number): number =>
+    data[((z0 + dz) * resolution + x0 + dx) * CHANNELS];
+  return (
+    (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v
+  );
+}

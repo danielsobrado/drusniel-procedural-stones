@@ -26,7 +26,8 @@ function required<T extends Element>(root: ParentNode, selector: string): T {
 const MODES: readonly { id: LabMode; label: string; title: string }[] = [
   { id: 'single', label: 'Stone', title: 'Single stone editor' },
   { id: 'cluster', label: 'Cluster', title: 'Cluster / formation preview' },
-  { id: 'field', label: 'Field', title: 'Streamed stone field' }
+  { id: 'field', label: 'Field', title: 'Streamed stone field' },
+  { id: 'walk', label: 'Walk', title: 'Walking test on stone platforms' }
 ];
 
 export class Shell {
@@ -69,6 +70,8 @@ export class Shell {
               `
               ).join('')}
             </div>
+            <button class="compact-button" data-command="sculpt" aria-pressed="false" title="Edit the mesh by hand (E)">Sculpt</button>
+            <button class="compact-button" data-command="performance" title="Performance analysis (P)">Profile</button>
             <button class="icon-button" data-command="reroll" aria-label="Reroll seed" title="Reroll seed (R)">⚄</button>
             <button class="icon-button" data-command="turntable" aria-label="Toggle turntable" title="Toggle turntable">↻</button>
             <button class="icon-button" data-command="wireframe" aria-label="Toggle wireframe" title="Toggle wireframe (W)">◇</button>
@@ -131,6 +134,12 @@ export class Shell {
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-mode]')) {
       button.classList.toggle('is-active', button.dataset.mode === mode);
     }
+  }
+
+  public setPressed(command: string, pressed: boolean): void {
+    const button = this.root.querySelector<HTMLElement>(`[data-command="${command}"]`);
+    button?.setAttribute('aria-pressed', String(pressed));
+    button?.classList.toggle('is-active', pressed);
   }
 
   public setPerformanceStats(stats: RendererStats): void {

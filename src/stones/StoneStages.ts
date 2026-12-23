@@ -13,10 +13,17 @@ export type StoneStageKind =
   | 'chips'
   | 'indentation'
   | 'fracture-relief'
+  | 'facets'
+  | 'fissures'
+  | 'strata'
   | 'texture'
   | 'weathering'
   | 'moss-lichen'
   | 'wetness'
+  | 'minerals'
+  | 'dust'
+  | 'snow'
+  | 'paint'
   | 'grain';
 
 export const STONE_STAGE_ORDER: readonly StoneStageKind[] = [
@@ -25,10 +32,17 @@ export const STONE_STAGE_ORDER: readonly StoneStageKind[] = [
   'chips',
   'indentation',
   'fracture-relief',
+  'facets',
+  'strata',
+  'fissures',
   'texture',
   'weathering',
   'moss-lichen',
   'wetness',
+  'minerals',
+  'dust',
+  'snow',
+  'paint',
   'grain'
 ];
 
@@ -104,6 +118,52 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
     defaultEnabled: true,
     params: [{ key: 'strength', label: 'Strength' }]
   },
+  facets: {
+    kind: 'facets',
+    label: 'Facets',
+    icon: '◈',
+    description: 'Cutting planes, bevels, merged masses, stacked levels and level tops. Faceted rocks only.',
+    defaultEnabled: true,
+    params: [
+      { key: 'planes', label: 'Extra planes' },
+      { key: 'bevel', label: 'Bevel' },
+      { key: 'irregularity', label: 'Irregularity' },
+      { key: 'masses', label: 'Extra masses' },
+      { key: 'levels', label: 'Extra levels' },
+      { key: 'levelHeight', label: 'Level height' },
+      { key: 'walkability', label: 'Walkable tops' }
+    ]
+  },
+  fissures: {
+    kind: 'fissures',
+    label: 'Cracks',
+    icon: '⚟',
+    description: 'Carved crack lines with forks and small pits. Works on every stone.',
+    defaultEnabled: false,
+    params: [
+      { key: 'count', label: 'Cracks' },
+      { key: 'width', label: 'Width (m)' },
+      { key: 'depth', label: 'Depth' },
+      { key: 'length', label: 'Length' },
+      { key: 'wander', label: 'Wander' },
+      { key: 'branches', label: 'Forks' },
+      { key: 'pits', label: 'Pits' }
+    ]
+  },
+  strata: {
+    kind: 'strata',
+    label: 'Strata',
+    icon: '≡',
+    description: 'Bedding shelves, cleavage softness, foot flare and mesh detail. Fractured rocks only.',
+    defaultEnabled: true,
+    params: [
+      { key: 'frequency', label: 'Beds' },
+      { key: 'depth', label: 'Bed depth' },
+      { key: 'softness', label: 'Edge softness' },
+      { key: 'foot', label: 'Foot flare' },
+      { key: 'detail', label: 'Mesh detail' }
+    ]
+  },
   texture: {
     kind: 'texture',
     label: 'Texture',
@@ -150,6 +210,60 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
     params: [
       { key: 'waterline', label: 'Waterline' },
       { key: 'strength', label: 'Strength' }
+    ]
+  },
+  minerals: {
+    kind: 'minerals',
+    label: 'Veins',
+    icon: '⚡',
+    description: 'Mineral veins running through the body, from pale quartz to glowing crystal.',
+    defaultEnabled: false,
+    params: [
+      { key: 'amount', label: 'Amount' },
+      { key: 'scale', label: 'Frequency' },
+      { key: 'width', label: 'Width' },
+      { key: 'hue', label: 'Hue' },
+      { key: 'saturation', label: 'Saturation' },
+      { key: 'lightness', label: 'Lightness' },
+      { key: 'glow', label: 'Glow' }
+    ]
+  },
+  dust: {
+    kind: 'dust',
+    label: 'Dust',
+    icon: '∴',
+    description: 'Floor material settled on ledges and in hollows.',
+    defaultEnabled: false,
+    params: [
+      { key: 'amount', label: 'Amount' },
+      { key: 'coverage', label: 'Coverage' }
+    ]
+  },
+  snow: {
+    kind: 'snow',
+    label: 'Snow',
+    icon: '❄',
+    description: 'Caps, crack fill and wind drifts, on the stone and on the floor.',
+    defaultEnabled: false,
+    params: [
+      { key: 'amount', label: 'Amount' },
+      { key: 'skirt', label: 'Drift skirt' },
+      { key: 'wind', label: 'Wind from' },
+      { key: 'thickness', label: 'Thickness' }
+    ]
+  },
+  paint: {
+    kind: 'paint',
+    label: 'Paint',
+    icon: '✎',
+    description: 'Hand-painted finish: bright edges, a warm dark foot and brush variation.',
+    defaultEnabled: false,
+    params: [
+      { key: 'edges', label: 'Edge light' },
+      { key: 'gradient', label: 'Dark foot' },
+      { key: 'warmth', label: 'Warm shade' },
+      { key: 'brush', label: 'Brushwork' },
+      { key: 'facets', label: 'Facet tones' }
     ]
   },
   grain: {

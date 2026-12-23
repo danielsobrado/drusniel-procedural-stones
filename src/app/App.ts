@@ -1,19 +1,52 @@
 import type { StateChangeReason } from './AppState';
 import { AppState } from './AppState';
-import {
-  createDefaultStages,
-  type StoneStageKind
-} from '../stones/StoneStages';
+import type { StoneStageKind } from '../stones/StoneStages';
 import {
   buildClusterPreview,
   buildSinglePreview,
-  createStoneMaterial,
-  fieldWorldConfig
+  fieldWorldConfig,
+  settingsFromProject,
+  type StonePreviewResult
 } from '../stones/StonePreview';
-import { stoneMaterialSignature } from '../stones/StoneMaterial';
+import {
+  createStoneMaterial,
+  labGrainTexture,
+  stoneMaterialSignature,
+  type StoneAppearance
+} from '../stones/StoneMaterial';
+import { isModelReady, loadModel } from '../stones/ImportedModels';
+import { buildStoneGeometry } from '../stones/StonePipeline';
+import { generateStoneFormMesh } from '../stones/StoneGeneration';
+import { resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
+import { surfaceMaps } from '../stones/SurfaceMaps';
+import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { WALK_CONFIG } from '../config/walkConfig';
+import { SculptController, type BrushState } from '../engine/SculptController';
+import { WalkMode } from '../engine/WalkMode';
+import { Benchmark } from '../performance/Benchmark';
+import { PerformanceScreen } from '../performance/PerformanceScreen';
+import { WalkPanel } from '../ui/WalkPanel';
+import {
+  buildCourse,
+  buildSceneCollision,
+  platformMatrix,
+  type BuiltCourse
+} from '../walk/CourseBuilder';
+import { applyLook, applyPresetToDraft } from './PresetDraft';
+import { LOOKS_CONFIG } from '../config/looksConfig';
+import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
+import { createOutlineMaterial } from '../engine/OutlineMaterial';
+import type { StoneStyle } from '../world/stones/StoneLayerShader';
+import { analyseWalkability } from '../walk/Walkability';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
-import { Inspector } from '../ui/Inspector';
+import {
+  Inspector,
+  type InspectorAction,
+  type SettingSection,
+  type SettingValue
+} from '../ui/Inspector';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
 import { StageStrip } from '../ui/StageStrip';
@@ -35,37 +68,11 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
   );
 }
 
-function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
-  draft.archetype = preset.archetype;
-  draft.paletteKey = preset.paletteKey;
-  draft.seed = preset.seed;
-  if (preset.valueScale !== undefined) {
-    draft.valueScale = preset.valueScale;
-  }
-  if (preset.textureKey !== undefined) {
-    draft.textureKey = preset.textureKey;
-  }
-  draft.stages = createDefaultStages();
-  if (preset.stages === undefined) {
-    return;
-  }
-  for (const [kind, override] of Object.entries(preset.stages)) {
-    const stage = draft.stages.find((entry) => entry.kind === kind);
-    if (stage === undefined || override === undefined) {
-      continue;
-    }
-    if (override.enabled !== undefined) {
-      stage.enabled = override.enabled;
-    }
-    if (override.params !== undefined) {
-      for (const [key, value] of Object.entries(override.params)) {
-        if (key in stage.params && Number.isFinite(value)) {
-          stage.params[key] = value;
-        }
-      }
-    }
-  }
-}
+/** Material inputs that change the ground's shape rather than its look. */
+const FLOOR_SHAPE_KEYS = new Set(['relief', 'berm', 'bermWidth', 'apronWidth']);
+const FIELD_RADIUS = 60;
+const WALK_REACH = 26;
+const CLUSTER_CLOSENESS = 2.3;
 
 export class App {
   private readonly shell: Shell;
@@ -74,7 +81,13 @@ export class App {
   private readonly library: LibraryPanel;
   private readonly inspector: Inspector;
   private readonly stages: StageStrip;
-  private material: THREE.MeshLambertMaterial;
+  private readonly sculptor: SculptController;
+  private readonly performanceScreen: PerformanceScreen;
+  private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
+  private readonly outline = createOutlineMaterial();
+  private stageRadius = 1;
+  private floorShape = '';
+  private material: StoneMaterial;
   private materialSignature: string;
   private rebuildFrame = 0;
   private fieldRebuildTimer: number | null = null;
@@ -93,14 +106,42 @@ export class App {
     this.renderer = new LabRenderer(this.shell.elements.viewport);
     this.renderer.onStats((stats) => this.shell.setPerformanceStats(stats));
 
-    this.materialSignature = stoneMaterialSignature(
-      this.state.state.stages,
-      this.state.state.textureKey
+    const appearance = this.appearance(this.state.state);
+    this.materialSignature = stoneMaterialSignature(appearance);
+    this.material = createStoneMaterial(appearance);
+    this.sculptor = new SculptController(
+      this.renderer.canvas,
+      this.renderer.camera,
+      this.renderer.controls,
+      this.renderer.scene,
+      (layer) =>
+        this.state.update('sculpt', (draft) => {
+          draft.sculptLayer = layer;
+        })
     );
-    this.material = createStoneMaterial(this.state.state.stages, this.state.state.textureKey);
+    this.performanceScreen = new PerformanceScreen(root, {
+      renderer: this.renderer,
+      textures: () => this.texturesInUse(),
+      benchmark: (onProgress) => {
+        const { state } = this.state;
+        return new Benchmark({
+          renderer: this.renderer.renderer,
+          scene: this.renderer.scene,
+          settings: settingsFromProject(state),
+          appearance: this.appearance(state)
+        }).run(onProgress);
+      }
+    });
 
     this.library = new LibraryPanel(this.shell.elements.library, {
       onArchetype: (archetype) => this.setArchetype(archetype),
+      onModel: (key) => {
+        this.state.update('project', (draft) => {
+          draft.modelKey = key;
+          draft.sculptLayer = null;
+          draft.mode = 'single';
+        });
+      },
       onPreset: (preset) => this.applyPreset(preset),
       onLoadPresetFile: () => this.shell.elements.presetInput.click(),
       onSavePresetFile: () => this.savePresetFile()
@@ -158,7 +199,9 @@ export class App {
         this.state.update('viewport', (draft) => {
           draft.environment = value;
         });
-      }
+      },
+      onSetting: (section, key, value, commit) => this.applySetting(section, key, value, commit),
+      onAction: (action) => this.runInspectorAction(action)
     });
 
     this.stages = new StageStrip(this.shell.elements.layers, {
@@ -182,20 +225,35 @@ export class App {
       reason === 'project' ||
       reason === 'selection' ||
       reason === 'mode' ||
+      reason === 'sculpt' ||
       reason === 'viewport';
     const library = reason === 'project' || reason === 'stone' || reason === 'mode';
     const strip = reason !== 'viewport';
     this.schedulePanels(project, { inspector: inspect, library, stages: strip });
     this.syncChrome(project, reason === 'mode' || reason === 'project');
 
-    if (reason === 'viewport' && project.mode === this.lastMode) {
-      this.renderer.setEnvironment(project.environment);
+    if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
+      this.applyLighting(project);
       this.renderer.setTurntable(project.turntable);
       this.renderer.setWireframe(project.wireframe);
+      this.sculptor.setBrush(this.brushState(project));
       return;
     }
 
+    if (reason === 'floor' && !this.floorShapeChanged(project)) {
+      this.applyFloorSurface(project);
+      return;
+    }
     this.scheduleRebuild();
+  }
+
+  private floorShapeChanged({ floor }: ProjectState): boolean {
+    const shape = JSON.stringify(
+      Object.entries(floor).filter(([key]) => FLOOR_SHAPE_KEYS.has(key))
+    );
+    const changed = shape !== this.floorShape;
+    this.floorShape = shape;
+    return changed;
   }
 
   private schedulePanels(
@@ -236,21 +294,32 @@ export class App {
 
   private syncChrome(state: ProjectState, refreshLabel: boolean): void {
     this.shell.setMode(state.mode);
+    this.shell.setPressed('sculpt', state.sculpt.active && state.mode === 'single');
+    this.shell.setPressed('turntable', state.turntable);
+    this.shell.setPressed('wireframe', state.wireframe);
+    const name =
+      state.modelKey === null
+        ? stoneFormLabel(state.archetype)
+        : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
     if (refreshLabel) {
       const label =
         state.mode === 'single'
-          ? stoneFormLabel(state.archetype)
+          ? name
           : state.mode === 'cluster'
             ? 'Cluster'
-            : 'Stone field';
+            : state.mode === 'walk'
+              ? 'Walking test'
+              : 'Stone field';
       this.shell.setObjectLabel(label);
     }
     this.shell.setStatus(
       state.mode === 'single'
-        ? `${stoneFormLabel(state.archetype)} · seed ${state.seed}`
+        ? `${name}${state.modelKey === null ? ` · seed ${state.seed}` : ''}`
         : state.mode === 'cluster'
           ? `Cluster · ${Math.round(state.cluster.budget)} stones`
-          : `Field · seed ${Math.trunc(state.field.seed)}`
+          : state.mode === 'walk'
+            ? `Walk · ${name}`
+            : `Field · seed ${Math.trunc(state.field.seed)}`
     );
   }
 
@@ -264,18 +333,55 @@ export class App {
     });
   }
 
-  private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
-    this.renderer.setEnvironment(state.environment);
-    this.renderer.setTurntable(state.turntable);
+  private appearance(state: ProjectState): StoneAppearance {
+    return {
+      stages: state.stages,
+      textureKey: state.textureKey,
+      style: state.surface.style,
+      bands: LOOKS_CONFIG.toon.bands,
+      debugView: state.surface.debugView,
+      maxSlope: state.walk.maxSlope,
+      floor: this.renderer.floor.stoneUniforms
+    };
+  }
 
-    const signature = stoneMaterialSignature(state.stages, state.textureKey);
+  private applyLighting(state: ProjectState): void {
+    this.renderer.setLighting(state.environment, state.light, state.surface, this.stageRadius);
+  }
+
+  private applyFloorSurface(state: ProjectState): void {
+    this.renderer.floor.applySurface(state.floor, resolveSnow(state.stages)?.amount ?? 0);
+  }
+
+  private refreshMaterial(state: ProjectState): void {
+    const appearance = this.appearance(state);
+    const signature = stoneMaterialSignature(appearance);
     if (signature !== this.materialSignature) {
       this.material.dispose();
-      this.material = createStoneMaterial(state.stages, state.textureKey);
+      this.material = createStoneMaterial(appearance);
       this.materialSignature = signature;
+    }
+  }
+
+  private brushState(state: ProjectState): BrushState | null {
+    const { active, tool, symmetry } = state.sculpt;
+    return active && state.mode === 'single'
+      ? { tool, symmetry, radius: state.brush.radius, strength: state.brush.strength }
+      : null;
+  }
+
+  private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
+    this.renderer.setTurntable(state.turntable && !state.sculpt.active);
+    this.applyFloorSurface(state);
+    this.refreshMaterial(state);
+    if (state.mode !== 'walk') {
+      this.leaveWalk();
     }
 
     if (state.mode === 'field') {
+      this.sculptor.attach(null, null);
+      this.stageRadius = FIELD_RADIUS;
+      this.applyLighting(state);
       this.scheduleFieldRebuild(state, forceFrame);
       return;
     }
@@ -284,36 +390,235 @@ export class App {
       window.clearTimeout(this.fieldRebuildTimer);
       this.fieldRebuildTimer = null;
     }
+    this.lastFieldKey = '';
+    if (state.mode === 'single' && state.modelKey !== null && !isModelReady(state.modelKey)) {
+      this.awaitModel(state.modelKey);
+      return;
+    }
+
     this.renderer.showSingleMode();
     this.renderer.clearStones();
-    this.lastFieldKey = '';
+    if (state.mode === 'walk') {
+      this.enterWalk(state);
+      return;
+    }
 
     const preview =
       state.mode === 'cluster'
         ? buildClusterPreview(state, this.material)
         : buildSinglePreview(state, this.material);
     for (const mesh of preview.meshes) {
-      this.renderer.addStoneMesh(mesh);
+      this.addStone(mesh, state);
     }
+    this.renderer.settleFloor(state.floor, preview.bounds.radius);
     this.renderer.setWireframe(state.wireframe);
+    this.sculptor.attach(preview.sculpt ?? null, this.brushState(state));
+    if (state.mode === 'single') {
+      this.describeStone(state, preview.meshes[0]);
+    }
+    this.frame(state, preview, forceFrame);
+    this.applyLighting(state);
+    this.lastMode = state.mode;
+  }
 
-    const frameKey = `${state.mode}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
+  private addStone(mesh: THREE.Mesh, state: ProjectState): void {
+    this.renderer.addStoneMesh(mesh, state.surface.style === 'toon' ? this.outline : undefined);
+  }
+
+  /** Name the stone and how much of it a walker can use. */
+  private describeStone(state: ProjectState, mesh: THREE.Mesh): void {
+    const geometry = mesh.geometry as THREE.BufferGeometry;
+    const { area, levels } = analyseWalkability(
+      {
+        positions: geometry.getAttribute('position').array as Float32Array,
+        indices: geometry.getIndex()?.array as Uint16Array
+      },
+      mesh.scale.x,
+      state.walk.maxSlope
+    );
+    const name =
+      state.modelKey === null
+        ? stoneFormLabel(state.archetype)
+        : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
+    const count = levels.length;
+    this.shell.setObjectLabel(
+      `${name} · ${area.toFixed(1)} m² walkable · ${count} ${count === 1 ? 'level' : 'levels'}`
+    );
+  }
+
+  private frame(state: ProjectState, { bounds }: StonePreviewResult, forceFrame: boolean): void {
+    this.stageRadius = bounds.radius;
+    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
     if (forceFrame || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.framedKey = frameKey;
-      this.renderer.frameStone(preview.bounds.radius, preview.bounds.height);
-      this.renderer.setShadowExtent(Math.max(preview.bounds.radius * 1.6, 4));
+      this.renderer.frameStone(
+        bounds.radius,
+        bounds.height,
+        state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
+      );
+      this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
     }
-    this.lastMode = state.mode;
+  }
+
+  private awaitModel(key: string): void {
+    void loadModel(key)
+      .then(() => this.scheduleRebuild())
+      .catch((error: unknown) => {
+        this.shell.toast(
+          error instanceof Error ? error.message : 'The rock model could not be loaded.',
+          'error'
+        );
+        this.state.update('project', (draft) => {
+          draft.modelKey = null;
+        });
+      });
+  }
+
+  private enterWalk(state: ProjectState): void {
+    this.leaveWalk();
+    this.sculptor.attach(null, null);
+    const { walk } = state;
+    const floor = { ...state.floor, relief: 0 };
+    const course =
+      state.arena.place === 'scene'
+        ? this.buildWalkScene({ ...state, floor })
+        : this.buildWalkCourse(state);
+    // The walker collides with a level floor, so the course is shown on one.
+    this.renderer.settleFloor(floor, WALK_REACH);
+    this.renderer.setWireframe(state.wireframe);
+
+    const panel = new WalkPanel(this.shell.elements.viewport, {
+      steer: (x, z, run) => this.walk?.mode.steer(x, z, run),
+      jump: () => this.walk?.mode.jump(),
+      watch: () => this.walk?.mode.watch(),
+      analyse: () => this.walk?.mode.analyse(),
+      restart: () => this.walk?.mode.restart()
+    });
+    const mode = new WalkMode(
+      course,
+      {
+        ...WALK_CONFIG.walker,
+        gravity: walk.gravity,
+        jumpHeight: walk.jumpHeight,
+        stepHeight: walk.stepHeight,
+        maxSlope: walk.maxSlope
+      },
+      this.renderer.camera,
+      this.renderer.controls,
+      (walkState) => panel.show(walkState)
+    );
+    this.walk = { mode, panel };
+    this.renderer.scene.add(mode.group);
+    this.renderer.onUpdate((elapsed) => mode.update(elapsed));
+    this.renderer.setFollowTarget(true);
+    this.renderer.setShadowExtent(9);
+    this.stageRadius = WALK_REACH / 4;
+    this.applyLighting(state);
+    this.lastMode = 'walk';
+  }
+
+  private buildWalkCourse(state: ProjectState): BuiltCourse {
+    const settings = settingsFromProject(state);
+    const course = buildCourse(
+      (index) => generateStoneFormMesh({ ...settings, seed: state.seed + index }),
+      state.walk
+    );
+    for (const { platform, mesh } of course.platforms) {
+      const stone = new THREE.Mesh(buildStoneGeometry(mesh, settings), this.material);
+      stone.name = platform.label;
+      stone.applyMatrix4(platformMatrix(platform));
+      this.addStone(stone, state);
+    }
+    return course;
+  }
+
+  private buildWalkScene(state: ProjectState): BuiltCourse {
+    const { meshes, bounds } = buildClusterPreview(state, this.material);
+    for (const mesh of meshes) {
+      this.addStone(mesh, state);
+    }
+    return buildSceneCollision(meshes, bounds.radius);
+  }
+
+  private leaveWalk(): void {
+    if (this.walk === null) {
+      return;
+    }
+    this.renderer.onUpdate(null);
+    this.renderer.setFollowTarget(false);
+    this.walk.mode.dispose();
+    this.walk.panel.dispose();
+    this.walk = null;
+  }
+
+  private applySetting(
+    section: SettingSection,
+    key: string,
+    value: SettingValue,
+    commit: boolean
+  ): void {
+    const reason = section === 'brush' ? 'viewport' : section;
+    this.state.update(
+      reason === 'viewport' && key === 'resolution' ? 'sculpt' : reason,
+      (draft) => {
+        (draft[section] as unknown as Record<string, SettingValue>)[key] = value;
+        if (section === 'sculpt' && key === 'tool') {
+          draft.sculpt.active = true;
+        }
+        if (section === 'brush' && key === 'resolution') {
+          draft.sculptLayer = null;
+        }
+      },
+      { coalesce: !commit }
+    );
+  }
+
+  private runInspectorAction(action: InspectorAction): void {
+    if (action !== 'clear-sculpt') {
+      this.state.update('project', (draft) => {
+        applyLook(draft, action.slice('look:'.length) as StoneStyle);
+      });
+    } else {
+      this.state.update('sculpt', (draft) => {
+        draft.sculptLayer = null;
+      });
+    }
+  }
+
+  private toggleSculpt(): void {
+    this.state.update('project', (draft) => {
+      draft.sculpt.active = draft.mode !== 'single' || !draft.sculpt.active;
+      draft.mode = 'single';
+    });
+  }
+
+  private *texturesInUse(): Generator<THREE.Texture> {
+    const { state } = this.state;
+    const { grounds, groundDirectory, surfaces, directory } = ROCK_TEXTURE_CONFIG;
+    const maps = [
+      surfaceMaps(groundDirectory, grounds[state.floor.key].file),
+      surfaceMaps(groundDirectory, grounds[state.floor.apron].file)
+    ];
+    if (state.stages.some(({ kind, enabled }) => kind === 'texture' && enabled)) {
+      maps.push(surfaceMaps(directory, surfaces[state.textureKey].file));
+    }
+    for (const { color, normal, arm } of maps) {
+      yield color;
+      yield normal;
+      yield arm;
+    }
+    yield labGrainTexture();
+    if (this.renderer.scene.environment !== null) {
+      yield this.renderer.scene.environment;
+    }
   }
 
   private scheduleFieldRebuild(state: ProjectState, forceFrame: boolean): void {
     const key = JSON.stringify({
       field: state.field,
-      grain: this.materialSignature,
-      environment: state.environment
+      surface: this.materialSignature
     });
     if (!forceFrame && key === this.lastFieldKey && this.lastMode === 'field') {
-      this.renderer.setEnvironment(state.environment);
       this.renderer.setWireframe(state.wireframe);
       return;
     }
@@ -333,9 +638,11 @@ export class App {
     this.renderer.enterWorldMode(
       config,
       state.field.rollingHeight,
-      resolveSurfaceTexture(state.stages, state.textureKey)
+      {
+        surfaceTexture: resolveSurfaceTexture(state.stages, state.textureKey),
+        layers: resolveStoneLayers(state.stages, { ...this.appearance(state), floor: undefined })
+      }
     );
-    this.renderer.setEnvironment(state.environment);
     this.renderer.setWireframe(state.wireframe);
     const viewRadius = Math.min(28, config.chunkSize * 0.42);
     if (forceFrame || this.lastMode !== 'field') {
@@ -348,6 +655,12 @@ export class App {
   private setArchetype(archetype: StoneFormId): void {
     this.state.update('project', (draft) => {
       draft.archetype = archetype;
+      draft.modelKey = null;
+      draft.sculptLayer = null;
+      if (isFacetedRockId(archetype)) {
+        draft.paletteKey = FACETED_ROCK_CONFIG.palette;
+        return;
+      }
       if (!isFracturedRockId(archetype)) {
         return;
       }
@@ -395,6 +708,8 @@ export class App {
     this.shell.onCommand('export-glb', () => {
       void this.exportCurrentGlb();
     });
+    this.shell.onCommand('sculpt', () => this.toggleSculpt());
+    this.shell.onCommand('performance', () => this.performanceScreen.toggle());
     this.shell.onCommand('reroll', () => this.reroll());
     this.shell.onCommand('turntable', () => {
       this.state.update('viewport', (draft) => {
@@ -449,12 +764,28 @@ export class App {
         }
         return;
       }
-      if (event.key.toLowerCase() === 'r') {
+      const key = event.key.toLowerCase();
+      if (key === 'escape' && this.performanceScreen.isOpen) {
+        this.performanceScreen.toggle(false);
+        return;
+      }
+      if (key === 'p') {
+        this.performanceScreen.toggle();
+        return;
+      }
+      if (this.state.state.mode === 'walk') {
+        return;
+      }
+      if (key === 'e') {
+        this.toggleSculpt();
+        return;
+      }
+      if (key === 'r') {
         event.preventDefault();
         this.reroll();
         return;
       }
-      if (event.key.toLowerCase() === 'w') {
+      if (key === 'w') {
         event.preventDefault();
         this.state.update('viewport', (draft) => {
           draft.wireframe = !draft.wireframe;

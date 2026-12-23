@@ -1,4 +1,5 @@
 import { LAB_CONFIG } from '../config/labConfig';
+import { createStarterProject } from './StarterProject';
 import {
   createDefaultProject,
   normalizeProject,
@@ -14,7 +15,13 @@ export type StateChangeReason =
   | 'mode'
   | 'viewport'
   | 'cluster'
-  | 'field';
+  | 'field'
+  | 'floor'
+  | 'light'
+  | 'surface'
+  | 'sculpt'
+  | 'walk'
+  | 'arena';
 
 export type StateListener = (state: ProjectState, reason: StateChangeReason) => void;
 
@@ -33,7 +40,7 @@ export class AppState {
   private autosaveTimer: number | null = null;
 
   public constructor() {
-    this.project = this.restoreAutosave() ?? createDefaultProject();
+    this.project = this.restoreAutosave() ?? createStarterProject();
   }
 
   public get state(): ProjectState {

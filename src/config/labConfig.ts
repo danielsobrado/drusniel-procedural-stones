@@ -18,6 +18,10 @@ export interface LabConfig {
   readonly stages: Record<string, Record<string, ControlRange>>;
   readonly cluster: Record<string, ControlRange>;
   readonly field: Record<string, ControlRange>;
+  readonly floor: Record<string, ControlRange>;
+  readonly light: Record<string, ControlRange>;
+  readonly sculpt: Record<string, ControlRange>;
+  readonly walk: Record<string, ControlRange>;
 }
 
 function asRange(value: unknown, path: string): ControlRange {
@@ -70,7 +74,11 @@ function parseLabConfig(source: unknown): LabConfig {
     stone: asRangeMap(raw.stone, 'stone'),
     stages: stageRanges,
     cluster: asRangeMap(raw.cluster, 'cluster'),
-    field: asRangeMap(raw.field, 'field')
+    field: asRangeMap(raw.field, 'field'),
+    floor: asRangeMap(raw.floor, 'floor'),
+    light: asRangeMap(raw.light, 'light'),
+    sculpt: asRangeMap(raw.sculpt, 'sculpt'),
+    walk: asRangeMap(raw.walk, 'walk')
   };
 }
 

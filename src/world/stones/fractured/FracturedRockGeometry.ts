@@ -178,32 +178,3 @@ export function buildFracturedRockGeometry(
   reshape(positions, controls);
   return mesh;
 }
-
-/** Area-weighted smooth normals of a welded mesh. */
-export function computeSmoothNormals({ positions, indices }: IndexedMesh): Float32Array {
-  const normals = new Float32Array(positions.length);
-  for (let face = 0; face < indices.length; face += 3) {
-    const a = indices[face] * 3;
-    const b = indices[face + 1] * 3;
-    const c = indices[face + 2] * 3;
-    const ux = positions[c] - positions[b];
-    const uy = positions[c + 1] - positions[b + 1];
-    const uz = positions[c + 2] - positions[b + 2];
-    const vx = positions[a] - positions[b];
-    const vy = positions[a + 1] - positions[b + 1];
-    const vz = positions[a + 2] - positions[b + 2];
-    const normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    for (const corner of [a, b, c]) {
-      normals[corner] += normal[0];
-      normals[corner + 1] += normal[1];
-      normals[corner + 2] += normal[2];
-    }
-  }
-  for (let offset = 0; offset < normals.length; offset += 3) {
-    const length = Math.hypot(normals[offset], normals[offset + 1], normals[offset + 2]) || 1;
-    normals[offset] /= length;
-    normals[offset + 1] /= length;
-    normals[offset + 2] /= length;
-  }
-  return normals;
-}

@@ -1,7 +1,14 @@
+import type { FloorSettings } from '../floor/FloorSystem';
+import { isSculptLayer } from '../sculpt/SculptCodec';
+import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
+import type { SculptLayer } from '../sculpt/SculptMesh';
+import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
+import { LOOKS_CONFIG } from '../config/looksConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import {
   DEFAULT_ROCK_TEXTURE_KEY,
   isRockTextureKey,
+  ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
 import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
@@ -16,9 +23,9 @@ import {
   type StoneStageKind
 } from '../stones/StoneStages';
 
-export type LabMode = 'single' | 'cluster' | 'field';
+export type LabMode = 'single' | 'cluster' | 'field' | 'walk';
 
-export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio';
+export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery';
 
 export interface ClusterSettings {
   seed: number;
@@ -26,6 +33,9 @@ export interface ClusterSettings {
   radius: number;
   aspect: number;
   formationChance: number;
+  tiers: number;
+  tierRatio: number;
+  spacing: number;
 }
 
 export interface FieldSettings {
@@ -38,6 +48,50 @@ export interface FieldSettings {
   radiusChunks: number;
   detailRadiusChunks: number;
   rollingHeight: number;
+}
+
+export interface LightSettings {
+  azimuth: number;
+  elevation: number;
+  sun: number;
+  ambient: number;
+  sky: number;
+  exposure: number;
+}
+
+export interface BrushSettings {
+  radius: number;
+  strength: number;
+  resolution: number;
+}
+
+export type WalkPlace = 'course' | 'scene';
+
+export interface WalkSettings {
+  levels: number;
+  levelRise: number;
+  roughness: number;
+  platformScale: number;
+  gapScale: number;
+  riseScale: number;
+  maxSlope: number;
+  stepHeight: number;
+  jumpHeight: number;
+  gravity: number;
+}
+
+export interface SurfaceSettings {
+  style: StoneStyle;
+  /** Plain backdrop colour, or `sky`. */
+  backdrop: string;
+  debugView: StoneDebugView;
+  sky: string;
+}
+
+export interface SculptSettings {
+  active: boolean;
+  tool: SculptTool;
+  symmetry: boolean;
 }
 
 export interface ProjectState {
@@ -59,14 +113,33 @@ export interface ProjectState {
   turntable: boolean;
   cluster: ClusterSettings;
   field: FieldSettings;
+  /** Imported rock model shown instead of a generated stone. */
+  modelKey: string | null;
+  surface: SurfaceSettings;
+  floor: Mutable<FloorSettings>;
+  light: LightSettings;
+  sculpt: SculptSettings;
+  brush: BrushSettings;
+  sculptLayer: SculptLayer | null;
+  walk: WalkSettings;
+  arena: { place: WalkPlace };
 }
 
-function rangeDefault(table: 'stone' | 'cluster' | 'field', key: string): number {
+type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
+type RangeTable = 'stone' | 'cluster' | 'field' | 'floor' | 'light' | 'sculpt' | 'walk';
+
+function rangeDefault(table: RangeTable, key: string): number {
   const range = LAB_CONFIG[table][key];
   if (range === undefined) {
     throw new Error(`Missing ${table} range "${key}" in lab.yaml.`);
   }
   return range.default;
+}
+
+function tableDefaults<T>(table: RangeTable): T {
+  return Object.fromEntries(
+    Object.keys(LAB_CONFIG[table]).map((key) => [key, rangeDefault(table, key)])
+  ) as T;
 }
 
 export function createDefaultProject(): ProjectState {
@@ -85,7 +158,7 @@ export function createDefaultProject(): ProjectState {
       stage.kind === 'texture' ? { ...stage, enabled: true } : stage
     ),
     selectedStageKind: 'shape',
-    environment: 'meadow',
+    environment: 'gallery',
     wireframe: false,
     turntable: false,
     cluster: {
@@ -93,7 +166,10 @@ export function createDefaultProject(): ProjectState {
       budget: rangeDefault('cluster', 'budget'),
       radius: rangeDefault('cluster', 'radius'),
       aspect: rangeDefault('cluster', 'aspect'),
-      formationChance: rangeDefault('cluster', 'formationChance')
+      formationChance: rangeDefault('cluster', 'formationChance'),
+      tiers: rangeDefault('cluster', 'tiers'),
+      tierRatio: rangeDefault('cluster', 'tierRatio'),
+      spacing: rangeDefault('cluster', 'spacing')
     },
     field: {
       seed: rangeDefault('field', 'seed'),
@@ -105,7 +181,16 @@ export function createDefaultProject(): ProjectState {
       radiusChunks: rangeDefault('field', 'radiusChunks'),
       detailRadiusChunks: rangeDefault('field', 'detailRadiusChunks'),
       rollingHeight: rangeDefault('field', 'rollingHeight')
-    }
+    },
+    modelKey: null,
+    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky' },
+    floor: { key: 'grass', apron: 'soil', ...tableDefaults<Omit<FloorSettings, 'key' | 'apron'>>('floor') },
+    light: tableDefaults<LightSettings>('light'),
+    sculpt: { active: false, tool: 'grab', symmetry: false },
+    brush: tableDefaults<BrushSettings>('sculpt'),
+    sculptLayer: null,
+    walk: tableDefaults<WalkSettings>('walk'),
+    arena: { place: 'course' }
   };
 }
 
@@ -124,7 +209,7 @@ function clamp(value: number, minimum: number, maximum: number): number {
 function rangedNumberOr(
   value: unknown,
   fallback: number,
-  table: 'stone' | 'cluster' | 'field',
+  table: RangeTable,
   key: string
 ): number {
   const range = LAB_CONFIG[table][key];
@@ -136,6 +221,54 @@ function rangedNumberOr(
 
 function booleanOr(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Copy the numeric controls of one table, each clamped to its range. */
+function normalizeRanges(target: object, raw: unknown, table: RangeTable): void {
+  if (!isRecord(raw)) {
+    return;
+  }
+  const values = target as Record<string, unknown>;
+  for (const key of Object.keys(LAB_CONFIG[table])) {
+    values[key] = rangedNumberOr(raw[key], values[key] as number, table, key);
+  }
+}
+
+function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): void {
+  const { grounds, skies, models } = ROCK_TEXTURE_CONFIG;
+  const choice = <T extends string>(value: unknown, options: object, fallback: T): T =>
+    typeof value === 'string' && Object.hasOwn(options, value) ? (value as T) : fallback;
+  const byId = (entries: readonly { readonly id: string }[]): object =>
+    Object.fromEntries(entries.map(({ id }) => [id, true]));
+
+  if (typeof raw.modelKey === 'string' && Object.hasOwn(models, raw.modelKey)) {
+    base.modelKey = raw.modelKey;
+  }
+  if (isRecord(raw.floor)) {
+    base.floor.key = choice(raw.floor.key, grounds, base.floor.key);
+    base.floor.apron = choice(raw.floor.apron, grounds, base.floor.apron);
+  }
+  if (isRecord(raw.surface)) {
+    base.surface = {
+      style: choice(raw.surface.style, LOOKS_CONFIG.looks, base.surface.style),
+      backdrop: choice(raw.surface.backdrop, LOOKS_CONFIG.backdrops, base.surface.backdrop),
+      debugView: choice(raw.surface.debugView, byId(STONE_DEBUG_VIEWS), base.surface.debugView),
+      sky: choice(raw.surface.sky, skies, base.surface.sky)
+    };
+  }
+  if (isRecord(raw.sculpt)) {
+    base.sculpt = {
+      active: booleanOr(raw.sculpt.active, base.sculpt.active),
+      tool: choice(raw.sculpt.tool, byId(SCULPT_TOOLS), base.sculpt.tool),
+      symmetry: booleanOr(raw.sculpt.symmetry, base.sculpt.symmetry)
+    };
+  }
+  if (isRecord(raw.arena)) {
+    base.arena = { place: choice(raw.arena.place, { course: true, scene: true }, base.arena.place) };
+  }
+  if (isSculptLayer(raw.sculptLayer)) {
+    base.sculptLayer = raw.sculptLayer;
+  }
 }
 
 /** Coerce arbitrary JSON into a valid project, falling back to defaults. */
@@ -159,11 +292,16 @@ export function normalizeProject(raw: unknown): ProjectState {
     base.paletteKey = paletteKey as StonePaletteKey;
   }
   const mode = raw.mode;
-  if (mode === 'single' || mode === 'cluster' || mode === 'field') {
+  if (mode === 'single' || mode === 'cluster' || mode === 'field' || mode === 'walk') {
     base.mode = mode;
   }
   const environment = raw.environment;
-  if (environment === 'meadow' || environment === 'overcast' || environment === 'studio') {
+  if (
+    environment === 'meadow' ||
+    environment === 'overcast' ||
+    environment === 'studio' ||
+    environment === 'gallery'
+  ) {
     base.environment = environment;
   }
   base.seed = Math.trunc(rangedNumberOr(raw.seed, base.seed, 'stone', 'seed'));
@@ -218,6 +356,11 @@ export function normalizeProject(raw: unknown): ProjectState {
       base.cluster[key] = key === 'seed' ? Math.trunc(value) : value;
     }
   }
+  normalizeRanges(base.floor, raw.floor, 'floor');
+  normalizeRanges(base.light, raw.light, 'light');
+  normalizeRanges(base.brush, raw.brush, 'sculpt');
+  normalizeRanges(base.walk, raw.walk, 'walk');
+  normalizeChoices(base, raw);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);

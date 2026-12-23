@@ -5,6 +5,7 @@ import './styles/brand.css';
 import './styles/marble-glass.css';
 import './styles/status-badge.css';
 import './styles/stone-lab.css';
+import './styles/lab-tools.css';
 import { App } from './app/App';
 
 const root = document.querySelector<HTMLElement>('#app');

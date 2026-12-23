@@ -1,6 +1,8 @@
 # Procedural Stone Lab
 
-Realtime authoring lab for the convex-clipping stone pipeline.
+A deterministic rock generator (the library) and a realtime authoring app for it (the Lab).
+
+The Lab has three rock kernels (clipped, fractured and carved), six looks, a manual sculpting brush set, a floor that reacts to the stones, a walking test on platforms cut from the current rock, and a performance screen. Every range and default lives in `config/*.yaml`.
 
 ## Run
 
@@ -118,3 +120,7 @@ Autosave lives in `localStorage` under `procedural-stone-lab.project.v1`. Undo /
 - Controls: `config/lab.yaml`; rock families, shapes and tors: `config/fractured-rocks.yaml`; scans: `config/rock-textures.yaml`
 
 License: MIT. See `LICENSE`. The rock scans are CC0; see `THIRD_PARTY_NOTICES.md`.
+
+## Licences
+
+The library is MIT. The Lab and its assets are covered separately: see [LICENSE-LAB.md](LICENSE-LAB.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

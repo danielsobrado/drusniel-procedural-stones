@@ -1,0 +1,42 @@
+# Faceted rocks: hand-carved bodies cut from flat planes, with bevelled edges.
+#
+# A body is one or more convex masses. Every mass is bounded by planes spread
+# over the sphere, then stacked masses form levels and side masses lean against
+# the main one.
+
+mesh:
+  embed: 0.12
+  glowWidth: 0.13
+  creaseReach: 0.13
+  maxPlanes: 40
+
+controls:
+  planeSpread: 0.55
+  planeDepth: [0.82, 1]
+  sideReach: 0.62
+  sideScale: [0.38, 0.72]
+  levelShrink: [0.62, 0.8]
+  levelRise: 0.62
+  topTilt: 0.32
+
+palette: chalk
+
+rocks:
+  carved-boulder: { label: Carved boulder, seed: 11, size: [1, 0.86, 0.92], planes: 23, bevel: 0.036, masses: 1, levels: 1, walkability: 0.35, taper: 0.12, lean: 0.04 }
+  carved-monolith: { label: Monolith, seed: 23, size: [0.72, 1.75, 0.58], planes: 20, bevel: 0.043, masses: 1, levels: 1, walkability: 0.2, taper: 0.16, lean: 0.12 }
+  carved-tooth: { label: Leaning tooth, seed: 37, size: [0.9, 1.45, 0.62], planes: 19, bevel: 0.04, masses: 3, levels: 1, walkability: 0.1, taper: 0.24, lean: 0.18 }
+  carved-slab: { label: Flat slab, seed: 41, size: [1.3, 0.42, 0.95], planes: 20, bevel: 0.036, masses: 1, levels: 1, walkability: 0.9, taper: 0.08, lean: 0 }
+  carved-pile: { label: Merged pile, seed: 53, size: [1.15, 0.8, 1], planes: 19, bevel: 0.036, masses: 5, levels: 1, walkability: 0.4, taper: 0.16, lean: 0 }
+  carved-terrace: { label: Terrace, seed: 67, size: [1.35, 0.62, 1.15], planes: 18, bevel: 0.036, masses: 2, levels: 3, walkability: 1, taper: 0.06, lean: 0 }
+  carved-pebble: { label: Cut pebble, seed: 71, size: [0.62, 0.42, 0.52], planes: 15, bevel: 0.036, masses: 1, levels: 1, walkability: 0.3, taper: 0.1, lean: 0 }
+
+# A collection shows one family by size: heroes in the middle, then rings of
+# smaller stones. weights pick which rock each size tier favours.
+collection:
+  heroes: [1, 3]
+  heroScale: 1.7
+  attempts: 60
+  ringStart: 0.4
+  heroRocks: [carved-monolith, carved-tooth, carved-boulder, carved-terrace]
+  middleRocks: [carved-boulder, carved-pile, carved-monolith, carved-tooth]
+  smallRocks: [carved-pebble, carved-boulder, carved-slab]

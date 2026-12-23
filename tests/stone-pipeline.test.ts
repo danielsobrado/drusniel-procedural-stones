@@ -97,7 +97,7 @@ describe('project files', () => {
       enabled: true,
       params: { heightScale: 2.2 }
     });
-    expect(project.cluster.budget).toBe(14);
+    expect(project.cluster.budget).toBe(40);
     expect(project.field.radiusChunks).toBe(8);
   });
 

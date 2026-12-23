@@ -1,0 +1,113 @@
+/** Floor surface: anti-tiled maps, a second surface around stones, wetness and snow. */
+
+export const FLOOR_VERTEX_COMMON = `
+varying vec3 vFloorPosition;
+varying vec3 vFloorNormal;
+`;
+
+export const FLOOR_VERTEX = `
+vFloorPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vFloorNormal = normalize(mat3(modelMatrix) * objectNormal);
+`;
+
+export const FLOOR_FRAGMENT_COMMON = `
+uniform sampler2D uFloorField;
+uniform sampler2D uFloorColor;
+uniform sampler2D uFloorNormal;
+uniform sampler2D uFloorArm;
+uniform sampler2D uFloorApronColor;
+uniform sampler2D uFloorApronNormal;
+uniform sampler2D uFloorApronArm;
+uniform float uFloorExtent;
+uniform float uFloorTile;
+uniform float uFloorNormalStrength;
+uniform float uFloorWetness;
+uniform float uFloorOcclusion;
+uniform float uFloorSnow;
+uniform float uFloorVariation;
+uniform float uFloorBrightness;
+varying vec3 vFloorPosition;
+varying vec3 vFloorNormal;
+
+float floorRoughness = 0.95;
+vec3 floorTilt = vec3(0.0);
+
+float floorHash(vec2 p) {
+  vec3 q = fract(p.xyx * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+float floorNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(floorHash(i), floorHash(i + vec2(1.0, 0.0)), u.x),
+    mix(floorHash(i + vec2(0.0, 1.0)), floorHash(i + vec2(1.0)), u.x),
+    u.y
+  );
+}
+
+const vec3 FLOOR_SNOW_COLOR = vec3(0.8, 0.86, 0.92);
+`;
+
+export const FLOOR_COLOR = `
+vec2 floorUv = vFloorPosition.xz / uFloorTile;
+vec2 floorFieldUv = vFloorPosition.xz / (2.0 * uFloorExtent) + 0.5;
+float floorInside = step(max(abs(floorFieldUv.x - 0.5), abs(floorFieldUv.y - 0.5)), 0.5);
+vec4 floorField = texture2D(uFloorField, floorFieldUv) * floorInside;
+
+vec3 floorColor = texture2D(uFloorColor, floorUv).rgb;
+vec3 floorArm = texture2D(uFloorArm, floorUv).rgb;
+vec2 floorSlope = texture2D(uFloorNormal, floorUv).xy * 2.0 - 1.0;
+
+float floorMacro = floorNoise(vFloorPosition.xz * 0.23) * 0.6 +
+  floorNoise(vFloorPosition.xz * 0.71 + 7.3) * 0.4;
+floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
+
+vec3 floorApronArm = texture2D(uFloorApronArm, floorUv).rgb;
+float floorApronEdge = floorField.b * 1.5 - 0.35 +
+  (floorNoise(vFloorPosition.xz * 2.7) - 0.5) * 0.7 +
+  (floorApronArm.b - floorArm.b) * 0.5;
+float floorApron = smoothstep(0.0, 0.22, floorApronEdge) * step(0.001, floorField.b);
+floorColor = mix(floorColor, texture2D(uFloorApronColor, floorUv).rgb, floorApron);
+floorArm = mix(floorArm, floorApronArm, floorApron);
+floorSlope = mix(
+  floorSlope,
+  texture2D(uFloorApronNormal, floorUv).xy * 2.0 - 1.0,
+  floorApron
+);
+
+float floorPuddle = smoothstep(
+  0.0,
+  0.18,
+  uFloorWetness * 1.15 - floorArm.b * 0.55 - floorMacro * 0.6
+) * step(0.001, uFloorWetness);
+floorColor *= mix(1.0, 0.5, max(floorPuddle, uFloorWetness * 0.6));
+floorRoughness = mix(floorArm.g, 0.06, floorPuddle);
+floorRoughness = mix(floorRoughness, floorRoughness * 0.7, uFloorWetness);
+floorSlope *= 1.0 - floorPuddle * 0.95;
+
+float floorSnow = smoothstep(
+  0.0,
+  0.2,
+  uFloorSnow * 1.45 - floorArm.b * 0.35 - floorMacro * 0.45 - (1.0 - vFloorNormal.y) * 1.4
+) * step(0.001, uFloorSnow);
+floorColor = mix(floorColor, FLOOR_SNOW_COLOR, floorSnow);
+floorRoughness = mix(floorRoughness, 0.75, floorSnow);
+floorSlope *= 1.0 - floorSnow * 0.8;
+
+floorColor *= mix(1.0, floorArm.r, 0.85 * (1.0 - floorSnow));
+floorColor *= 1.0 - floorField.g * uFloorOcclusion * 0.75;
+floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength;
+diffuseColor.rgb = floorColor * uFloorBrightness;
+`;
+
+export const FLOOR_NORMAL = `
+normal = normalize(normal + (viewMatrix * vec4(floorTilt, 0.0)).xyz);
+`;
+
+export const FLOOR_ROUGHNESS = `
+roughnessFactor = floorRoughness;
+`;

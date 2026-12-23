@@ -34,6 +34,20 @@ function stageStatus(state: ProjectState, kind: StoneStageKind): string {
       return `${Math.round((stage.params.chance ?? 0) * 100)}%`;
     case 'fracture-relief':
       return `×${(stage.params.strength ?? 1).toFixed(2)}`;
+    case 'facets': {
+      const levels = Math.round(stage.params.levels ?? 0);
+      return levels === 0 ? 'auto' : `${levels > 0 ? '+' : ''}${levels} levels`;
+    }
+    case 'fissures':
+      return `${Math.round(stage.params.count ?? 0)}`;
+    case 'paint':
+      return `${Math.round((stage.params.edges ?? 0) * 100)}%`;
+    case 'strata':
+      return `×${(stage.params.frequency ?? 1).toFixed(2)}`;
+    case 'minerals':
+    case 'dust':
+    case 'snow':
+      return `${Math.round((stage.params.amount ?? 0) * 100)}%`;
     case 'texture':
       return ROCK_TEXTURE_CONFIG.surfaces[state.textureKey].label;
     case 'weathering':

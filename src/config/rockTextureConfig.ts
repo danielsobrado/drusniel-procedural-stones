@@ -4,23 +4,40 @@ export const ROCK_TEXTURE_KEYS = [
   'basalt',
   'caveRock',
   'crag',
-  'dryBoulder'
+  'dryBoulder',
+  'granite',
+  'beddedLimestone',
+  'beddedSandstone',
+  'slateCliff',
+  'dressedStone',
+  'umbralBasalt',
+  'ice'
 ] as const;
 
 export type RockTextureKey = (typeof ROCK_TEXTURE_KEYS)[number];
 
 export interface RockTextureSurface {
   readonly label: string;
-  readonly color: string;
-  readonly normal: string;
+  readonly file: string;
   readonly meanLinear: readonly [number, number, number];
   readonly contrast: number;
 }
 
+export interface LabelledFile {
+  readonly label: string;
+  readonly file: string;
+}
+
 interface RockTextureConfig {
   readonly directory: string;
+  readonly groundDirectory: string;
+  readonly skyDirectory: string;
+  readonly modelDirectory: string;
   readonly anisotropy: number;
   readonly surfaces: Readonly<Record<RockTextureKey, RockTextureSurface>>;
+  readonly grounds: Readonly<Record<string, LabelledFile>>;
+  readonly skies: Readonly<Record<string, { readonly label: string; readonly fog: string; readonly intensity: number }>>;
+  readonly models: Readonly<Record<string, LabelledFile>>;
 }
 
 export const ROCK_TEXTURE_CONFIG = data as unknown as RockTextureConfig;

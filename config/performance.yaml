@@ -1,0 +1,17 @@
+# Performance screen: sampling window, budgets and benchmark cases.
+
+window: 240
+budgets:
+  frameMs: { good: 16.7, warning: 33.4 }
+  gpuMs: { good: 8, warning: 14 }
+  cpuMs: { good: 4, warning: 8 }
+  drawCalls: { good: 150, warning: 400 }
+  triangles: { good: 500000, warning: 1500000 }
+  textureMegabytes: { good: 128, warning: 256 }
+benchmark:
+  width: 1280
+  height: 720
+  warmupFrames: 3
+  frames: 12
+  detailLevels: [3, 6, 11, 20, 32]
+  instanceCounts: [1, 50, 200, 800]

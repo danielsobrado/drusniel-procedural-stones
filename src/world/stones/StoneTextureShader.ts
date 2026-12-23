@@ -4,6 +4,8 @@ import type * as THREE from 'three';
 export interface StoneSurfaceTexture {
   readonly color: THREE.Texture;
   readonly normal: THREE.Texture;
+  /** Occlusion, roughness and height. */
+  readonly arm: THREE.Texture;
   readonly meanLinear: readonly [number, number, number];
   readonly contrast: number;
   readonly strength: number;
@@ -12,11 +14,6 @@ export interface StoneSurfaceTexture {
   /** Repeat period in metres. */
   readonly size: number;
 }
-
-export const STONE_TEXTURE_VERTEX_COMMON = `
-varying vec3 vStoneTexturePosition;
-varying vec3 vStoneTextureNormal;
-`;
 
 /**
  * Projected in body space so a scan stays fixed to a stone that turns, scaled
@@ -32,17 +29,13 @@ vStoneTextureNormal = objectNormal;
 export const STONE_TEXTURE_FRAGMENT_COMMON = `
 uniform sampler2D uStoneTextureColor;
 uniform sampler2D uStoneTextureNormal;
+uniform sampler2D uStoneTextureArm;
 uniform vec3 uStoneTextureMean;
 uniform float uStoneTextureContrast;
 uniform float uStoneTextureStrength;
 uniform float uStoneTextureTint;
 uniform float uStoneTextureNormalStrength;
 uniform float uStoneTextureScale;
-uniform mat3 normalMatrix;
-varying vec3 vStoneTexturePosition;
-varying vec3 vStoneTextureNormal;
-
-const vec3 STONE_LUMA = vec3(0.2126, 0.7152, 0.0722);
 const vec2 STONE_DETAIL_RANGE = vec2(0.3, 2.2);
 `;
 
@@ -74,25 +67,25 @@ float stoneTextureFade = 1.0 - smoothstep(
   uStoneGrowthDetailFadeSquared.y,
   dot(cameraPosition - vStoneWorldPosition, cameraPosition - vStoneWorldPosition)
 );
-diffuseColor.rgb *= mix(
-  vec3(1.0),
-  stoneTextureDetail,
-  uStoneTextureStrength * stoneTextureFade
-);
-`;
+vec3 stoneArm =
+  texture2D(uStoneTextureArm, stoneTextureUvX).rgb * stoneTextureBlend.x +
+  texture2D(uStoneTextureArm, stoneTextureUvY).rgb * stoneTextureBlend.y +
+  texture2D(uStoneTextureArm, stoneTextureUvZ).rgb * stoneTextureBlend.z;
+float stoneTextureAmount = uStoneTextureStrength * stoneTextureFade;
+diffuseColor.rgb *= mix(vec3(1.0), stoneTextureDetail, stoneTextureAmount);
+diffuseColor.rgb *= mix(1.0, stoneArm.r, min(1.0, stoneTextureAmount));
+stoneRoughness = mix(stoneRoughness, stoneArm.g, min(1.0, stoneTextureAmount));
+stoneRelief = mix(0.5, stoneArm.b, stoneTextureFade);
 
-export const STONE_TEXTURE_NORMAL = `
 vec2 stoneSlopeX = texture2D(uStoneTextureNormal, stoneTextureUvX).xy * 2.0 - 1.0;
 vec2 stoneSlopeY = texture2D(uStoneTextureNormal, stoneTextureUvY).xy * 2.0 - 1.0;
 vec2 stoneSlopeZ = texture2D(uStoneTextureNormal, stoneTextureUvZ).xy * 2.0 - 1.0;
-vec3 stoneTextureTilt =
+stoneTilt = (
   vec3(0.0, stoneSlopeX.y, -stoneTextureSign.x * stoneSlopeX.x) * stoneTextureBlend.x +
   vec3(stoneSlopeY.x, 0.0, -stoneTextureSign.y * stoneSlopeY.y) * stoneTextureBlend.y +
-  vec3(stoneTextureSign.z * stoneSlopeZ.x, stoneSlopeZ.y, 0.0) * stoneTextureBlend.z;
-normal = normalize(
-  normal +
-  normalMatrix * stoneTextureTilt * uStoneTextureNormalStrength * stoneTextureFade
-);
+  vec3(stoneTextureSign.z * stoneSlopeZ.x, stoneSlopeZ.y, 0.0) * stoneTextureBlend.z
+) * uStoneTextureNormalStrength * stoneTextureFade;
+stoneUp += stoneTilt.y;
 `;
 
 export function stoneTextureUniforms(
@@ -101,6 +94,7 @@ export function stoneTextureUniforms(
   return {
     uStoneTextureColor: { value: surface.color },
     uStoneTextureNormal: { value: surface.normal },
+    uStoneTextureArm: { value: surface.arm },
     uStoneTextureMean: { value: surface.meanLinear },
     uStoneTextureContrast: { value: surface.contrast },
     uStoneTextureStrength: { value: surface.strength },

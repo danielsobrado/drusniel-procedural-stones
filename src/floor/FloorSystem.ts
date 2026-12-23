@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { surfaceMaps } from '../stones/SurfaceMaps';
+import {
+  FLOOR_COLOR,
+  FLOOR_FRAGMENT_COMMON,
+  FLOOR_NORMAL,
+  FLOOR_ROUGHNESS,
+  FLOOR_VERTEX,
+  FLOOR_VERTEX_COMMON
+} from './FloorShader';
+import {
+  computeGroundField,
+  floorRelief,
+  groundHeightAt,
+  type FootprintSource,
+  type GroundField
+} from './GroundField';
+
+const FIELD_RESOLUTION = 224;
+const GRID_SEGMENTS = 200;
+const HORIZON = 700;
+const EXTENT_MARGIN = 2.2;
+const MINIMUM_EXTENT = 5;
+const NORMAL_STEP = 0.04;
+
+export interface FloorSettings {
+  readonly key: string;
+  readonly apron: string;
+  readonly tile: number;
+  readonly relief: number;
+  readonly normalStrength: number;
+  readonly wetness: number;
+  readonly berm: number;
+  readonly bermWidth: number;
+  readonly apronWidth: number;
+  readonly blendHeight: number;
+  readonly blendStrength: number;
+  readonly occlusion: number;
+  /** Large soft patches that hide the repeat. */
+  readonly variation: number;
+  readonly brightness: number;
+}
+
+function createFieldTexture(): THREE.DataTexture {
+  const texture = new THREE.DataTexture(
+    new Uint16Array(FIELD_RESOLUTION * FIELD_RESOLUTION * 4),
+    FIELD_RESOLUTION,
+    FIELD_RESOLUTION,
+    THREE.RGBAFormat,
+    THREE.HalfFloatType
+  );
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+/** Dense near the stones, stretched towards the horizon. */
+function spread(share: number, extent: number): number {
+  const near = extent * 0.75;
+  return near * share + (HORIZON - near) * share ** 5;
+}
+
+/** The ground: its mesh, its surface and what it tells the stones on it. */
+export class FloorSystem {
+  public readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+
+  private readonly fieldTexture = createFieldTexture();
+  private readonly uniforms: Record<string, THREE.IUniform> = {
+    uFloorField: { value: this.fieldTexture },
+    uFloorExtent: { value: MINIMUM_EXTENT },
+    uFloorColor: { value: null },
+    uFloorNormal: { value: null },
+    uFloorArm: { value: null },
+    uFloorApronColor: { value: null },
+    uFloorApronNormal: { value: null },
+    uFloorApronArm: { value: null },
+    uFloorTile: { value: 1 },
+    uFloorNormalStrength: { value: 1 },
+    uFloorWetness: { value: 0 },
+    uFloorBlendHeight: { value: 0 },
+    uFloorBlendStrength: { value: 0 },
+    uFloorOcclusion: { value: 0 },
+    uFloorSnow: { value: 0 },
+    uFloorVariation: { value: 1 },
+    uFloorBrightness: { value: 1 }
+  };
+  private field: GroundField | null = null;
+  private relief = 0;
+
+  public constructor() {
+    const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.deleteAttribute('uv');
+    this.mesh = new THREE.Mesh(geometry, this.createMaterial());
+    this.mesh.name = 'lab-floor';
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+
+  /** Shared by reference, so stones follow every floor change without a rebuild. */
+  public get stoneUniforms(): Readonly<Record<string, THREE.IUniform>> {
+    const {
+      uFloorField,
+      uFloorColor,
+      uFloorExtent,
+      uFloorTile,
+      uFloorBlendHeight,
+      uFloorBlendStrength,
+      uFloorOcclusion,
+      uFloorBrightness
+    } = this.uniforms;
+    return {
+      uFloorField,
+      uFloorColor,
+      uFloorExtent,
+      uFloorTile,
+      uFloorBlendHeight,
+      uFloorBlendStrength,
+      uFloorOcclusion,
+      uFloorBrightness
+    };
+  }
+
+  /** Update the surface only; the ground shape is left as it is. */
+  public applySurface(settings: FloorSettings, snow: number): void {
+    const { grounds, groundDirectory } = ROCK_TEXTURE_CONFIG;
+    const main = surfaceMaps(groundDirectory, grounds[settings.key].file);
+    const apron = surfaceMaps(groundDirectory, grounds[settings.apron].file);
+    const values: Record<string, unknown> = {
+      uFloorColor: main.color,
+      uFloorNormal: main.normal,
+      uFloorArm: main.arm,
+      uFloorApronColor: apron.color,
+      uFloorApronNormal: apron.normal,
+      uFloorApronArm: apron.arm,
+      uFloorTile: settings.tile,
+      uFloorNormalStrength: settings.normalStrength,
+      uFloorWetness: settings.wetness,
+      uFloorBlendHeight: settings.blendHeight,
+      uFloorBlendStrength: settings.blendStrength,
+      uFloorOcclusion: settings.occlusion,
+      uFloorSnow: snow,
+      uFloorVariation: settings.variation,
+      uFloorBrightness: settings.brightness
+    };
+    for (const [name, value] of Object.entries(values)) {
+      this.uniforms[name].value = value;
+    }
+  }
+
+  /** Rebuild the ground around the given stones. */
+  public settle(sources: readonly FootprintSource[], reach: number, settings: FloorSettings): void {
+    this.relief = settings.relief;
+    this.field = computeGroundField(sources, {
+      extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
+      resolution: FIELD_RESOLUTION,
+      relief: settings.relief,
+      berm: settings.berm,
+      bermWidth: settings.bermWidth,
+      apronWidth: settings.apronWidth
+    });
+    this.uniforms.uFloorExtent.value = this.field.extent;
+    const target = this.fieldTexture.image.data as Uint16Array;
+    this.field.data.forEach((value, index) => {
+      target[index] = THREE.DataUtils.toHalfFloat(value);
+    });
+    this.fieldTexture.needsUpdate = true;
+    this.shapeMesh(this.field);
+  }
+
+  /** Forget the stones, for ground that supplies its own shape. */
+  public clearField(): void {
+    this.field = null;
+    (this.fieldTexture.image.data as Uint16Array).fill(0);
+    this.fieldTexture.needsUpdate = true;
+  }
+
+  public heightAt(x: number, z: number): number {
+    return this.field === null
+      ? floorRelief(x, z, this.relief)
+      : groundHeightAt(this.field, x, z, this.relief);
+  }
+
+  public dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.fieldTexture.dispose();
+  }
+
+  private shapeMesh(field: GroundField): void {
+    const positions = this.mesh.geometry.getAttribute('position');
+    const normals = this.mesh.geometry.getAttribute('normal');
+    const row = GRID_SEGMENTS + 1;
+    const normal = new THREE.Vector3();
+    for (let index = 0; index < positions.count; index += 1) {
+      const x = spread(((index % row) / GRID_SEGMENTS) * 2 - 1, field.extent);
+      const z = spread((Math.floor(index / row) / GRID_SEGMENTS) * 2 - 1, field.extent);
+      const height = this.heightAt(x, z);
+      normal
+        .set(
+          this.heightAt(x - NORMAL_STEP, z) - this.heightAt(x + NORMAL_STEP, z),
+          NORMAL_STEP * 2,
+          this.heightAt(x, z - NORMAL_STEP) - this.heightAt(x, z + NORMAL_STEP)
+        )
+        .normalize();
+      positions.setXYZ(index, x, height, z);
+      normals.setXYZ(index, normal.x, normal.y, normal.z);
+    }
+    positions.needsUpdate = true;
+    normals.needsUpdate = true;
+  }
+
+  private createMaterial(): THREE.MeshStandardMaterial {
+    const material = new THREE.MeshStandardMaterial({ metalness: 0 });
+    material.name = 'lab-floor-material';
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${FLOOR_VERTEX_COMMON}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${FLOOR_VERTEX}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>${FLOOR_FRAGMENT_COMMON}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>${FLOOR_COLOR}`)
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>${FLOOR_ROUGHNESS}`
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `#include <normal_fragment_begin>${FLOOR_NORMAL}`
+        );
+    };
+    return material;
+  }
+}

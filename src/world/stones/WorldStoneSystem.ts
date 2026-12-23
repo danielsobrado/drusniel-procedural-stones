@@ -9,8 +9,10 @@ import type { StoneField } from "./StoneField";
 import {
   applyStoneCoarseSurfaceShader,
   applyStoneSurfaceShader,
+  type StoneMaterial,
 } from "./StoneGrowthShader";
 import type { StoneSurfaceTexture } from "./StoneTextureShader";
+import { isPhysicalStyle, type StoneLayers } from "./StoneLayerShader";
 import {
   StoneRenderBatchBuilder,
   type StoneRenderBatchBuildJob,
@@ -38,7 +40,7 @@ interface ActiveStoneBuild {
 }
 
 interface StoneRuntimeResources {
-  readonly detailMaterial: THREE.MeshLambertMaterial;
+  readonly detailMaterial: StoneMaterial;
   readonly coarseMaterial: THREE.MeshLambertMaterial;
   readonly builder: StoneRenderBatchBuilder;
   readonly clearanceRegistration: StoneClearanceRegistration;
@@ -58,6 +60,12 @@ export interface StoneDiagnostics {
   maxBuildMs: number;
 }
 
+/** Optional surface inputs shared by every stone the system renders. */
+export interface WorldStoneAppearance {
+  readonly surfaceTexture?: StoneSurfaceTexture;
+  readonly layers?: StoneLayers;
+}
+
 /** Either grain term alone is reason enough to bind the shared noise texture. */
 function stoneGrainEnabled(config: WorldConfig): boolean {
   return config.stoneGrainStrength > 0 || config.stoneGrainNormalStrength > 0;
@@ -69,7 +77,7 @@ export class WorldStoneSystem {
   private readonly desired = new Map<string, StoneBatchRequest>();
   /** Negative cache prevents deterministic empty batches rebuilding on every move. */
   private readonly emptySignatures = new Map<string, string>();
-  private readonly detailMaterial: THREE.MeshLambertMaterial;
+  private readonly detailMaterial: StoneMaterial;
   private readonly coarseMaterial: THREE.MeshLambertMaterial;
   private readonly mossExposureDirection = new THREE.Vector3();
   private readonly builder: StoneRenderBatchBuilder;
@@ -90,11 +98,11 @@ export class WorldStoneSystem {
     private readonly config: WorldConfig,
     private readonly compact: boolean,
     private readonly receiveShadows: boolean,
-    surfaceTexture?: StoneSurfaceTexture,
+    appearance: WorldStoneAppearance = {},
   ) {
     this.enabled = config.stonesEnabled >= 1;
     this.coarseShaderMinimumDistance = Math.max(
-      config.stoneGrowthDetailStrength > 0 || surfaceTexture !== undefined
+      config.stoneGrowthDetailStrength > 0 || appearance.surfaceTexture !== undefined
         ? config.stoneGrowthDetailFadeDistance
         : 0,
       stoneGrainEnabled(config) ? config.stoneGrainFadeDistance : 0,
@@ -120,7 +128,7 @@ export class WorldStoneSystem {
       config,
       this.mossExposureDirection,
       this.enabled,
-      surfaceTexture,
+      appearance,
     );
     this.detailMaterial = resources.detailMaterial;
     this.coarseMaterial = resources.coarseMaterial;
@@ -430,14 +438,16 @@ function createStoneRuntimeResources(
   config: WorldConfig,
   mossExposureDirection: THREE.Vector3,
   enabled: boolean,
-  surfaceTexture: StoneSurfaceTexture | undefined,
+  appearance: WorldStoneAppearance,
 ): StoneRuntimeResources {
-  let detailMaterial: THREE.MeshLambertMaterial | undefined;
+  let detailMaterial: StoneMaterial | undefined;
   let coarseMaterial: THREE.MeshLambertMaterial | undefined;
   let grainTexture: THREE.Texture | undefined;
   let clearanceRegistration: StoneClearanceRegistration | undefined;
   try {
-    detailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+    detailMaterial = appearance.layers && isPhysicalStyle(appearance.layers.style)
+      ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 })
+      : new THREE.MeshLambertMaterial({ vertexColors: true });
     detailMaterial.name = "world-stone-detail-material";
     detailMaterial.dithering = true;
     coarseMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -457,7 +467,8 @@ function createStoneRuntimeResources(
         detailMaterial,
         config,
         grainTexture,
-        surfaceTexture,
+        appearance.surfaceTexture,
+        appearance.layers,
       );
       applyStoneCoarseSurfaceShader(coarseMaterial);
     }

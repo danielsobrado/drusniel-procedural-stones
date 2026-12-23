@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FRACTURED_ROCK_CONFIG, fracturedRocksInFamily } from '../src/config/fracturedRockConfig';
 import { ROCK_TEXTURE_CONFIG, ROCK_TEXTURE_KEYS } from '../src/config/rockTextureConfig';
 import {
+  FACETED_ROCK_IDS,
   FRACTURED_ROCK_IDS,
   STONE_ARCHETYPE_IDS,
   STONE_FORM_IDS,
@@ -42,7 +43,11 @@ describe('configuration', () => {
 describe('fractured rocks', () => {
   it('extends the stone forms without touching the clipped archetypes', () => {
     expect(STONE_ARCHETYPE_IDS).toHaveLength(6);
-    expect(STONE_FORM_IDS).toEqual([...STONE_ARCHETYPE_IDS, ...FRACTURED_ROCK_IDS]);
+    expect(STONE_FORM_IDS).toEqual([
+      ...STONE_ARCHETYPE_IDS,
+      ...FRACTURED_ROCK_IDS,
+      ...FACETED_ROCK_IDS
+    ]);
   });
 
   it.each(FRACTURED_ROCK_IDS)('generates a grounded watertight %s', (archetype) => {
@@ -105,9 +110,9 @@ describe('fractured rocks', () => {
 });
 
 describe('rock textures', () => {
-  it.each(ROCK_TEXTURE_KEYS)('ships both maps of %s', (key) => {
-    const { color, normal } = ROCK_TEXTURE_CONFIG.surfaces[key];
-    for (const file of [color, normal]) {
+  it.each(ROCK_TEXTURE_KEYS)('ships every map of %s', (key) => {
+    const { file: name } = ROCK_TEXTURE_CONFIG.surfaces[key];
+    for (const file of ['color', 'normal', 'arm'].map((map) => `${name}-${map}.webp`)) {
       expect(SHIPPED_TEXTURES).toContain(
         `../public/${ROCK_TEXTURE_CONFIG.directory.replace('./', '')}/${file}`
       );

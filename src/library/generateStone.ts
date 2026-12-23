@@ -1,4 +1,6 @@
 import { isFracturedRockId } from '../config/fracturedRockConfig';
+import { isFacetedRockId } from '../config/facetedRockConfig';
+import { generateFacetedRockMesh } from '../world/stones/faceted/FacetedRockMesh';
 import { isStoneFormId, STONE_FORM_IDS, type StoneFormId } from '../stones/StoneForm';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
 import { generateFracturedRockMesh } from '../world/stones/fractured/FracturedRockMesh';
@@ -57,6 +59,9 @@ export function generateStone(options: GenerateStoneOptions): GeneratedStone {
     return {
       mesh: generateFracturedRockMesh(options.archetype, seed, { detail: options.detail })
     };
+  }
+  if (isFacetedRockId(options.archetype)) {
+    return { mesh: generateFacetedRockMesh(options.archetype, seed) };
   }
   const quality = options.quality ?? DEFAULT_STONE_QUALITY;
   const recipe = quality

@@ -35,6 +35,28 @@ stages:
     depthScale: { min: 0.2, max: 3, step: 0.01, default: 1 }
   fracture-relief:
     strength: { min: 0, max: 2.5, step: 0.01, default: 1 }
+  facets:
+    planes: { min: -8, max: 20, step: 1, default: 0 }
+    bevel: { min: 0, max: 3, step: 0.01, default: 1 }
+    irregularity: { min: 0, max: 2, step: 0.01, default: 1 }
+    masses: { min: -4, max: 6, step: 1, default: 0 }
+    levels: { min: -4, max: 5, step: 1, default: 0 }
+    levelHeight: { min: 0.3, max: 2, step: 0.01, default: 1 }
+    walkability: { min: -1, max: 1, step: 0.01, default: 0 }
+  fissures:
+    count: { min: 0, max: 8, step: 1, default: 3 }
+    width: { min: 0.003, max: 0.08, step: 0.001, default: 0.014 }
+    depth: { min: 0, max: 2, step: 0.01, default: 1 }
+    length: { min: 0.1, max: 1, step: 0.01, default: 0.55 }
+    wander: { min: 0, max: 1, step: 0.01, default: 0.45 }
+    branches: { min: 0, max: 1, step: 0.01, default: 0.6 }
+    pits: { min: 0, max: 1, step: 0.01, default: 0.35 }
+  strata:
+    frequency: { min: 0.2, max: 3, step: 0.01, default: 1 }
+    depth: { min: 0, max: 3, step: 0.01, default: 1 }
+    softness: { min: 0.2, max: 3, step: 0.01, default: 1 }
+    foot: { min: 0, max: 3, step: 0.01, default: 1 }
+    detail: { min: 2, max: 40, step: 1, default: 11 }
   texture:
     strength: { min: 0, max: 1.5, step: 0.01, default: 0.85 }
     tint: { min: 0, max: 1, step: 0.01, default: 0.35 }
@@ -51,6 +73,28 @@ stages:
   wetness:
     waterline: { min: 0, max: 1, step: 0.01, default: 0.25 }
     strength: { min: 0, max: 1, step: 0.01, default: 1 }
+  minerals:
+    amount: { min: 0, max: 1, step: 0.01, default: 0.5 }
+    scale: { min: 0.3, max: 8, step: 0.05, default: 1.6 }
+    width: { min: 0.01, max: 0.4, step: 0.005, default: 0.07 }
+    hue: { min: 0, max: 360, step: 1, default: 38 }
+    saturation: { min: 0, max: 1, step: 0.01, default: 0.2 }
+    lightness: { min: 0, max: 1, step: 0.01, default: 0.78 }
+    glow: { min: 0, max: 6, step: 0.05, default: 0 }
+  dust:
+    amount: { min: 0, max: 1, step: 0.01, default: 0.45 }
+    coverage: { min: 0, max: 1, step: 0.01, default: 0.5 }
+  snow:
+    amount: { min: 0, max: 1, step: 0.01, default: 0.6 }
+    skirt: { min: 0, max: 2, step: 0.01, default: 1 }
+    wind: { min: 0, max: 360, step: 1, default: 210 }
+    thickness: { min: 0, max: 0.2, step: 0.002, default: 0.045 }
+  paint:
+    edges: { min: 0, max: 2, step: 0.01, default: 1 }
+    gradient: { min: 0, max: 1, step: 0.01, default: 0.6 }
+    warmth: { min: 0, max: 1, step: 0.01, default: 0.5 }
+    brush: { min: 0, max: 1, step: 0.01, default: 0.35 }
+    facets: { min: 0, max: 1, step: 0.01, default: 0.3 }
   grain:
     strength: { min: 0, max: 1, step: 0.01, default: 0 }
     normalStrength: { min: 0, max: 0.4, step: 0.005, default: 0.05 }
@@ -59,10 +103,13 @@ stages:
 
 cluster:
   seed: { min: 0, max: 999999, step: 1, default: 11 }
-  budget: { min: 4, max: 14, step: 1, default: 8 }
+  budget: { min: 1, max: 40, step: 1, default: 12 }
   radius: { min: 6, max: 30, step: 0.5, default: 14 }
   aspect: { min: 0.4, max: 1, step: 0.01, default: 0.75 }
   formationChance: { min: 0, max: 1, step: 0.01, default: 0.35 }
+  tiers: { min: 1, max: 5, step: 1, default: 3 }
+  tierRatio: { min: 0.25, max: 0.95, step: 0.01, default: 0.58 }
+  spacing: { min: -0.4, max: 2, step: 0.01, default: 0.35 }
 
 field:
   seed: { min: 0, max: 999999, step: 1, default: 42017 }
@@ -74,3 +121,42 @@ field:
   radiusChunks: { min: 2, max: 8, step: 1, default: 4 }
   detailRadiusChunks: { min: 1, max: 4, step: 1, default: 2 }
   rollingHeight: { min: 0, max: 10, step: 0.1, default: 2.4 }
+
+floor:
+  tile: { min: 0.5, max: 12, step: 0.1, default: 3 }
+  relief: { min: 0, max: 2, step: 0.01, default: 0.22 }
+  normalStrength: { min: 0, max: 2, step: 0.01, default: 1 }
+  wetness: { min: 0, max: 1, step: 0.01, default: 0 }
+  berm: { min: 0, max: 0.6, step: 0.005, default: 0.09 }
+  bermWidth: { min: 0.05, max: 2, step: 0.01, default: 0.35 }
+  apronWidth: { min: 0, max: 4, step: 0.05, default: 0.8 }
+  blendHeight: { min: 0, max: 1.5, step: 0.01, default: 0.22 }
+  blendStrength: { min: 0, max: 1, step: 0.01, default: 0.75 }
+  occlusion: { min: 0, max: 1, step: 0.01, default: 0.6 }
+  variation: { min: 0, max: 1, step: 0.01, default: 1 }
+  brightness: { min: 0.05, max: 1.6, step: 0.01, default: 1 }
+
+light:
+  azimuth: { min: 0, max: 360, step: 1, default: 300 }
+  elevation: { min: 3, max: 90, step: 1, default: 46 }
+  sun: { min: 0, max: 3, step: 0.01, default: 1 }
+  ambient: { min: 0, max: 4, step: 0.01, default: 1 }
+  sky: { min: 0, max: 3, step: 0.01, default: 0.6 }
+  exposure: { min: 0.3, max: 3, step: 0.01, default: 1 }
+
+sculpt:
+  radius: { min: 0.02, max: 1.5, step: 0.01, default: 0.3 }
+  strength: { min: 0.02, max: 1, step: 0.01, default: 0.4 }
+  resolution: { min: 1000, max: 20000, step: 500, default: 6000 }
+
+walk:
+  levels: { min: 0, max: 10, step: 1, default: 3 }
+  levelRise: { min: 0.2, max: 2, step: 0.01, default: 0.85 }
+  roughness: { min: 0, max: 1, step: 0.01, default: 0.35 }
+  platformScale: { min: 0.7, max: 1.8, step: 0.01, default: 1 }
+  gapScale: { min: 0.5, max: 2, step: 0.01, default: 1 }
+  riseScale: { min: 0.5, max: 2, step: 0.01, default: 1 }
+  maxSlope: { min: 20, max: 70, step: 1, default: 46 }
+  stepHeight: { min: 0.05, max: 0.8, step: 0.01, default: 0.36 }
+  jumpHeight: { min: 0.2, max: 2.5, step: 0.01, default: 1.05 }
+  gravity: { min: 5, max: 40, step: 0.5, default: 19 }

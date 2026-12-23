@@ -16,6 +16,9 @@ import type { StonePaletteKey } from '../world/stones/StonePalette';
 import { isFracturedRockId, type FracturedRockId } from '../config/fracturedRockConfig';
 import { generateFracturedRockMesh } from '../world/stones/fractured/FracturedRockMesh';
 import type { FracturedRockControls } from '../world/stones/fractured/FracturedRockShape';
+import { isFacetedRockId } from '../config/facetedRockConfig';
+import { generateFacetedRockMesh } from '../world/stones/faceted/FacetedRockMesh';
+import type { FacetedRockControls } from '../world/stones/faceted/FacetedRockShape';
 import type { StoneFormId } from './StoneForm';
 import {
   stageParam,
@@ -38,7 +41,7 @@ export interface StoneBuildSettings {
 export type ClippedStoneSettings = StoneBuildSettings & { readonly archetype: StoneArchetypeId };
 
 export function isClippedStone(settings: StoneBuildSettings): settings is ClippedStoneSettings {
-  return !isFracturedRockId(settings.archetype);
+  return !isFracturedRockId(settings.archetype) && !isFacetedRockId(settings.archetype);
 }
 
 export function findStage(
@@ -236,12 +239,15 @@ export function generateLabStoneMesh(
   return generateStoneMesh(recipe, includeChips, resolveStageMeshOptions(settings.stages));
 }
 
-/** Map the shape stages onto the fractured rock kernel's own terms. */
-export function resolveFracturedRockControls(
-  stages: readonly StoneStage[]
-): FracturedRockControls {
-  const param = (kind: StoneStageKind, key: string, disabled: number): number =>
+type StageReader = (kind: StoneStageKind, key: string, disabled: number) => number;
+
+/** Read a stage parameter, or the given value while its stage is off. */
+function stageReader(stages: readonly StoneStage[]): StageReader {
+  return (kind, key, disabled) =>
     stageOn(stages, kind) ? stageParam(findStage(stages, kind), key, kind) : disabled;
+}
+
+function shapeControls(stages: readonly StoneStage[]) {
   const shape = (key: string): number => stageParam(findStage(stages, 'shape'), key, 'shape');
   return {
     heightScale: shape('heightScale'),
@@ -250,7 +256,33 @@ export function resolveFracturedRockControls(
     topScale: shape('topScale'),
     topTiltScale: shape('topTiltScale'),
     leanScale: shape('leanScale'),
-    embedScale: shape('embedScale'),
+    embedScale: shape('embedScale')
+  };
+}
+
+/** Map the stages onto the faceted rock kernel's own terms. */
+export function resolveFacetedRockControls(stages: readonly StoneStage[]): FacetedRockControls {
+  const param = stageReader(stages);
+  return {
+    ...shapeControls(stages),
+    edgeWearScale: param('weathering', 'edgeWearScale', 1) * param('paint', 'edges', 0.4),
+    extraPlanes: Math.round(param('facets', 'planes', 0)),
+    bevelScale: param('facets', 'bevel', 1),
+    irregularity: param('facets', 'irregularity', 1),
+    extraMasses: Math.round(param('facets', 'masses', 0)),
+    extraLevels: Math.round(param('facets', 'levels', 0)),
+    levelHeight: param('facets', 'levelHeight', 1),
+    walkability: param('facets', 'walkability', 0)
+  };
+}
+
+/** Map the shape stages onto the fractured rock kernel's own terms. */
+export function resolveFracturedRockControls(
+  stages: readonly StoneStage[]
+): FracturedRockControls {
+  const param = stageReader(stages);
+  return {
+    ...shapeControls(stages),
     extraPlanes: Math.round(param('cuts', 'extraCuts', -Infinity)),
     planeDepthScale: param('cuts', 'depthScale', 1),
     extraChips: Math.round(param('chips', 'extraChips', 0)),
@@ -258,7 +290,12 @@ export function resolveFracturedRockControls(
     crackChance: param('indentation', 'chance', 0),
     crackDepthScale: param('indentation', 'depthScale', 0),
     reliefScale: param('fracture-relief', 'strength', 0),
-    edgeWearScale: param('weathering', 'edgeWearScale', 0)
+    edgeWearScale: param('weathering', 'edgeWearScale', 0),
+    strataFrequencyScale: param('strata', 'frequency', 1),
+    strataDepthScale: param('strata', 'depth', 0),
+    softnessScale: param('strata', 'softness', 1),
+    footScale: param('strata', 'foot', 0),
+    detail: Math.round(stageParam(findStage(stages, 'strata'), 'detail', 'strata'))
   };
 }
 
@@ -266,6 +303,13 @@ export function resolveFracturedRockControls(
 export function generateStoneFormMesh(settings: StoneBuildSettings, detail?: number): StoneMeshData {
   if (isClippedStone(settings)) {
     return generateLabStoneMesh(resolveLabRecipe(settings), settings);
+  }
+  if (isFacetedRockId(settings.archetype)) {
+    return generateFacetedRockMesh(
+      settings.archetype,
+      settings.seed,
+      resolveFacetedRockControls(settings.stages)
+    );
   }
   return generateFracturedRockMesh(settings.archetype as FracturedRockId, settings.seed, {
     detail,
