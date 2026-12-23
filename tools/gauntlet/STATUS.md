@@ -1,0 +1,77 @@
+# Gauntlet status
+
+Last update: 2026-12-23. Scores are ours vs reference, out of 10, from critics who
+did not know which was ours.
+
+| Piece | Preset | Reference | Rounds | State |
+|---|---|---|---|---|
+| Carved collection | `cracked-collection` | user-cracked-rocks-wide | 4.5-6.5, 6-6.5, 6-6.5, then 6.5-5.5, 7-6.5, 7-5.5 | **Won, 3 of 3** |
+| Hero cliff | `hero-cliff` | user-hero-cliff-3dt-sunset | 5-7, 5.5-6.5, 5.5-7.5, then 6-4.5, 6-7, 5.5-7 | Contested, 1 of 3 |
+| Basalt columns | `basalt-columns` | user-columns-set-dark | 5-7, 5-7, then 7-6.5, 5.5-7, 6-7 | Contested, 1 of 3 |
+| Split columns | `split-columns` | user-columns-set-dark | 5.5-8, 6.5-8, 6-8, 5.5-7.5 | Behind |
+| Granite tor | `moorland-tor` | photo-tor-haytor-dome | 4-9, 4.5-9, 6.5-9, 6.5-9 | Behind a photograph |
+| Moss boulder | `moss-blanket` | photo-moss-boulder-gullmarsskogen | 4.5-9, 5-9.3, 5.5-9.5, 5.5-9.5 | Behind a photograph |
+| Spires | `spire-group` | photo-spires-old-man-of-storr | 4-9.5, 4-9.5 | Changed since, not judged again |
+
+## Judging shots
+
+```
+hero       --preset hero-cliff --size 1065x909 --wait 20000 --az -9 --el 3 --dist 15 --target=-1.4,3.2,0
+basalt     --preset basalt-columns --size 960x820 --wait 20000 --az 28 --el 21 --dist 12.5 --target=0.2,1.6,0.4
+collection --preset cracked-collection --size 900x700 --fov 28 --dist 18.3 --el 17 --az 262 --target 0,0.95,-0.1 --wait 5000
+columns    --preset split-columns --size 990x560 --fov 32 --dist 15.8 --el 28 --az 28.8 --target 1.05,0.6,0.1 --wait 5000
+tor        --preset moorland-tor --size 865x520 --wait 35000 --az 0 --el=-3 --dist 14.5 --target=1,3.3,0
+moss       --preset moss-blanket --size 1200x962 --wait 18000 --el 9 --dist 3.2 --target 0,0.55,0
+```
+
+Hide the scale figure, which would give our picture away, with
+`--js "lab.state.update('surface',d=>{d.surface.figure=false;d.surface.quality='high'})"`.
+
+## Open critique
+
+**Hero cliff.** Critics like the three-tower skyline, fracture and depth. Largest gap
+first: faces are blurry and streaked at one scale, so carve flutes and ledges that
+catch light, add pitted grain; towers read as thin shards pressed together, so
+thicker tapering buttresses with deep recesses; blade slivers in the centre cleft,
+needle tip on the right tower, square moss patch low on the left tower; no warm key
+light or readable shadow planes for a sunset; foreground slabs are thin tilted plates
+that need continuous stepped beds, thickness and worn lips; moss is a flat green
+stain that should be olive, thick on ledges and thin at the lips.
+
+**Basalt.** Critics like density, colour, stepped heights and setting. Column tops are
+near-identical flat hexagons: vary side count, size, tilt, dish or break them; edges
+ruler-straight: chips, missing corners, irregular bevels; moss is a decal cut off at
+cap edges; cross-joints are thin ruled lines: offset the segments; rubble is
+miniature intact prisms; the ground is blurry brown without soil build-up.
+
+**Carved collection (won).** Remaining faults: dotted, aliased crack edges on the
+left and right boulders; front rock cropped by the frame; sooty bases; large blank
+left face on the hero; 387k triangles.
+
+**Split columns.** Prisms stand like planks instead of interlocking on shared faces;
+vertical streaks read as wood grain; too few offset cross-joints and missing blocks;
+scattered layout with an empty foreground; bases end abruptly. Consider the prism
+layout of `formation/` instead of a second one.
+
+**Granite tor.** Big faces are flat with texture projected on: real bulges, pits and
+secondary joints; ledges are thin torn shells with black undersides; moss is a flat
+stain; ground is a smooth carpet with isolated spikes; flat light on the main face;
+black debris on the summit.
+
+**Moss boulder.** Fronds read as fur or conifer needles combed one way: short, dense,
+branching, much smaller, random clumps; black hollow left of centre; empty blurred
+background with bluish smudges; red-brown rock should be muted grey-ochre granite;
+sink the base and run moss into the soil; smaller, varied ferns.
+
+## Open engineering work
+
+- Never tried on a real phone or a real GPU. Measure frame time there first.
+- Cost at high quality: hero 532k triangles and 36 calls, tor 450k, moss 386k.
+  Give the far view a cheaper level.
+- Editor: picture pickers for ground, sky and palette; performance screen legible on
+  phones; `mossy-basalt` renders very dark; `split-columns` frames too far away.
+- Field mode still uses only the original clipped stones.
+- Drawn cracks, veins, moss fronds and looks are not baked into exported GLB files.
+- Library: no instancing and no WebGPU renderer; ground cover (`cover: true`) is
+  untested; moving a rock leaves its ground blend behind; the example has only been
+  bundled with Vite; not published to npm.

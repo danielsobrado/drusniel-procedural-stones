@@ -4,7 +4,7 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-stones](https://danielsobrado.github.io/drusniel-procedural-stones/)
 
-**npm library:** [`@drusniel/procedural-stone`](#install-the-library), renderer-neutral geometry with an optional Three.js entry.
+**npm library:** [`@drusniel/procedural-stone`](#use-the-rocks-in-your-own-game), renderer-neutral geometry with an optional Three.js entry.
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
@@ -15,7 +15,7 @@ The headings below mark stages of the Lab, newest first. They are not npm versio
 - **Carved rocks:** rolled bevels, cracks cut into the mesh, waists, leans and split blocks.
 - **Editor:** rebuilt around touch, with sheets on phones, search, locks and randomise, compare, picture export and share links.
 
-![V0.4: hero cliff in the editor, a mossy boulder and a carved collection](docs/images/v0-4-showcase.jpg)
+![V0.4: hero cliff in the editor, a carved collection and basalt columns](docs/images/v0-4-showcase.jpg)
 
 <p align="center"><img src="docs/images/phone.jpg" alt="The Lab on a phone: hero cliff full screen, and a tor with its Shape sheet open" width="520"></p>
 
@@ -94,6 +94,7 @@ Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, vei
 - Sculpting: `src/sculpt/*`; walking test: `src/walk/*`; profiler: `src/performance/*`
 - Settings: `config/*.yaml`. Run `npm run generate:config` after editing them.
 - Library pictures: `scripts/render-thumbnails.mjs`
+- How the rocks are judged against reference images: [tools/gauntlet](tools/gauntlet/README.md)
 
 ## Licences
 
