@@ -28,10 +28,16 @@ const MAXIMUM_VERTICES = 65535;
 /** Faces pointing down this much are left out where another body lies right below. */
 const UNDERSIDE = -0.7;
 const RESTING_PROBE = 0.1;
+/** Low steps across a top wear less brightly than exposed edges. */
+const TOP_CALM = 0.6;
+/** Share of moss kept between patches, so that no patch ends along a triangle. */
+const MOSS_LEAST = 0.25;
 const TONE_SHADE = 0.22;
 const CAVITY_SHADE = 0.38;
 /** Joints between packed columns are gaps too thin to catch light. */
 const JOINT_SHADE = 0.95;
+/** Bedding of blocks that fell: the shader draws no joints across them. */
+const FALLEN = -1;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
@@ -137,6 +143,7 @@ interface Surroundings {
   readonly moss: number;
   /** The surface shader alone decides where moss grows. */
   readonly openGround?: boolean;
+  readonly bedding?: number;
 }
 
 /** Share of the space around a point that other rock takes up. */
@@ -180,7 +187,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const streak = 1 + run * steep * (0.35 + 0.65 * calm);
 
     tones[vertex] = clamp01(resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
-    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed));
+    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - TOP_CALM * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
@@ -195,7 +202,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
-    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    mosses[vertex] = around.openGround ? mossAmount : surface.mossStrength * bare * level * (1 - closed * 0.5) * (MOSS_LEAST + (1 - MOSS_LEAST) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS)) * clamp01(mossAmount * 6);
   }
 
   return {
@@ -218,7 +225,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
       materialHeight: height,
       materialFootprintRadius: footprintRadius,
       embed: 0,
-      bedding: 0,
+      bedding: around.bedding ?? 0,
       silhouetteVariant: 'weathered',
       fractureAzimuth: 0,
       contactOffsetX: 0,
@@ -250,7 +257,9 @@ function generateTor(seed: number, controls: FormationControls): Formation {
   const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
   const dressed = pieces.map(({ part, mesh }) => ({
     part,
-    mesh: dress(mesh, 'block', { index, seed, height, moss: controls.moss, openGround: true })
+    mesh: dress(mesh, 'block', {
+      index, seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
+    })
   }));
   return {
     pieces: dressed,

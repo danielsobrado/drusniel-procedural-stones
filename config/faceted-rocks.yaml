@@ -27,25 +27,25 @@ controls:
   blockGap: 0.018
   blockOffset: 0.035
   maxBlocks: 14
-  columnSpread: 0.78
-  columnBreaks: [1, 3]
-  columnRecess: 0.22
+  columnSpread: 0.85
+  columnBreaks: [0, 2]
+  columnRecess: 0.1
   columnGap: 3.4
-  rubbleScale: [0.07, 0.24]
+  rubbleScale: [0.09, 0.27]
   rubbleReach: [0.75, 1.35]
 
 palette: chalk
 
 rocks:
-  carved-boulder: { label: Carved boulder, seed: 11, size: [1, 0.95, 0.92], planes: 12, bevel: 0.055, masses: 1, levels: 1, walkability: 0.15, taper: 0.14, lean: 0.04, waist: 0, kink: 0, curvature: 0.07, damage: 2, blocks: 1, upright: 0, steps: 1, rubble: 0 }
-  carved-monolith: { label: Monolith, seed: 23, size: [0.8, 1.75, 0.6], planes: 10, bevel: 0.055, masses: 1, levels: 1, walkability: 0.15, taper: 0.06, lean: 0.24, waist: 0.3, kink: 0.3, curvature: 0.06, damage: 2, blocks: 1, upright: 0.2, steps: 2, rubble: 2 }
-  carved-tooth: { label: Leaning tooth, seed: 37, size: [0.95, 1.35, 0.7], planes: 10, bevel: 0.055, masses: 2, levels: 1, walkability: 0.1, taper: 0.2, lean: 0.16, waist: 0.06, kink: 0.1, curvature: 0.06, damage: 2, blocks: 1, upright: 0.1, steps: 1, rubble: 2 }
+  carved-boulder: { label: Carved boulder, seed: 11, size: [1, 0.95, 0.92], planes: 11, bevel: 0.065, masses: 1, levels: 1, walkability: 0.15, taper: 0.14, lean: 0.04, waist: 0, kink: 0, curvature: 0.07, damage: 2, blocks: 1, upright: 0, steps: 0, rubble: 0 }
+  carved-monolith: { label: Monolith, seed: 23, size: [0.85, 1.65, 0.75], planes: 9, bevel: 0.07, masses: 1, levels: 1, walkability: 0.15, taper: 0.06, lean: 0.14, waist: 0.25, kink: 0.24, curvature: 0.06, damage: 2, blocks: 1, upright: 0.2, steps: 1, rubble: 2 }
+  carved-tooth: { label: Leaning tooth, seed: 37, size: [0.95, 1.2, 0.85], planes: 9, bevel: 0.065, masses: 2, levels: 1, walkability: 0.1, taper: 0.2, lean: 0.16, waist: 0, kink: 0, curvature: 0.06, damage: 2, blocks: 1, upright: 0.1, steps: 1, rubble: 2 }
   carved-slab: { label: Flat slab, seed: 41, size: [1.2, 0.48, 0.95], planes: 10, bevel: 0.045, masses: 1, levels: 1, walkability: 0.9, taper: 0.08, lean: 0, waist: 0, kink: 0, curvature: 0.05, damage: 2, blocks: 1, upright: 0.35, steps: 1, rubble: 0 }
-  carved-pile: { label: Merged pile, seed: 53, size: [1.15, 0.8, 1], planes: 11, bevel: 0.05, masses: 5, levels: 1, walkability: 0.4, taper: 0.16, lean: 0, waist: 0, kink: 0, curvature: 0.07, damage: 1, blocks: 1, upright: 0, steps: 1, rubble: 3 }
+  carved-pile: { label: Merged pile, seed: 53, size: [1.15, 0.8, 1], planes: 11, bevel: 0.06, masses: 5, levels: 1, walkability: 0.4, taper: 0.16, lean: 0, waist: 0, kink: 0, curvature: 0.07, damage: 1, blocks: 1, upright: 0, steps: 0, rubble: 3 }
   carved-terrace: { label: Terrace, seed: 67, size: [1.35, 0.62, 1.15], planes: 12, bevel: 0.045, masses: 2, levels: 3, walkability: 1, taper: 0.06, lean: 0, waist: 0, kink: 0, curvature: 0.05, damage: 1, blocks: 1, upright: 0.45, steps: 0, rubble: 3 }
-  carved-pebble: { label: Cut pebble, seed: 71, size: [0.62, 0.46, 0.54], planes: 10, bevel: 0.045, masses: 1, levels: 1, walkability: 0.2, taper: 0.1, lean: 0, waist: 0, kink: 0, curvature: 0.08, damage: 1, blocks: 1, upright: 0.2, steps: 0, rubble: 0 }
+  carved-pebble: { label: Cut pebble, seed: 71, size: [0.62, 0.46, 0.54], planes: 8, bevel: 0.055, masses: 1, levels: 1, walkability: 0.2, taper: 0.1, lean: 0, waist: 0, kink: 0, curvature: 0.08, damage: 0, blocks: 1, upright: 0.2, steps: 0, rubble: 0 }
   carved-block: { label: Split block, seed: 83, size: [1.1, 1.3, 0.9], planes: 10, bevel: 0.035, masses: 1, levels: 1, walkability: 0.75, taper: 0.06, lean: 0, waist: 0, kink: 0, curvature: 0.02, damage: 2, blocks: 8, upright: 0.7, steps: 1, rubble: 3 }
-  carved-column: { label: Split column, seed: 97, isBundle: true, size: [0.95, 1.9, 0.8], planes: 8, bevel: 0.03, masses: 1, levels: 1, walkability: 0.8, taper: 0.03, lean: 0.03, waist: 0, kink: 0, curvature: 0.015, damage: 0, blocks: 7, upright: 0.95, steps: 0, rubble: 7 }
+  carved-column: { label: Split column, seed: 97, isBundle: true, size: [0.95, 1.9, 0.8], planes: 8, bevel: 0.022, masses: 1, levels: 1, walkability: 0.8, taper: 0.03, lean: 0.03, waist: 0, kink: 0, curvature: 0.015, damage: 0, blocks: 6, upright: 0.95, steps: 0, rubble: 8 }
 
 # A collection shows one family by size: heroes in the middle, then rings of
 # smaller stones. families name the rocks each size tier picks from.
@@ -58,7 +58,7 @@ collection:
   families:
     carved:
       heroes: [carved-monolith, carved-tooth, carved-terrace]
-      middle: [carved-boulder, carved-boulder, carved-boulder, carved-pile, carved-monolith, carved-tooth]
+      middle: [carved-boulder, carved-boulder, carved-boulder, carved-pile, carved-tooth]
       small: [carved-pebble, carved-boulder, carved-pebble, carved-slab]
     rounded:
       heroes: [carved-boulder, carved-pile]

@@ -17,7 +17,8 @@ import {
   floorRelief,
   groundHeightAt,
   type FootprintSource,
-  type GroundField
+  type GroundField,
+  type GroundFieldOptions
 } from './GroundField';
 
 const FIELD_RESOLUTION = 224;
@@ -94,7 +95,7 @@ function distantHills(x: number, z: number, start: number): number {
   return rise * rise * (3 - 2 * rise) * shape * height * (1 + distance / 420);
 }
 
-const BANK = { gap: 0.95, run: 0.95, wrap: 0.2, roughness: 0.9, period: 0.9 } as const;
+const BANK = { gap: 0.95, run: 0.95, wrap: 0.12, roughness: 0.6, period: 0.9 } as const;
 const MOUND = { start: 0.85, end: 3.2 } as const;
 const SHADE = { start: 1, end: 2.1, darkest: 0.16 } as const;
 
@@ -111,6 +112,18 @@ function bankHeight(x: number, z: number, reach: number, height: number, bearing
     Math.max(0, (depth + aside * BANK.wrap + uneven - reach * BANK.gap) / (height * BANK.run))
   );
   return climb * climb * (3 - 2 * climb) * height * (1 + uneven * 0.5);
+}
+
+/** How the ground is shaped around stones that reach this far. */
+export function groundFieldOptions(settings: FloorSettings, reach: number): GroundFieldOptions {
+  return {
+    extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
+    resolution: FIELD_RESOLUTION,
+    relief: settings.relief,
+    berm: settings.berm,
+    bermWidth: settings.bermWidth,
+    apronWidth: settings.apronWidth
+  };
 }
 
 /** The ground: its mesh, its surface and what it tells the stones on it. */
@@ -212,6 +225,11 @@ export class FloorSystem {
 
   /** Rebuild the ground around the given stones. */
   public settle(sources: readonly FootprintSource[], reach: number, settings: FloorSettings): void {
+    this.settleField(computeGroundField(sources, groundFieldOptions(settings, reach)), reach, settings);
+  }
+
+  /** Take on a ground field computed elsewhere. */
+  public settleField(field: GroundField, reach: number, settings: FloorSettings): void {
     this.relief = settings.relief;
     this.hills = settings.hills;
     this.reach = reach;
@@ -224,14 +242,7 @@ export class FloorSystem {
       reach * SHADE.end,
       SHADE.darkest
     );
-    this.field = computeGroundField(sources, {
-      extent: Math.max(MINIMUM_EXTENT, reach * EXTENT_MARGIN),
-      resolution: FIELD_RESOLUTION,
-      relief: settings.relief,
-      berm: settings.berm,
-      bermWidth: settings.bermWidth,
-      apronWidth: settings.apronWidth
-    });
+    this.field = field;
     this.uniforms.uFloorExtent.value = this.field.extent;
     const target = this.fieldTexture.image.data as Uint16Array;
     this.field.data.forEach((value, index) => {

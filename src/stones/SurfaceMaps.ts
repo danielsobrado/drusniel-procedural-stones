@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import { loadRepeatingTexture } from '../render/TextureLoading';
 
 export interface SurfaceMaps {
   readonly color: THREE.Texture;
@@ -11,13 +12,7 @@ export interface SurfaceMaps {
 const loaded = new Map<string, SurfaceMaps>();
 
 function loadMap(url: string, colorSpace: THREE.ColorSpace): THREE.Texture {
-  const texture = new THREE.TextureLoader().load(url, undefined, undefined, () =>
-    console.error(`Texture "${url}" could not be loaded.`)
-  );
-  texture.name = url;
-  texture.colorSpace = colorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
+  const texture = loadRepeatingTexture(url, { colorSpace });
   texture.anisotropy = ROCK_TEXTURE_CONFIG.anisotropy;
   return texture;
 }

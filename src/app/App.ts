@@ -1,11 +1,7 @@
 import { AppState, type ProjectSlot, type StateChangeReason } from './AppState';
 import {
-  buildClusterPreview,
-  buildSinglePreview,
   fieldWorldConfig,
-  formationRequest,
-  settingsFromProject,
-  type StonePreviewResult
+  settingsFromProject
 } from '../stones/StonePreview';
 import {
   createStoneMaterial,
@@ -13,11 +9,8 @@ import {
   stoneMaterialSignature,
   type StoneAppearance
 } from '../stones/StoneMaterial';
-import { loadFormation, readyFormation, type FormationRequest } from '../stones/FormationLoader';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { torSheeting } from '../world/stones/formation/TorLayout';
-import { buildStoneGeometry } from '../stones/StonePipeline';
-import { generateStoneFormMesh } from '../stones/StoneGeneration';
 import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
@@ -34,10 +27,9 @@ import { LAB_CONFIG } from '../config/labConfig';
 import { randomise } from './Randomise';
 import { createShareLink, type SharedProject } from './ShareLink';
 import {
-  buildCourse,
   buildSceneCollision,
   platformMatrix,
-  type BuiltCourse
+  type WalkableCourse
 } from '../walk/CourseBuilder';
 import { applyPresetToDraft } from './PresetDraft';
 import { createStarterProject } from './StarterProject';
@@ -45,9 +37,14 @@ import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
 import { ScaleFigure } from '../engine/ScaleFigure';
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
-import { createOutlineMaterial } from '../engine/OutlineMaterial';
+import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
-import { analyseWalkability } from '../walk/Walkability';
+import type { WalkabilityReport } from '../walk/Walkability';
+import { PreviewBuilder } from '../preview/PreviewBuilder';
+import { geometryKey, groundKey } from '../preview/previewKey';
+import { WALK_REACH } from '../preview/previewJobs';
+import { unpackGeometry, unpackMesh, type CoursePacket, type PreviewPacket } from '../preview/PreviewPacket';
+import { textureReady } from '../render/TextureLoading';
 import type { StonePreset } from '../stones/presets';
 import { LabRenderer } from '../engine/LabRenderer';
 import { Inspector } from '../ui/Inspector';
@@ -100,11 +97,16 @@ const FLOOR_SHAPE_KEYS = new Set([
   'wear'
 ]);
 const FIELD_RADIUS = 60;
-const WALK_REACH = 26;
-/** Mesh density of the many carved stones on a walking course. */
-const COURSE_DETAIL = 0.6;
 const CLUSTER_CLOSENESS = 2.3;
 const BRUSH_STEP = 0.05;
+
+/** The meshes on stage and what they were built from. */
+interface ShownScene {
+  key: string;
+  readonly packet: PreviewPacket;
+  /** Sculpted in place since it was built, so its shading signals are out of date. */
+  sculpted: boolean;
+}
 
 export class App {
   private readonly shell: Shell;
@@ -125,7 +127,21 @@ export class App {
   /** A formation slider is being dragged, so a coarse mesh is enough. */
   private shapingFormation = false;
   private stageRadius = 1;
+  private readonly builder = new PreviewBuilder();
+  private shown: ShownScene | null = null;
+  private stagings = 0;
+  private staging = false;
+  private reframe = false;
+  private committingStroke = false;
+  /** Formation that already stands on stage as a coarse mesh. */
+  private roughed = '';
   private floorShape = '';
+  private dressed = '';
+  private opened = (): void => undefined;
+  /** Resolves when there is something to look at. */
+  public readonly ready = new Promise<void>((resolve) => {
+    this.opened = resolve;
+  });
   private material: StoneMaterial;
   private materialSignature: string;
   private rebuildFrame = 0;
@@ -148,6 +164,11 @@ export class App {
     this.renderer = new LabRenderer(this.shell.elements.viewport);
     this.camera = new CameraRig(this.renderer.camera, this.renderer.controls);
     this.shell.onInsets((insets) => this.renderer.setInsets(insets));
+    this.renderer.onStrain(() => {
+      if (this.state.state.surface.quality === 'auto' && this.renderer.lowerAutomaticQuality()) {
+        this.scheduleRebuild();
+      }
+    });
     this.renderer.onStats((stats) => this.shell.setPerformanceStats(stats));
 
     const appearance = this.appearance(this.state.state);
@@ -158,10 +179,13 @@ export class App {
       this.renderer.camera,
       this.renderer.controls,
       this.renderer.scene,
-      (layer) =>
+      (layer) => {
+        this.committingStroke = true;
         this.state.update('sculpt', (draft) => {
           draft.sculptLayer = layer;
-        })
+        });
+        this.committingStroke = false;
+      }
     );
     this.performanceScreen = new PerformanceScreen(root, {
       renderer: this.renderer,
@@ -234,11 +258,9 @@ export class App {
     this.inspector.render();
     this.sculptBar.render(this.state.state);
     this.syncChrome(this.state.state, true);
+    this.keptView = shared?.camera ?? null;
     this.rebuildPreview(this.state.state, true);
     if (shared !== null) {
-      if (shared.camera !== undefined && this.state.state.mode !== 'walk') {
-        this.camera.set(shared.camera);
-      }
       this.shell.toast('Opened a shared stone. Undo brings back your own.');
     }
   }
@@ -255,6 +277,14 @@ export class App {
     const named = project.mode === 'single' && reason !== 'mode' && reason !== 'project';
     this.syncChrome(project, !named);
 
+    this.renderer.wake();
+    if (this.committingStroke && this.shown !== null) {
+      // The brush has already shaped this mesh; it is shaded afresh when sculpting ends.
+      this.shown.key = this.sceneKey(project, false);
+      this.shown.sculpted = true;
+      return;
+    }
+
     if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
       this.applyLighting(project);
       this.renderer.setTurntable(project.turntable);
@@ -263,20 +293,11 @@ export class App {
       return;
     }
 
-    if (reason === 'floor' && !this.floorShapeChanged(project)) {
-      this.applyFloorSurface(project);
-      return;
-    }
     this.scheduleRebuild();
   }
 
-  private floorShapeChanged({ floor }: ProjectState): boolean {
-    const shape = JSON.stringify(
-      Object.entries(floor).filter(([key]) => FLOOR_SHAPE_KEYS.has(key))
-    );
-    const changed = shape !== this.floorShape;
-    this.floorShape = shape;
-    return changed;
+  private floorShapeOf(floor: ProjectState['floor']): string {
+    return JSON.stringify(Object.entries(floor).filter(([key]) => FLOOR_SHAPE_KEYS.has(key)));
   }
 
   private schedulePanels(state: ProjectState, library: boolean): void {
@@ -372,21 +393,28 @@ export class App {
   }
 
   /** Occlusion, moss fronds and ground cover for what stands on stage. */
-  private dress(state: ProjectState, floor: ProjectState['floor'], reach: number): void {
+  private dress(
+    state: ProjectState,
+    floor: ProjectState['floor'],
+    reach: number,
+    rebuilt: boolean
+  ): void {
     const { surface, sculpt, mode } = state;
     const sculpting = sculpt.active && mode === 'single';
     const plainStage = surface.debugView !== 'none';
     const bare = sculpting || plainStage;
-    this.renderer.dressStage(
-      bare ? { ...floor, cover: 0 } : floor,
-      bare ? undefined : resolveCarpet(state.stages, surface.style),
-      {
-        reach,
-        physical: isPhysicalStyle(surface.style),
-        tier: this.renderer.qualityTier(surface.quality),
-        sheets: this.appearance(state).sheets
-      }
-    );
+    const carpet = bare ? undefined : resolveCarpet(state.stages, surface.style);
+    const options = {
+      reach,
+      physical: isPhysicalStyle(surface.style),
+      tier: this.renderer.qualityTier(surface.quality),
+      sheets: this.appearance(state).sheets
+    };
+    const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options]);
+    if (rebuilt || outfit !== this.dressed) {
+      this.dressed = outfit;
+      this.renderer.dressStage(bare ? { ...floor, cover: 0 } : floor, carpet, options);
+    }
   }
 
   /** Plain backdrops keep their level studio floor. */
@@ -394,13 +422,19 @@ export class App {
     return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
   }
 
-  private refreshMaterial(state: ProjectState): void {
+  /** The material on stage, or a new one when the look asks for it. */
+  private materialFor(state: ProjectState): StoneMaterial {
     const appearance = this.appearance(state);
-    const signature = stoneMaterialSignature(appearance);
-    if (signature !== this.materialSignature) {
-      this.material.dispose();
-      this.material = createStoneMaterial(appearance);
-      this.materialSignature = signature;
+    return stoneMaterialSignature(appearance) === this.materialSignature
+      ? this.material
+      : createStoneMaterial(appearance);
+  }
+
+  private adoptMaterial(material: StoneMaterial, state: ProjectState): void {
+    if (material !== this.material) {
+      this.renderer.retire(this.material);
+      this.material = material;
+      this.materialSignature = stoneMaterialSignature(this.appearance(state));
     }
   }
 
@@ -411,88 +445,236 @@ export class App {
       : null;
   }
 
-  private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
-    const { keptView } = this;
-    this.keptView = null;
-    this.renderer.setTurntable(state.turntable && !state.sculpt.active);
-    this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
-    this.applyFloorSurface(state);
-    this.refreshMaterial(state);
-    if (state.mode !== 'walk') {
-      this.leaveWalk();
-    }
+  private sceneKey(state: ProjectState, draft: boolean): string {
+    return `${geometryKey(state, this.formationDetail(state, draft))}${groundKey(state)}`;
+  }
 
+  /** Whether everything asked for is on stage. */
+  public get settled(): boolean {
+    return !this.builder.busy && !this.staging && this.rebuildFrame === 0 && this.renderer.settled;
+  }
+
+  private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
+    this.reframe ||= forceFrame;
     if (state.mode === 'field') {
-      this.sculptor.attach(null, null);
-      this.stageRadius = FIELD_RADIUS;
-      this.applyLighting(state);
-      this.scheduleFieldRebuild(state, forceFrame);
+      this.stageField(state);
       return;
     }
-
     if (this.fieldRebuildTimer !== null) {
       window.clearTimeout(this.fieldRebuildTimer);
       this.fieldRebuildTimer = null;
     }
     this.lastFieldKey = '';
+    this.shell.setBusy(true);
     if (state.mode === 'single' && state.modelKey !== null && !isModelReady(state.modelKey)) {
       this.awaitModel(state.modelKey);
       return;
     }
 
-    const showsScene = state.mode === 'cluster' || (state.mode === 'walk' && state.arena.place === 'scene');
-    const formation = showsScene ? formationRequest(state, this.formationDetail(state)) : undefined;
-    if (formation !== undefined && readyFormation(formation) === undefined) {
-      this.awaitFormation(formation);
+    const turn = this.renderer.stoneGroup.rotation.y;
+    const failed = (error: Error): void => this.reportBuildFailure(error);
+    if (state.mode === 'walk' && state.arena.place === 'course') {
+      const job = { state, draft: false, detail: this.formationDetail(state, false), turn: 0 };
+      this.builder.request('course', job, (course) => void this.stageCourse(state, course), failed);
       return;
     }
 
-    this.renderer.showSingleMode();
-    this.renderer.clearStones();
-    if (state.mode === 'walk') {
-      this.enterWalk(state);
+    const whole = this.sceneKey(state, false);
+    const firstLook =
+      state.mode === 'cluster' && isFormationId(state.archetype) && this.roughed !== whole;
+    const draft = this.shapingFormation || firstLook;
+    const key = this.sceneKey(state, draft);
+    const { shown } = this;
+    const reshade = shown?.sculpted === true && !state.sculpt.active;
+    if (shown?.key === key && !reshade && state.mode !== 'walk') {
+      this.builder.cancel();
+      void this.stageScene(state, null, key);
       return;
     }
-
-    const preview =
-      state.mode === 'cluster'
-        ? buildClusterPreview(state, this.material, this.formationDetail(state))
-        : buildSinglePreview(state, this.material);
-    for (const mesh of preview.meshes) {
-      this.addStone(mesh, state);
-    }
-    const floor = this.stageFloor(state);
-    this.figure.show(this.renderer.stoneGroup, state.surface.figure ? preview.stand : undefined);
-    this.renderer.settleFloor(floor, preview.bounds.radius);
-    this.dress(state, floor, preview.bounds.radius);
-    this.renderer.setWireframe(state.wireframe);
-    this.sculptor.attach(preview.sculpt ?? null, this.brushState(state));
-    if (state.mode === 'single') {
-      this.describeStone(state, preview.meshes[0]);
-    }
-    this.frame(state, preview, forceFrame);
-    if (keptView !== null) {
-      this.camera.set(keptView);
-    }
-    this.applyLighting(state);
-    this.lastMode = state.mode;
+    this.builder.request(
+      'preview',
+      {
+        state: state.mode === 'walk' ? { ...state, floor: this.walkFloor(state) } : state,
+        draft,
+        detail: this.formationDetail(state, draft),
+        turn
+      },
+      (packet) => {
+        void this.stageScene(state, packet, key);
+        if (draft) {
+          this.roughed = whole;
+          if (!this.shapingFormation) {
+            this.scheduleRebuild();
+          }
+        }
+      },
+      failed,
+      { here: state.modelKey !== null }
+    );
   }
 
-  private addStone(mesh: THREE.Mesh, state: ProjectState): void {
-    this.renderer.addStoneMesh(mesh, state.surface.style === 'toon' ? this.outline : undefined);
+  private open(): void {
+    this.renderer.start();
+    this.opened();
+  }
+
+  private reportBuildFailure(error: Error): void {
+    console.error(error);
+    this.shell.setBusy(false);
+    this.shell.toast('This stone could not be built. Undo brings back the last one.', 'error');
+    this.open();
+  }
+
+  /** Wait for what a look needs, so that nothing is drawn before its textures arrive. */
+  private async prepareLook(
+    state: ProjectState,
+    stones: readonly THREE.Mesh[]
+  ): Promise<StoneMaterial | null> {
+    this.stagings += 1;
+    const turn = this.stagings;
+    this.staging = true;
+    const material = this.materialFor(state);
+    await Promise.all([
+      ...[...this.texturesFor(state)].map(textureReady),
+      this.renderer.skyReady(state.surface.sky)
+    ]);
+    if (this.shown === null || material !== this.material) {
+      await this.renderer.precompile(stones, material, state.surface).catch((error: unknown) => {
+        console.error('The look could not be compiled ahead of time.', error);
+      });
+    }
+    if (turn !== this.stagings) {
+      if (material !== this.material) {
+        material.dispose();
+      }
+      return null;
+    }
+    this.staging = false;
+    return material;
+  }
+
+  /** Put a built scene on stage, or restyle the one that stands there. */
+  private async stageScene(
+    state: ProjectState,
+    packet: PreviewPacket | null,
+    key: string
+  ): Promise<void> {
+    const placeholder = this.material;
+    const built = packet?.meshes.map((mesh) => unpackMesh(mesh, placeholder));
+    const material = await this.prepareLook(state, built ?? this.stonesOnStage());
+    const current = packet ?? this.shown?.packet;
+    if (material === null || current === undefined) {
+      built?.forEach(({ geometry }) => geometry.dispose());
+      return;
+    }
+    const outline = state.surface.style === 'toon' ? this.outline : undefined;
+    this.leaveWalk();
+    this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
+    this.renderer.setTurntable(state.turntable && !state.sculpt.active);
+    this.applyFloorSurface(state);
+    this.adoptMaterial(material, state);
+    this.renderer.showSingleMode();
+    if (built === undefined) {
+      this.renderer.restyleStones(material, outline);
+    } else {
+      this.renderer.clearStones();
+      for (const mesh of built) {
+        mesh.material = material;
+        this.renderer.addStoneMesh(mesh, outline);
+      }
+      this.shown = { key, packet: current, sculpted: false };
+    }
+    if (state.mode === 'walk') {
+      const meshes = this.stonesOnStage();
+      this.enterWalk(state, buildSceneCollision(meshes, current.bounds.radius), current);
+    } else {
+      this.furnish(state, current, built !== undefined);
+    }
+    this.finishStaging(state);
+  }
+
+  private stonesOnStage(): THREE.Mesh[] {
+    return this.renderer.stoneGroup.children.filter(
+      (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME
+    );
+  }
+
+  /** Floor, plants, brushes and camera for the scene on stage. */
+  private furnish(state: ProjectState, scene: PreviewPacket, rebuilt: boolean): void {
+    const { bounds, stand, sculpt, walkability } = scene;
+    const floor = this.stageFloor(state);
+    this.figure.show(this.renderer.stoneGroup, state.surface.figure ? stand : undefined);
+    this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
+    if (scene.draft) {
+      this.renderer.undress();
+    } else {
+      this.dress(state, floor, bounds.radius, rebuilt);
+    }
+    this.renderer.setWireframe(state.wireframe);
+    const brush = this.brushState(state);
+    if (rebuilt || (brush !== null) !== this.sculptor.active) {
+      const [mesh] = this.stonesOnStage();
+      this.sculptor.attach(sculpt === undefined ? null : { mesh, ...sculpt }, brush);
+    } else {
+      this.sculptor.setBrush(brush);
+    }
+    if (walkability !== undefined) {
+      this.describeStone(state, walkability);
+    }
+    this.frame(state, scene);
+  }
+
+  private settleFloor(
+    floor: ProjectState['floor'],
+    ground: PreviewPacket['ground'],
+    reach: number,
+    rebuilt: boolean
+  ): void {
+    const shape = this.floorShapeOf(floor);
+    if (rebuilt || shape !== this.floorShape) {
+      this.floorShape = shape;
+      this.renderer.floor.settleField(ground, reach, floor);
+    }
+  }
+
+  private finishStaging(state: ProjectState): void {
+    if (this.keptView !== null && state.mode !== 'walk') {
+      this.camera.set(this.keptView);
+    }
+    this.keptView = null;
+    this.applyLighting(state);
+    this.lastMode = state.mode;
+    this.renderer.wake();
+    this.shell.setBusy(this.builder.busy);
+    this.open();
+  }
+
+  private stageField(state: ProjectState): void {
+    this.builder.cancel();
+    this.shown = null;
+    this.floorShape = '';
+    this.dressed = '';
+    const force = this.reframe;
+    this.reframe = false;
+    void this.prepareLook(state, []).then((material) => {
+      if (material === null) {
+        return;
+      }
+      this.leaveWalk();
+      this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
+      this.applyFloorSurface(state);
+      this.adoptMaterial(material, state);
+      this.sculptor.attach(null, null);
+      this.stageRadius = FIELD_RADIUS;
+      this.applyLighting(state);
+      this.scheduleFieldRebuild(state, force);
+      this.shell.setBusy(false);
+      this.open();
+    });
   }
 
   /** Name the stone and how much of it a walker can use. */
-  private describeStone(state: ProjectState, mesh: THREE.Mesh): void {
-    const geometry = mesh.geometry as THREE.BufferGeometry;
-    const { area, levels } = analyseWalkability(
-      {
-        positions: geometry.getAttribute('position').array as Float32Array,
-        indices: geometry.getIndex()?.array as Uint16Array
-      },
-      mesh.scale.x,
-      state.walk.maxSlope
-    );
+  private describeStone(state: ProjectState, { area, levels }: WalkabilityReport): void {
     const name =
       state.modelKey === null
         ? stoneFormLabel(state.archetype)
@@ -505,10 +687,11 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds, view }: StonePreviewResult, forceFrame: boolean): void {
+  private frame(state: ProjectState, { bounds, view }: PreviewPacket): void {
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
-    if (forceFrame || frameKey !== this.framedKey || this.lastMode !== state.mode) {
+    if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {
+      this.reframe = false;
       this.framedKey = frameKey;
       if (view !== undefined) {
         this.renderer.frameView(view, bounds.radius);
@@ -523,22 +706,10 @@ export class App {
     }
   }
 
-  /** Mesh density the device can afford, and less while a slider moves. */
-  private formationDetail({ surface }: ProjectState): number {
+  /** Mesh density the device can afford, and less for a draft. */
+  private formationDetail({ surface }: ProjectState, draft: boolean): number {
     const { rockDetail } = this.renderer.qualityTier(surface.quality);
-    return rockDetail * (this.shapingFormation ? FORMATION_CONFIG.mesh.farDetail : 1);
-  }
-
-  /** The scene on stage stays until its successor is built. */
-  private awaitFormation(request: FormationRequest): void {
-    void loadFormation(request)
-      .then(() => this.scheduleRebuild())
-      .catch((error: unknown) => {
-        this.shell.toast(
-          error instanceof Error ? error.message : 'The formation could not be built.',
-          'error'
-        );
-      });
+    return rockDetail * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
   }
 
   private awaitModel(key: string): void {
@@ -555,18 +726,66 @@ export class App {
       });
   }
 
-  private enterWalk(state: ProjectState): void {
+  /** The walker collides with a level floor, so walks are shown on one. */
+  private walkFloor(state: ProjectState): ProjectState['floor'] {
+    return { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
+  }
+
+  private async stageCourse(state: ProjectState, course: CoursePacket): Promise<void> {
+    const stones = course.platforms.map(({ platform, geometry }) => {
+      const stone = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
+        unpackGeometry(geometry),
+        this.material
+      );
+      stone.name = platform.label;
+      stone.applyMatrix4(platformMatrix(platform));
+      return stone;
+    });
+    const material = await this.prepareLook(state, stones);
+    if (material === null) {
+      stones.forEach(({ geometry }) => geometry.dispose());
+      return;
+    }
+    this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
+    this.applyFloorSurface(state);
+    this.adoptMaterial(material, state);
+    this.renderer.showSingleMode();
+    this.renderer.clearStones();
+    for (const stone of stones) {
+      stone.material = material;
+      this.renderer.addStoneMesh(stone, state.surface.style === 'toon' ? this.outline : undefined);
+    }
+    this.enterWalk(
+      state,
+      {
+        platforms: course.platforms,
+        collision: unpackGeometry(course.collision),
+        spawn: new THREE.Vector3(...course.spawn)
+      },
+      { ground: course.ground, bounds: { radius: WALK_REACH } }
+    );
+    this.finishStaging(state);
+  }
+
+  private enterWalk(
+    state: ProjectState,
+    course: WalkableCourse,
+    { ground, bounds }: Pick<PreviewPacket, 'ground'> & { readonly bounds: { readonly radius: number } }
+  ): void {
     this.leaveWalk();
+    this.shown = null;
     this.sculptor.attach(null, null);
+    this.renderer.setTurntable(false);
+    this.renderer.stoneGroup.rotation.y = 0;
     const { walk } = state;
-    const floor = { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
-    const course =
-      state.arena.place === 'scene'
-        ? this.buildWalkScene({ ...state, floor })
-        : this.buildWalkCourse(state);
-    // The walker collides with a level floor, so the course is shown on one.
-    this.renderer.settleFloor(floor, WALK_REACH);
-    this.dress(state, floor, WALK_REACH / 3);
+    const floor = this.walkFloor(state);
+    this.settleFloor(floor, ground, bounds.radius, true);
+    // Baking shade for a whole course would outlast the walk.
+    if (course.platforms.length > 0) {
+      this.renderer.undress();
+    } else {
+      this.dress(state, floor, bounds.radius, true);
+    }
     this.renderer.setWireframe(state.wireframe);
 
     const panel = new WalkPanel(this.shell.elements.viewport, {
@@ -595,35 +814,6 @@ export class App {
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
     this.stageRadius = WALK_REACH / 4;
-    this.applyLighting(state);
-    this.lastMode = 'walk';
-  }
-
-  private buildWalkCourse(state: ProjectState): BuiltCourse {
-    const settings = settingsFromProject(state);
-    const course = buildCourse(
-      (index) =>
-        generateStoneFormMesh(
-          { ...settings, seed: state.seed + index },
-          isFacetedRockId(state.archetype) ? COURSE_DETAIL * this.formationDetail(state) : undefined
-        ),
-      state.walk
-    );
-    for (const { platform, mesh } of course.platforms) {
-      const stone = new THREE.Mesh(buildStoneGeometry(mesh, settings), this.material);
-      stone.name = platform.label;
-      stone.applyMatrix4(platformMatrix(platform));
-      this.addStone(stone, state);
-    }
-    return course;
-  }
-
-  private buildWalkScene(state: ProjectState): BuiltCourse {
-    const { meshes, bounds } = buildClusterPreview(state, this.material, this.formationDetail(state));
-    for (const mesh of meshes) {
-      this.addStone(mesh, state);
-    }
-    return buildSceneCollision(meshes, bounds.radius);
   }
 
   private leaveWalk(): void {
@@ -657,7 +847,13 @@ export class App {
   }
 
   private *texturesInUse(): Generator<THREE.Texture> {
-    const { state } = this.state;
+    yield* this.texturesFor(this.state.state);
+    if (this.renderer.scene.environment !== null) {
+      yield this.renderer.scene.environment;
+    }
+  }
+
+  private *texturesFor(state: ProjectState): Generator<THREE.Texture> {
     const { grounds, groundDirectory, surfaces, directory } = ROCK_TEXTURE_CONFIG;
     const maps = [
       surfaceMaps(groundDirectory, grounds[state.floor.key].file),
@@ -672,9 +868,6 @@ export class App {
       yield arm;
     }
     yield labGrainTexture();
-    if (this.renderer.scene.environment !== null) {
-      yield this.renderer.scene.environment;
-    }
   }
 
   private scheduleFieldRebuild(state: ProjectState, forceFrame: boolean): void {

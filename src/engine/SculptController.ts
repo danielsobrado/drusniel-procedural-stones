@@ -111,6 +111,11 @@ export class SculptController {
     this.brush = brush;
   }
 
+  /** Whether a stone is ready for the brush. */
+  public get active(): boolean {
+    return this.editing !== null;
+  }
+
   public hideRing(): void {
     this.ring.visible = false;
   }

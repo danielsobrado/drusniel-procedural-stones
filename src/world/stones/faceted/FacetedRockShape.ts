@@ -19,10 +19,10 @@ const DAMAGE_DEPTH = 0.13;
 /** Smaller bodies carry fewer cracks and pits. */
 const FULL_DETAIL_EXTENT = 1;
 const LEDGE_CHANCE = 0.65;
-const LEDGE_REACH = [0.42, 0.72] as const;
+const LEDGE_REACH = [0.55, 0.8] as const;
 const LEDGE_HEIGHT = [0.15, 0.6] as const;
-const CORNER_REACH = [0.45, 0.7] as const;
-const RUBBLE_PLANES = 8;
+const CORNER_REACH = [0.6, 0.8] as const;
+const RUBBLE_PLANES = 7;
 const RUBBLE_LIFT = 0.7;
 const RUBBLE_DENSITY = 0.5;
 const BLOCK_DETAIL = 0.3;
@@ -32,7 +32,10 @@ const BLOCK_DROP = 10;
 const SEAM_SHADE = 2;
 const SIDE_DETAIL = 0.34;
 /** Softness of the bend, relative to the height. */
-const KINK_SOFTNESS = 0.05;
+const KINK_SOFTNESS = 0.008;
+const WAIST_SIDES = 3;
+const WAIST_REACH = 0.95;
+const WAIST_SLOPE = [0.25, 0.5] as const;
 
 /** Authoring controls over an authored rock; the defaults leave it untouched. */
 export interface FacetedRockControls {
@@ -313,7 +316,7 @@ function bundleMass(
       0.5 +
       ((site[0] - centre[0]) * Math.cos(towards) + (site[2] - centre[2]) * Math.sin(towards)) /
         (2 * Math.max(size[0], size[2]));
-    const top = height * (1 - columnSpread * clamp(0.6 * lean + stream.range(-0.1, 0.5), 0, 1));
+    const top = height * (1 - columnSpread * clamp(0.6 * lean + stream.range(-0.25, 0.65), 0, 1));
     const breaks = Array.from(
       { length: stream.integer(...columnBreaks) },
       () => foot + top * stream.range(0.12, 0.9)
@@ -322,7 +325,7 @@ function bundleMass(
     let below: HalfSpace | undefined;
     return levels.flatMap((level, order) => {
       const isTop = order === levels.length - 1;
-      const tilt = isTop ? 0.28 : 0.2;
+      const tilt = isTop ? 0.16 : 0.2;
       const normal = normalize([stream.signed(tilt), 1, stream.signed(tilt)]);
       const cut: CutPlane = {
         normal,
@@ -344,7 +347,7 @@ function bundleMass(
       if (block === undefined || Math.min(...block.size) < gap) {
         return [];
       }
-      const steps = isTop && stream.chance(0.5) ? stepPlanes(stream.fork('snap'), block.centre, block.size, 1) : [];
+      const steps = isTop && stream.chance(0.2) ? stepPlanes(stream.fork('snap'), block.centre, block.size, 1) : [];
       return [{ ...block, detail: BLOCK_DETAIL, planes: [...block.planes, ...steps] }];
     });
   });
@@ -355,6 +358,7 @@ function rubble(
   random: StoneRandom,
   size: Vector3,
   count: number,
+  upright: number,
   controls: FacetedRockControls,
   finish: Pick<Mass, 'bevel' | 'curvature' | 'detail'>
 ): Mass[] {
@@ -384,8 +388,8 @@ function rubble(
           yaw: stream.range(0, TWO_PI),
           taper: 0.1,
           lean: 0,
-          walkability: 0,
-          upright: 0
+          walkability: upright,
+          upright
         },
         controls,
         { ...finish, bevel: Math.min(finish.bevel, extent * share * 0.12), detail: 0 }
@@ -446,33 +450,48 @@ function varied(size: Vector3, random: StoneRandom): Vector3 {
   ];
 }
 
-/** A straight body leans one way below the seam and the other way above it. */
-function createBend(
-  seamHeight: number,
-  height: number,
-  waist: number,
-  kink: Vector3
-): RockShape['bend'] {
+/** A straight body leans one way below the seam and the other way above it, so planes stay flat. */
+function createBend(seamHeight: number, height: number, kink: Vector3): RockShape['bend'] {
   const soft = height * KINK_SOFTNESS;
   return (point, normal) => {
     const above = point[1] - seamHeight;
     const reach = Math.hypot(above, soft);
-    const away = reach / height;
-    const slope = above / reach / height;
-    // The girth is smallest at the seam and grows towards both ends.
-    const girth = 1 - waist * Math.max(0, 1 - away * 1.6);
-    const girthSlope = away < 1 / 1.6 ? waist * 1.6 * slope : 0;
-    const [x, , z] = point;
-    const upward =
-      normal[1] -
-      ((girthSlope * x + kink[0] * slope * height) * normal[0] +
-        (girthSlope * z + kink[2] * slope * height) * normal[2]) /
-        girth;
+    const slope = above / reach;
+    const [x, y, z] = point;
     return {
-      point: [x * girth + kink[0] * reach, point[1], z * girth + kink[2] * reach],
-      normal: normalize([normal[0] / girth, upward, normal[2] / girth])
+      point: [x + kink[0] * reach, y, z + kink[2] * reach],
+      normal: normalize([
+        normal[0],
+        normal[1] - slope * (kink[0] * normal[0] + kink[2] * normal[2]),
+        normal[2]
+      ])
     };
   };
+}
+
+/** Pairs of planes that meet in a ridge at the seam: inwards for a waist, outwards for a belly. */
+function waistPlanes(
+  random: StoneRandom,
+  centre: Vector3,
+  size: Vector3,
+  seamHeight: number,
+  waist: number
+): CutPlane[] {
+  const turn = random.range(0, TWO_PI);
+  return Array.from({ length: waist === 0 ? 0 : WAIST_SIDES }, (_, index) => {
+    const stream = random.fork(`waist:${index}`);
+    const azimuth = turn + (index * TWO_PI) / WAIST_SIDES + stream.signed(0.4);
+    const seam: Vector3 = [centre[0], seamHeight + stream.signed(0.12) * size[1], centre[2]];
+    const facing = (slope: number): HalfSpace => {
+      const normal = normalize([Math.cos(azimuth), slope, Math.sin(azimuth)]);
+      const reach = Math.hypot(normal[0] * size[0], normal[2] * size[2]);
+      return { normal, distance: dot(normal, seam) + reach * (WAIST_REACH - Math.abs(waist)) };
+    };
+    const [upper, lower] = [facing(-stream.range(...WAIST_SLOPE)), facing(stream.range(...WAIST_SLOPE))];
+    return waist > 0
+      ? [{ ...upper, partner: lower }]
+      : [upper, lower];
+  }).flat();
 }
 
 /** Compose a rock: a main body, its upper levels and side masses, split into blocks. */
@@ -501,6 +520,13 @@ export function composeRock(
     detail: 1
   };
 
+  const stance = random.fork('stance');
+  const waist = clamp(spec.waist * controls.waistScale, -0.6, 0.6);
+  const kink = spec.kink * controls.kinkScale;
+  const seamHeight =
+    waist === 0 && kink === 0 ? undefined : size[1] * (FOOT_DEPTH + stance.range(-0.05, 0.25));
+  const towards = stance.range(0, TWO_PI);
+
   const result: Mass[] = [];
   const gap = tuning.blockGap * controls.blockGapScale;
   const offset = tuning.blockOffset * controls.blockOffsetScale;
@@ -528,11 +554,21 @@ export function composeRock(
       controls,
       { ...finish, detail: level === 0 ? 1 : SIDE_DETAIL }
     );
+    const waisted =
+      level > 0 || seamHeight === undefined
+        ? mass
+        : {
+            ...mass,
+            planes: [
+              ...mass.planes,
+              ...waistPlanes(stance.fork('waist'), centre, levelSize, seamHeight, waist)
+            ]
+          };
     const joints = stream.fork('blocks');
     result.push(
       ...(spec.isBundle && blocks > 1
-        ? bundleMass(joints, mass, blocks, gap * tuning.columnGap, offset)
-        : splitMass(joints, mass, blocks, spec.upright, gap, offset))
+        ? bundleMass(joints, waisted, blocks, gap * tuning.columnGap, offset)
+        : splitMass(joints, waisted, blocks, spec.upright, gap, offset))
     );
   }
 
@@ -566,20 +602,14 @@ export function composeRock(
   }
 
   result.push(
-    ...rubble(random.fork('rubble'), size, Math.max(0, spec.rubble + controls.extraRubble), controls, finish)
+    ...rubble(random.fork('rubble'), size, Math.max(0, spec.rubble + controls.extraRubble), spec.upright, controls, finish)
   );
 
-  const stance = random.fork('stance');
-  const waist = clamp(spec.waist * controls.waistScale, -0.6, 0.6);
-  const kink = spec.kink * controls.kinkScale;
-  if (waist === 0 && kink === 0) {
-    return { masses: result, bend: (point, normal) => ({ point, normal }) };
-  }
-  const seamHeight = size[1] * (FOOT_DEPTH + stance.range(-0.05, 0.25));
-  const towards = stance.range(0, TWO_PI);
-  return {
-    masses: result,
-    seamHeight,
-    bend: createBend(seamHeight, size[1], waist, [Math.cos(towards) * kink, 0, Math.sin(towards) * kink])
-  };
+  return seamHeight === undefined
+    ? { masses: result, bend: (point, normal) => ({ point, normal }) }
+    : {
+        masses: result,
+        seamHeight,
+        bend: createBend(seamHeight, size[1], [Math.cos(towards) * kink, 0, Math.sin(towards) * kink])
+      };
 }

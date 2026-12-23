@@ -8,6 +8,11 @@ const SEED = 9127;
 const FOOT_REACH = 0.3;
 const CLUMP_SIZE = 0.6;
 const SLOPE_STEP = 0.05;
+/** Attempts per plant; spots under stones and far from them are passed over. */
+const TRIES = 4;
+/** Upward tilt below which nothing is planted; steep banks are backdrop. */
+const STEEPEST = 0.78;
+const THINNING = 5;
 /** Width of the planted bank in radians, and how far up it plants go. */
 const BANK_ARC = 2.3;
 const BANK_REACH = 1.5;
@@ -53,7 +58,7 @@ export function* scatterCover(
   const color = new THREE.Color();
   const flat = layer.shape === 'pebble' || layer.shape === 'leaf' || layer.shape === 'twig';
 
-  for (let index = 0; index < count; index += 1) {
+  for (let index = 0; index < count * TRIES && list.count < count; index += 1) {
     if (index % 1000 === 999) {
       yield;
     }
@@ -69,6 +74,9 @@ export function* scatterCover(
     const clearance = ground.clearanceAt(x, z);
     const clump = stoneNoise(x / CLUMP_SIZE + 50, 3.5, z / CLUMP_SIZE + 50);
     if (clearance <= 0.02 || clump + roll * 0.5 < 0.36 + layer.crowd * 0.18) {
+      continue;
+    }
+    if (random.next() > Math.exp(-clearance / THINNING) + 0.15) {
       continue;
     }
     const foot = Math.exp(-clearance / FOOT_REACH);
@@ -87,6 +95,9 @@ export function* scatterCover(
         ground.heightAt(x, z - SLOPE_STEP) - ground.heightAt(x, z + SLOPE_STEP)
       )
       .normalize();
+    if (normal.y < STEEPEST) {
+      continue;
+    }
     const turn = random.next() * Math.PI * 2;
     direction.set(Math.cos(turn), flat ? (roll - 0.4) * 0.3 : 0, Math.sin(turn));
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();

@@ -3,7 +3,7 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { WALK_CONFIG } from '../config/walkConfig';
 import { CollisionWorld } from '../walk/CollisionWorld';
-import type { BuiltCourse, BuiltPlatform } from '../walk/CourseBuilder';
+import type { WalkableCourse } from '../walk/CourseBuilder';
 import { CoursePilot, type LegResult } from '../walk/CoursePilot';
 import { WalkerBody, type WalkerInput, type WalkerSettings } from '../walk/WalkerBody';
 
@@ -60,7 +60,7 @@ export class WalkMode {
   private disposed = false;
 
   public constructor(
-    private readonly course: BuiltCourse,
+    private readonly course: WalkableCourse,
     private readonly settings: WalkerSettings,
     private readonly camera: THREE.PerspectiveCamera,
     private readonly controls: OrbitControls,
@@ -175,7 +175,7 @@ export class WalkMode {
 
   private createMarker({
     platform
-  }: BuiltPlatform): THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> {
+  }: WalkableCourse['platforms'][number]): THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> {
     const marker = new THREE.Mesh(
       this.markerGeometry,
       new THREE.MeshBasicMaterial({ toneMapped: false })

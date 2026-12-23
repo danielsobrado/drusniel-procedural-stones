@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+import type { ProjectState } from '../app/ProjectState';
+import { isFacetedRockId } from '../config/facetedRockConfig';
+import { WALK_CONFIG } from '../config/walkConfig';
+import { groundFieldOptions } from '../floor/FloorSystem';
+import { computeGroundField } from '../floor/GroundField';
+import { generateStoneFormMesh } from '../stones/StoneGeneration';
+import { buildStoneGeometry } from '../stones/StonePipeline';
+import {
+  buildClusterPreview,
+  buildSinglePreview,
+  settingsFromProject,
+  type StonePreviewResult
+} from '../stones/StonePreview';
+import { buildCourse, platformMatrix } from '../walk/CourseBuilder';
+import { analyseWalkability } from '../walk/Walkability';
+import { geometryKey } from './previewKey';
+import {
+  packGeometry,
+  packMesh,
+  type CoursePacket,
+  type PreviewPacket
+} from './PreviewPacket';
+
+export interface PreviewJob {
+  readonly state: ProjectState;
+  /** Build a coarse mesh, for a control that is still being dragged. */
+  readonly draft: boolean;
+  /** Scales the mesh density of the rocks that support it. */
+  readonly detail: number;
+  /** How far the turntable has turned the stones, in radians. */
+  readonly turn: number;
+}
+
+export interface JobResults {
+  readonly preview: PreviewPacket;
+  readonly course: CoursePacket;
+}
+
+export type JobKind = keyof JobResults;
+
+const placeholder = new THREE.Material();
+let latest: { readonly key: string; readonly preview: StonePreviewResult } | undefined;
+
+/** Ground changes ask for the same stones again, so the last scene is kept. */
+function stonesOf(state: ProjectState, detail: number): StonePreviewResult {
+  const key = geometryKey(state, detail);
+  if (latest?.key !== key) {
+    const preview =
+      state.mode === 'single'
+        ? buildSinglePreview(state, placeholder)
+        : buildClusterPreview(state, placeholder, detail);
+    latest = { key, preview };
+  }
+  return latest.preview;
+}
+
+function buildPreview({ state, draft, detail, turn }: PreviewJob): PreviewPacket {
+  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, detail);
+  const turned = new THREE.Matrix4().makeRotationY(turn);
+  const ground = computeGroundField(
+    meshes.map((mesh) => {
+      mesh.updateMatrix();
+      return {
+        positions: mesh.geometry.getAttribute('position').array,
+        indices: mesh.geometry.getIndex()?.array ?? [],
+        matrix: new THREE.Matrix4().multiplyMatrices(turned, mesh.matrix).elements
+      };
+    }),
+    groundFieldOptions(state.floor, bounds.radius)
+  );
+  const [first] = meshes;
+  return {
+    meshes: meshes.map(packMesh),
+    bounds,
+    draft,
+    ground,
+    stand,
+    view,
+    sculpt: sculpt && { base: sculpt.base, key: sculpt.key },
+    walkability:
+      state.mode === 'single'
+        ? analyseWalkability(
+            {
+              positions: first.geometry.getAttribute('position').array as Float32Array,
+              indices: first.geometry.getIndex()?.array as Uint16Array
+            },
+            first.scale.x,
+            state.walk.maxSlope
+          )
+        : undefined
+  };
+}
+
+/** Ground shaped by the course reaches this far, in metres. */
+export const WALK_REACH = 26;
+
+/** Mesh density of the many carved stones on a walking course. */
+const COURSE_DETAIL = 0.6;
+
+function buildWalkCourse({ state, detail }: PreviewJob): CoursePacket {
+  const settings = settingsFromProject(state);
+  const stones = Array.from({ length: WALK_CONFIG.course.variants }, (_, variant) =>
+    generateStoneFormMesh(
+      { ...settings, seed: state.seed + variant },
+      isFacetedRockId(state.archetype) ? COURSE_DETAIL * detail : undefined
+    )
+  );
+  const { platforms, collision, spawn } = buildCourse(
+    (index) => stones[index % stones.length],
+    state.walk
+  );
+  return {
+    platforms: platforms.map(({ platform, mesh }) => ({
+      platform,
+      geometry: packGeometry(buildStoneGeometry(mesh, settings))
+    })),
+    ground: computeGroundField(
+      platforms.map(({ platform, mesh }) => ({
+        positions: mesh.positions,
+        indices: mesh.indices,
+        matrix: platformMatrix(platform).elements
+      })),
+      groundFieldOptions(state.floor, WALK_REACH)
+    ),
+    collision: packGeometry(collision),
+    spawn: [spawn.x, spawn.y, spawn.z]
+  };
+}
+
+export function runJob<Kind extends JobKind>(kind: Kind, job: PreviewJob): JobResults[Kind] {
+  return (kind === 'preview' ? buildPreview(job) : buildWalkCourse(job)) as JobResults[Kind];
+}

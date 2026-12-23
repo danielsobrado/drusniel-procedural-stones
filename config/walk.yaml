@@ -24,6 +24,8 @@ pilot:
 course:
   start: { radius: 1.7, top: 0.7 }
   thickness: 0.9
+  # Different stones cut for the platforms; each platform turns its own another way.
+  variants: 4
   sections:
     - { id: stones, label: Stepping stones, radius: 0.8, gaps: [0.15, 0.25, 0.35, 0.45] }
     - { id: steps, label: Steps, radius: 1, rises: [0.15, 0.25, 0.35, 0.5, 0.75] }

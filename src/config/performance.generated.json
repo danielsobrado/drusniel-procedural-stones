@@ -45,5 +45,18 @@
       200,
       800
     ]
+  },
+  "governor": {
+    "slowMs": 24,
+    "smoothMs": 18.5,
+    "pauseMs": 400,
+    "samples": 16,
+    "step": 0.84,
+    "smallest": 0.5,
+    "retryMs": 4000
+  },
+  "idle": {
+    "afterMs": 700,
+    "frameMs": 250
   }
 }

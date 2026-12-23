@@ -38,8 +38,10 @@ export interface SurfaceSample {
 const SOLVE_STEPS = 12;
 const SOLVE_TOLERANCE = 1e-5;
 /** Narrowest and widest bevel along an edge, relative to the authored one. */
-const BEVEL_RANGE = [0.4, 1.9] as const;
+const BEVEL_RANGE = [0.75, 1.45] as const;
 const HOLLOW_REACH = 2.5;
+/** Radius of the inner corner of a step, relative to the bevel. */
+const FILLET = 0.3;
 const EDGE_GAIN = 2;
 /** Bevels between planes that barely turn are drawn in, or they would swallow the planes. */
 const SHALLOW_TIGHTEN = 0.75;
@@ -100,6 +102,9 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
   );
   const slots = new Int32Array(count);
   const steps = new Float64Array(count);
+  /** How much of a step's surface follows its first plane rather than the partner. */
+  const ownShare = new Float64Array(count).fill(1);
+  const fillet = Math.max(1e-4, bevel * FILLET);
   let hollow = 0;
 
   const heightOf = (slot: number, x: number, y: number, z: number, squared: number): number => {
@@ -122,10 +127,10 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
       if (partner >= 0) {
         const other = heightOf(partner, x, y, z, squared);
         steps[index] = Math.abs(height - other);
-        if (other < height) {
-          slot = partner;
-          height = other;
-        }
+        const share = Math.min(1, Math.max(0, 0.5 + (other - height) / (2 * fillet)));
+        slot = share < 0.5 ? partner : index;
+        height = other + (height - other) * share - fillet * share * (1 - share);
+        ownShare[index] = share;
       }
       slots[index] = slot;
       heights[index] = height;
@@ -150,6 +155,9 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
       sum += over * over;
     }
     clearance = -second / radius - 1;
+    if (partnerSlot[top] >= 0) {
+      clearance = Math.min(clearance, steps[top] / fillet - 1);
+    }
     if (sum === 0) {
       const term = plane * 4;
       gradient[0] = terms[term];
@@ -170,10 +178,12 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     for (let index = 0; index < count; index += 1) {
       const pull = pulls[index];
       if (pull !== 0) {
-        const term = slots[index] * 4;
-        const nx = terms[term];
-        const ny = terms[term + 1];
-        const nz = terms[term + 2];
+        const own = ownShare[index];
+        const term = index * 4;
+        const other = partnerSlot[index] * 4;
+        const nx = own === 1 ? terms[term] : terms[term] * own + terms[other] * (1 - own);
+        const ny = own === 1 ? terms[term + 1] : terms[term + 1] * own + terms[other + 1] * (1 - own);
+        const nz = own === 1 ? terms[term + 2] : terms[term + 2] * own + terms[other + 2] * (1 - own);
         const along = nx * x + ny * y + nz * z;
         gradient[0] += pull * (nx + bulge * (x - nx * along));
         gradient[1] += pull * (ny + bulge * (y - ny * along));

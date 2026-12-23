@@ -28,6 +28,7 @@ async function start(host: HTMLElement): Promise<void> {
   if (damaged) {
     app.report('This link is incomplete or damaged. Your last project is open instead.');
   }
+  await app.ready;
   if (import.meta.env.DEV) {
     Object.assign(window, { stoneLab: app });
   }

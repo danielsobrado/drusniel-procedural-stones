@@ -15,6 +15,7 @@ interface WalkConfig {
   readonly course: {
     readonly start: { readonly radius: number; readonly top: number };
     readonly thickness: number;
+    readonly variants: number;
     readonly sections: readonly CourseSection[];
   };
 }
