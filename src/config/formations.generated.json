@@ -1,10 +1,10 @@
 {
   "mesh": {
     "cells": {
-      "stack": 0.16,
-      "block": 0.18,
-      "ledge": 0.15,
-      "paving": 0.16,
+      "stack": 0.175,
+      "block": 0.21,
+      "ledge": 0.165,
+      "paving": 0.175,
       "prism": 0.1,
       "rubble": 0.1
     },
@@ -35,6 +35,7 @@
       0.85
     ],
     "mossRim": 0.8,
+    "mossStrength": 0.12,
     "mossPatchSize": 1.1,
     "mossFrayed": 0.4,
     "mossShare": {

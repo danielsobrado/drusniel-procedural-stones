@@ -6,7 +6,7 @@
 
 mesh:
   # Cell size of each part at detail 1. Detail divides it.
-  cells: { stack: 0.16, block: 0.18, ledge: 0.15, paving: 0.16, prism: 0.1, rubble: 0.1 }
+  cells: { stack: 0.175, block: 0.21, ledge: 0.165, paving: 0.175, prism: 0.1, rubble: 0.1 }
   # Detail while a control is dragged.
   farDetail: 0.45
   growOnOverflow: 1.2
@@ -21,6 +21,7 @@ surface:
   occlusionStrength: 1
   mossSlope: [0.6, 0.85]
   mossRim: 0.8
+  mossStrength: 0.12
   mossPatchSize: 1.1
   mossFrayed: 0.4
   mossShare: { stack: 0.85, block: 1, ledge: 1, paving: 0.62, prism: 0.6, rubble: 0.35 }

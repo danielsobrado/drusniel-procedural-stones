@@ -9,7 +9,8 @@ const STEEPEST = 1.35;
 const CROSSED_WITHIN = Math.sqrt(3) * 1.5;
 /** Pull towards the middle of a cell's crossings, where the planes leave it free. */
 const CENTRING = 0.08;
-const OVERSHOOT = 0.2;
+/** Corners stay this far inside their cell, so neighbouring triangles never fold over. */
+const MARGIN = 0.02;
 const PROBE = 0.06;
 const EDGES = [
   [0, 1, 0], [2, 3, 0], [4, 5, 0], [6, 7, 0],
@@ -159,8 +160,8 @@ export function meshField(field: BodyField, cell: number, floor: number): FacetN
       crossed.push(at);
       const here = [x, y, z];
       for (let axis = 0; axis < 3; axis += 1) {
-        const low = origin[axis] + (here[axis] - OVERSHOOT) * cell;
-        const high = origin[axis] + (here[axis] + 1 + OVERSHOOT) * cell;
+        const low = origin[axis] + (here[axis] + MARGIN) * cell;
+        const high = origin[axis] + (here[axis] + 1 - MARGIN) * cell;
         positions.push(Math.min(high, Math.max(low, vertex[axis])));
       }
     }

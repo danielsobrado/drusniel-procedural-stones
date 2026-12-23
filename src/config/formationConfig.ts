@@ -101,6 +101,8 @@ export interface FormationConfig {
     readonly occlusionStrength: number;
     /** Moss stays off hard edges by this share. */
     readonly mossRim: number;
+    /** Amount baked where moss grows; low values fade over a whole facet instead of ending at its edge. */
+    readonly mossStrength: number;
     readonly mossSlope: Range;
     readonly mossPatchSize: number;
     readonly mossFrayed: number;

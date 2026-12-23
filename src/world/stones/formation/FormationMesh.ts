@@ -34,7 +34,7 @@ const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
 const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
-const MOSS_EDGE_SOFTNESS = 0.07;
+const MOSS_EDGE_SOFTNESS = 0.16;
 const MOSS_FINE_SHARE = 0.16;
 
 export interface FormationPiece {
@@ -179,7 +179,7 @@ function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): St
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
     const bare = 1 - ridge[vertex] * surface.mossRim;
-    mosses[vertex] = bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    mosses[vertex] = surface.mossStrength * bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
   }
 
   return {

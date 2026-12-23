@@ -86,8 +86,8 @@ const FLUTED_PATCH = 2.8;
 /** Slimmer shafts take proportionally shallower relief. */
 const FULL_RELIEF_RADIUS = 1.5;
 /** Small chips break off only beside the joints of the large blocks. */
-const CHIP = { scale: 3.3, depth: 0.34, reach: 0.3 } as const;
-const CRACK_WIDTH = 0.11;
+const CHIP = { scale: 2.1, depth: 0.45, reach: 0.32 } as const;
+const CRACK_WIDTH = 0.17;
 const TOP_PERIOD = 1.7;
 const BLOCK_TURN = [0.86, 0.51] as const;
 

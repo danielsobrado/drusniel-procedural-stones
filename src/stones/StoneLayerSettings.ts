@@ -56,7 +56,7 @@ export function resolveCarpet(
   const freshness = growth('freshness');
   const dry = new THREE.Color(colors.dry);
   const aged = (color: string, share: number): THREE.Color =>
-    new THREE.Color(color).lerp(dry, (1 - freshness) * share);
+    new THREE.Color(color).lerp(dry, (1 - freshness) * share).multiplyScalar(growth('brightness'));
   return {
     cover: growth('moss') * (0.45 + 0.55 * growth('mossCoverage')),
     patchiness: growth('patchiness'),

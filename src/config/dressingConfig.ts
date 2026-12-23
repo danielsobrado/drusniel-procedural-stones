@@ -5,6 +5,7 @@ export type QualityLevel = (typeof QUALITY_LEVELS)[number];
 
 export interface QualityTier {
   readonly label: string;
+  readonly rockDetail: number;
   readonly fronds: number;
   readonly cover: number;
   readonly rays: number;

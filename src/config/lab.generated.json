@@ -373,6 +373,12 @@
         "step": 0.01,
         "default": 0.55
       },
+      "brightness": {
+        "min": 0.2,
+        "max": 1.6,
+        "step": 0.01,
+        "default": 1
+      },
       "rosetteSize": {
         "min": 0.02,
         "max": 0.5,

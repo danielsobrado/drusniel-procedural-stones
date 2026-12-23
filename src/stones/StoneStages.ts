@@ -221,6 +221,7 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'patchiness', label: 'Patchiness' },
       { key: 'patchSize', label: 'Patch size (m)' },
       { key: 'freshness', label: 'Freshness' },
+      { key: 'brightness', label: 'Moss brightness' },
       { key: 'rosetteSize', label: 'Lichen size (m)' }
     ]
   },
