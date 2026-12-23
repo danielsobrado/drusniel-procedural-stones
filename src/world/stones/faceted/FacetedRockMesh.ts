@@ -37,12 +37,14 @@ const LIP_DEPTH = 0.12;
 const LIP_TILT = 0.75;
 const LIP_WEAR = 0.55;
 const PIT_CAVITY = 0.5;
-/** Lines cut into each bevel, in bevel radii from its rim. */
-const BEVEL_OUTLINES = [0, -0.55] as const;
+/** Lines cut along each bevel, in bevel radii outside its rim. */
+const BEVEL_OUTLINES = [0] as const;
 const PIT_OUTLINES = [0.5, 1, 1.5] as const;
 const SHALLOWEST_CROSSING = 0.25;
 /** Parts of a compound rock share its triangles: 0 gives each the full density. */
-const PART_THRIFT = 0.45;
+const PART_THRIFT = 0.6;
+/** Below this, bevels of small parts fall apart. */
+const MINIMUM_DENSITY = 0.42;
 const BURIED_JOINTS = 4;
 
 interface Vertex {
@@ -276,7 +278,10 @@ export function generateFacetedRockMesh(
       controls.cracks,
       index === 0 ? shape.seamHeight : undefined
     );
-    const density = controls.detail * shape.masses.length ** -PART_THRIFT;
+    const density = Math.max(
+      Math.min(controls.detail, MINIMUM_DENSITY),
+      controls.detail * shape.masses.length ** -PART_THRIFT
+    );
     emitMass(shape, bodies, index, carving, density, vertices, triangles);
   });
 
