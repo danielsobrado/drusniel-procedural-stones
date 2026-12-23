@@ -9,6 +9,7 @@ const SIZE = 224;
 const QUALITY = 0.8;
 const SETTLE_MS = 700;
 const CLOSER = 0.8;
+const TIMEOUT_MS = 180000;
 
 const [address, ...only] = process.argv.slice(2);
 if (address === undefined) {
@@ -22,6 +23,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+page.setDefaultTimeout(TIMEOUT_MS);
 await page.goto(address);
 await page.waitForFunction('window.stoneLab');
 await page.evaluate(() => window.stoneLab.renderer.renderer.setAnimationLoop(null));
