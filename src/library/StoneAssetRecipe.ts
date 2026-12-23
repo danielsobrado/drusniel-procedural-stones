@@ -46,9 +46,10 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
-function normalizeStages(raw: unknown): StoneStage[] {
+/** Hold stages to their known parameters and ranges. Accepts a list or a table by kind. */
+export function normalizeStages(raw: unknown): StoneStage[] {
   const defaults = createDefaultStages();
-  if (!Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return defaults;
   }
 
@@ -57,7 +58,9 @@ function normalizeStages(raw: unknown): StoneStage[] {
     if (fallback === undefined) {
       throw new Error(`Missing default stage "${kind}".`);
     }
-    const source = raw.find((entry) => isRecord(entry) && entry.kind === kind);
+    const source: unknown = Array.isArray(raw)
+      ? raw.find((entry) => isRecord(entry) && entry.kind === kind)
+      : raw[kind];
     if (!isRecord(source)) {
       return fallback;
     }

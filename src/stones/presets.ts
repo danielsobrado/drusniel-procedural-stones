@@ -1,6 +1,6 @@
 import type { FormationControls } from '../config/formationConfig';
 import type { RockTextureKey } from '../config/rockTextureConfig';
-import type { StoneStyle } from '../world/stones/StoneLayerShader';
+import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStageKind } from './StoneStages';

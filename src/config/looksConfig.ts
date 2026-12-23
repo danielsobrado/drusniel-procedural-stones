@@ -1,5 +1,5 @@
 import type { StoneStageKind } from '../stones/StoneStages';
-import type { StoneStyle } from '../world/stones/StoneLayerShader';
+import type { StoneStyle } from '../world/stones/StoneStyle';
 import data from './looks.generated.json';
 
 interface StageTuning {

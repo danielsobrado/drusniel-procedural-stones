@@ -1,0 +1,31 @@
+# Defaults of the reusable library.
+
+# Levels of detail, nearest first. `detail` scales the mesh density and `reach`
+# is the viewing distance a level starts at, in multiples of the scene's size.
+levels:
+  - { detail: 1, reach: 0 }
+  - { detail: 0.5, reach: 7 }
+  - { detail: 0.25, reach: 20 }
+
+# Coarsest sphere a fractured rock is carved from.
+leastSubdivision: 2
+# Clipped stones drop their corner chips below this detail.
+chipDetail: 0.75
+
+quality: medium
+
+# Contact between rocks and the host's ground: samples across the square, and
+# its half width in multiples of the scene's radius.
+contact:
+  resolution: 128
+  reach: 1.6
+
+# Rock surface made in code when no scan is supplied.
+generatedSurface:
+  resolution: 256
+  # Lattice cells across one repeat, per octave.
+  cells: [4, 8, 16, 32, 64]
+  gain: 0.62
+  relief: 3.2
+  base: 0.5
+  range: 0.42

@@ -1,0 +1,37 @@
+{
+  "levels": [
+    {
+      "detail": 1,
+      "reach": 0
+    },
+    {
+      "detail": 0.5,
+      "reach": 7
+    },
+    {
+      "detail": 0.25,
+      "reach": 20
+    }
+  ],
+  "leastSubdivision": 2,
+  "chipDetail": 0.75,
+  "quality": "medium",
+  "contact": {
+    "resolution": 128,
+    "reach": 1.6
+  },
+  "generatedSurface": {
+    "resolution": 256,
+    "cells": [
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "gain": 0.62,
+    "relief": 3.2,
+    "base": 0.5,
+    "range": 0.42
+  }
+}

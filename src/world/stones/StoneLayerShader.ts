@@ -1,5 +1,8 @@
 import type * as THREE from 'three';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
+import { isPhysicalStyle, type StoneStyle } from './StoneStyle';
+
+export { isPhysicalStyle, STONE_STYLES, type StoneStyle } from './StoneStyle';
 
 export const STONE_DEBUG_VIEWS = [
   { id: 'none', label: 'Final' },
@@ -15,22 +18,6 @@ export const STONE_DEBUG_VIEWS = [
 ] as const;
 
 export type StoneDebugView = (typeof STONE_DEBUG_VIEWS)[number]['id'];
-
-export const STONE_STYLES = [
-  'realistic',
-  'stylised',
-  'painted',
-  'toon',
-  'lowpoly',
-  'clay'
-] as const;
-
-export type StoneStyle = (typeof STONE_STYLES)[number];
-
-/** Styles lit by the sky through roughness instead of the stylised terms. */
-export function isPhysicalStyle(style: StoneStyle): boolean {
-  return style === 'realistic' || style === 'clay';
-}
 
 export interface StoneFissures {
   readonly count: number;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GeneratedStoneAsset } from '../generateStone';
+import type { StoneSurfaceData } from '../../stones/StoneSurface';
 import type { StoneMeshData } from '../../world/stones/StoneGeometry';
 
 function finalizeGeometry(
@@ -27,8 +27,11 @@ export function createStoneGeometry(mesh: StoneMeshData): THREE.BufferGeometry {
   return finalizeGeometry(geometry, mesh.indices);
 }
 
-/** Map a generated asset onto the same geometry attributes consumed by the Lab material. */
-export function createStoneAssetGeometry(asset: GeneratedStoneAsset): THREE.BufferGeometry {
+/** Map a mesh and its surface data onto the geometry attributes the stone material reads. */
+export function createStoneAssetGeometry(asset: {
+  readonly mesh: StoneMeshData;
+  readonly surface: StoneSurfaceData;
+}): THREE.BufferGeometry {
   const { mesh, surface } = asset;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
