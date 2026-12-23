@@ -500,11 +500,16 @@ export class App {
     );
   }
 
+  private open(): void {
+    this.renderer.start();
+    this.opened();
+  }
+
   private reportBuildFailure(error: Error): void {
     console.error(error);
     this.shell.setBusy(false);
     this.shell.toast('This stone could not be built. Undo brings back the last one.', 'error');
-    this.opened();
+    this.open();
   }
 
   /** Wait for what a look needs, so that nothing is drawn before its textures arrive. */
@@ -587,7 +592,11 @@ export class App {
     const floor = this.stageFloor(state);
     this.figure.show(this.renderer.stoneGroup, state.surface.figure ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
-    this.dress(state, floor, bounds.radius, rebuilt);
+    if (scene.draft) {
+      this.renderer.undress();
+    } else {
+      this.dress(state, floor, bounds.radius, rebuilt);
+    }
     this.renderer.setWireframe(state.wireframe);
     const brush = this.brushState(state);
     if (rebuilt || (brush !== null) !== this.sculptor.active) {
@@ -624,7 +633,7 @@ export class App {
     this.lastMode = state.mode;
     this.renderer.wake();
     this.shell.setBusy(this.builder.busy);
-    this.opened();
+    this.open();
   }
 
   private stageField(state: ProjectState): void {
@@ -647,7 +656,7 @@ export class App {
       this.applyLighting(state);
       this.scheduleFieldRebuild(state, force);
       this.shell.setBusy(false);
-      this.opened();
+      this.open();
     });
   }
 
@@ -752,7 +761,12 @@ export class App {
     const { walk } = state;
     const floor = this.walkFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
-    this.dress(state, floor, WALK_REACH / 3, true);
+    // Baking shade for a whole course would outlast the walk.
+    if (course.platforms.length > 0) {
+      this.renderer.undress();
+    } else {
+      this.dress(state, floor, bounds.radius, true);
+    }
     this.renderer.setWireframe(state.wireframe);
 
     const panel = new WalkPanel(this.shell.elements.viewport, {

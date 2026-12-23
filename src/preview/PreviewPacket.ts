@@ -23,6 +23,8 @@ export interface PackedMesh {
 export interface PreviewPacket {
   readonly meshes: readonly PackedMesh[];
   readonly bounds: PreviewBounds;
+  /** Coarse, with a finer build to follow. */
+  readonly draft: boolean;
   readonly ground: GroundField;
   readonly stand?: StonePreviewResult['stand'];
   readonly view?: StonePreviewResult['view'];

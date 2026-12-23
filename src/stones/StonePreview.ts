@@ -206,7 +206,11 @@ export function buildSinglePreview(
     const key = sculptKey(base);
     const offsets = decodeSculpt(state.sculptLayer, key, base.metrics.vertexCount);
     sculptBase = { base, key };
-    meshData = offsets === undefined ? base : applySculptOffsets(base, offsets);
+    // Brushes edit the shown positions, so they must not be the base's own.
+    meshData =
+      offsets === undefined
+        ? { ...base, positions: base.positions.slice() }
+        : applySculptOffsets(base, offsets);
   }
   const { metrics } = meshData;
   const mesh = placeMesh(

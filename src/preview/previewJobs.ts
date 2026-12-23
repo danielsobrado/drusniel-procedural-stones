@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ProjectState } from '../app/ProjectState';
+import { WALK_CONFIG } from '../config/walkConfig';
 import { groundFieldOptions } from '../floor/FloorSystem';
 import { computeGroundField } from '../floor/GroundField';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
@@ -69,6 +70,7 @@ function buildPreview({ state, draft, turn }: PreviewJob): PreviewPacket {
   return {
     meshes: meshes.map(packMesh),
     bounds,
+    draft,
     ground,
     stand,
     view,
@@ -92,8 +94,11 @@ export const WALK_REACH = 26;
 
 function buildWalkCourse({ state }: PreviewJob): CoursePacket {
   const settings = settingsFromProject(state);
+  const stones = Array.from({ length: WALK_CONFIG.course.variants }, (_, variant) =>
+    generateStoneFormMesh({ ...settings, seed: state.seed + variant })
+  );
   const { platforms, collision, spawn } = buildCourse(
-    (index) => generateStoneFormMesh({ ...settings, seed: state.seed + index }),
+    (index) => stones[index % stones.length],
     state.walk
   );
   return {

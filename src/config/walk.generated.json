@@ -24,6 +24,7 @@
       "top": 0.7
     },
     "thickness": 0.9,
+    "variants": 4,
     "sections": [
       {
         "id": "stones",

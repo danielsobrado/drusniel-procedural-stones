@@ -169,6 +169,7 @@ export class LabRenderer {
   private steering = false;
   private awakeUntil = 0;
   private asleep = false;
+  private started = false;
   private retired: { readonly material: THREE.Material; frames: number }[] = [];
   private turntable = false;
   private followTarget = false;
@@ -237,7 +238,16 @@ export class LabRenderer {
     });
     this.controls.addEventListener('change', () => this.wake());
     this.canvas.addEventListener('pointermove', () => this.wake());
-    this.renderer.setAnimationLoop(this.loop);
+  }
+
+  /** Begin drawing, once there is a scene to show. */
+  public start(): void {
+    if (!this.started && !this.disposed) {
+      this.started = true;
+      this.lastFrameStart = performance.now();
+      this.wake();
+      this.renderer.setAnimationLoop(this.loop);
+    }
   }
 
   public onStats(listener: (stats: RendererStats) => void): void {
@@ -446,6 +456,12 @@ export class LabRenderer {
     });
   }
 
+  /** Take the plants off stage, for stones that are about to change again. */
+  public undress(): void {
+    this.dressing.cancel();
+    this.dressing.clear();
+  }
+
   /** Whether occlusion and plants have caught up with the stones. */
   public get settled(): boolean {
     return this.dressing.settled;
@@ -551,6 +567,9 @@ export class LabRenderer {
     material: THREE.Material,
     { style, sky }: SurfaceSettings
   ): Promise<void> {
+    if (stones.length === 0) {
+      return;
+    }
     const group = new THREE.Group();
     group.add(...stones.map(({ geometry }) => new THREE.Mesh(geometry, material)));
     const environment = isPhysicalStyle(style) ? await this.loadSky(sky).catch(() => null) : null;
