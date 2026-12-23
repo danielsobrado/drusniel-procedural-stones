@@ -5,7 +5,7 @@ import { DRESSING_CONFIG } from '../src/config/dressingConfig';
 import { LOOKS_CONFIG, SKYLINE_LAYERS } from '../src/config/looksConfig';
 import { WORLDS_CONFIG } from '../src/config/worldsConfig';
 import { sprigGeometry } from '../src/dressing/SprigGeometry';
-import { installAir } from '../src/engine/Air';
+import { AIR_UNIFORMS, installAir, setDust } from '../src/engine/Air';
 import { skylineProfile } from '../src/engine/Skyline';
 import { driftHeights, duneHeight } from '../src/floor/Dunes';
 import { computeGroundField } from '../src/floor/GroundField';
@@ -28,8 +28,21 @@ describe('air', () => {
   it('is off unless asked for', () => {
     const { light, floor, surface } = normalizeProject({ version: 1 });
     expect([light.air, light.sunDisc, light.sunGlow]).toEqual([0, 0, 0]);
+    expect([light.veil, light.rim, light.scatter, light.bounce]).toEqual([0, 0, 0, 0]);
     expect([floor.dunes, floor.ripples, floor.drift, floor.tint]).toEqual([0, 0, 0, 0]);
+    expect([floor.scoop, floor.crust]).toEqual([0, 0]);
     expect([floor.growth, surface.skyline]).toEqual(['ground', 'backdrop']);
+  });
+
+  it('leaves nothing for the shaders to add when its amounts are zero', () => {
+    const none = { veil: 0, veilStart: 5, veilGround: 0.4, reach: 10, rim: 0, scatter: 0, bounce: new THREE.Color(0) };
+    setDust(none);
+    const values = AIR_UNIFORMS.labAir.value;
+    expect([values[16], values[20], values[21], values[27]]).toEqual([0, 0, 0, 0]);
+    setDust({ ...none, veil: 0.5, bounce: new THREE.Color(1, 0.8, 0.5) });
+    expect(values[16]).toBe(0.5);
+    expect(values[27]).toBeGreaterThan(0);
+    setDust(none);
   });
 
   it('keeps saved choices and drops unknown ones', () => {
@@ -108,6 +121,50 @@ describe('sand', () => {
     expect(at(26)).toBeLessThan(at(37));
     expect(at(14)).toBeGreaterThan(0);
     expect(banks[4 * resolution + 32]).toBe(0);
+  });
+
+  it('gathers more against a wall than against a pebble', () => {
+    const resolution = 64;
+    const field = { extent: 8, resolution };
+    const drift = { height: 1, reach: 3, bearing: Math.PI / 2 };
+    const highest = (from: number, to: number): number => {
+      const rock = new Uint8Array(resolution * resolution);
+      for (let z = from; z < to; z += 1) {
+        rock.fill(1, z * resolution + from, z * resolution + to);
+      }
+      return Math.max(...driftHeights(rock, field, drift));
+    };
+    expect(highest(20, 44)).toBeGreaterThan(highest(31, 33) * 2);
+  });
+
+  it('fills the inside of a stone that meets the floor only along its outline', () => {
+    // Four upright walls round an empty middle.
+    const corners = [[-2, -2], [2, -2], [2, 2], [-2, 2]];
+    const positions = corners.flatMap(([x, z]) => [x, -0.1, z, x, 2, z]);
+    const indices = corners.flatMap((_, side) => {
+      const [a, b] = [side * 2, ((side + 1) % 4) * 2];
+      return [a, b, b + 1, a, b + 1, a + 1];
+    });
+    // Leaning a little, so that the walls cover cells from above.
+    const lean = positions.map((value, index) => (index % 3 === 1 ? value : value * (1 + positions[index - (index % 3) + 1] * 0.1)));
+    const source = { positions: lean, indices, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
+    const options = { extent: 6, resolution: 48, relief: 0, berm: 0, bermWidth: 1, apronWidth: 0 };
+    const middle = (24 * 48 + 24) * 4 + 3;
+    expect(computeGroundField([source], options).data[middle]).toBeGreaterThan(1);
+    const drift = { height: 1, reach: 2, bearing: 0 };
+    expect(computeGroundField([source], { ...options, drift }).data[middle]).toBe(0);
+  });
+
+  it('is scoured to a hollow at the foot of a rock, with a lip beyond', () => {
+    const field = { extent: 5, resolution: 32, relief: 0, berm: 0, bermWidth: 1, apronWidth: 0 };
+    const source = {
+      positions: [-1, 0, -1, 1, 0, -1, 0, 0, 1], indices: [0, 1, 2],
+      matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    };
+    const { data } = computeGroundField([source], { ...field, scoop: { depth: 0.4, width: 0.6 } });
+    const heights = data.filter((_, index) => index % 4 === 0);
+    expect(Math.min(...heights)).toBeLessThan(-0.1);
+    expect(Math.max(...heights)).toBeGreaterThan(0.02);
   });
 
   it('changes nothing in ground without drifts', () => {
