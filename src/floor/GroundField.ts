@@ -27,6 +27,8 @@ export interface GroundFieldOptions {
   readonly berm: number;
   readonly bermWidth: number;
   readonly apronWidth: number;
+  /** Ground under the stones; the rolling floor when absent. */
+  readonly heightAt?: (x: number, z: number) => number;
 }
 
 export interface GroundField {
@@ -55,13 +57,18 @@ function cellCentre(index: number, extent: number, resolution: number): number {
   return ((index + 0.5) / resolution) * 2 * extent - extent;
 }
 
+function groundOf({ heightAt, relief }: GroundFieldOptions): (x: number, z: number) => number {
+  return heightAt ?? ((x, z) => floorRelief(x, z, relief));
+}
+
 /** Mark cells covered by the part of a stone that stands near the floor. */
 function rasteriseFootprint(
   distance: Float32Array,
   source: FootprintSource,
   options: GroundFieldOptions
 ): void {
-  const { extent, resolution, relief } = options;
+  const { extent, resolution } = options;
+  const groundAt = groundOf(options);
   const { positions, indices, matrix: m } = source;
   const count = positions.length / 3;
   const points = new Float32Array(count * 3);
@@ -77,7 +84,7 @@ function rasteriseFootprint(
   for (let face = 0; face < indices.length; face += 3) {
     const [a, b, c] = [indices[face] * 3, indices[face + 1] * 3, indices[face + 2] * 3];
     const lowest = Math.min(points[a + 1], points[b + 1], points[c + 1]);
-    if (lowest > floorRelief(points[a], points[a + 2], relief) + CONTACT_BAND) {
+    if (lowest > groundAt(points[a], points[a + 2]) + CONTACT_BAND) {
       continue;
     }
     const [ax, az] = [toCell(points[a]), toCell(points[a + 2])];
@@ -135,7 +142,8 @@ export function computeGroundField(
   sources: readonly FootprintSource[],
   options: GroundFieldOptions
 ): GroundField {
-  const { extent, resolution, relief, berm, bermWidth, apronWidth } = options;
+  const { extent, resolution, berm, bermWidth, apronWidth } = options;
+  const groundAt = groundOf(options);
   const distance = new Float32Array(resolution * resolution).fill(Infinity);
   for (const source of sources) {
     rasteriseFootprint(distance, source, options);
@@ -154,7 +162,7 @@ export function computeGroundField(
       const worldZ = cellCentre(z, extent, resolution);
       const offset = index * CHANNELS;
       data[offset] =
-        floorRelief(worldX, worldZ, relief) + berm * Math.exp(-((metres / bermWidth) ** 2)) * fade;
+        groundAt(worldX, worldZ) + berm * Math.exp(-((metres / bermWidth) ** 2)) * fade;
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
       data[offset + 3] = metres;

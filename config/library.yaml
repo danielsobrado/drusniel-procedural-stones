@@ -4,8 +4,8 @@
 # is the viewing distance a level starts at, in multiples of the scene's size.
 levels:
   - { detail: 1, reach: 0 }
-  - { detail: 0.5, reach: 7 }
-  - { detail: 0.25, reach: 20 }
+  - { detail: 0.5, reach: 16 }
+  - { detail: 0.25, reach: 45 }
 
 # Coarsest sphere a fractured rock is carved from.
 leastSubdivision: 2

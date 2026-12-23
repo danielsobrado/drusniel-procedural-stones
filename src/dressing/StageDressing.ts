@@ -48,6 +48,7 @@ export class StageDressing {
   /** Plants and litter, which stay with the floor. */
   public readonly cover = new THREE.Group();
   private timer = 0;
+  private readonly waiting: (() => void)[] = [];
   private occlusion: { key: string; values: Float32Array[] } | null = null;
 
   public constructor() {
@@ -65,7 +66,7 @@ export class StageDressing {
       this.clear();
     }
     const work = this.work(plan, key);
-    this.timer = window.setTimeout(() => this.run(work), ready ? 0 : SETTLE_MS);
+    this.timer = globalThis.setTimeout(() => this.run(work), ready ? 0 : SETTLE_MS);
   }
 
   /** Whether everything asked for is on stage. */
@@ -73,9 +74,14 @@ export class StageDressing {
     return this.timer === 0;
   }
 
+  /** Resolves when the work under way is done or cancelled. */
+  public whenSettled(): Promise<void> {
+    return this.settled ? Promise.resolve() : new Promise((resolve) => this.waiting.push(resolve));
+  }
+
   public cancel(): void {
-    window.clearTimeout(this.timer);
-    this.timer = 0;
+    clearTimeout(this.timer);
+    this.finish();
   }
 
   public clear(): void {
@@ -94,16 +100,23 @@ export class StageDressing {
     this.clear();
   }
 
+  private finish(): void {
+    this.timer = 0;
+    for (const resolve of this.waiting.splice(0)) {
+      resolve();
+    }
+  }
+
   private run(work: Generator<void, void>, waited = 0): void {
     const end = performance.now() + Math.max(SLICE_MS, waited * SLICE_SHARE);
     while (performance.now() < end) {
       if (work.next().done) {
-        this.timer = 0;
+        this.finish();
         return;
       }
     }
     const paused = performance.now();
-    this.timer = window.setTimeout(() => this.run(work, performance.now() - paused), 0);
+    this.timer = globalThis.setTimeout(() => this.run(work, performance.now() - paused), 0);
   }
 
   private *work(plan: DressingPlan, key: string): Generator<void, void> {

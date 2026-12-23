@@ -1,15 +1,16 @@
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StonePreset } from './presets';
-import { createDefaultStages, type StoneStage } from './StoneStages';
+import { createDefaultStages, type StoneStage, type StoneStageKind } from './StoneStages';
 
-type StageOverrides = Readonly<
+/** Changes to some stages, by kind; everything left out stays as it is. */
+export type StageOverrides = Readonly<
   Partial<
-    Record<string, { readonly enabled?: boolean; readonly params?: Readonly<Record<string, number>> }>
+    Record<StoneStageKind, { readonly enabled?: boolean; readonly params?: Readonly<Record<string, number>> }>
   >
 >;
 
-function overrideStages(stages: readonly StoneStage[], overrides: StageOverrides): StoneStage[] {
+export function overrideStages(stages: readonly StoneStage[], overrides: StageOverrides): StoneStage[] {
   return stages.map(({ kind, enabled, params }) => {
     const override = overrides[kind];
     const known = Object.entries(override?.params ?? {}).filter(

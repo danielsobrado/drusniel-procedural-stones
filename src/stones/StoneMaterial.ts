@@ -7,6 +7,8 @@ import { findStage } from './StoneGeneration';
 import { resolveSurfaceTexture } from './RockTextures';
 import { resolveStoneLayers, type LayerContext } from './StoneLayerSettings';
 import { stageParam, type StoneStage } from './StoneStages';
+import { GRAIN_PATH, type StoneTextureSource } from './TextureSource';
+import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 
 /** Preview distances keep detail alive across the whole lab viewport. */
 const GRAIN_FADE = 90;
@@ -16,6 +18,11 @@ const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'mi
 export interface StoneAppearance extends LayerContext {
   readonly stages: readonly StoneStage[];
   readonly textureKey: RockTextureKey;
+}
+
+/** Rocks with cracks cut into their mesh need none drawn on them. */
+export function withoutDrawnCracks(stages: readonly StoneStage[]): readonly StoneStage[] {
+  return stages.filter(({ kind }) => kind !== 'fissures');
 }
 
 /** Surface uniforms are baked at compile time, so this keys rebuilds. */
@@ -45,22 +52,29 @@ export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {
   });
 }
 
-let sharedGrainTexture: THREE.Texture | null = null;
-
-export function labGrainTexture(): THREE.Texture {
-  if (sharedGrainTexture === null) {
-    const texture = new THREE.TextureLoader().load('./perlinnoise.webp');
-    texture.name = 'stone-lab-grain';
-    texture.colorSpace = THREE.NoColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    sharedGrainTexture = texture;
-  }
-  return sharedGrainTexture;
+/** Maps a material is made with; layers whose maps are absent stay plain. */
+export interface StoneMaterialMaps {
+  readonly grain?: THREE.Texture;
+  readonly surface?: StoneSurfaceTexture;
 }
 
-export function createStoneMaterial(appearance: StoneAppearance): StoneMaterial {
-  const { stages, textureKey, style, debugView } = appearance;
+/** Material for an appearance, with its maps taken from a texture source. */
+export function createStoneMaterial(
+  appearance: StoneAppearance,
+  textures: StoneTextureSource
+): StoneMaterial {
+  const { stages, textureKey } = appearance;
+  return createStoneMaterialWith(appearance, {
+    grain: textures.texture(GRAIN_PATH),
+    surface: resolveSurfaceTexture(stages, textureKey, textures)
+  });
+}
+
+export function createStoneMaterialWith(
+  appearance: StoneAppearance,
+  { grain, surface }: StoneMaterialMaps
+): StoneMaterial {
+  const { stages, style, debugView } = appearance;
   const config = stoneShaderConfig(stages);
   const material = isPhysicalStyle(style)
     ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 })
@@ -74,8 +88,8 @@ export function createStoneMaterial(appearance: StoneAppearance): StoneMaterial 
   applyStoneSurfaceShader(
     material,
     config,
-    needsGrain ? labGrainTexture() : undefined,
-    resolveSurfaceTexture(stages, textureKey),
+    needsGrain ? grain : undefined,
+    surface,
     resolveStoneLayers(stages, appearance)
   );
   return material;

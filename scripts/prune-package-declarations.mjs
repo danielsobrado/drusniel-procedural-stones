@@ -8,6 +8,7 @@ const declarationsRoot = resolve(repositoryRoot, 'package-dist/types');
 const entrypoints = [
   resolve(declarationsRoot, 'library/index.d.ts'),
   resolve(declarationsRoot, 'library/presets.d.ts'),
+  resolve(declarationsRoot, 'library/collision.d.ts'),
   resolve(declarationsRoot, 'library/three/index.d.ts')
 ];
 const specifierPattern = /(?:from\s+|import\s*\()(['"])([^'"]+)\1/g;
@@ -72,6 +73,9 @@ for (const declaration of allDeclarations) {
     continue;
   }
   const source = await readFile(declaration, 'utf8');
+  if (source.includes('.generated')) {
+    throw new Error(`${declaration} refers to generated configuration.`);
+  }
   const rewritten = source.replace(
     specifierPattern,
     (match, quote, specifier) => {

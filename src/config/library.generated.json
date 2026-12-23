@@ -6,11 +6,11 @@
     },
     {
       "detail": 0.5,
-      "reach": 7
+      "reach": 16
     },
     {
       "detail": 0.25,
-      "reach": 20
+      "reach": 45
     }
   ],
   "leastSubdivision": 2,
