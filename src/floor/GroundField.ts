@@ -9,6 +9,8 @@ const RELIEF_OCTAVES = [
 ] as const;
 const RELIEF_SEED = 4177;
 const CONTACT_BAND = 0.12;
+/** The same where wind piles things up, so that the outline of a stone is found without gaps. */
+const WIND_BAND = 0.7;
 const OCCLUSION_REACH = 0.45;
 const DIAGONAL = Math.SQRT2;
 const EDGE_FADE_CELLS = 6;
@@ -70,7 +72,8 @@ function groundOf({ heightAt, relief }: GroundFieldOptions): (x: number, z: numb
 function rasteriseFootprint(
   distance: Float32Array,
   source: FootprintSource,
-  options: GroundFieldOptions
+  options: GroundFieldOptions,
+  band: number
 ): void {
   const { extent, resolution } = options;
   const groundAt = groundOf(options);
@@ -89,7 +92,7 @@ function rasteriseFootprint(
   for (let face = 0; face < indices.length; face += 3) {
     const [a, b, c] = [indices[face] * 3, indices[face + 1] * 3, indices[face + 2] * 3];
     const lowest = Math.min(points[a + 1], points[b + 1], points[c + 1]);
-    if (lowest > groundAt(points[a], points[a + 2]) + CONTACT_BAND) {
+    if (lowest > groundAt(points[a], points[a + 2]) + band) {
       continue;
     }
     const [ax, az] = [toCell(points[a]), toCell(points[a + 2])];
@@ -113,6 +116,47 @@ function rasteriseFootprint(
       }
     }
   }
+}
+
+/**
+ * Mark the inside of every stone, whose mesh may meet the floor only along its outline.
+ * What cannot be reached from the border without stepping next to a marked cell is inside.
+ */
+function fillFootprint(distance: Float32Array, resolution: number): void {
+  const last = resolution - 1;
+  const besideStone = (index: number): boolean => {
+    const [x, z] = [index % resolution, Math.floor(index / resolution)];
+    return (
+      distance[index] === 0 ||
+      (x > 0 && distance[index - 1] === 0) || (x < last && distance[index + 1] === 0) ||
+      (z > 0 && distance[index - resolution] === 0) || (z < last && distance[index + resolution] === 0)
+    );
+  };
+  const open = new Uint8Array(distance.length);
+  const waiting: number[] = [];
+  const visit = (index: number): void => {
+    if (open[index] === 0) {
+      open[index] = 1;
+      if (!besideStone(index)) {
+        waiting.push(index);
+      }
+    }
+  };
+  for (let at = 0; at < resolution; at += 1) {
+    [at, last * resolution + at, at * resolution, at * resolution + last].forEach(visit);
+  }
+  for (let index = waiting.pop(); index !== undefined; index = waiting.pop()) {
+    const x = index % resolution;
+    if (x > 0) visit(index - 1);
+    if (x < last) visit(index + 1);
+    if (index >= resolution) visit(index - resolution);
+    if (index < last * resolution) visit(index + resolution);
+  }
+  open.forEach((reached, index) => {
+    if (reached === 0) {
+      distance[index] = 0;
+    }
+  });
 }
 
 /** Two-pass chamfer distance, in cells. */
@@ -160,8 +204,12 @@ export function computeGroundField(
   const { extent, resolution, berm, bermWidth, apronWidth } = options;
   const groundAt = groundOf(options);
   const distance = new Float32Array(resolution * resolution).fill(Infinity);
+  const windblown = Boolean(options.drift?.height || options.scoop?.depth);
   for (const source of sources) {
-    rasteriseFootprint(distance, source, options);
+    rasteriseFootprint(distance, source, options, windblown ? WIND_BAND : CONTACT_BAND);
+  }
+  if (windblown) {
+    fillFootprint(distance, resolution);
   }
   const drift = options.drift?.height
     ? driftHeights(Uint8Array.from(distance, (cells) => (cells === 0 ? 1 : 0)), options, options.drift)

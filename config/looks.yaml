@@ -84,9 +84,9 @@ skylines:
   treeline:
     label: Misty treeline
     layers:
-      - { shape: trees, distance: 16, haze: 0.8, height: 13, count: 90, width: [4, 9], roughness: 40 }
-      - { shape: trees, distance: 9, haze: 0.62, height: 10, count: 60, width: [4, 10], roughness: 46 }
-      - { shape: trees, distance: 5, haze: 0.4, height: 5.5, count: 70, width: [3, 8], roughness: 60 }
+      - { shape: trees, distance: 16, haze: 0.62, height: 13, count: 90, width: [4, 9], roughness: 40 }
+      - { shape: trees, distance: 9, haze: 0.38, height: 10, count: 60, width: [4, 10], roughness: 46 }
+      - { shape: trees, distance: 5, haze: 0.18, height: 5.5, count: 70, width: [3, 8], roughness: 60 }
 
 # Backdrops used instead of a sky. `air` colours the haze towards the sun and
 # away from it, and the land on the horizon; `cap` is snow on its heights.

@@ -13,13 +13,13 @@ const DESERT_STAGES: StonePreset['stages'] = {
 
 const DESERT_FLOOR = {
   key: 'sand', apron: 'sand', normalStrength: 0.6, tint: 0.85, tintHue: 22, tintDepth: 0.75, brightness: 0.8, tile: 4, relief: 0.3,
-  dunes: 6, duneLength: 55, windBearing: 250, ripples: 0.5, rippleSize: 0.26, drift: 1.5, driftReach: 6,
+  dunes: 6, duneLength: 55, windBearing: 322, ripples: 0.5, rippleSize: 0.26, drift: 1.1, driftReach: 6,
   berm: 0.2, bermWidth: 2, apronWidth: 2, growth: 'desert', cover: 0.6, blendHeight: 0.5, blendStrength: 0.9
 } as const satisfies StonePreset['floor'];
 
 const NOON = {
   backdrop: 'desert-noon',
-  light: { azimuth: 272, elevation: 30, sun: 2.6, ambient: 0.9, sky: 0.7, air: 0.5, airStart: 1.2, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3, veil: 0.5, veilStart: 1.2, veilGround: 0.45, rim: 1, scatter: 0.1, bounce: 0.7 }
+  light: { azimuth: 272, elevation: 30, sun: 2.6, ambient: 0.9, sky: 0.7, air: 0.6, airStart: 1.2, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3, veil: 0.5, veilStart: 1.2, veilGround: 0.45, rim: 1, scatter: 0.1, bounce: 0.7 }
 } as const satisfies Partial<StonePreset>;
 
 const STORM = {
@@ -81,6 +81,7 @@ export const DESERT_PRESETS: readonly StonePreset[] = [
   {
     ...DESERT_BASE,
     ...NOON,
+    floor: { ...DESERT_FLOOR, drift: 0.65, driftReach: 4 },
     id: 'mushroom-rocks',
     name: 'Mushroom rocks',
     description: 'Hard caps balanced on necks that blown sand has worn thin.',

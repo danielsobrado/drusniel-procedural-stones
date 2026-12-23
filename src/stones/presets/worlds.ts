@@ -62,7 +62,7 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     backdrop: 'amber-evening',
     environment: 'golden',
     sky: 'sunset',
-    light: { azimuth: 160, elevation: 24, sun: 2.6, ambient: 1.4, sky: 0.7, exposure: 0.95, air: 0.4, airStart: 1, airGround: 0.4, airGlow: 1, sunGlow: 0.8, veil: 0.45, veilStart: 1.1, veilGround: 0.4, rim: 1.4, scatter: 0.4, bounce: 0.8 },
+    light: { azimuth: 162, elevation: 20, sun: 2.6, ambient: 1.4, sky: 0.7, exposure: 0.95, air: 0.75, airStart: 1, airGround: 0.45, airGlow: 1, sunGlow: 1.3, veil: 0.45, veilStart: 1.1, veilGround: 0.4, rim: 1.4, scatter: 0.4, bounce: 0.8 },
     floor: { key: 'grass', apron: 'dryEarth', relief: 0.4, berm: 0.25, bermWidth: 0.8, blendHeight: 0.25, brightness: 0.6, wear: 1, cover: 1, growth: 'amber', hills: 1 },
     seed: 2,
     valueScale: 0.85,

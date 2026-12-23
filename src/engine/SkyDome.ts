@@ -137,15 +137,17 @@ void main() {
       float lump = landGrain(spot, turns, 0.8, pixel) - landGrain(spot + aside, turns, 0.8, pixel);
       float ledge = landGrain(spot, 7.0, 13.0, pixel) - 0.5;
       float cliff = smoothstep(0.16, 0.3, height + 0.1 * ledge);
-      float tone = shade[layer] + (lump * mix(0.75, 0.3, leaf) + ledge * 0.42 * (1.0 - leaf)) * mix(0.35, 1.0, cliff);
+      float tone = shade[layer] + (lump * mix(0.55, 0.3, leaf) + ledge * 0.42 * (1.0 - leaf)) * mix(0.35, 1.0, cliff);
       // Trunks show under the crowns.
       float trunk = landGrain(vec2(spot.x, 0.3), 90.0, 1.0, pixel) - 0.5;
-      tone += leaf * (trunk * 0.7 * (1.0 - smoothstep(0.2, 0.6, height)) - 0.25 * (1.0 - height));
+      tone += leaf * (trunk * 1.3 * (1.0 - smoothstep(0.2, 0.6, height)) - 0.25 * (1.0 - height));
       vec3 rock = uLandColor * max(tone, 0.2);
       float cap = smoothstep(0.45, 0.85, height + (shade[layer] - 1.0) * 1.1);
       rock = mix(rock, uLandCap.rgb * mix(1.0, tone, 0.5), cap * uLandCap.a);
-      rock = mix(rock, horizon, clamp(uLandHaze[layer] * (1.25 - 0.45 * height), 0.0, 1.0));
+      rock = mix(rock, horizon, clamp(uLandHaze[layer] * mix(1.45, 0.82, smoothstep(0.0, 0.75, height)), 0.0, 1.0));
       rock = mix(rock, air, airShare(direction * uLandDistance[layer], uLandDistance[layer]));
+      // Mist lies among the trunks and hides where they stand.
+      rock = mix(rock, air, leaf * 0.85 * (1.0 - smoothstep(0.0, 0.5, height)));
       rock = mix(rock, air, veilShare(direction.y * uLandDistance[layer], uLandDistance[layer]));
       color = mix(color, rock, cover[layer]);
     }

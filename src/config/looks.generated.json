@@ -299,7 +299,7 @@
         {
           "shape": "trees",
           "distance": 16,
-          "haze": 0.8,
+          "haze": 0.62,
           "height": 13,
           "count": 90,
           "width": [
@@ -311,7 +311,7 @@
         {
           "shape": "trees",
           "distance": 9,
-          "haze": 0.62,
+          "haze": 0.38,
           "height": 10,
           "count": 60,
           "width": [
@@ -323,7 +323,7 @@
         {
           "shape": "trees",
           "distance": 5,
-          "haze": 0.4,
+          "haze": 0.18,
           "height": 5.5,
           "count": 70,
           "width": [

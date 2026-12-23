@@ -83,12 +83,12 @@ growths:
   desert:
     label: Desert scrub
     layers:
-      - { shape: sward, amount: 1300, size: [0.14, 0.42], spread: 2, crowd: 0.7, tint: 0.3, foot: 1.6, colors: ["#b08a52", "#9a7442", "#c29c60", "#8f7444"] }
+      - { shape: sward, amount: 1300, size: [0.14, 0.42], spread: 2, crowd: 0.7, tint: 0.3, foot: 0.9, colors: ["#b08a52", "#9a7442", "#c29c60", "#8f7444"] }
       - { shape: scrub, amount: 380, size: [0.2, 0.8], spread: 2.2, crowd: 0.7, tint: 0.15, foot: 2.6, castShadow: true, colors: ["#8a6236", "#967044", "#74532f", "#9a7c4a"] }
       - { shape: cactus, amount: 16, size: [0.8, 1.9], spread: 2, crowd: 0.8, tint: 0, groups: 8, castShadow: true, colors: ["#6a5a38", "#5c5236", "#776340"] }
-      - { shape: block, amount: 150, size: [0.15, 1.1], spread: 1.6, crowd: 0.8, tint: 0.05, foot: 0.9, sink: 0.7, castShadow: true, colors: ["#8c4526", "#743a22", "#9a5634"] }
-      - { shape: slab, amount: 420, size: [0.1, 0.8], spread: 2.4, crowd: 0.7, tint: 0.12, foot: 1.8, sink: 0.2, castShadow: true, colors: ["#8c4c2c", "#784026", "#9c5e3a"] }
-      - { shape: pebble, amount: 1500, size: [0.02, 0.14], spread: 2.2, crowd: 0.8, tint: 0.25, foot: 2.4, sink: 0.3, colors: ["#9a5f3e", "#87553a", "#b08058"] }
+      - { shape: block, amount: 170, size: [0.12, 1.1], spread: 1.5, crowd: 0.8, tint: 0.15, foot: 0.5, sink: 0.7, castShadow: true, colors: ["#8c4526", "#743a22", "#9a5634"] }
+      - { shape: slab, amount: 420, size: [0.1, 0.8], spread: 2.4, crowd: 0.7, tint: 0.2, foot: 1.2, sink: 0.35, castShadow: true, colors: ["#8c4c2c", "#784026", "#9c5e3a"] }
+      - { shape: pebble, amount: 1500, size: [0.02, 0.14], spread: 2.2, crowd: 0.8, tint: 0.4, foot: 1.8, sink: 0.3, colors: ["#9a5f3e", "#87553a", "#b08058"] }
   amber:
     label: Dry amber grass
     layers:
@@ -102,14 +102,14 @@ growths:
     layers:
       - { shape: sward, amount: 7500, size: [0.14, 0.38], spread: 2.7, crowd: 0.5, tint: 0.15, colors: ["#232d12", "#303a18", "#403f20", "#2b3319"] }
       - { shape: straw, amount: 900, size: [0.18, 0.45], spread: 2.4, crowd: 0.8, tint: 0, groups: 2, colors: ["#3e3f20", "#4f4928", "#30391a"] }
-      - { shape: plume, amount: 420, size: [0.4, 0.75], spread: 2.3, crowd: 0.6, tint: 0, groups: 2.2, castShadow: true, colors: ["#6b5f45", "#7d6f52", "#5c5038"] }
+      - { shape: plume, amount: 800, size: [0.4, 0.75], spread: 2.3, crowd: 0.6, tint: 0, groups: 2.2, castShadow: true, colors: ["#574e38", "#665c44", "#4a422f"] }
       - { shape: fern, amount: 60, size: [0.15, 0.35], spread: 2, crowd: 0.7, tint: 0, colors: ["#22350b", "#365013"] }
       - { shape: block, amount: 50, size: [0.1, 0.45], spread: 1.6, crowd: 0.8, tint: 0, foot: 0.7, sink: 0.6, castShadow: true, colors: ["#5f5e58", "#4c4b46"] }
   frost:
     label: Frosted scrub
     layers:
-      - { shape: scrub, amount: 750, size: [0.14, 0.5], spread: 2.4, crowd: 0.7, tint: 0, groups: 2.2, castShadow: true, colors: ["#a6b2c6", "#c4cfde", "#8c98ac", "#d2dbe8"] }
-      - { shape: sward, amount: 700, size: [0.1, 0.24], spread: 2.3, crowd: 0.7, tint: 0.1, groups: 1.8, colors: ["#aab4c4", "#949cab", "#c0cad8"] }
+      - { shape: scrub, amount: 750, size: [0.14, 0.5], spread: 2.4, crowd: 0.7, tint: 0, groups: 2.2, castShadow: true, colors: ["#e4ecf8", "#ffffff", "#ccd6e6"] }
+      - { shape: straw, amount: 420, size: [0.1, 0.28], spread: 2.3, crowd: 0.7, tint: 0, groups: 1.8, colors: ["#d8e0ec", "#b8c2d2", "#f0f4fa"] }
 
 # Plants thin out to this share of their size at the rim of the cover.
 coverEdge: 0.35
