@@ -11,9 +11,22 @@ const DESERT_STAGES: StonePreset['stages'] = {
   'moss-lichen': { enabled: false }
 };
 
-const DESERT_FLOOR: StonePreset['floor'] = {
-  key: 'sand', apron: 'sand', relief: 0.5, berm: 0.5, bermWidth: 2, apronWidth: 2, blendHeight: 0.5, blendStrength: 0.8, tile: 4, brightness: 0.62
-};
+const DESERT_FLOOR = {
+  key: 'sand', apron: 'sand', normalStrength: 0.6, tint: 0.85, tintHue: 22, tintDepth: 0.75, brightness: 0.8, tile: 4, relief: 0.3,
+  dunes: 6, duneLength: 55, windBearing: 250, ripples: 0.45, rippleSize: 0.22, drift: 0.7, driftReach: 5,
+  berm: 0.2, bermWidth: 2, apronWidth: 2, growth: 'desert', cover: 0.6, blendHeight: 0.5, blendStrength: 0.9
+} as const satisfies StonePreset['floor'];
+
+const NOON = {
+  backdrop: 'desert-noon',
+  light: { azimuth: 292, elevation: 28, sun: 2.6, ambient: 0.9, sky: 0.8, air: 0.45, airStart: 1.5, airGround: 0.6, airGlow: 0.8, sunGlow: 0.3 }
+} as const satisfies Partial<StonePreset>;
+
+const STORM = {
+  backdrop: 'desert-storm',
+  floor: { ...DESERT_FLOOR, brightness: 0.6 },
+  light: { azimuth: 222, elevation: 24, sun: 1.9, ambient: 1.1, sky: 0.8, air: 0.55, airStart: 0.6, airGround: 0.25, airGlow: 0.8, sunDisc: 2.4, sunGlow: 0.9 }
+} as const satisfies Partial<StonePreset>;
 
 const DESERT_BASE = {
   paletteKey: 'ironSandstone',
@@ -27,52 +40,52 @@ const DESERT_BASE = {
 export const DESERT_PRESETS: readonly StonePreset[] = [
   {
     ...DESERT_BASE,
+    ...NOON,
     id: 'red-basin',
     name: 'Red basin',
     description: 'A leaning spire over stepped sandstone shelves, eaten back bed by bed.',
     tags: ['formation', 'desert', 'sandstone', 'spire', 'scene'],
     archetype: 'red-basin',
-    light: { azimuth: 288, elevation: 30, sun: 2, ambient: 0.8, sky: 0.8, haze: 0.8 },
     seed: 7
   },
   {
     ...DESERT_BASE,
+    ...STORM,
     id: 'desert-pillars',
     name: 'Desert pillars',
     description: 'Tall bedded pillars standing apart in the sand, one with a balanced head.',
     tags: ['formation', 'desert', 'sandstone', 'pillars', 'scene'],
     archetype: 'desert-pillars',
-    light: { azimuth: 300, elevation: 24, sun: 2, ambient: 0.8, sky: 0.8, haze: 0.8 },
     seed: 11
   },
   {
     ...DESERT_BASE,
+    ...NOON,
     id: 'wind-arches',
     name: 'Wind arches',
     description: 'A bedded sandstone roof carried on thick legs over blown sand.',
     tags: ['formation', 'desert', 'sandstone', 'arch', 'scene'],
     archetype: 'wind-arches',
-    light: { azimuth: 310, elevation: 32, sun: 2, ambient: 0.8, sky: 0.8, haze: 0.8 },
     seed: 5
   },
   {
     ...DESERT_BASE,
+    ...NOON,
     id: 'canyon-wall',
     name: 'Canyon wall',
     description: 'Fluted, bedded buttresses with a pierced fin running out into the sand.',
     tags: ['formation', 'desert', 'sandstone', 'cliff', 'arch', 'scene'],
     archetype: 'canyon-wall',
-    light: { azimuth: 306, elevation: 32, sun: 2, ambient: 0.8, sky: 0.8, haze: 0.8 },
     seed: 3
   },
   {
     ...DESERT_BASE,
+    ...NOON,
     id: 'mushroom-rocks',
     name: 'Mushroom rocks',
     description: 'Hard caps balanced on necks that blown sand has worn thin.',
     tags: ['formation', 'desert', 'sandstone', 'mushroom', 'scene'],
     archetype: 'mushroom-rocks',
-    light: { azimuth: 300, elevation: 32, sun: 2, ambient: 0.8, sky: 0.8, haze: 0.8 },
     seed: 9
   }
 ];
