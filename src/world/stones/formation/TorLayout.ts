@@ -74,10 +74,13 @@ function scatterRubble(
   const { rubble } = FORMATION_CONFIG.layout.tor;
   const masses: TorMass[] = [];
   const count = Math.round(rubble.count * amount);
+  // Blocks lie where a face broke away, not evenly round the rock.
+  const falls = Array.from({ length: rubble.falls }, (_, index) => rubble.arc[0] + random.fork(`fall:${index}`).signed(rubble.arc[1]));
   for (let index = 0; index < count; index += 1) {
     const stream = random.fork(`rubble:${index}`);
-    const angle = (rubble.arc[0] + stream.signed(rubble.arc[1])) * RADIANS;
-    const outwards = stream.next() ** 1.8 * rubble.spread;
+    const fall = falls[stream.integer(0, falls.length - 1)];
+    const angle = (fall + stream.signed(1) * stream.next() * rubble.scatter) * RADIANS;
+    const outwards = stream.next() ** 2.4 * rubble.spread;
     // Walk in from outside to the foot of the rock, then step back out.
     let distance = rubble.start * wide;
     while (distance > 0.5 && covered(Math.sin(angle) * distance, Math.cos(angle) * distance) > 0.1) {
@@ -98,7 +101,7 @@ function scatterRubble(
     masses.push({
       seed: stream.integer(1, SEED_LIMIT),
       x: Math.sin(angle) * distance,
-      y: height * stream.range(flat ? -0.55 : -0.2, flat ? 0.1 : 0.35),
+      y: height * stream.range(-0.6, flat ? -0.05 : 0.1),
       z: Math.cos(angle) * distance,
       yaw: stream.range(0, Math.PI * 2),
       radii: [size, height, size * 0.75],
@@ -134,7 +137,7 @@ export function planTor(seed: number, controls: FormationControls): TorPlan {
   return {
     bodies: [
       ...masses.map((mass) => ({ field: new TorField([mass], form), loose: false })),
-      ...(loose.length > 0 ? [{ field: new TorField(loose, form), loose: true }] : [])
+      ...(loose.length > 0 ? [{ field: new TorField(loose, { ...form, step: 0 }), loose: true }] : [])
     ],
     stand: { x: 0, y: 0, z: rubbleEdge(solid) }
   };

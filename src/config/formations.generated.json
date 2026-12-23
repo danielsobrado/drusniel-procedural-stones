@@ -249,7 +249,7 @@
         ]
       },
       "relief": {
-        "step": 0.36,
+        "step": 0.33,
         "breaks": 0.16,
         "block": [
           2.9,
@@ -618,10 +618,12 @@
         ],
         "arc": [
           8,
-          70
+          62
         ],
+        "falls": 6,
+        "scatter": 11,
         "start": 15,
-        "spread": 4.5
+        "spread": 3.8
       }
     },
     "scree": {
@@ -825,11 +827,11 @@
         "erosion": 0.5,
         "shoulders": 0,
         "ledgeLevels": 0,
-        "ledgeHeight": 0.42,
+        "ledgeHeight": 0.54,
         "ledgeDepth": 1,
         "walkability": 0,
         "paving": 0,
-        "cracks": 0.56,
+        "cracks": 0.52,
         "moss": 0.8,
         "rubble": 1,
         "detail": 1

@@ -128,8 +128,8 @@ export class StageDressing {
       const { cushion, fringe, leaves, twigs } = yield* scatterMoss(bodies, carpet, tier.fronds, plan.sheets);
       const parent = this.growth;
       planted.push(
-        { list: cushion, style: { shape: 'frond', physical }, parent },
-        { list: fringe, style: { shape: 'frond', physical, castShadow: true }, parent },
+        { list: cushion, style: { shape: 'tuft', physical }, parent },
+        { list: fringe, style: { shape: 'tuft', physical, castShadow: true }, parent },
         { list: leaves, style: { shape: 'leaf', physical, castShadow: true }, parent },
         { list: twigs, style: { shape: 'twig', physical, castShadow: true }, parent }
       );

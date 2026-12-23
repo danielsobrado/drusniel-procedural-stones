@@ -33,6 +33,8 @@ const STRAY = { period: 2.3, step: 7.31 } as const;
 const PRESENCE = { period: 2.9, step: 3.17, shift: 19, soft: 0.16, reach: 1.16, span: 1.32 } as const;
 const LIP = { period: 1.7, step: 5.71, shift: 41 } as const;
 const SAG_LIMIT = 60;
+/** Rounded edge above a joint, in thicknesses; wide enough for a mesh to follow without steps. */
+const EDGE = 0.42;
 
 function smoothstep(from: number, to: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
@@ -68,7 +70,7 @@ export function sampleSheets(
       index +
       (stoneNoise(x / STRAY.period, index * STRAY.step, z / STRAY.period) - 0.5) * 2 * sheets.wander;
     const below = joint - phase;
-    if (below < 0 || below > 1.4) {
+    if (below < -EDGE || below > 1.4) {
       continue;
     }
     const open = smoothstep(
@@ -80,9 +82,9 @@ export function sampleSheets(
       continue;
     }
     const lip = stoneNoise(x / LIP.period, index * LIP.step + LIP.shift, z / LIP.period);
-    const fall = Math.max(0, 1 - below / 1.1);
+    const fall = below < 0 ? smoothstep(-EDGE, 0, below) : Math.max(0, 1 - below / 1.1);
     out.recess = Math.max(out.recess, open * (0.25 + lip) * fall * fall);
-    if (open > 0.15 && below < out.below) {
+    if (open > 0.15 && below >= 0 && below < out.below) {
       out.below = below;
       out.open = open;
     }
@@ -120,13 +122,13 @@ vec4 stoneSheets(vec3 p, vec4 form) {
       ))
     );
     result.w = min(result.w, abs(below) + (1.0 - open) * 0.7);
-    if (below < 0.0) continue;
+    if (below < -${float(EDGE)}) continue;
     float lip = stoneNoise3(vec3(
       p.x / ${float(LIP.period)}, index * ${float(LIP.step)} + ${float(LIP.shift)}, p.z / ${float(LIP.period)}
     ));
-    float fall = max(0.0, 1.0 - below / 1.1);
+    float fall = below < 0.0 ? smoothstep(-${float(EDGE)}, 0.0, below) : max(0.0, 1.0 - below / 1.1);
     result.x = max(result.x, open * (0.25 + lip) * fall * fall);
-    if (open > 0.15 && below < result.y) result.yz = vec2(below, open);
+    if (open > 0.15 && below >= 0.0 && below < result.y) result.yz = vec2(below, open);
   }
   return result;
 }

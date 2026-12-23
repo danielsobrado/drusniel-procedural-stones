@@ -70,9 +70,12 @@ function leafy(): Stroke[] {
   return strokes;
 }
 
+const plume = (): Stroke[] =>
+    pinnate(7, 0.45, (t) => 0.95 * Math.sin(Math.PI * (0.14 + 0.82 * t)), [0.062, 0.03], 3, 0.35);
+
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
-  frond: () =>
-    pinnate(7, 0.45, (t) => 0.95 * Math.sin(Math.PI * (0.14 + 0.82 * t)), [0.062, 0.03], 3, 0.35),
+  frond: plume,
+  tuft: plume,
   fern: () =>
     pinnate(19, 0.12, (t) => 0.95 * Math.sin(Math.PI * (0.22 + 0.76 * t)), [0.075, 0.012], 9, 0.5),
   spray: leafy

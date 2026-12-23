@@ -105,6 +105,9 @@ export interface TorLayoutConfig {
     readonly size: Range;
     /** Middle and half width of the arc it lies in, in degrees. */
     readonly arc: Range;
+    /** Number of rockfalls and how far each spreads sideways, in degrees. */
+    readonly falls: number;
+    readonly scatter: number;
     readonly start: number;
     readonly spread: number;
   };

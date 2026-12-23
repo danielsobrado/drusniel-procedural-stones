@@ -11,7 +11,7 @@ const SEED = 7331;
 const SEED_SHIFT = new THREE.Vector3(17.3, 9.1, 23.7);
 const TRIES_PER_FROND = 3;
 /** Fronds stand in their own shade, so their colours are lifted. */
-const FROND_GAIN = 1.45;
+const FROND_GAIN = 1.1;
 const SURVEY = 1500;
 /** Upward tilt between shaded flanks and the sunlit crown. */
 const CROWN_TILT = [-0.1, 0.95] as const;
@@ -207,13 +207,20 @@ export function* scatterMoss(
     const turn = random.next() * Math.PI * 2;
     const steep = 1 - normal.y * normal.y;
     const hanging = amount < fringe.amount && normal.y < fringe.up && edge.count < edgeLimit;
-    // Shingle downhill, with enough scatter that no rows appear.
-    direction.set(Math.cos(turn), -(hanging ? 6 : 3.2) * Math.sqrt(steep), Math.sin(turn));
+    if (hanging) {
+      // The lip leaves the stone and hangs straight down in front of it.
+      normal.y = 0;
+      normal.normalize();
+      direction.set(Math.cos(turn) * 0.3, -1, Math.sin(turn) * 0.3);
+    } else {
+      // Shingle downhill, with enough scatter that no rows appear.
+      direction.set(Math.cos(turn), -3.2 * Math.sqrt(steep), Math.sin(turn));
+    }
     direction.addScaledVector(normal, -direction.dot(normal)).normalize();
 
     const crown = smoothstep(...CROWN_TILT, normal.y) * (1 - surface.occlusion);
     const light = THREE.MathUtils.clamp(
-      0.24 + crown * 0.6 + (noise(0.5, 21) - 0.5) * 0.3 + (roll - 0.5) * 0.4,
+      0.3 + crown * 0.45 + (noise(0.5, 21) - 0.5) * 0.3 + (roll - 0.5) * 0.4,
       0,
       1
     );
@@ -224,8 +231,8 @@ export function* scatterMoss(
       .lerp(dry, smoothstep(0.5, 0.8, noise(0.33, 37)) * 0.55 + (random.next() < 0.12 ? 0.4 : 0))
       .multiplyScalar(FROND_GAIN);
     const depth = random.next();
-    const open = (1 - surface.occlusion * 0.75) * (0.62 + 0.38 * swell) * (0.5 + 0.5 * depth);
-    point.addScaledVector(normal, carpet.thickness * (0.02 + swell * 0.28 + depth * 0.3) * amount);
+    const open = (1 - surface.occlusion * 0.75) * (0.25 + 0.75 * swell) * (0.55 + 0.45 * depth);
+    point.addScaledVector(normal, carpet.thickness * (hanging ? 0.3 + depth * 0.6 : (0.02 + swell * 0.6 + depth * 0.2) * amount));
     if (hanging) {
       edge.plant(
         point,
@@ -240,7 +247,7 @@ export function* scatterMoss(
     }
     cushion.plant(
       point,
-      length * (0.6 + 0.4 * swell) * (0.55 + random.next() ** 2 * 1.1),
+      length * (0.55 + 0.65 * swell) * (0.5 + random.next() ** 3 * 1.5),
       normal,
       open,
       direction,
