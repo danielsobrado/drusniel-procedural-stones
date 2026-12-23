@@ -1,44 +1,62 @@
-# Rock formations: whole outcrops of fluted columns, ledges and paving.
+# Rock formations: whole outcrops of broken towers, ledges and paving.
 #
-# Every part is a set of shafts: convex prisms with rounded edges and a rounded
-# crown, merged into one distance field and meshed as one body. Lengths are in
-# metres.
+# Towers, ledges and paving are sets of shafts: convex prisms split by joints,
+# carved as one distance field and meshed as one body. Polygonal columns and
+# loose rock are single convex blocks. Lengths are in metres.
 
 mesh:
   # Cell size of each part at detail 1. Detail divides it.
-  cells: { stack: 0.142, block: 0.155, ledge: 0.122, paving: 0.122, prism: 0.08 }
-  # Detail for distant views.
+  cells: { stack: 0.16, block: 0.18, ledge: 0.15, paving: 0.16, prism: 0.1, rubble: 0.1 }
+  # Detail while a control is dragged.
   farDetail: 0.45
   growOnOverflow: 1.2
-  buriedDepth: 0.25
+  buriedDepth: 0.2
   # How far shafts reach below the floor.
   root: 0.6
 
 surface:
-  creaseStart: 0.012
-  creaseEnd: 0.13
-  ridgeStart: 0.012
-  ridgeEnd: 0.12
-  edgeWear: 0.6
+  edgeWear: 0.8
   # Distances at which open space around a point is measured, and their share.
-  occlusion: [[0.22, 0.45], [0.6, 0.33], [1.4, 0.22]]
-  occlusionStrength: 1.15
-  mossSlope: [0.62, 0.86]
-  mossPatchSize: 0.85
-  mossFrayed: 0.42
-  mossShare: { stack: 0.8, block: 1, ledge: 1.05, paving: 0.68, prism: 0.7 }
+  occlusion: [[0.22, 0.4], [0.6, 0.33], [1.4, 0.27]]
+  occlusionStrength: 1
+  mossSlope: [0.6, 0.85]
+  mossRim: 0.8
+  mossPatchSize: 1.1
+  mossFrayed: 0.4
+  mossShare: { stack: 0.85, block: 1, ledge: 1, paving: 0.62, prism: 0.6, rubble: 0.35 }
+
+relief:
+  stack: { flute: 1, breaks: 0.5, block: [0.95, 3.2], crack: 0.16, top: 0.12 }
+  block: { flute: 0.7, breaks: 0.4, block: [1.3, 1.5], crack: 0.16, top: 0.1 }
+  ledge: { flute: 0.9, breaks: 0.55, block: [0.8, 0.9], crack: 0.12, top: 0.07 }
+  paving: { flute: 0, breaks: 0.14, block: [0.7, 0.4], crack: 0.08, top: 0.04 }
+  prism: { flute: 0, breaks: 0, block: [1, 1], crack: 0, top: 0 }
+  rubble: { flute: 0, breaks: 0, block: [1, 1], crack: 0, top: 0 }
 
 layout:
-  # Shafts leaning on the main one of each stack: count, distance and size as
-  # shares of the main radius, height as a share of the main height.
-  companions: { count: [7, 9], reach: [0.46, 0.76], radius: [0.44, 0.68], height: [0.2, 0.96] }
+  # Shafts broken off around the main one of each tower: count, distance and size
+  # as shares of the main radius, height as a share of the main height.
+  companions: { count: [6, 8], reach: [0.5, 0.82], radius: [0.44, 0.7], height: [0.16, 0.94] }
   backRow: { share: 0.4, offset: 0.95, height: 1.12 }
-  stackSides: [5, 7]
+  # Cross-joints every `segment` metres set a tower back and shift it, as shares
+  # of its radius; cuts break corners off the crown.
+  tower: { sides: [4, 6], tilt: 0.42, cuts: [1, 3], segment: [2, 5], setback: 0.3, shift: 0.12, flare: 0.5 }
   # Side blocks beside the columns, sized by the column height.
   shoulder: { height: 0.43, width: 0.5, depth: 0.36, step: 0.68 }
-  ledge: { width: 3.9, jitter: 0.72, gap: 0.05, seal: 0.55, heightJitter: 0.26, tilt: 0.05, round: 0.07 }
-  paving: { size: 1.75, jitter: 0.8, gap: 0.035, seal: 0.2, height: [0.08, 0.24], layer: 0.55, tilt: 0.04, round: 0.035 }
-  prism: { jitter: 0.42, gap: 0.025, seal: 0.18, round: 0.045, perColumn: 14, fall: 0.94, step: 0.55 }
+  ledge: { area: [1.6, 20], gap: 0.035, seal: 0.5, round: 0.03, tilt: 0.05, heightJitter: 0.32, ragged: 0.8, bed: 0.4, setback: 0.34 }
+  paving:
+    area: [0.5, 12]
+    gap: 0.03
+    seal: 0.14
+    round: 0.02
+    tilt: 0.05
+    heightJitter: 0.35
+    ragged: 0.5
+    bed: 0.16
+    setback: 0.16
+    beds: [[-0.1, 0.12, 1, 0.97], [0.1, 0.27, 0.72, 0.72], [0.24, 0.42, 0.4, 0.5]]
+  prism: { jitter: 0.36, gap: 0.018, round: 0.03, perColumn: 14, plateaus: 7, fall: 0.86, drum: [0.45, 1.5], slip: 0.022 }
+  scree: { count: 260, size: [0.07, 0.62], probe: 0.7, minimumDrop: 0.18, fullDrop: 5 }
 
 kinds:
   hero-cliff:
@@ -47,7 +65,7 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 7, height: 10.5, heightVariation: 0.42, columnWidth: 3.7, spread: 0.76, fluting: 0.25, fluteFrequency: 1.4, cleft: 0.4, crown: 0.22, taper: 0.56, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 3, ledgeHeight: 0.46, ledgeDepth: 1.55, walkability: 0.85, paving: 4, cracks: 0.25, moss: 0.6, detail: 1 }
+    defaults: { columns: 7, height: 10.5, heightVariation: 0.42, columnWidth: 3.7, spread: 0.76, fluting: 0.24, fluteFrequency: 1.4, cleft: 0.75, crown: 0.04, taper: 0.56, lean: 0.05, erosion: 0.5, shoulders: 2, ledgeLevels: 3, ledgeHeight: 0.58, ledgeDepth: 1.6, walkability: 0.85, paving: 4, cracks: 0.25, moss: 0.6, rubble: 1, detail: 1 }
     view: { azimuth: -9, elevation: 4, distance: 16, target: [-1, 3.3, 0], fov: 45 }
   spire-group:
     label: Spire group
@@ -55,7 +73,7 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: basalt
     columnStyle: fluted
-    defaults: { columns: 6, height: 14, heightVariation: 0.62, columnWidth: 4.4, spread: 0.92, fluting: 0.2, fluteFrequency: 1.2, cleft: 0.6, crown: 0.24, taper: 0.8, lean: 0.07, erosion: 0.8, shoulders: 0, ledgeLevels: 3, ledgeHeight: 0.7, ledgeDepth: 2.1, walkability: 0.45, paving: 2, cracks: 0.8, moss: 0.45, detail: 1 }
+    defaults: { columns: 6, height: 14, heightVariation: 0.62, columnWidth: 4.4, spread: 0.92, fluting: 0.08, fluteFrequency: 1.2, cleft: 0.8, crown: 0.02, taper: 0.8, lean: 0.07, erosion: 0.8, shoulders: 0, ledgeLevels: 3, ledgeHeight: 0.7, ledgeDepth: 2.1, walkability: 0.45, paving: 2, cracks: 0.8, moss: 0.45, rubble: 1, detail: 1 }
     view: { azimuth: 14, elevation: 5, distance: 20, target: [0.4, 4.6, 0], fov: 45 }
   basalt-columns:
     label: Basalt columns
@@ -63,7 +81,7 @@ kinds:
     paletteKey: basalt
     textureKey: basalt
     columnStyle: prismatic
-    defaults: { columns: 9, height: 6.4, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0.012, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.03, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.35, detail: 1 }
+    defaults: { columns: 9, height: 6.4, heightVariation: 0.5, columnWidth: 0.86, spread: 1, fluting: 0.012, fluteFrequency: 2.4, cleft: 0.5, crown: 0.05, taper: 0, lean: 0.03, erosion: 0.1, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.85, paving: 0, cracks: 0.55, moss: 0.35, rubble: 1, detail: 1 }
     view: { azimuth: 22, elevation: 9, distance: 14, target: [0, 2.2, 0], fov: 45 }
   mossy-ledges:
     label: Mossy ledges
@@ -71,5 +89,5 @@ kinds:
     paletteKey: weatheredTaupe
     textureKey: crag
     columnStyle: fluted
-    defaults: { columns: 5, height: 4.6, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.15, fluteFrequency: 1.4, cleft: 0.7, crown: 0.45, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, detail: 1 }
+    defaults: { columns: 5, height: 4.6, heightVariation: 0.5, columnWidth: 1.9, spread: 1.15, fluting: 0.1, fluteFrequency: 1.4, cleft: 0.8, crown: 0.05, taper: 0.3, lean: 0.03, erosion: 0.5, shoulders: 0, ledgeLevels: 4, ledgeHeight: 0.5, ledgeDepth: 1.7, walkability: 1, paving: 2.4, cracks: 0.35, moss: 0.95, rubble: 1, detail: 1 }
     view: { azimuth: 16, elevation: 9, distance: 13, target: [0, 1.6, 1.5], fov: 45 }

@@ -157,7 +157,7 @@ export class BodyField {
   public readonly bounds: Bounds;
   /** Most that relief can move the surface. */
   public readonly slack: number;
-  private readonly blocks: BlockSample = { depth: 0, joint: 0, block: 0, seam: 0 };
+  private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
 
   public constructor(public readonly body: FormationBody) {
     const { fluting, breaks, crackDepth, topRelief } = body.relief;

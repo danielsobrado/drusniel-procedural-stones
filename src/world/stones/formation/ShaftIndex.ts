@@ -1,8 +1,10 @@
-import { shaftBox, shaftDistance, type FormationBody, type Shaft } from './FormationField';
+import { shaftBox, shaftDistance, type Shaft } from './FormationField';
 
 const BUCKET = 0.75;
 /** Most that a tilted crown rises per metre from its centre. */
 const STEEPEST_CROWN = 0.8;
+/** Below the rim, where a tilted or cut crown is still solid. */
+const TOP_PROBE = 0.12;
 const BUCKET_KEY = 4096;
 
 interface Entry {
@@ -16,10 +18,10 @@ export class ShaftIndex {
 
   /** Points farther than `reach` from every shaft report `reach`. */
   public constructor(
-    bodies: readonly FormationBody[],
+    bodies: readonly (readonly Shaft[])[],
     private readonly reach: number
   ) {
-    bodies.forEach(({ shafts }, body) => {
+    bodies.forEach((shafts, body) => {
       for (const shaft of shafts) {
         const [low, high] = shaftBox(shaft, reach);
         for (let x = Math.floor(low[0] / BUCKET); x <= Math.floor(high[0] / BUCKET); x += 1) {
@@ -35,6 +37,18 @@ export class ShaftIndex {
         }
       }
     });
+  }
+
+  /** Height of the highest shaft at a spot, or the floor. */
+  public topAt(x: number, z: number): number {
+    const key = Math.floor(x / BUCKET) * BUCKET_KEY + Math.floor(z / BUCKET);
+    let top = 0;
+    for (const { shaft } of this.buckets.get(key) ?? []) {
+      if (shaft.top > top && shaftDistance(shaft, x, shaft.top - TOP_PROBE, z, 0, 0) < 0) {
+        top = shaft.top;
+      }
+    }
+    return top;
   }
 
   /** Distance to the nearest shaft, optionally leaving out one body. */

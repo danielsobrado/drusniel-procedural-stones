@@ -16,7 +16,7 @@ export interface JointPlanOptions {
   readonly strike: number;
 }
 
-const SKEW = 0.38;
+const SKEW = 0.55;
 const MAXIMUM_DEPTH = 12;
 /** Cells longer than this many widths are always cut across. */
 const SLENDER = 2.6;

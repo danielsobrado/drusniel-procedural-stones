@@ -1,5 +1,7 @@
 const UNIT = 1 / 1023;
 const JITTER = 0.8;
+/** Width of the ramp between two faces, in block sizes. */
+const RAMP = 0.16;
 
 function cellHash(x: number, y: number, z: number, seed: number): number {
   let value = Math.imul(x, 374761393) ^ Math.imul(y, 1103515245) ^ Math.imul(z, 668265263) ^ seed;
@@ -13,8 +15,7 @@ export interface BlockSample {
   depth: number;
   /** Closeness to the joint between two blocks: 0 on it, about 1 in a block's middle. */
   joint: number;
-  /** Steady random share of the nearest block and of the joint to its neighbour. */
-  block: number;
+  /** Steady random share of the joint to the neighbour. */
   seam: number;
 }
 
@@ -30,9 +31,12 @@ export function sampleBlocks(x: number, y: number, z: number, seed: number, out:
   let second = Infinity;
   let nearest = 0;
   let other = 0;
-  let offsetX = 0;
-  let offsetY = 0;
-  let offsetZ = 0;
+  let nearX = 0;
+  let nearY = 0;
+  let nearZ = 0;
+  let nextX = 0;
+  let nextY = 0;
+  let nextZ = 0;
   for (let corner = 0; corner < 8; corner += 1) {
     const cellX = baseX + (corner & 1);
     const cellY = baseY + ((corner >> 1) & 1);
@@ -45,24 +49,41 @@ export function sampleBlocks(x: number, y: number, z: number, seed: number, out:
     if (distance < first) {
       second = first;
       other = nearest;
+      nextX = nearX;
+      nextY = nearY;
+      nextZ = nearZ;
       first = distance;
       nearest = hash;
-      offsetX = dx;
-      offsetY = dy;
-      offsetZ = dz;
+      nearX = dx;
+      nearY = dy;
+      nearZ = dz;
     } else if (distance < second) {
       second = distance;
       other = hash;
+      nextX = dx;
+      nextY = dy;
+      nextZ = dz;
     }
   }
-  const mixed = Math.imul(nearest, 0x2c1b3c6d) >>> 0;
-  const share = (mixed & 1023) * UNIT;
-  const tilt =
-    offsetX * (((mixed >>> 10) & 1023) * UNIT - 0.5) +
-    offsetZ * (((mixed >>> 20) & 1023) * UNIT - 0.5) +
-    offsetY * ((nearest & 1023) * UNIT - 0.5);
-  out.depth = share * share + tilt;
-  out.joint = Math.sqrt(second) - Math.sqrt(first);
-  out.block = share;
+  const joint = Math.sqrt(second) - Math.sqrt(first);
+  const own = faceDepth(nearest, nearX, nearY, nearZ);
+  // Faces meet over a short ramp: a true jump has no surface that a mesh could follow.
+  out.depth =
+    joint < RAMP
+      ? own + (faceDepth(other, nextX, nextY, nextZ) - own) * 0.5 * (1 - joint / RAMP)
+      : own;
+  out.joint = joint;
   out.seam = ((Math.imul(nearest ^ other, 0x297a2d39) >>> 8) & 1023) * UNIT;
+}
+
+/** Depth of a block's face where it passes under a point: flat, set back and tilted. */
+function faceDepth(hash: number, x: number, y: number, z: number): number {
+  const mixed = Math.imul(hash, 0x2c1b3c6d) >>> 0;
+  const share = (mixed & 1023) * UNIT;
+  return (
+    share * share +
+    x * (((mixed >>> 10) & 1023) * UNIT - 0.5) +
+    z * (((mixed >>> 20) & 1023) * UNIT - 0.5) +
+    y * ((hash & 1023) * UNIT - 0.5)
+  );
 }

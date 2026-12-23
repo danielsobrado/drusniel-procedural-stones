@@ -708,6 +708,12 @@
       "step": 0.01,
       "default": 0.6
     },
+    "rubble": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

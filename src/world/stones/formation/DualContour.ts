@@ -5,8 +5,8 @@ const BLOCK = 4;
 const STEP = 2;
 /** Most that a carved field changes per metre, steps aside. */
 const STEEPEST = 1.35;
-/** Cells farther than this many cells from the surface cannot be crossed by it. */
-const CROSSED_WITHIN = Math.sqrt(3) * 2;
+/** Lattice points this many cells from the surface start a search; the rest is found by following it. */
+const CROSSED_WITHIN = Math.sqrt(3) * 1.5;
 /** Pull towards the middle of a cell's crossings, where the planes leave it free. */
 const CENTRING = 0.08;
 const OVERSHOOT = 0.2;
@@ -48,134 +48,179 @@ export function meshField(field: BodyField, cell: number, floor: number): FacetN
   /** Position and normal of every crossed lattice edge. */
   const crossings: number[] = [];
   const positions: number[] = [];
-  const active: { x: number; y: number; z: number; shafts: readonly Shaft[] }[] = [];
 
   const half = (cell * BLOCK) / 2;
   const reach = (half * Math.sqrt(3) + cell) * STEEPEST + slack;
   const boxes = body.shafts.map((shaft) => shaftBox(shaft, reach + body.merge));
-  for (let bz = 0; bz < blocks[2]; bz += 1) {
-    for (let by = 0; by < blocks[1]; by += 1) {
-      for (let bx = 0; bx < blocks[0]; bx += 1) {
-        const x = origin[0] + bx * BLOCK * cell + half;
-        const y = origin[1] + by * BLOCK * cell + half;
-        const z = origin[2] + bz * BLOCK * cell + half;
-        const shafts = body.shafts.filter((_, index) => {
-          const [low, high] = boxes[index];
-          return x > low[0] && x < high[0] && y > low[1] && y < high[1] && z > low[2] && z < high[2];
-        });
-        if (shafts.length > 0 && Math.abs(field.shape(x, y, z, shafts)) < reach) {
-          active.push({ x: bx * BLOCK, y: by * BLOCK, z: bz * BLOCK, shafts });
-        }
-      }
+  const nearby: (readonly Shaft[] | undefined)[] = new Array(blocks[0] * blocks[1] * blocks[2]);
+  /** Shafts that can reach the block around a lattice point. */
+  const shaftsAt = (x: number, y: number, z: number): readonly Shaft[] => {
+    const bx = Math.min(blocks[0] - 1, Math.floor(x / BLOCK));
+    const by = Math.min(blocks[1] - 1, Math.floor(y / BLOCK));
+    const bz = Math.min(blocks[2] - 1, Math.floor(z / BLOCK));
+    const at = bx + (by + bz * blocks[1]) * blocks[0];
+    let shafts = nearby[at];
+    if (shafts === undefined) {
+      const px = origin[0] + bx * BLOCK * cell + half;
+      const py = origin[1] + by * BLOCK * cell + half;
+      const pz = origin[2] + bz * BLOCK * cell + half;
+      shafts = body.shafts.filter((_, index) => {
+        const [low, high] = boxes[index];
+        return px > low[0] && px < high[0] && py > low[1] && py < high[1] && pz > low[2] && pz < high[2];
+      });
+      nearby[at] = shafts;
     }
-  }
+    return shafts;
+  };
+  const sample = (x: number, y: number, z: number): number => {
+    const at = x + y * strideY + z * strideZ;
+    let value = values[at];
+    if (Number.isNaN(value)) {
+      value = field.surface(origin[0] + x * cell, origin[1] + y * cell, origin[2] + z * cell, shaftsAt(x, y, z));
+      values[at] = value;
+    }
+    return value;
+  };
+  const cross = (at: number, axis: number, x: number, y: number, z: number, a: number, b: number): number => {
+    const known = crossingOf[at * 3 + axis];
+    if (known >= 0) {
+      return known;
+    }
+    const share = (a / (a - b)) * cell;
+    const px = origin[0] + x * cell + (axis === 0 ? share : 0);
+    const py = origin[1] + y * cell + (axis === 1 ? share : 0);
+    const pz = origin[2] + z * cell + (axis === 2 ? share : 0);
+    const step = cell * PROBE;
+    const shafts = shaftsAt(x, y, z);
+    const p = field.surface(px + step, py - step, pz - step, shafts);
+    const q = field.surface(px - step, py - step, pz + step, shafts);
+    const r = field.surface(px - step, py + step, pz - step, shafts);
+    const t = field.surface(px + step, py + step, pz + step, shafts);
+    const nx = p - q - r + t;
+    const ny = -p - q + r + t;
+    const nz = -p + q - r + t;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    const index = crossings.length;
+    crossings.push(px, py, pz, nx / length, ny / length, nz / length);
+    crossingOf[at * 3 + axis] = index;
+    return index;
+  };
 
   const corners = new Float64Array(8);
   const vertex: [number, number, number] = [0, 0, 0];
-  for (const { x: startX, y: startY, z: startZ, shafts } of active) {
-    const sample = (x: number, y: number, z: number): number => {
-      const at = x + y * strideY + z * strideZ;
-      let value = values[at];
-      if (Number.isNaN(value)) {
-        value = field.surface(origin[0] + x * cell, origin[1] + y * cell, origin[2] + z * cell, shafts);
-        values[at] = value;
+  /** Cells to look at: 0 untouched, 1 waiting or done. */
+  const met = new Uint8Array(size);
+  const waiting: number[] = [];
+  const crossed: number[] = [];
+  const meet = (x: number, y: number, z: number): void => {
+    const at = x + y * strideY + z * strideZ;
+    if (x < 0 || y < 0 || z < 0 || x >= countX - 1 || y >= countY - 1 || z >= countZ - 1 || met[at] === 1) {
+      return;
+    }
+    met[at] = 1;
+    waiting.push(at);
+  };
+  const follow = (): void => {
+    for (let at = waiting.pop(); at !== undefined; at = waiting.pop()) {
+      const z = Math.floor(at / strideZ);
+      const y = Math.floor((at - z * strideZ) / strideY);
+      const x = at - z * strideZ - y * strideY;
+      let inside = 0;
+      for (let corner = 0; corner < 8; corner += 1) {
+        const value = sample(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2));
+        corners[corner] = value;
+        inside += value < 0 ? 1 : 0;
       }
-      return value;
-    };
-    const cross = (at: number, axis: number, x: number, y: number, z: number, a: number, b: number): number => {
-      const known = crossingOf[at * 3 + axis];
-      if (known >= 0) {
-        return known;
-      }
-      const share = (a / (a - b)) * cell;
-      const px = origin[0] + x * cell + (axis === 0 ? share : 0);
-      const py = origin[1] + y * cell + (axis === 1 ? share : 0);
-      const pz = origin[2] + z * cell + (axis === 2 ? share : 0);
-      const step = cell * PROBE;
-      const p = field.surface(px + step, py - step, pz - step, shafts);
-      const q = field.surface(px - step, py - step, pz + step, shafts);
-      const r = field.surface(px - step, py + step, pz - step, shafts);
-      const s = field.surface(px + step, py + step, pz + step, shafts);
-      const nx = p - q - r + s;
-      const ny = -p - q + r + s;
-      const nz = -p + q - r + s;
-      const length = Math.hypot(nx, ny, nz) || 1;
-      const index = crossings.length;
-      crossings.push(px, py, pz, nx / length, ny / length, nz / length);
-      crossingOf[at * 3 + axis] = index;
-      return index;
-    };
-
-    for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
-      const fromX = startX + (step & 1) * STEP;
-      const fromY = startY + ((step >> 1) & 1) * STEP;
-      const fromZ = startZ + (step >> 2) * STEP;
-      if (Math.abs(sample(fromX + 1, fromY + 1, fromZ + 1)) > cell * CROSSED_WITHIN + slack * 0.35) {
+      if (inside === 0 || inside === 8) {
         continue;
       }
-      for (let index = 0; index < STEP ** 3; index += 1) {
-        const x = fromX + (index & 1);
-        const y = fromY + ((index >> 1) & 1);
-        const z = fromZ + (index >> 2);
-        let inside = 0;
-        for (let corner = 0; corner < 8; corner += 1) {
-          const value = sample(x + (corner & 1), y + ((corner >> 1) & 1), z + (corner >> 2));
-          corners[corner] = value;
-          inside += value < 0 ? 1 : 0;
-        }
-        if (inside === 0 || inside === 8) {
+      const found: number[] = [];
+      for (const [from, to, axis] of EDGES) {
+        const a = corners[from];
+        const b = corners[to];
+        if (a < 0 === b < 0) {
           continue;
         }
-        const at = x + y * strideY + z * strideZ;
-        const found: number[] = [];
-        for (const [from, to, axis] of EDGES) {
-          const a = corners[from];
-          const b = corners[to];
-          if (a < 0 !== b < 0) {
-            const cornerX = x + (from & 1);
-            const cornerY = y + ((from >> 1) & 1);
-            const cornerZ = z + (from >> 2);
-            found.push(
-              cross(cornerX + cornerY * strideY + cornerZ * strideZ, axis, cornerX, cornerY, cornerZ, a, b)
-            );
+        const ex = from & 1;
+        const ey = (from >> 1) & 1;
+        const ez = from >> 2;
+        found.push(cross(at + ex + ey * strideY + ez * strideZ, axis, x + ex, y + ey, z + ez, a, b));
+        // The surface goes on into the cells that share this edge.
+        const sideX = axis === 0 ? 0 : ex * 2 - 1;
+        const sideY = axis === 1 ? 0 : ey * 2 - 1;
+        const sideZ = axis === 2 ? 0 : ez * 2 - 1;
+        meet(x + sideX, y, z);
+        meet(x, y + sideY, z);
+        meet(x, y, z + sideZ);
+        meet(x + sideX, y + sideY, z + sideZ);
+      }
+      solveCorner(crossings, found, vertex);
+      vertexOf[at] = positions.length / 3;
+      crossed.push(at);
+      const here = [x, y, z];
+      for (let axis = 0; axis < 3; axis += 1) {
+        const low = origin[axis] + (here[axis] - OVERSHOOT) * cell;
+        const high = origin[axis] + (here[axis] + 1 + OVERSHOOT) * cell;
+        positions.push(Math.min(high, Math.max(low, vertex[axis])));
+      }
+    }
+  };
+
+  for (let bz = 0; bz < blocks[2]; bz += 1) {
+    for (let by = 0; by < blocks[1]; by += 1) {
+      for (let bx = 0; bx < blocks[0]; bx += 1) {
+        const [x, y, z] = [bx * BLOCK, by * BLOCK, bz * BLOCK];
+        const shafts = shaftsAt(x, y, z);
+        const away =
+          shafts.length === 0
+            ? Infinity
+            : Math.abs(
+                field.shape(
+                  origin[0] + x * cell + half,
+                  origin[1] + y * cell + half,
+                  origin[2] + z * cell + half,
+                  shafts
+                )
+              );
+        if (away >= reach) {
+          continue;
+        }
+        for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
+          const fromX = x + (step & 1) * STEP;
+          const fromY = y + ((step >> 1) & 1) * STEP;
+          const fromZ = z + (step >> 2) * STEP;
+          if (Math.abs(sample(fromX + 1, fromY + 1, fromZ + 1)) > cell * CROSSED_WITHIN) {
+            continue;
+          }
+          for (let index = 0; index < STEP ** 3; index += 1) {
+            meet(fromX + (index & 1), fromY + ((index >> 1) & 1), fromZ + (index >> 2));
           }
         }
-        solveCorner(crossings, found, vertex);
-        vertexOf[at] = positions.length / 3;
-        [x, y, z].forEach((index3, axis) => {
-          const low = origin[axis] + (index3 - OVERSHOOT) * cell;
-          const high = origin[axis] + (index3 + 1 + OVERSHOOT) * cell;
-          positions.push(Math.min(high, Math.max(low, vertex[axis])));
-        });
+        follow();
       }
     }
   }
 
   const indices: number[] = [];
   const facings: number[] = [];
-  for (const { x: startX, y: startY, z: startZ } of active) {
-    for (let z = startZ; z < startZ + BLOCK; z += 1) {
-      for (let y = startY; y < startY + BLOCK; y += 1) {
-        for (let x = startX; x < startX + BLOCK; x += 1) {
-          const at = x + y * strideY + z * strideZ;
-          const here = [x, y, z];
-          for (let axis = 0; axis < 3; axis += 1) {
-            const crossing = crossingOf[at * 3 + axis];
-            const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
-            if (crossing < 0 || here[u] === 0 || here[v] === 0) {
-              continue;
-            }
-            const ring = [
-              vertexOf[at],
-              vertexOf[at - strides[u]],
-              vertexOf[at - strides[u] - strides[v]],
-              vertexOf[at - strides[v]]
-            ];
-            if (ring.every((entry) => entry >= 0)) {
-              pushQuad(values[at] < 0 ? ring : ring.reverse(), crossings, crossing, positions, indices, facings);
-            }
-          }
-        }
+  for (const at of crossed) {
+    const z = Math.floor(at / strideZ);
+    const y = Math.floor((at - z * strideZ) / strideY);
+    const here = [at - z * strideZ - y * strideY, y, z];
+    for (let axis = 0; axis < 3; axis += 1) {
+      const crossing = crossingOf[at * 3 + axis];
+      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+      if (crossing < 0 || here[u] === 0 || here[v] === 0) {
+        continue;
+      }
+      const ring = [
+        vertexOf[at],
+        vertexOf[at - strides[u]],
+        vertexOf[at - strides[u] - strides[v]],
+        vertexOf[at - strides[v]]
+      ];
+      if (ring.every((entry) => entry >= 0)) {
+        pushQuad(values[at] < 0 ? ring : ring.reverse(), crossings, crossing, positions, indices, facings);
       }
     }
   }

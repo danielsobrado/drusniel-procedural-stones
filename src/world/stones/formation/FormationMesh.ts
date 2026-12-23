@@ -4,7 +4,7 @@ import {
   type FormationId,
   type FormationPart
 } from '../../../config/formationConfig';
-import { computeCurvature, creaseSignal, measureBody, ridgeSignal } from '../MeshSignals';
+import { measureBody } from '../MeshSignals';
 import { fingerprintMesh, type StoneMeshData } from '../StoneGeometry';
 import {
   clamp01,
@@ -18,12 +18,20 @@ import {
 import { fieldNoise } from './FieldNoise';
 import { BodyField, type FormationBody } from './FormationField';
 import { planFormation, type FormationStand } from './FormationLayout';
+import { meshBlocks, type RockBlock } from './BlockNet';
+import { splitCreases, type CreasedMesh } from './CreaseNormals';
+import { meshField, type FacetNet } from './DualContour';
 import { ShaftIndex } from './ShaftIndex';
-import { meshField, type NetMesh } from './SurfaceNets';
 
 const MAXIMUM_VERTICES = 65535;
-const TONE_SHADE = 0.45;
-const CAVITY_SHADE = 0.8;
+/** Faces pointing down this much are left out where another body lies right below. */
+const UNDERSIDE = -0.7;
+const RESTING_PROBE = 0.1;
+const TONE_SHADE = 0.35;
+const CAVITY_SHADE = 0.6;
+/** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
+const LOOSE_RISE = 0.35;
+const BLOCKS_PER_MESH = 420;
 const MINIMUM_DETAIL = 0.2;
 const MOSS_EDGE = [0.82, 0.18] as const;
 const MOSS_EDGE_SOFTNESS = 0.07;
@@ -43,7 +51,8 @@ export interface Formation {
 }
 
 /** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
-function withoutLoose({ positions, normals, indices }: NetMesh, floor: number): NetMesh {
+function withoutLoose(net: FacetNet, floor: number): FacetNet {
+  const { positions, indices } = net;
   const parent = Int32Array.from({ length: positions.length / 3 }, (_, vertex) => vertex);
   const rootOf = (vertex: number): number => {
     let root = vertex;
@@ -62,53 +71,53 @@ function withoutLoose({ positions, normals, indices }: NetMesh, floor: number): 
       grounded[rootOf(vertex)] = 1;
     }
   }
-  return {
-    positions,
-    normals,
-    indices: indices.filter((_, index) => grounded[rootOf(indices[index - (index % 3)])] === 1)
-  };
+  return withFaces(net, (face) => grounded[rootOf(indices[face])] === 1);
 }
 
-/** Drop triangles hidden inside other bodies, and the vertices only they used. */
-function withoutHidden(net: NetMesh, body: number, index: ShaftIndex, depth: number): NetMesh {
-  const { positions, normals, indices } = net;
-  const count = positions.length / 3;
-  const hidden = new Uint8Array(count);
-  for (let vertex = 0; vertex < count; vertex += 1) {
-    const at = vertex * 3;
-    hidden[vertex] =
-      index.distance(positions[at], positions[at + 1], positions[at + 2], body) < -depth ? 1 : 0;
-  }
-  const remap = new Int32Array(count).fill(-1);
-  const kept: NetMesh = { positions: [], normals: [], indices: [] };
+/** Keep the triangles that pass a test on their first index. */
+function withFaces({ positions, indices, facings }: FacetNet, keep: (face: number) => boolean): FacetNet {
+  const kept: { indices: number[]; facings: number[] } = { indices: [], facings: [] };
   for (let face = 0; face < indices.length; face += 3) {
-    if (hidden[indices[face]] && hidden[indices[face + 1]] && hidden[indices[face + 2]]) {
-      continue;
-    }
-    for (let corner = 0; corner < 3; corner += 1) {
-      const vertex = indices[face + corner];
-      if (remap[vertex] < 0) {
-        remap[vertex] = kept.positions.length / 3;
-        for (let axis = 0; axis < 3; axis += 1) {
-          kept.positions.push(positions[vertex * 3 + axis]);
-          kept.normals.push(normals[vertex * 3 + axis]);
-        }
-      }
-      kept.indices.push(remap[vertex]);
+    if (keep(face)) {
+      kept.indices.push(indices[face], indices[face + 1], indices[face + 2]);
+      kept.facings.push(facings[face], facings[face + 1], facings[face + 2]);
     }
   }
-  return kept;
+  return { positions, ...kept };
 }
 
-function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number): NetMesh {
+/** Drop undersides and triangles hidden inside other bodies. */
+function withoutHidden(net: FacetNet, body: number, index: ShaftIndex, depth: number): FacetNet {
+  const { positions, indices } = net;
+  const hidden = Uint8Array.from({ length: positions.length / 3 }, (_, vertex) =>
+    index.distance(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2], body) < -depth ? 1 : 0
+  );
+  const resting = (face: number): boolean =>
+    net.facings[face + 1] < UNDERSIDE &&
+    index.distance(
+      positions[indices[face] * 3],
+      positions[indices[face] * 3 + 1] - RESTING_PROBE,
+      positions[indices[face] * 3 + 2],
+      body
+    ) < 0;
+  return withFaces(
+    net,
+    (face) => !resting(face) && !(hidden[indices[face]] && hidden[indices[face + 1]] && hidden[indices[face + 2]])
+  );
+}
+
+function meshBody(body: FormationBody, at: number, index: ShaftIndex, detail: number): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
+  const floor = Math.max(-buriedDepth, field.bounds.min[1]);
+  // A bed that rests on others has no foot in the floor of its own.
+  const loose = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity) + LOOSE_RISE;
   let cell = cells[body.part] / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
-    const solid = withoutLoose(meshField(field, cell, -buriedDepth), 0);
-    const net = withoutHidden(solid, at, index, field.slack * 0.6 + 0.06);
-    if (net.positions.length / 3 <= MAXIMUM_VERTICES) {
-      return net;
+    const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
+    const mesh = splitCreases(withoutHidden(solid, at, index, field.slack * 0.6 + 0.04));
+    if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
+      return mesh;
     }
     cell *= growOnOverflow;
   }
@@ -133,13 +142,11 @@ function occlusionAt(index: ShaftIndex, x: number, y: number, z: number, nx: num
 }
 
 /** Add every surface stream a stone material reads. */
-function dress(net: NetMesh, part: FormationPart, around: Surroundings): StoneMeshData {
+function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): StoneMeshData {
   const { surface } = FORMATION_CONFIG;
   const { index, seed, height, moss } = around;
-  const positions = Float32Array.from(net.positions);
-  const normals = Float32Array.from(net.normals);
-  const indices = Uint16Array.from(net.indices);
-  const curvature = computeCurvature({ positions, indices }, normals);
+  const { positions, normals, ridge, crease: creases } = mesh;
+  const indices = Uint16Array.from(mesh.indices);
   const extent = { ...measureBody(positions), seed };
   const { footprintRadius } = extent;
   const count = positions.length / 3;
@@ -152,16 +159,17 @@ function dress(net: NetMesh, part: FormationPart, around: Surroundings): StoneMe
     const at = vertex * 3;
     const [x, y, z] = [positions[at], positions[at + 1], positions[at + 2]];
     const [nx, ny, nz] = [normals[at], normals[at + 1], normals[at + 2]];
-    const crease = creaseSignal(curvature[vertex], surface);
+    const crease = creases[vertex];
     const closed = occlusionAt(index, x, y, z, nx, ny, nz);
-    const shade = Math.max(crease * 0.7, closed);
+    // Edges wear bright in places, never as an even outline.
+    const worn = smoothstep(fieldNoise(x * 1.7, y * 1.7, z * 1.7, seed + 47), 0.25, 0.75);
 
     tones[vertex] = resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed);
-    wears[vertex] = clamp01(ridgeSignal(curvature[vertex], surface) * surface.edgeWear * (1 - closed));
-    bounces[vertex] = resolveCornerBounce(y, height, ny, shade);
+    wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed));
+    bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
     minerals[vertex] = resolveCornerMineral(x, y, z, extent);
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
-    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease, ny), closed) * CAVITY_SHADE);
+    cavities[vertex] = clamp01(Math.max(resolveCornerCavity(crease * 0.6, ny), closed) * CAVITY_SHADE);
 
     const patch = surface.mossPatchSize;
     const broad = fieldNoise(x / patch, y / patch, z / patch, seed + 41);
@@ -170,7 +178,8 @@ function dress(net: NetMesh, part: FormationPart, around: Surroundings): StoneMe
     const growth = broad * (1 - surface.mossFrayed) + fine * surface.mossFrayed;
     const level = smoothstep(ny + (growth - 0.5) * 0.35, surface.mossSlope[0], surface.mossSlope[1]);
     const edge = MOSS_EDGE[0] + (MOSS_EDGE[1] - MOSS_EDGE[0]) * mossAmount;
-    mosses[vertex] = level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
+    const bare = 1 - ridge[vertex] * surface.mossRim;
+    mosses[vertex] = bare * level * (1 - closed) * smoothstep(growth, edge - MOSS_EDGE_SOFTNESS, edge + MOSS_EDGE_SOFTNESS) * clamp01(mossAmount * 6);
   }
 
   return {
@@ -209,19 +218,16 @@ export function generateFormation(
   seed: number,
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): Formation {
-  const { bodies, stand } = planFormation(id, seed, controls);
-  const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
-  const index = new ShaftIndex(bodies, reach);
-  const nets = bodies.map((body, at) => meshBody(body, at, index, controls.detail));
-  const height = nets.reduce(
-    (most, { positions }) => positions.reduce((top, value, at) => (at % 3 === 1 ? Math.max(top, value) : top), most),
-    1
-  );
-  const pieces = nets.flatMap((net, at): FormationPiece[] =>
-    net.indices.length === 0
-      ? []
-      : [{ part: bodies[at].part, mesh: dress(net, bodies[at].part, { index, seed, height, moss: controls.moss }) }]
-  );
+  const { bodies, groups, index, stand } = planFormation(id, seed, controls);
+  const meshes = [
+    ...bodies.map((body, at) => ({ part: body.part, mesh: meshBody(body, at, index, controls.detail) })),
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, index) })))
+  ].filter(({ mesh }) => mesh.indices.length > 0);
+  const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
+  const pieces = meshes.map(({ part, mesh }) => ({
+    part,
+    mesh: dress(mesh, part, { index, seed, height, moss: controls.moss })
+  }));
   return {
     pieces,
     stand,
@@ -230,27 +236,39 @@ export function generateFormation(
   };
 }
 
-/** The leading body of a formation on its own, centred on the origin. */
+/** Blocks per mesh, so that indices stay within 16 bits. */
+function chunked(blocks: readonly RockBlock[]): (readonly RockBlock[])[] {
+  return Array.from({ length: Math.ceil(blocks.length / BLOCKS_PER_MESH) }, (_, index) =>
+    blocks.slice(index * BLOCKS_PER_MESH, (index + 1) * BLOCKS_PER_MESH)
+  );
+}
+
+function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex): CreasedMesh {
+  return meshBlocks(blocks, (x, y, z) => index.distance(x, y, z) < 0);
+}
+
+/** The leading piece of a formation on its own, centred on the origin. */
 export function generateFormationPiece(
   id: FormationId,
   seed: number,
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): StoneMeshData {
-  const { bodies } = planFormation(id, seed, controls);
-  const body = bodies.reduce((best, candidate) =>
-    Math.max(...candidate.shafts.map(({ top }) => top)) > Math.max(...best.shafts.map(({ top }) => top))
-      ? candidate
-      : best
-  );
+  const { bodies, groups } = planFormation(id, seed, controls);
+  const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
+  const topOf = ({ shafts }: FormationBody): number => Math.max(...shafts.map(({ top }) => top));
+  const settle = (mesh: CreasedMesh, part: FormationPart, index: ShaftIndex): StoneMeshData =>
+    dress(mesh, part, { index, seed, height: measureBody(mesh.positions).height, moss: controls.moss });
+  if (bodies.length === 0) {
+    const [{ part, blocks }] = groups;
+    const index = new ShaftIndex([], reach);
+    return settle(meshLoose(chunked(blocks)[0], index), part, index);
+  }
+  const body = bodies.reduce((best, candidate) => (topOf(candidate) > topOf(best) ? candidate : best));
   const { x, z } = body.shafts[0];
   const centred: FormationBody = {
     ...body,
-    shafts: body.shafts.map((shaft) => ({ ...shaft, x: shaft.x - x, z: shaft.z - z })),
-    joints: body.joints.map((joint) => ({ ...joint, x: joint.x - x, z: joint.z - z }))
+    shafts: body.shafts.map((shaft) => ({ ...shaft, x: shaft.x - x, z: shaft.z - z }))
   };
-  const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
-  const index = new ShaftIndex([centred], reach);
-  const net = meshBody(centred, 0, index, controls.detail);
-  const { height } = measureBody(Float32Array.from(net.positions));
-  return dress(net, centred.part, { index, seed, height, moss: controls.moss });
+  const index = new ShaftIndex([centred.shafts], reach);
+  return settle(meshBody(centred, 0, index, controls.detail), centred.part, index);
 }
