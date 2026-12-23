@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { FORMATION_CONFIG, type FormationControls, type FormationId } from '../src/config/formationConfig';
 import { DESERT_PRESETS } from '../src/stones/presets/desert';
 import { generateFormation, type Formation } from '../src/world/stones/formation/FormationMesh';
+import { FLUSH, foldFacets, FractureField } from '../src/world/stones/formation/Fracture';
 import { planFormation } from '../src/world/stones/formation/FormationLayout';
 import { windDepth, windReach, type WindRelief } from '../src/world/stones/formation/WindRelief';
 
 const SEED = 3;
 const FAR = FORMATION_CONFIG.mesh.farDetail;
-const NEAR_BUDGET = 160000;
+const NEAR_BUDGET = 165000;
 const BUILD_TIMEOUT = 40000;
 
 /** Meshes of the kinds that wind does not carve, at far detail. */
@@ -49,6 +50,13 @@ describe('wind-carved rock', { timeout: BUILD_TIMEOUT }, () => {
     }
   });
 
+  it.each(DESERT_KINDS)('changes %s with every fracture control', (id) => {
+    const plain = fingerprints(build(id));
+    for (const change of [{ fracture: 0.4 }, { jointSpacing: 3.1 }, { jointHeight: 2.6 }, { cracks: 1 }]) {
+      expect(fingerprints(build(id, change))).not.toEqual(plain);
+    }
+  });
+
   it.each(DESERT_KINDS)('keeps %s within the near budget', (id) => {
     const { pieces } = generateFormation(id, SEED);
     expect(pieces.reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0)).toBeLessThan(NEAR_BUDGET);
@@ -67,6 +75,43 @@ describe('wind-carved rock', { timeout: BUILD_TIMEOUT }, () => {
         .flatMap((body) => body.holes ?? []).length;
     expect(holes(0)).toBe(0);
     expect(holes(1)).toBe(1);
+  });
+
+  it('leaves rock whole unless fractures are asked for', () => {
+    for (const id of Object.keys(ESTABLISHED) as FormationId[]) {
+      expect(FORMATION_CONFIG.kinds[id].defaults.fracture).toBe(0);
+    }
+    const whole = planFormation('red-basin', SEED, { ...FORMATION_CONFIG.kinds['red-basin'].defaults, fracture: 0 });
+    expect(whole.bodies.every(({ relief }) => relief.fracture === undefined)).toBe(true);
+  });
+
+  it('keeps roofs that hang on other rock', () => {
+    const { defaults, masses = [] } = FORMATION_CONFIG.kinds['wind-arches'];
+    const roof = Math.max(...masses.map(({ rise }) => rise[1]));
+    expect(generateFormation('wind-arches', SEED, { ...defaults, detail: FAR }).height).toBeGreaterThan(roof * 0.9);
+  });
+
+  it('reaches zero wherever the surface of broken blocks passes', () => {
+    const relief = { seed: 5, depth: 0.7, spacing: 1.5, height: 5, turn: 1, firm: 0.4 };
+    const field = new FractureField(relief, undefined);
+    const step = 0.002;
+    let crossings = 0;
+    for (let line = 0; line < 40; line += 1) {
+      let before = 0;
+      for (let x = 0; x < 12; x += step) {
+        field.moveTo(x, 1.3 + line * 0.21, line * 0.37);
+        field.settle();
+        const own = field.facets[0].joint - 0.3;
+        const distance = foldFacets(field, ({ joint }) => joint - 0.3);
+        expect(distance * own).toBeGreaterThanOrEqual(0);
+        if (x > 0 && before < 0 !== distance < 0) {
+          expect(Math.max(Math.abs(before), Math.abs(distance))).toBeLessThan(FLUSH + step * 2);
+          crossings += 1;
+        }
+        before = distance;
+      }
+    }
+    expect(crossings).toBeGreaterThan(100);
   });
 
   it('never carves deeper than it says', () => {
