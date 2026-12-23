@@ -4,6 +4,7 @@ import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
 import { DRESSING_CONFIG, GROUND_GROWTH, QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
+import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
@@ -26,7 +27,7 @@ import {
 
 export type LabMode = 'single' | 'cluster' | 'field' | 'walk';
 
-export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden';
+export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost';
 
 export interface ClusterSettings {
   seed: number;
@@ -80,6 +81,44 @@ export interface LightSettings {
   sunDisc: number;
   sunGlow: number;
   skylineHeight: number;
+  /** Night lights of a painted sky; 0 is off. */
+  stars: number;
+  aurora: number;
+  auroraHue: number;
+}
+
+/** Flakes or dust in the air; an amount of 0 leaves it clear. */
+export interface WeatherSettings {
+  kind: string;
+  amount: number;
+  size: number;
+  speed: number;
+  /** Strength; the floor sets where it comes from. */
+  wind: number;
+  sway: number;
+}
+
+/** Effects on the finished picture. */
+export interface PostSettings {
+  bloom: number;
+  bloomThreshold: number;
+  bloomSpread: number;
+  shafts: number;
+  shaftLength: number;
+  blur: number;
+  /** Sharpest distance, as a multiple of the distance to the subject. */
+  focus: number;
+  focusRange: number;
+  contrast: number;
+  saturation: number;
+  temperature: number;
+  shadowTint: number;
+  shadowHue: number;
+  highlightTint: number;
+  highlightHue: number;
+  vignette: number;
+  aberration: number;
+  grain: number;
 }
 
 export interface BrushSettings {
@@ -158,6 +197,10 @@ export interface ProjectState {
   surface: SurfaceSettings;
   floor: Mutable<FloorSettings>;
   light: LightSettings;
+  /** Ambience last picked, or `preset` for the preset's own. */
+  ambience: string;
+  weather: WeatherSettings;
+  post: PostSettings;
   sculpt: SculptSettings;
   brush: BrushSettings;
   sculptLayer: SculptLayer | null;
@@ -166,7 +209,7 @@ export interface ProjectState {
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
-type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'sculpt' | 'walk';
+type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'sculpt' | 'walk';
 
 function rangeDefault(table: RangeTable, key: string): number {
   const range = LAB_CONFIG[table][key];
@@ -229,6 +272,9 @@ export function createDefaultProject(): ProjectState {
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
+    ambience: PRESET_AMBIENCE,
+    weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
+    post: tableDefaults<PostSettings>('post'),
     sculpt: { active: false, tool: 'grab', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,
@@ -304,6 +350,14 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
       base.floor.growth
     );
   }
+  base.ambience = choice(
+    raw.ambience,
+    { ...AMBIENCE_CONFIG.ambiences, [PRESET_AMBIENCE]: true },
+    base.ambience
+  );
+  if (isRecord(raw.weather)) {
+    base.weather.kind = choice(raw.weather.kind, AMBIENCE_CONFIG.weather.kinds, base.weather.kind);
+  }
   if (isRecord(raw.surface)) {
     base.surface = {
       style: choice(raw.surface.style, LOOKS_CONFIG.looks, base.surface.style),
@@ -371,6 +425,7 @@ export function normalizeProject(raw: unknown): ProjectState {
     environment === 'studio' ||
     environment === 'cold' ||
     environment === 'golden' ||
+    environment === 'frost' ||
     environment === 'gallery'
   ) {
     base.environment = environment;
@@ -409,6 +464,8 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.formation, raw.formation, 'formation');
   normalizeRanges(base.floor, raw.floor, 'floor');
   normalizeRanges(base.light, raw.light, 'light');
+  normalizeRanges(base.weather, raw.weather, 'weather');
+  normalizeRanges(base.post, raw.post, 'post');
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);

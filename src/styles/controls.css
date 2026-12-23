@@ -239,6 +239,14 @@
 .chip:has(i) { padding-left: 7px; }
 .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
+/* Pictures to pick from */
+.swatch-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; padding: 4px; }
+.swatch { display: grid; gap: 4px; min-width: 0; padding: 0 0 2px; border-radius: var(--radius); color: var(--ink-soft); font-size: var(--text-small); text-align: left; }
+.swatch i { height: 58px; border-radius: var(--radius); background: repeating-linear-gradient(135deg, var(--raised) 0 8px, var(--raised-strong) 8px 16px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.swatch span { overflow: hidden; padding: 0 2px; text-overflow: ellipsis; white-space: nowrap; }
+.swatch[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.swatch[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+
 .switch-target { display: grid; place-items: center; min-width: var(--target); height: var(--target); }
 
 .switch {

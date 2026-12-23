@@ -10,6 +10,9 @@ const WEAR = { broad: 0.9, fine: 0.16 } as const;
 /** Broken ground joining the foot of the rocks, as a share of the layer's height. */
 const SHELF = { least: 0.03, most: 0.2, blocks: 90 } as const;
 
+/** Share of pointed crowns among the rounded ones. */
+const POINTED = 0.35;
+
 /** Outline and shading of one layer of distant land, one value per column of a full turn. */
 export interface SkylineProfile {
   /** Height in degrees. */
@@ -139,7 +142,7 @@ function rockCrest(layer: SkylineLayer, salt: number, columns: number): Float32A
 }
 
 /** Crowns of trees over a thicket: rounded ones, and pointed ones among them. */
-function treeCrest({ count, width, height, roughness }: SkylineLayer, salt: number, columns: number): Float32Array {
+function treeCrest({ count, width, height, roughness, pointed: share = POINTED }: SkylineLayer, salt: number, columns: number): Float32Array {
   const random = StoneRandom.fromSeed(SEED + Math.round(salt * 10));
   const degrees = 360 / columns;
   const crest = Float32Array.from({ length: columns }, (_, column) => {
@@ -150,7 +153,7 @@ function treeCrest({ count, width, height, roughness }: SkylineLayer, salt: numb
     const middle = Math.round(((index + random.next()) / count) * columns);
     const half = (width[0] + (width[1] - width[0]) * random.next()) / 2;
     const tall = height * (0.45 + 0.55 * random.next());
-    const pointed = random.next() < 0.35;
+    const pointed = random.next() < share;
     const reach = Math.ceil((half * 1.3) / degrees);
     for (let offset = -reach; offset <= reach; offset += 1) {
       const column = (((middle + offset) % columns) + columns) % columns;

@@ -1,4 +1,5 @@
 import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
+import { AMBIENCE_CONFIG, PRESET_AMBIENCE, type Ambience } from '../config/ambienceConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
@@ -10,6 +11,46 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
   draft.surface.style = style;
   Object.assign(draft.floor, LOOKS_CONFIG.looks[style].floor);
   draft.stages = tuneStagesForLook(draft.stages, style);
+}
+
+type Setting = Partial<Omit<Ambience, 'label'>>;
+
+/** Sky, light, weather and picture effects; whatever a setting leaves out returns to its default. */
+function applySetting(draft: ProjectState, setting: Setting): void {
+  const defaults = createDefaultProject();
+  draft.surface.backdrop = setting.backdrop ?? defaults.surface.backdrop;
+  draft.surface.skyline = setting.skyline ?? BACKDROP_SKYLINE;
+  draft.surface.sky = setting.sky ?? defaults.surface.sky;
+  draft.environment = setting.environment ?? defaults.environment;
+  Object.assign(draft.light, defaults.light, setting.light);
+  Object.assign(draft.weather, defaults.weather, setting.weather);
+  Object.assign(draft.post, defaults.post, setting.post);
+}
+
+/** A preset's own setting, over the ambience it names. */
+function settingOf(preset: StonePreset | undefined): Setting {
+  const named = preset?.ambience === undefined ? {} : AMBIENCE_CONFIG.ambiences[preset.ambience];
+  const { backdrop, skyline, environment, sky, light } = preset ?? {};
+  const base: Setting = backdrop === undefined ? named : { ...named, skyline: undefined };
+  return {
+    ...base,
+    ...(backdrop && { backdrop }),
+    ...(skyline && { skyline }),
+    ...(environment && { environment }),
+    ...(sky && { sky }),
+    light: { ...base.light, ...light }
+  };
+}
+
+/** Put an ambience round whatever rock is on stage; `preset` brings the preset's own back. */
+export function applyAmbience(draft: ProjectState, key: string): void {
+  draft.ambience = key;
+  applySetting(
+    draft,
+    key === PRESET_AMBIENCE
+      ? settingOf(STONE_PRESETS.find(({ id }) => id === draft.presetId))
+      : AMBIENCE_CONFIG.ambiences[key]
+  );
 }
 
 /** Load a preset with its floor, light and sky over a project. */
@@ -26,16 +67,12 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   if (preset.textureKey !== undefined) {
     draft.textureKey = preset.textureKey;
   }
-  draft.surface.backdrop = preset.backdrop ?? 'sky';
-  draft.surface.skyline = preset.skyline ?? BACKDROP_SKYLINE;
-  draft.environment = preset.environment ?? 'gallery';
-  const defaults = createDefaultProject();
-  draft.surface.sky = preset.sky ?? defaults.surface.sky;
-  Object.assign(draft.light, defaults.light, preset.light);
+  draft.ambience = PRESET_AMBIENCE;
+  applySetting(draft, settingOf(preset));
   if (isFormationId(preset.archetype)) {
     Object.assign(draft.formation, FORMATION_CONFIG.kinds[preset.archetype].defaults, preset.formation);
   }
-  Object.assign(draft.floor, defaults.floor);
+  Object.assign(draft.floor, createDefaultProject().floor);
   applyLook(draft, preset.look ?? 'realistic');
   draft.stages = presetStages(preset);
   Object.assign(draft.floor, preset.floor);
@@ -45,16 +82,19 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
 
 const startingPoints = new Map<string, ProjectState>();
 
-/** The untouched project behind a state: its preset over the defaults, for its kind of rock. */
-export function startingPoint({ presetId, archetype }: ProjectState): ProjectState {
+/** The untouched project behind a state: its preset and ambience over the defaults, for its kind of rock. */
+export function startingPoint({ presetId, archetype, ambience }: ProjectState): ProjectState {
   const formation = isFormationId(archetype) ? archetype : undefined;
-  const key = `${presetId}:${formation}`;
+  const key = `${presetId}:${formation}:${ambience}`;
   let start = startingPoints.get(key);
   if (start === undefined) {
     const draft = createDefaultProject();
     const preset = STONE_PRESETS.find(({ id }) => id === presetId);
     if (preset !== undefined) {
       applyPresetToDraft(draft, preset);
+    }
+    if (ambience !== PRESET_AMBIENCE) {
+      applyAmbience(draft, ambience);
     }
     if (formation !== undefined && draft.archetype !== formation) {
       draft.archetype = formation;

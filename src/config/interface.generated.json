@@ -89,6 +89,7 @@
     "studio": "Studio",
     "cold": "Cold storm",
     "golden": "Golden hour",
+    "frost": "Low sun on snow",
     "gallery": "Gallery"
   },
   "walkPlaces": {
@@ -189,7 +190,33 @@
       "bounce": "Light off the ground",
       "sunDisc": "Sun disc size (°)",
       "sunGlow": "Glow round the sun",
-      "skylineHeight": "Skyline height"
+      "skylineHeight": "Skyline height",
+      "aurora": "Aurora",
+      "auroraHue": "Aurora hue (°)"
+    },
+    "weather": {
+      "amount": "Amount",
+      "speed": "Falling speed",
+      "wind": "Wind strength",
+      "sway": "Swirl"
+    },
+    "post": {
+      "bloom": "Glow of bright parts",
+      "bloomThreshold": "Glow begins at",
+      "bloomSpread": "Glow spread",
+      "shafts": "Sun shafts",
+      "shaftLength": "Shaft length",
+      "blur": "Out-of-focus blur",
+      "focus": "Focus distance (× subject)",
+      "focusRange": "Depth in focus",
+      "temperature": "Warmth",
+      "shadowTint": "Shadow tint",
+      "shadowHue": "Shadow hue (°)",
+      "highlightTint": "Highlight tint",
+      "highlightHue": "Highlight hue (°)",
+      "vignette": "Dark corners",
+      "aberration": "Colour split at edges",
+      "grain": "Film grain"
     },
     "sculpt": {
       "radius": "Size (m)",

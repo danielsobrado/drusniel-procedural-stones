@@ -13,7 +13,16 @@ import {
   WORLD_TONE_MAPPING
 } from '../app/WorldEnvironmentTuning';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
-import type { EnvironmentPreset, LightSettings, SurfaceSettings } from '../app/ProjectState';
+import { PostChain } from '../ambience/PostChain';
+import { planPost } from '../ambience/PostPlan';
+import { Weather, WEATHER_NAME, type WeatherView } from '../ambience/Weather';
+import type {
+  EnvironmentPreset,
+  LightSettings,
+  PostSettings,
+  SurfaceSettings,
+  WeatherSettings
+} from '../app/ProjectState';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import type { FormationView } from '../config/formationConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
@@ -148,6 +157,14 @@ const ENVIRONMENTS: Record<
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
     hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2
   },
+  frost: {
+    background: '#8fb4d8',
+    hemisphereSky: '#4a9ee6',
+    hemisphereGround: '#5f9ed0',
+    sun: '#ffc48f',
+    sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.4
+  },
   studio: {
     background: '#14181f',
     hemisphereSky: '#8f9bb0',
@@ -177,6 +194,12 @@ export class LabRenderer {
   private plainBackdrop: THREE.Color | THREE.Texture | null = null;
   private readonly paintedSkies = new Map<string, THREE.Texture>();
   private readonly skyDome = new SkyDome();
+  private readonly weather = new Weather();
+  private post: PostSettings | null = null;
+  private chain: PostChain | null = null;
+  /** Colour of the sunlit air, as shown on screen. */
+  private readonly airLight = new THREE.Color();
+  private richTier = true;
   private frameListener: ((sample: FrameSample) => void) | null = null;
   private gpuListener: ((milliseconds: number) => void) | null = null;
   private updateListener: ((elapsed: number) => void) | null = null;
@@ -243,6 +266,7 @@ export class LabRenderer {
 
     this.scene.add(this.floor.mesh);
     this.scene.add(this.skyDome.mesh);
+    this.scene.add(this.weather.mesh);
     this.gpuTimer = new GpuTimer(
       this.renderer.getContext() as WebGL2RenderingContext,
       (milliseconds) => this.gpuListener?.(milliseconds)
@@ -353,6 +377,7 @@ export class LabRenderer {
       start: light.airStart * reach,
       sun: this.sun.position.clone().sub(this.sun.target.position)
     });
+    this.airLight.set(air?.sunward ?? this.sun.color).getRGB(this.airLight, THREE.SRGBColorSpace);
     setDust({
       veil: light.veil,
       veilStart: light.veilStart * reach,
@@ -370,7 +395,7 @@ export class LabRenderer {
     } else if (
       air !== undefined ||
       surface.skyline !== BACKDROP_SKYLINE ||
-      light.air + light.veil + light.sunDisc + light.sunGlow > 0
+      light.air + light.veil + light.sunDisc + light.sunGlow + light.stars + light.aurora > 0
     ) {
       this.plainBackdrop = new THREE.Color(horizon);
       this.showDome(surface, light, horizon, reach);
@@ -382,10 +407,20 @@ export class LabRenderer {
     this.useSky(surface.sky, physical, horizon);
   }
 
+  /** What drifts through the air, and what is done to the finished picture. */
+  public setAmbience(
+    weather: WeatherSettings,
+    post: PostSettings,
+    view: Omit<WeatherView, 'full'>
+  ): void {
+    this.weather.set(weather, { ...view, full: this.richTier });
+    this.post = post;
+  }
+
   /** A painted sky with live sun, haze and land. */
   private showDome(
     { backdrop, skyline }: SurfaceSettings,
-    { sunDisc, sunGlow, skylineHeight }: LightSettings,
+    { sunDisc, sunGlow, skylineHeight, stars, aurora, auroraHue }: LightSettings,
     horizon: string,
     reach: number
   ): void {
@@ -416,7 +451,10 @@ export class LabRenderer {
       reach,
       sun: air?.sunward ?? this.sun.color,
       disc: sunDisc,
-      glow: sunGlow
+      glow: sunGlow,
+      stars,
+      aurora,
+      auroraHue
     });
   }
 
@@ -459,7 +497,7 @@ export class LabRenderer {
 
   public setWireframe(active: boolean): void {
     this.scene.traverse((object) => {
-      if (object instanceof THREE.Mesh && object.name !== SKY_NAME) {
+      if (object instanceof THREE.Mesh && object.name !== SKY_NAME && object.name !== WEATHER_NAME) {
         const materials = Array.isArray(object.material)
           ? object.material
           : [object.material];
@@ -576,7 +614,8 @@ export class LabRenderer {
     return true;
   }
 
-  public setQuality({ shadowMap, pixelRatio }: QualityTier): void {
+  public setQuality({ shadowMap, pixelRatio, rich }: QualityTier): void {
+    this.richTier = rich;
     const ratio = Math.min(window.devicePixelRatio, pixelRatio);
     if (this.fullPixelRatio !== ratio) {
       this.fullPixelRatio = ratio;
@@ -711,6 +750,7 @@ export class LabRenderer {
           object.name !== DRESSING_NAME &&
           object.name !== FIGURE_NAME &&
           object.name !== SKY_NAME &&
+          object.name !== WEATHER_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);
@@ -732,7 +772,7 @@ export class LabRenderer {
     this.camera.clearViewOffset();
     this.renderer.setPixelRatio(longEdge / Math.max(width, height));
     this.renderer.setSize(width, height, false);
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     const image = this.canvas.toDataURL('image/png');
     this.renderer.setPixelRatio(ratio);
     this.resize();
@@ -751,6 +791,8 @@ export class LabRenderer {
     this.dressing.dispose();
     this.floor.dispose();
     this.skyDome.dispose();
+    this.weather.dispose();
+    this.chain?.dispose();
     this.renderer.dispose();
   }
 
@@ -800,7 +842,7 @@ export class LabRenderer {
     this.camera.aspect = width / height;
     this.centreView();
     // Resizing clears the canvas, so draw before the browser shows it empty.
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
   };
 
   /** Keep the subject in the middle of the part of the canvas left uncovered. */
@@ -849,7 +891,8 @@ export class LabRenderer {
   private readonly loop = (): void => {
     const now = performance.now();
     const elapsed = now - this.lastFrameStart;
-    const moving = this.steering || this.turntable || this.updateListener !== null;
+    const moving =
+      this.steering || this.turntable || this.weather.moving || this.updateListener !== null;
     const active = moving || this.world !== null || this.frameListener !== null;
     const asleep = !active && now > this.awakeUntil;
     if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
@@ -878,6 +921,10 @@ export class LabRenderer {
     if (this.turntable) {
       this.stoneGroup.rotation.y += TURN_RATE * Math.min(elapsed, LONGEST_STEP);
     }
+    this.weather.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+    if (!this.asleep) {
+      this.chain?.stir();
+    }
     this.updateListener?.(elapsed / 1000);
     this.controls.update();
     this.keepAboveGround();
@@ -887,7 +934,7 @@ export class LabRenderer {
     this.followWithSun();
     const updated = performance.now();
     this.gpuTimer.begin();
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     this.gpuTimer.end();
     const finished = performance.now();
     this.disposeRetired();
@@ -913,6 +960,26 @@ export class LabRenderer {
       this.statsWindowStart = finished;
     }
   };
+
+  /** One picture on the canvas, through the effects while any of them is on. */
+  private draw(): void {
+    const { post, renderer, scene, camera } = this;
+    const plan = post === null ? null : planPost(post, this.richTier);
+    if (post === null || plan === null || !plan.active) {
+      this.chain?.dispose();
+      this.chain = null;
+      renderer.render(scene, camera);
+      return;
+    }
+    this.chain ??= new PostChain();
+    const view = {
+      camera,
+      sun: this.sun.position.clone().sub(this.sun.target.position),
+      light: this.airLight,
+      distance: camera.position.distanceTo(this.controls.target)
+    };
+    this.chain.render(renderer, scene, view, post, plan);
+  }
 
   private disposeRetired(): void {
     for (const entry of this.retired) {
