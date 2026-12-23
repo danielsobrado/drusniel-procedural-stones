@@ -310,9 +310,9 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
     smoothstep(0.35, 0.8, mossTone * 0.6 + mossClump * 0.3 + mossUp * 0.2) * (0.35 + mossGrain * 0.6)
   );
   // Thick moss is the shaded inside of the pile that the planted fronds stand on.
-  mossColor = mix(mossColor, mossColor * vec3(0.5, 0.38, 0.6), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
+  mossColor = mix(mossColor, mossColor * mix(vec3(0.72, 0.68, 0.66), vec3(0.5, 0.38, 0.6), mossGaps), smoothstep(0.4, 0.7, stoneNoise3(vStoneTexturePosition * 2.7 / uStoneMossGrowth.z + 47.0)));
   #ifdef STONE_PHYSICAL
-    mossColor *= mix(mix(0.22, 0.6, mossGaps), 1.05, smoothstep(0.3, 0.68, stoneGrain0));
+    mossColor *= mix(mix(0.74, 0.6, mossGaps), 1.05, smoothstep(0.3, 0.68, stoneGrain0));
   #endif
   mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, MOSS_GAP_SHADE, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
