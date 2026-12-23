@@ -10,6 +10,7 @@ import {
 import {
   STONE_CARPET_COLOR,
   STONE_HEIGHT_NORMAL,
+  STONE_MATTE,
   STONE_OCCLUSION,
   STONE_PATINA_COLOR,
   STONE_PATINA_SETUP,
@@ -730,6 +731,10 @@ export function applyStoneSurfaceShader(
       .replace(
         "#include <normal_fragment_begin>",
         `#include <normal_fragment_begin>${normalFragment}`,
+      )
+      .replace(
+        "#include <lights_physical_fragment>",
+        `#include <lights_physical_fragment>${STONE_MATTE}`,
       )
       .replace(
         "#include <aomap_fragment>",

@@ -26,6 +26,8 @@ uniform float uFloorOcclusion;
 uniform float uFloorSnow;
 uniform float uFloorVariation;
 uniform float uFloorBrightness;
+/** Amount, start and end radius, and the darkest share of light. */
+uniform vec4 uFloorShade;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -114,11 +116,23 @@ floorSlope *= 1.0 - floorSnow * 0.8;
 floorColor *= mix(1.0, floorArm.r, 0.85 * (1.0 - floorSnow));
 floorColor *= 1.0 - floorField.g * uFloorOcclusion * 0.75;
 floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength;
-diffuseColor.rgb = floorColor * uFloorBrightness;
+float floorAway = smoothstep(uFloorShade.y, uFloorShade.z, length(vFloorPosition.xz));
+diffuseColor.rgb = floorColor * uFloorBrightness *
+  (1.0 - uFloorShade.x * floorAway * (1.0 - uFloorShade.w));
 `;
 
 export const FLOOR_NORMAL = `
 normal = normalize(normal + (viewMatrix * vec4(floorTilt, 0.0)).xyz);
+`;
+
+/** Dry ground does not mirror the sky; puddles and wet soil do. */
+export const FLOOR_MATTE = `
+{
+  float floorSheen = clamp(0.15 + uFloorWetness + floorPuddle, 0.0, 1.0);
+  material.specularColor *= floorSheen;
+  material.specularColorBlended *= floorSheen;
+  material.specularF90 *= floorSheen;
+}
 `;
 
 export const FLOOR_ROUGHNESS = `

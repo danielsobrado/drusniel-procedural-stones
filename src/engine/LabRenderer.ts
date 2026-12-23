@@ -53,12 +53,17 @@ const TONE_MAPPINGS = {
   agx: THREE.AgXToneMapping
 } as const;
 /** Clearest and thickest haze, as multiples of the base fog distance. */
-const HAZE_REACH = [7, 0.6] as const;
+const HAZE_REACH = [7, 0.35] as const;
+/** The same for where the haze begins. */
+const HAZE_START = [1.8, 0.2] as const;
 const FOG_START = 2.4;
 const FOG_END = 14;
 const PHYSICAL_HEMISPHERE = 0.25;
 const PHYSICAL_SUN = 1.05;
 const DEGREE = Math.PI / 180;
+const CAMERA_CLEARANCE = 0.12;
+/** Part of the ground cover that grows on the bank. */
+const BANK_SHARE = 0.55;
 
 interface WorldModeResources {
   readonly terrain: TerrainField;
@@ -250,10 +255,11 @@ export class LabRenderer {
     const { color } = LOOKS_CONFIG.backdrops[surface.backdrop];
     const horizon = color ?? ROCK_TEXTURE_CONFIG.skies[surface.sky].fog;
     const reach = Math.max(radius, 3);
+    const near = physical ? THREE.MathUtils.lerp(...HAZE_START, light.haze) : 1;
     const haze = physical ? THREE.MathUtils.lerp(...HAZE_REACH, light.haze) : 1;
     this.scene.fog = new THREE.Fog(
       horizon,
-      reach * FOG_START + 12,
+      (reach * FOG_START + 12) * near,
       (reach * FOG_END + 40) * haze
     );
     this.plainBackdrop = color === undefined ? null : new THREE.Color(color);
@@ -369,8 +375,12 @@ export class LabRenderer {
       tier,
       ground: {
         reach,
-        heightAt: (x, z) => this.floor.heightAt(x, z),
-        landAt: (x, z) => this.floor.landAt(x, z),
+        bank:
+          settings.bank > 0
+            ? { bearing: settings.bankBearing * DEGREE, share: BANK_SHARE }
+            : undefined,
+        heightAt: (x, z) => this.floor.landAt(x, z),
+        lightAt: (x, z) => this.floor.lightAt(x, z),
         clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
       },
       groundKey: settings.key,
@@ -562,6 +572,7 @@ export class LabRenderer {
     }
     this.updateListener?.(elapsed / 1000);
     this.controls.update();
+    this.keepAboveGround();
     if (this.world !== null) {
       this.world.system.update(this.camera.position, performance.now() + 6);
     }
@@ -593,6 +604,13 @@ export class LabRenderer {
       this.statsWindowStart = finished;
     }
   };
+
+  private keepAboveGround(): void {
+    if (this.world === null) {
+      const { position } = this.camera;
+      position.y = Math.max(position.y, this.floor.landAt(position.x, position.z) + CAMERA_CLEARANCE);
+    }
+  }
 
   /** Keep the shadow map centred on what the camera looks at. */
   private followWithSun(): void {

@@ -77,7 +77,10 @@ const FLOOR_SHAPE_KEYS = new Set([
   'apronWidth',
   'cover',
   'coverSize',
-  'hills'
+  'hills',
+  'bank',
+  'bankBearing',
+  'shade'
 ]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
@@ -382,7 +385,7 @@ export class App {
 
   /** Plain backdrops keep their level studio floor. */
   private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
-    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0 };
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0 };
   }
 
   private refreshMaterial(state: ProjectState): void {
@@ -513,7 +516,7 @@ export class App {
     this.leaveWalk();
     this.sculptor.attach(null, null);
     const { walk } = state;
-    const floor = { ...this.stageFloor(state), relief: 0 };
+    const floor = { ...this.stageFloor(state), relief: 0, bank: 0 };
     const course =
       state.arena.place === 'scene'
         ? this.buildWalkScene({ ...state, floor })

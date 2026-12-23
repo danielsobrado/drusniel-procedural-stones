@@ -65,7 +65,8 @@ export function resolveCarpet(
     mossColors: {
       deep: aged(colors.deep, 0.35),
       mid: aged(colors.mid, 0.8),
-      fresh: aged(colors.fresh, 1)
+      fresh: aged(colors.fresh, 1),
+      dry
     },
     lichen: growth('lichen'),
     rosetteSize: growth('rosetteSize'),

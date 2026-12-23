@@ -2,7 +2,7 @@
   "quality": {
     "low": {
       "label": "Low",
-      "fronds": 3500,
+      "fronds": 9000,
       "cover": 0.3,
       "rays": 40000,
       "rich": false,
@@ -11,7 +11,7 @@
     },
     "medium": {
       "label": "Medium",
-      "fronds": 11000,
+      "fronds": 20000,
       "cover": 0.6,
       "rays": 110000,
       "rich": true,
@@ -20,7 +20,7 @@
     },
     "high": {
       "label": "High",
-      "fronds": 24000,
+      "fronds": 36000,
       "cover": 1,
       "rays": 220000,
       "rich": true,
@@ -47,9 +47,23 @@
       "fresh": "#8fae2c",
       "dry": "#8a7a2c"
     },
-    "frondLength": 1.5,
+    "frondLength": 0.85,
     "spacing": 0.4,
     "maxGrowth": 1.7,
+    "cushionSize": 0.13,
+    "fringe": {
+      "share": 0.16,
+      "amount": 0.72,
+      "up": 0.5,
+      "length": 1.5
+    },
+    "caught": 130,
+    "litter": [
+      "#7a5534",
+      "#5b3d25",
+      "#97744a",
+      "#4b3a2a"
+    ],
     "frondThreshold": 0.012
   },
   "lichen": {
@@ -93,23 +107,6 @@
         ]
       },
       {
-        "shape": "bush",
-        "amount": 220,
-        "inner": 34,
-        "size": [
-          1.5,
-          6.5
-        ],
-        "spread": 45,
-        "crowd": 0.3,
-        "tint": 0,
-        "colors": [
-          "#2f3f1a",
-          "#46562a",
-          "#5a6234"
-        ]
-      },
-      {
         "shape": "pebble",
         "amount": 160,
         "size": [
@@ -129,93 +126,76 @@
     "moss": [
       {
         "shape": "frond",
-        "amount": 16000,
+        "amount": 22000,
         "size": [
           0.05,
-          0.11
+          0.13
         ],
-        "spread": 2.4,
-        "crowd": 0.35,
+        "spread": 2.7,
+        "crowd": 0.1,
         "tint": 0.1,
         "colors": [
-          "#3f5512",
-          "#6d8420",
-          "#8a9a2c"
-        ]
-      },
-      {
-        "shape": "trunk",
-        "amount": 260,
-        "inner": 4.5,
-        "size": [
-          13,
-          22
-        ],
-        "spread": 22,
-        "crowd": 0.2,
-        "tint": 0,
-        "colors": [
-          "#2f2821",
-          "#4a3f33",
-          "#3a3a2c"
-        ]
-      },
-      {
-        "shape": "bush",
-        "amount": 700,
-        "inner": 5.5,
-        "size": [
-          0.5,
-          2
-        ],
-        "spread": 14,
-        "crowd": 0.7,
-        "tint": 0,
-        "colors": [
-          "#22340f",
-          "#364f16",
-          "#556b22"
+          "#2b3d0c",
+          "#4a6114",
+          "#6c7f22"
         ]
       },
       {
         "shape": "fern",
-        "amount": 55,
+        "amount": 170,
         "size": [
           0.12,
-          0.3
+          0.42
         ],
-        "spread": 2,
-        "crowd": 0.55,
+        "spread": 2.7,
+        "crowd": 0.1,
         "tint": 0,
         "colors": [
-          "#33480f",
-          "#566d1c"
+          "#263b0c",
+          "#3f5a18",
+          "#5c7a2c"
+        ]
+      },
+      {
+        "shape": "spray",
+        "amount": 700,
+        "size": [
+          0.08,
+          0.22
+        ],
+        "spread": 2.6,
+        "crowd": 0.2,
+        "tint": 0,
+        "colors": [
+          "#2c4212",
+          "#46602a",
+          "#5f7a3a"
         ]
       },
       {
         "shape": "blades",
         "amount": 900,
         "size": [
-          0.1,
-          0.26
+          0.08,
+          0.24
         ],
-        "spread": 2,
-        "crowd": 0.6,
+        "spread": 2.4,
+        "crowd": 0.4,
         "tint": 0,
         "colors": [
-          "#5d7a2a",
-          "#7d8f3f"
+          "#4b6321",
+          "#77833b"
         ]
       },
       {
         "shape": "leaf",
-        "amount": 500,
+        "amount": 800,
         "size": [
           0.03,
           0.08
         ],
-        "spread": 2,
-        "crowd": 0.4,
+        "spread": 2.4,
+        "crowd": 0.2,
         "tint": 0,
         "colors": [
           "#7a5534",
@@ -225,13 +205,13 @@
       },
       {
         "shape": "twig",
-        "amount": 160,
+        "amount": 420,
         "size": [
-          0.1,
-          0.4
+          0.12,
+          0.6
         ],
-        "spread": 1.8,
-        "crowd": 0.4,
+        "spread": 2.4,
+        "crowd": 0.2,
         "tint": 0,
         "colors": [
           "#4b3a2a",

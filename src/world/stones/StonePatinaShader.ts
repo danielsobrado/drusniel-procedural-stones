@@ -16,6 +16,7 @@ export interface StoneMossColors {
   readonly deep: THREE.Color;
   readonly mid: THREE.Color;
   readonly fresh: THREE.Color;
+  readonly dry: THREE.Color;
 }
 
 /** A moss carpet with height, and lichen rosettes. */
@@ -190,7 +191,9 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
     mossColor, uStoneMossFresh,
     smoothstep(0.35, 0.8, mossTone * 0.6 + mossClump * 0.3 + mossUp * 0.2) * (0.35 + mossGrain * 0.6)
   );
-  mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth);
+  // Thick moss is mostly the gaps between its fronds, which are planted on top.
+  float mossGaps = smoothstep(0.02, 0.045, uStoneMossGrowth.w);
+  mossColor *= mix(0.45, 1.0, stoneOpen) * mix(0.7, 1.0, mossDepth) * mix(1.0, 0.2, mossGaps);
   diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossMask);
   stoneRoughness = mix(stoneRoughness, 1.0, mossMask);
   stoneTilt *= 1.0 - mossMask * 0.85;
@@ -216,6 +219,16 @@ export const STONE_HEIGHT_NORMAL = `
   normal = normalize(abs(heightArea) * normal - heightSlope);
 }
 #endif
+`;
+
+/** Dry stone barely mirrors the sky, and moss not at all; water does. */
+export const STONE_MATTE = `
+{
+  float matte = mix(0.25 * (1.0 - stoneMossCover), 1.0, vStoneWet);
+  material.specularColor *= matte;
+  material.specularColorBlended *= matte;
+  material.specularF90 *= matte;
+}
 `;
 
 /** Baked occlusion holds back sky light fully and sunlight not at all. */

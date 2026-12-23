@@ -180,7 +180,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'basalt',
     textureKey: 'caveRock',
-    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2 },
+    floor: { key: 'moss', apron: 'leafLitter', hills: 0.35, tile: 2, bank: 3, shade: 0.7 },
     sky: 'forest',
     light: { azimuth: 325, elevation: 56, sun: 1.3, sky: 0.35, haze: 0.8 },
     seed: 0,
@@ -201,19 +201,21 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     archetype: 'basalt-river-boulder',
     paletteKey: 'sandstone',
     textureKey: 'crag',
-    floor: { key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 2, berm: 0.16, bermWidth: 0.5 },
+    floor: {
+      key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 1.6, berm: 0.2, bermWidth: 0.45, bank: 4.5, shade: 0.75
+    },
     sky: 'forest',
-    light: { azimuth: 335, elevation: 58, sun: 1.6, sky: 0.28, haze: 0.8 },
+    light: { azimuth: 335, elevation: 58, sun: 1.7, sky: 0.25, haze: 0.85 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 1.8, heightScale: 1.1 } },
-      strata: { params: { depth: 0.5 } },
+      shape: { params: { embedScale: 4, heightScale: 1.25 } },
+      strata: { params: { depth: 0.4, detail: 22 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 0.95, mossCoverage: 0.5, lichen: 0.3, thickness: 0.045, freshness: 0.7, patchiness: 0.6 }
+        params: { moss: 0.95, mossCoverage: 0.5, lichen: 0.2, thickness: 0.05, freshness: 0.8, patchiness: 0.6 }
       }
     }
   },

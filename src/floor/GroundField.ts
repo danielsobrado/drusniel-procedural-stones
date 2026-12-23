@@ -7,7 +7,7 @@ const RELIEF_OCTAVES = [
   { period: 0.9, weight: 0.06 }
 ] as const;
 const RELIEF_SEED = 4177;
-const CONTACT_BAND = 0.35;
+const CONTACT_BAND = 0.12;
 const OCCLUSION_REACH = 0.45;
 const DIAGONAL = Math.SQRT2;
 const EDGE_FADE_CELLS = 6;
