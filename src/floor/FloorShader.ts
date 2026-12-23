@@ -61,7 +61,7 @@ float floorNoise(vec2 p) {
 ${DUNE_SHADER}
 /** Slope of the dunes along x and z. */
 vec2 duneSlope(vec2 point) {
-  float reach = clamp(length(fwidth(point)), 0.05, 2.0);
+  float reach = clamp(length(fwidth(point)) * 0.5, 0.05, 1.0);
   float here = duneHeight(point);
   return vec2(
     duneHeight(point + vec2(reach, 0.0)) - here,
@@ -88,6 +88,9 @@ vec2 floorWideUv = mat2(0.8, 0.6, -0.6, 0.8) * floorUv * 0.23;
 vec3 floorWide = texture2D(uFloorColor, floorWideUv).rgb;
 vec3 floorMean = textureLod(uFloorColor, floorUv, 9.0).rgb;
 floorColor = mix(floorColor, mix(floorWide, floorMean, 0.45), floorFar * uFloorVariation);
+// Drawn ripples take the place of those in the map.
+floorColor = mix(floorColor, floorMean, uFloorRipples.x * 0.75);
+floorSlope *= 1.0 - uFloorRipples.x * 0.75;
 float floorLand = floorNoise(vFloorPosition.xz * 0.043 + 3.0) * 0.6 + floorNoise(vFloorPosition.xz * 0.13) * 0.4;
 floorColor *= mix(
   vec3(1.0),
@@ -178,7 +181,7 @@ if (uFloorRipples.x > 0.0) {
   float rippleRise = rippleShare < 0.7 ? 1.0 : -2.33;
   float rippleHeight = rippleShare < 0.7 ? rippleShare / 0.7 : (1.0 - rippleShare) / 0.3;
   float ripplePatch = smoothstep(0.2, 0.6, floorNoise(vFloorPosition.xz * 0.37 + 5.0));
-  float rippleDepth = uFloorRipples.x * rippleSharp * (0.35 + 0.65 * ripplePatch) * (1.0 - floorApron) *
+  float rippleDepth = uFloorRipples.x * rippleSharp * (0.12 + 0.88 * ripplePatch) * (1.0 - floorApron) *
     smoothstep(0.6, 0.85, vFloorNormal.y);
   float rippleSoft = rippleRise * smoothstep(0.0, 0.12, min(abs(rippleShare - 0.7), min(rippleShare, 1.0 - rippleShare)));
   floorRipple = vec3(rippleWind.x, 0.0, rippleWind.y) * -rippleSoft * rippleDepth * 0.22;

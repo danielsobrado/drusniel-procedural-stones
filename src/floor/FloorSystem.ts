@@ -24,6 +24,8 @@ import {
 
 const FIELD_RESOLUTION = 224;
 const GRID_SEGMENTS = 150;
+/** Finer, for the crests of dunes. */
+const DUNE_SEGMENTS = 210;
 const HORIZON = 700;
 const EXTENT_MARGIN = 2.2;
 const MINIMUM_EXTENT = 5;
@@ -91,6 +93,13 @@ function createFieldTexture(): THREE.DataTexture {
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
   return texture;
+}
+
+function createGrid(segments: number): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(1, 1, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  geometry.deleteAttribute('uv');
+  return geometry;
 }
 
 /** Dense near the stones, stretched towards the horizon. */
@@ -192,10 +201,7 @@ export class FloorSystem {
   private dunes = { height: 0, length: 1, bearing: 0 };
 
   public constructor() {
-    const geometry = new THREE.PlaneGeometry(1, 1, GRID_SEGMENTS, GRID_SEGMENTS);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.deleteAttribute('uv');
-    this.mesh = new THREE.Mesh(geometry, this.createMaterial());
+    this.mesh = new THREE.Mesh(createGrid(GRID_SEGMENTS), this.createMaterial());
     this.mesh.name = 'lab-floor';
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -362,14 +368,19 @@ export class FloorSystem {
   }
 
   private shapeMesh(field: GroundField): void {
+    const segments = this.dunes.height > 0 ? DUNE_SEGMENTS : GRID_SEGMENTS;
+    const row = segments + 1;
+    if (this.mesh.geometry.getAttribute('position').count !== row * row) {
+      this.mesh.geometry.dispose();
+      this.mesh.geometry = createGrid(segments);
+    }
     const positions = this.mesh.geometry.getAttribute('position');
     const normals = this.mesh.geometry.getAttribute('normal');
-    const row = GRID_SEGMENTS + 1;
     const normal = new THREE.Vector3();
     const surface = (x: number, z: number): number => this.landAt(x, z);
     for (let index = 0; index < positions.count; index += 1) {
-      const x = spread(((index % row) / GRID_SEGMENTS) * 2 - 1, field.extent);
-      const z = spread((Math.floor(index / row) / GRID_SEGMENTS) * 2 - 1, field.extent);
+      const x = spread(((index % row) / segments) * 2 - 1, field.extent);
+      const z = spread((Math.floor(index / row) / segments) * 2 - 1, field.extent);
       const height = surface(x, z);
       normal
         .set(

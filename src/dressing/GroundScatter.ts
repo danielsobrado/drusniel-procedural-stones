@@ -15,6 +15,8 @@ const STEEPEST = 0.78;
 const THINNING = 5;
 /** Noise below which the ground between groups stays open. */
 const GROUPED = 0.58;
+/** Scene radius in metres that holds a full set of grouped plants. */
+const FULL_STAGE = 9;
 const FLAT_SHAPES: ReadonlySet<SprigShape> = new Set(['pebble', 'leaf', 'twig', 'slab']);
 /** Width of the planted bank in radians, and how far up it plants go. */
 const BANK_ARC = 2.3;
@@ -51,10 +53,12 @@ export function* scatterCover(
   const stage = Math.max(ground.reach, 1);
   const radius =
     Math.min(stage * layer.spread, stage + DRESSING_CONFIG.coverReach);
-  const count = Math.round(layer.amount * settings.amount);
+  const { groups } = layer;
+  // Plants in groups keep their real size, so a small scene gets fewer and younger ones.
+  const room = groups === undefined ? 1 : Math.min(1, stage / FULL_STAGE);
+  const count = Math.round(layer.amount * settings.amount * room);
   // A wide scene keeps its cover by growing the plants, within reason.
   const crowding = Math.sqrt((Math.PI * radius * radius * DRESSING_CONFIG.coverDensity) / Math.max(count, 1));
-  const { groups } = layer;
   const growth = layer.shape === 'pebble' || groups !== undefined ? 1 : Math.min(2.4, Math.max(1, crowding / 2.2));
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
@@ -91,6 +95,7 @@ export function* scatterCover(
     const size =
       THREE.MathUtils.lerp(layer.size[0], layer.size[1], roll * roll) *
       growth *
+      room *
       settings.size *
       rim *
       (flat ? 1 : 0.75 + foot * 0.55);

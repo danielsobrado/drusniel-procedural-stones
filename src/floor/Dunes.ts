@@ -91,6 +91,8 @@ float duneHeight(vec2 point) {
 /** Share of a drift behind the rock, and its length against the windward ramp. */
 const LEE = { height: 0.6, reach: 2.2 } as const;
 const SMOOTHING = 3;
+/** Share that slips sideways with every cell, which wears thin streaks away. */
+const SPREAD = 0.3;
 
 /**
  * Carry a mark downwind from every rock cell, fading to nothing over a number
@@ -120,7 +122,9 @@ function carry(
       const source = side - slant;
       const low = Math.floor(source);
       const share = source - low;
-      const carried = read(from, low) * (1 - share) + read(from, low + 1) * share - fade;
+      const straight = read(from, low) * (1 - share) + read(from, low + 1) * share;
+      const beside = (read(from, low - 1) + read(from, low + 2)) / 2;
+      const carried = straight + (beside - straight) * SPREAD - fade;
       const index = alongX ? side * resolution + main : main * resolution + side;
       values[index] = Math.max(values[index], carried);
     }
