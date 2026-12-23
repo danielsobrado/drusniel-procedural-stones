@@ -12,7 +12,7 @@
       "lumps": 0.6,
       "lump": 0.36,
       "sink": 0.08,
-      "bridge": 0.12
+      "bridge": 0.2
     },
     "snow": {
       "cell": 0.1,
@@ -28,6 +28,18 @@
       "sink": 0.1,
       "bridge": 0.1
     }
+  },
+  "pillow": {
+    "hold": [
+      0.2,
+      0.7
+    ],
+    "fray": 0.06,
+    "lumps": 0.22,
+    "lump": 1.5,
+    "roll": 0.9,
+    "bridge": 0.9,
+    "round": 0.8
   },
   "layouts": {
     "cleft-crag": {
@@ -674,11 +686,11 @@
         }
       ],
       "rubble": {
-        "count": 40,
-        "slabs": 0.9,
+        "count": 22,
+        "slabs": 0.8,
         "size": [
           0.12,
-          0.6
+          0.42
         ],
         "arc": [
           10,

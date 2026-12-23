@@ -9,8 +9,10 @@
 #   hold: openness to the sky at which the layer begins and is whole
 #   roll: height over which it looks for sky, so how far it hangs over an edge
 mantles:
-  moss: { cell: 0.08, roll: 0.42, hold: [0.36, 0.86], fray: 0.36, patch: 0.75, lumps: 0.6, lump: 0.36, sink: 0.08, bridge: 0.12 }
+  moss: { cell: 0.08, roll: 0.42, hold: [0.36, 0.86], fray: 0.36, patch: 0.75, lumps: 0.6, lump: 0.36, sink: 0.08, bridge: 0.2 }
   snow: { cell: 0.1, roll: 0.35, hold: [0.62, 1], fray: 0.5, patch: 0.9, lumps: 0.5, lump: 0.8, sink: 0.1, bridge: 0.1 }
+# Deep, settled snow; roll, bridge and round grow with its depth.
+pillow: { hold: [0.2, 0.7], fray: 0.06, lumps: 0.22, lump: 1.5, roll: 0.9, bridge: 0.9, round: 0.8 }
 
 layouts:
   cleft-crag:
@@ -111,7 +113,7 @@ layouts:
         coarse: 1.9
         planes: [[0.55, 0.8, 0.2, 4.4], [0.1, 0.3, 0.95, 3.2]]
         splits: [[0.95, 0.3, -1, 0.7]]
-    rubble: { count: 40, slabs: 0.9, size: [0.12, 0.6], arc: [10, 80], falls: 7, scatter: 14, start: 7, spread: 3.2 }
+    rubble: { count: 22, slabs: 0.8, size: [0.12, 0.42], arc: [10, 80], falls: 7, scatter: 14, start: 7, spread: 3.2 }
 
   leaning-stack:
     size: [6, 6]

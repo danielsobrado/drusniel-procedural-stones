@@ -1,6 +1,6 @@
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
-import type { MantleForm } from '../world/stones/formation/MantleField';
+import type { MantleForm, PillowForm } from '../world/stones/formation/MantleField';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
@@ -78,6 +78,8 @@ export interface FormationControls {
   /** Depth of a moss cushion, and of snow, that lies on the rock as a body of its own. */
   readonly cushion: number;
   readonly snowpack: number;
+  /** 0 leaves snow in wind-torn patches, 1 lets it settle into rounded pillows that overhang edges. */
+  readonly snowPillow: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -346,14 +348,15 @@ export interface FormationConfig {
 }
 
 const authored = data as unknown as FormationConfig;
-const { layouts, mantles, kinds: massed } = massings as unknown as {
+const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
   readonly mantles: Readonly<Record<MantleKind, MantleForm>>;
+  readonly pillow: PillowForm;
   readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
 
 /** Rock is bare unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
@@ -364,6 +367,8 @@ const kinds = Object.fromEntries(
 export const FORMATION_CONFIG: FormationConfig = { ...authored, kinds };
 
 export const MANTLES: Readonly<Record<MantleKind, MantleForm>> = mantles;
+
+export const SNOW_PILLOW: PillowForm = pillow;
 
 /** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
 export function torLayoutOf(id: FormationId): TorLayoutConfig {

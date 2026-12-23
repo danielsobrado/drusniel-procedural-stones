@@ -52,6 +52,20 @@ describe('composed worlds', () => {
     expect(mantles.every(({ mesh }) => mesh.mosses.every((moss) => moss === mark))).toBe(true);
   });
 
+  it('grows snow from torn patches into pillows on every kind of formation', () => {
+    const coverOf = (id: 'cleft-crag' | 'mossy-ledges', snowPillow: number, snowpack: number): number => {
+      const { pieces } = generateFormation(id, 3, {
+        ...FORMATION_CONFIG.kinds[id].defaults, rubble: 0, detail: 0.4, snowpack, snowPillow
+      });
+      return pieces
+        .filter(({ mesh }) => mesh.mosses[0] === MANTLE_MARK.snow)
+        .reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
+    };
+    expect(coverOf('mossy-ledges', 1, 0)).toBe(0);
+    expect(coverOf('mossy-ledges', 1, 0.4)).toBeGreaterThan(0);
+    expect(coverOf('cleft-crag', 1, 0.4)).toBeGreaterThan(coverOf('cleft-crag', 0, 0.07));
+  });
+
   it('leaves every older formation bare', () => {
     const laid = Object.entries(FORMATION_CONFIG.kinds)
       .filter(([, { defaults }]) => defaults.cushion + defaults.snowpack > 0)

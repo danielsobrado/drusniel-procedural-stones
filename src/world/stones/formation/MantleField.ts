@@ -19,10 +19,36 @@ export interface MantleForm {
   readonly sink: number;
   /** Largest gap in the rock that the layer closes. */
   readonly bridge: number;
+  /** Reach over which corners of the rock are rounded off. */
+  readonly round?: number;
+}
+
+/** The same layer when deep and settled: whole, smooth and hanging over every edge. */
+export interface PillowForm extends Pick<MantleForm, 'hold' | 'fray' | 'lumps' | 'lump'> {
+  /** Looking height, closed gaps and rounding, per metre of depth. */
+  readonly roll: number;
+  readonly bridge: number;
+  readonly round: number;
+}
+
+/** Blend from torn patches at 0 to deep rounded pillows at 1. */
+export function settleMantle(form: MantleForm, pillow: PillowForm, depth: number, amount: number): MantleForm {
+  const mix = (from: number, to: number): number => from + (to - from) * amount;
+  return {
+    ...form,
+    hold: [mix(form.hold[0], pillow.hold[0]), mix(form.hold[1], pillow.hold[1])],
+    fray: mix(form.fray, pillow.fray),
+    lumps: mix(form.lumps, pillow.lumps),
+    lump: mix(form.lump, pillow.lump),
+    roll: form.roll + pillow.roll * depth * amount,
+    bridge: form.bridge + pillow.bridge * depth * amount,
+    round: pillow.round * depth * amount
+  };
 }
 
 export type RockDistance = (x: number, y: number, z: number) => number;
 
+const CORNERS = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1], [-1, 1, 1], [1, -1, 1], [1, 1, -1]] as const;
 const FINE_SHARE = 0.37;
 const FINE_WEIGHT = 0.35;
 
@@ -78,7 +104,20 @@ export class MantleField<Part> implements SolidField<Part> {
     const cushion = this.noise(x / lump, y / lump, z / lump, seed + 9);
     const thickness = depth * (1 + (cushion - 0.5) * 2 * lumps) * amount - sink * (1 - amount);
     // Narrow cracks close under the layer, wide ones stay open.
-    return carved - Math.min(bridge, Math.max(0, carved - plain)) * amount - thickness;
+    const base = carved - Math.min(bridge, Math.max(0, carved - plain)) * amount;
+    return base + this.corner(x, y, z, plain, parts) * amount - thickness;
+  }
+
+  /** How far a corner stands out from the mean of the rock around it; 0 on flat faces. */
+  private corner(x: number, y: number, z: number, plain: number, parts: readonly Part[]): number {
+    const { round = 0 } = this.form;
+    if (round === 0) {
+      return 0;
+    }
+    const mean = CORNERS.reduce(
+      (sum, [dx, dy, dz]) => sum + this.rock.shape(x + dx * round, y + dy * round, z + dz * round, parts) / CORNERS.length, 0
+    );
+    return Math.min(this.depth, Math.max(0, mean - plain));
   }
 
   private noise(x: number, y: number, z: number, seed: number): number {

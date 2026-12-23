@@ -12,6 +12,8 @@ const SEED_SHIFT = new THREE.Vector3(17.3, 9.1, 23.7);
 const TRIES_PER_FROND = 3;
 /** Fronds stand in their own shade, so their colours are lifted. */
 const FROND_GAIN = 1.1;
+/** Fronds of a nap stay off the underside of its lip. */
+const NAP_LEAST_UP = 0.05;
 const SURVEY = 1500;
 /** Upward tilt between shaded flanks and the sunlit crown. */
 const CROWN_TILT = [-0.1, 0.95] as const;
@@ -146,7 +148,7 @@ export function* scatterMoss(
   const growth = (): number => {
     surface.pick(random.next(), random.next(), random.next());
     if (surface.moss > 1) {
-      return 1;
+      return surface.normal.y > NAP_LEAST_UP ? 1 : 0;
     }
     // Where moss has a body of its own, the fronds belong to it.
     if (surface.moss < 0.001 || mantled) {

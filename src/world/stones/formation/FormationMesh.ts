@@ -1,6 +1,7 @@
 import {
   FORMATION_CONFIG,
   MANTLES,
+  SNOW_PILLOW,
   torLayoutOf,
   type FormationControls,
   type FormationId,
@@ -23,8 +24,8 @@ import { BodyField, type FormationBody } from './FormationField';
 import { planFormation, type FormationStand } from './FormationLayout';
 import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
-import { meshField, type FacetNet } from './DualContour';
-import { MantleField, type RockDistance } from './MantleField';
+import { meshField, type FacetNet, type SolidField } from './DualContour';
+import { MantleField, settleMantle, type RockDistance } from './MantleField';
 import { MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
 import type { TorField } from './TorField';
@@ -282,14 +283,25 @@ function coarsenessOf({ parts: [{ coarse = 1 }] }: TorField): number {
   return coarse;
 }
 
+interface RockBody<Part> {
+  readonly field: SolidField<Part>;
+  readonly around: RockDistance;
+  readonly floor: number;
+  readonly coarse: number;
+}
+
 /** The part of a moss or snow layer over one body that shows above the rock. */
-function meshMantle(
-  kind: MantleKind, field: TorField, around: RockDistance, depth: number, seed: number, floor: number, detail: number
+function meshMantle<Part>(
+  kind: MantleKind, { field, around, floor, coarse }: RockBody<Part>, seed: number, controls: FormationControls
 ): CreasedMesh {
-  const form = MANTLES[kind];
+  const { cushion, snowpack, snowPillow, detail } = controls;
+  const depth = kind === 'moss' ? cushion : snowpack;
+  const form = settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0);
   const mantle = new MantleField(field, around, form, depth, seed);
-  const rock: NearbyRock = { distance: (x, y, z) => Math.min(field.surface(x, y, z), around(x, y, z)) };
-  let cell = (form.cell * coarsenessOf(field)) / Math.max(MINIMUM_DETAIL, detail);
+  const rock: NearbyRock = {
+    distance: (x, y, z) => Math.min(field.surface(x, y, z, field.parts), around(x, y, z))
+  };
+  let cell = (form.cell * coarse) / Math.max(MINIMUM_DETAIL, detail);
   for (;;) {
     const mesh = splitCreases(withoutHidden(meshField(mantle, cell, floor), 0, rock, MANTLE_COVER), MANTLE_SMOOTH);
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
@@ -297,6 +309,28 @@ function meshMantle(
     }
     cell *= FORMATION_CONFIG.mesh.growOnOverflow;
   }
+}
+
+/** Every moss and snow layer that the controls ask for. */
+function layMantles<Part>(
+  bodies: readonly RockBody<Part>[], around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>, controls: FormationControls
+): FormationPiece[] {
+  const kinds: MantleKind[] = [
+    ...(controls.cushion > 0 ? (['moss'] as const) : []),
+    ...(controls.snowpack > 0 ? (['snow'] as const) : [])
+  ];
+  return kinds.flatMap((kind) =>
+    bodies
+      .map((body, index) => meshMantle(kind, body, around.seed + index, controls))
+      .filter(({ indices }) => indices.length > 0)
+      .map((mesh) => ({
+        part: 'block' as const,
+        mesh: {
+          ...dress(mesh, 'block', { ...around, moss: 0, openGround: true, bedding: FALLEN }),
+          mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
+        }
+      }))
+  );
 }
 
 /** A tor: rounded masses parted by sheet joints, with loose rock at the foot. */
@@ -319,18 +353,6 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
       }
     })
     .filter(({ mesh }) => mesh.indices.length > 0);
-  const depths = { moss: controls.cushion, snow: controls.snowpack };
-  const mantles = (Object.keys(depths) as MantleKind[])
-    .filter((kind) => depths[kind] > 0)
-    .flatMap((kind) =>
-      plan.bodies.map(({ field }, body) => ({
-        kind,
-        mesh: meshMantle(
-          kind, field, (x, y, z) => index.distance(x, y, z, body), depths[kind], seed + body, -buried, controls.detail
-        )
-      }))
-    )
-    .filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
   const dressed = [
     ...pieces.map(({ part, mesh }) => ({
@@ -339,13 +361,16 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
         index, seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
       })
     })),
-    ...mantles.map(({ kind, mesh }) => ({
-      part: 'block' as const,
-      mesh: {
-        ...dress(mesh, 'block', { index, seed, height, moss: 0, openGround: true, bedding: FALLEN }),
-        mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
-      }
-    }))
+    ...layMantles(
+      plan.bodies.map(({ field }, body) => ({
+        field,
+        around: (x: number, y: number, z: number) => index.distance(x, y, z, body),
+        floor: -buried,
+        coarse: coarsenessOf(field)
+      })),
+      { index, seed, height },
+      controls
+    )
   ];
   return {
     pieces: dressed,
@@ -375,10 +400,26 @@ export function generateFormation(
     ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...meshes.map(({ mesh }) => measureBody(mesh.positions).height));
-  const pieces = meshes.map(({ part, mesh }) => ({
-    part,
-    mesh: dress(mesh, part, { index: around, wind: part === 'rubble' ? undefined : wind, seed, height, moss: controls.moss })
-  }));
+  const mantled = layMantles(
+    bodies.map((body, at) => ({
+      field: new BodyField(body),
+      around: (x: number, y: number, z: number) => {
+        const distance = around.distance(x, y, z, at);
+        return distance >= OCCLUSION_REACH ? Infinity : distance;
+      },
+      floor: -FORMATION_CONFIG.mesh.buriedDepth,
+      coarse: 1
+    })),
+    { index: around, seed, height },
+    controls
+  );
+  const pieces = [
+    ...meshes.map(({ part, mesh }) => ({
+      part,
+      mesh: dress(mesh, part, { index: around, wind: part === 'rubble' ? undefined : wind, seed, height, moss: controls.moss })
+    })),
+    ...mantled
+  ];
   return {
     pieces,
     stand,
