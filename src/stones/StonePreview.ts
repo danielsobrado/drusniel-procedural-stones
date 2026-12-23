@@ -17,7 +17,7 @@ import { isFacetedRockId, type FacetedRockId } from '../config/facetedRockConfig
 import { FORMATION_CONFIG, isFormationId, type FormationControls, type FormationId, type FormationView } from '../config/formationConfig';
 import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
-import { composeCollection } from './CollectionComposition';
+import { composeCollection, tierDetail } from './CollectionComposition';
 import { composeTor } from './TorComposition';
 import {
   buildStone,
@@ -316,11 +316,11 @@ function buildCollectionPreview(
 ): StonePreviewResult {
   const settings = settingsFromProject(state);
   const built = new Map<string, StoneMeshData>();
-  const meshOf = (rock: FacetedRockId, seed: number): StoneMeshData => {
-    const key = `${rock}:${seed}`;
+  const meshOf = (rock: FacetedRockId, seed: number, tier: number): StoneMeshData => {
+    const key = `${rock}:${seed}:${tier}`;
     let mesh = built.get(key);
     if (mesh === undefined) {
-      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed });
+      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed }, tierDetail(tier));
       built.set(key, mesh);
     }
     return mesh;
@@ -328,12 +328,12 @@ function buildCollectionPreview(
   const stones = composeCollection(
     hero,
     state.cluster,
-    (rock, seed) => meshOf(rock, seed).metrics.footprintRadius
+    (rock, seed, tier) => meshOf(rock, seed, tier).metrics.footprintRadius
   );
   let radius = 1;
   let height = 1;
-  const meshes = stones.map(({ rock, seed, x, z, yaw, scale }) => {
-    const mesh = meshOf(rock, seed);
+  const meshes = stones.map(({ rock, seed, tier, x, z, yaw, scale }) => {
+    const mesh = meshOf(rock, seed, tier);
     const { metrics } = mesh;
     radius = Math.max(radius, Math.hypot(x, z) + metrics.footprintRadius * scale);
     height = Math.max(height, metrics.height * scale);
