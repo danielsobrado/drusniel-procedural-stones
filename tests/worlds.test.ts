@@ -6,9 +6,10 @@ import { resolveSheeting, resolveSnow } from '../src/stones/StoneLayerSettings';
 import { createDefaultStages } from '../src/stones/StoneStages';
 import { WORLD_PRESETS } from '../src/stones/presets/worlds';
 import { stoneLayerDefines, type StoneLayers } from '../src/world/stones/StoneLayerShader';
+import { MANTLE_MARK } from '../src/world/stones/StoneMantle';
 import { generateFormation } from '../src/world/stones/formation/FormationMesh';
 
-const TRIANGLE_BUDGET = 350_000;
+const TRIANGLE_BUDGET = 200_000;
 
 describe('composed worlds', () => {
   it.each(WORLD_PRESETS)('keeps every setting of $id in range', (preset) => {
@@ -32,6 +33,30 @@ describe('composed worlds', () => {
     const controls = FORMATION_CONFIG.kinds['leaning-stack'].defaults;
     expect(resolveSheeting('leaning-stack', controls)?.tilt).toEqual(torLayoutOf('leaning-stack').sheeting.tilt);
     expect(resolveSheeting('hero-cliff', controls)).toBeUndefined();
+  });
+
+  it.each([
+    ['cushion', 'stepped-blocks', MANTLE_MARK.moss],
+    ['snowpack', 'cleft-crag', MANTLE_MARK.snow]
+  ] as const)('lays a %s over %s as meshes of its own', (control, id, mark) => {
+    const controls = { ...FORMATION_CONFIG.kinds[id].defaults, columns: 2, rubble: 0, detail: 0.5 };
+    const build = (depth: number) => generateFormation(id, 3, { ...controls, [control]: depth }).pieces;
+    const bare = build(0);
+    const covered = build(0.1);
+    expect(bare.every(({ mesh }) => mesh.mosses.every((moss) => moss >= 0 && moss <= 1))).toBe(true);
+    expect(covered.slice(0, bare.length).map(({ mesh }) => mesh.metrics.fingerprint)).toEqual(
+      bare.map(({ mesh }) => mesh.metrics.fingerprint)
+    );
+    const mantles = covered.slice(bare.length);
+    expect(mantles.length).toBeGreaterThan(0);
+    expect(mantles.every(({ mesh }) => mesh.mosses.every((moss) => moss === mark))).toBe(true);
+  });
+
+  it('leaves every older formation bare', () => {
+    const laid = Object.entries(FORMATION_CONFIG.kinds)
+      .filter(([, { defaults }]) => defaults.cushion + defaults.snowpack > 0)
+      .map(([id]) => id);
+    expect(laid.sort()).toEqual(['cleft-crag', 'stepped-blocks']);
   });
 
   it('compiles wind-torn snow only when it is asked for', () => {
