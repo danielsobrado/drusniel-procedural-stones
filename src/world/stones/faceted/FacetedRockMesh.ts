@@ -22,7 +22,7 @@ import {
 import { createRockBody, type Mass, type RockBody, type SurfaceSample } from './RockBody';
 
 const MAXIMUM_EMBED = 0.6;
-const FACE_TINT = 0.055;
+const FACE_TINT = 0.1;
 const EDGE_LIGHT = [0.45, 1] as const;
 const GROUND_BAND = 0.02;
 const SEAM_EDGE = 1e-3;
@@ -149,7 +149,8 @@ function carvedSurface(
   others: readonly RockBody[],
   neighbourOf: (sample: SurfaceSample) => number,
   carving: Carving,
-  detail: number
+  detail: number,
+  seamHeight?: number
 ): AdaptiveSurface {
   const { mesh } = FACETED_ROCK_CONFIG;
   const surface = new AdaptiveSurface(body, mass.centre, mass.size);
@@ -195,6 +196,9 @@ function carvedSurface(
   // Outline the bevels, so planes stay clean right up to them.
   surface.cutCrests();
   surface.cut(({ clearance }) => ({ value: clearance, scale: 1 }), BEVEL_OUTLINES);
+  if (seamHeight !== undefined) {
+    surface.cut(({ point }) => ({ value: point[1] - seamHeight, scale: 1 }), [0]);
+  }
   for (const groove of grooves) {
     surface.cut(
       (sample) => ({ value: groove.line(sample.point), scale: reachOnSurface(groove, sample) }),
@@ -233,7 +237,7 @@ function emitMass(
     );
   });
   const neighbourOf = createNeighbourhood(others);
-  const surface = carvedSurface(mass, bodies[index], others, neighbourOf, carving, detail);
+  const surface = carvedSurface(mass, bodies[index], others, neighbourOf, carving, detail, shape.seamHeight);
   const known = new Map<number, number>();
   const vertexOf = (sampleIndex: number): number => {
     let target = known.get(sampleIndex);
