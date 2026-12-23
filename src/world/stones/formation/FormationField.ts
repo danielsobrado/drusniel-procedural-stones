@@ -175,7 +175,7 @@ interface Broken {
   readonly facets: readonly Facet[];
 }
 
-const faces = new Float64Array(32);
+const faces = new Float64Array(64);
 
 /** Signed distance estimate to one shaft, with relief added to its sides and top. */
 export function shaftDistance(
@@ -237,6 +237,9 @@ export function shaftDistance(
   if (broken !== undefined) {
     const { bedded = 1, crest = 0 } = shaft;
     const carved = share * size;
+    const hangs = foot > 0;
+    // Undersides follow the tilt of the top and break along the same blocks.
+    const under = foot - y + localX * shaft.tiltX + localZ * shaft.tiltZ;
     let cut = -FAR;
     for (const { nx, ny, nz, reach } of shaft.cuts) {
       cut = Math.max(cut, localX * nx + over * ny + localZ * nz - reach);
@@ -245,9 +248,10 @@ export function shaftDistance(
       const facet = broken.facets[index];
       const splinter = crest * facet.crest;
       const wall = distance + levelled(inset + (facet.joint + facet.bed * bedded) * carved, most);
-      faces[index] = Math.max(roundMax(wall, above + splinter, shaft.crownRound), cut + splinter * CUT_SPLINTER);
+      const face = Math.max(roundMax(wall, above + splinter, shaft.crownRound), cut + splinter * CUT_SPLINTER);
+      faces[index] = hangs ? roundMax(face, under + splinter, shaft.footRound ?? 0) : Math.max(face, foot - y);
     }
-    return roundMax(foldFacets(broken.facets, faces, broken.count), foot - y, shaft.footRound ?? 0);
+    return foldFacets(broken.facets, faces, broken.count);
   }
   distance = roundMax(distance + inset, above, shaft.crownRound);
   for (const { nx, ny, nz, reach } of shaft.cuts) {

@@ -1,5 +1,6 @@
 import {
   FORMATION_CONFIG,
+  type FormationConfig,
   type FormationControls,
   type FormationId,
   type FormationPart,
@@ -107,6 +108,8 @@ function translated(shaft: Omit<Shaft, 'radius'>, plan: number): Shaft {
   return { ...shaft, radius: plan + shift + shaft.flare };
 }
 
+type ScreeForm = FormationConfig['layout']['scree'] & { readonly flat?: Range; readonly bevel?: number };
+
 /** Turn formation controls into bodies and blocks, front towards positive z. */
 class FormationPlanner {
   private readonly random: StoneRandom;
@@ -181,7 +184,7 @@ class FormationPlanner {
     const reachOf = (axis: 'x' | 'z'): number => Math.max(...shafts.map((shaft) => Math.abs(shaft[axis]) + shaft.radius));
     const [halfX, halfZ] = [reachOf('x'), reachOf('z')];
     const stand = this.standNear(index, halfX * 0.3, halfZ);
-    this.rubble(index, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, slab.flat, slab.bevel);
+    this.rubble(index, stand, halfX + slab.fan, -halfZ, halfZ + slab.fan, { ...FORMATION_CONFIG.layout.scree, ...slab });
     return this.plan(index, stand);
   }
 
@@ -719,9 +722,9 @@ class FormationPlanner {
   }
 
   /** Broken rock: chips in the joints, blocks at the foot of every drop. */
-  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number, flat: Range = LOOSE_FLAT, bevel = LOOSE_BEVEL): void {
+  private rubble(index: ShaftIndex, stand: FormationStand, halfX: number, back: number, front: number, scree: ScreeForm = FORMATION_CONFIG.layout.scree): void {
     const { rubble } = this.controls;
-    const { scree } = FORMATION_CONFIG.layout;
+    const { flat = LOOSE_FLAT, bevel = LOOSE_BEVEL } = scree;
     const random = this.random.fork('rubble');
     const wanted = Math.round(scree.count * rubble);
     // Loose rock settles on terraces, never on the towers.

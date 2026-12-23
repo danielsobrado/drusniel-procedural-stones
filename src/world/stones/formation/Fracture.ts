@@ -14,12 +14,20 @@ const JITTER = 0.84;
 /** Joints farther away than this do not shape the surface at a point. */
 const REACH = 0.5;
 /** Steps smaller than this between two blocks are not worth a break. */
-const FLUSH = 0.02;
+const FLUSH = 0.03;
+/** Height of a block in widths: tall blocks part along joints that stand nearly upright. */
+const TALL = 3.6;
+const AROUND = 18;
+/** Share of blocks that hold their place, and the least that others stand back. */
+const FIRM = 0.45;
+const LEAST = 0.25;
 /** Second set of joints and beds: size and depth as shares of the first. */
 const FINE_JOINTS = { size: 0.37, depth: 0.42 } as const;
 const FINE_BEDS = { size: 0.3, depth: 0.45 } as const;
-/** How far faces turn away from the old surface, as rise per metre. */
+/** How far faces turn away from the old surface sideways and upwards, as rise per metre. */
 const FACE_TURN = 0.34;
+const FINE_TURN = 0.18;
+const FACE_LEAN = 0.09;
 const CREST_TURN = 0.9;
 const CREST_FINE = 0.45;
 /** How much one block differs from the next within the same bed. */
@@ -28,44 +36,49 @@ const LOCAL_BEDS = 0.55;
 interface Block {
   key: number;
   x: number;
+  y: number;
   z: number;
-  /** Squared distance in block sizes. */
+  /** Squared distance in block sizes; `x`, `y` and `z` point from the middle of the block. */
   far: number;
   away: number;
 }
 
-const blockOf = (): Block => ({ key: 0, x: 0, z: 0, far: 0, away: 0 });
+const blockOf = (): Block => ({ key: 0, x: 0, y: 0, z: 0, far: 0, away: 0 });
 
 /** The block at a point and those across its joints, nearest first in slot 0. */
 class JointSet {
-  public readonly blocks: readonly Block[] = Array.from({ length: 9 }, blockOf);
+  public readonly blocks: readonly Block[] = Array.from({ length: AROUND }, blockOf);
 
-  public find(x: number, z: number, size: number, seed: number): void {
+  public find(x: number, y: number, z: number, size: number, seed: number): void {
     const { blocks } = this;
-    const [u, v] = [x / size, z / size];
-    const [cellX, cellZ] = [Math.floor(u), Math.floor(v)];
+    const tall = size * TALL;
+    const [u, v, w] = [x / size, y / tall, z / size];
+    const [cellX, cellY, cellZ] = [Math.floor(u), Math.floor(v - 0.5), Math.floor(w)];
     let nearest = 0;
-    for (let index = 0; index < 9; index += 1) {
+    for (let index = 0; index < AROUND; index += 1) {
       const block = blocks[index];
       const ix = cellX - 1 + (index % 3);
-      const iz = cellZ - 1 + Math.floor(index / 3);
-      const key = mix(ix, iz, seed);
+      const iz = cellZ - 1 + (Math.floor(index / 3) % 3);
+      const iy = cellY + (index < AROUND / 2 ? 0 : 1);
+      const key = mix(ix, iz, Math.imul(iy, 1103515245) ^ seed);
+      const [dx, dy, dz] = [
+        u - ix - 0.5 - ((key & 1023) / 1023 - 0.5) * JITTER,
+        v - iy - 0.5 - ((key >>> 22) / 1023 - 0.5) * JITTER,
+        w - iz - 0.5 - (((key >>> 10) & 1023) / 1023 - 0.5) * JITTER
+      ];
       block.key = key;
-      block.x = ix + 0.5 + ((key & 1023) / 1023 - 0.5) * JITTER;
-      block.z = iz + 0.5 + (((key >>> 10) & 1023) / 1023 - 0.5) * JITTER;
-      block.far = (u - block.x) ** 2 + (v - block.z) ** 2;
+      block.far = dx * dx + dy * dy + dz * dz;
+      block.x = dx * size;
+      block.y = dy * tall;
+      block.z = dz * size;
       if (block.far < blocks[nearest].far) {
         nearest = index;
       }
     }
     const own = blocks[nearest];
     for (const block of blocks) {
-      const apart = Math.hypot(block.x - own.x, block.z - own.z);
-      block.away = block === own ? 0 : ((block.far - own.far) / (2 * apart)) * size;
-    }
-    for (const block of blocks) {
-      block.x *= size;
-      block.z *= size;
+      const across = Math.hypot(block.x - own.x, block.z - own.z, (block.y - own.y) / (TALL * TALL));
+      block.away = block === own ? 0 : ((block.far - own.far) * size * size) / (2 * across);
     }
     this.own = own;
   }
@@ -82,7 +95,7 @@ function mix(a: number, b: number, seed: number): number {
 
 /** What the rock at a point, or across a joint near it, has lost. */
 export interface Facet {
-  /** Distance to the joint; 0 for the point's own block. */
+  /** Distance to the joint or bedding plane; 0 for the point's own block. */
   away: number;
   /** Depths by which the joints and the beds stand back. */
   joint: number;
@@ -95,18 +108,21 @@ const coarse = new JointSet();
 const fine = new JointSet();
 
 const stepOf = ({ key }: Block): number => ((key >>> 4) & 1023) / 1023;
+/** Blocks stand flush or well back: slight steps would fray a mesh. */
+const setback = (step: number): number => (step < FIRM ? 0 : LEAST + ((1 - LEAST) * (step - FIRM)) / (1 - FIRM));
 const turnX = ({ key }: Block): number => ((Math.imul(key, 0x2c1b3c6d) >>> 8) & 1023) / 1023 - 0.5;
 const turnZ = ({ key }: Block): number => ((Math.imul(key, 0x297a2d39) >>> 8) & 1023) / 1023 - 0.5;
 
 /** Depth of a block's flat, turned face where it passes a point. */
-function faceDepth(block: Block, x: number, z: number, depth: number): number {
+function faceDepth(block: Block, depth: number, turn: number): number {
   const step = stepOf(block);
-  return depth * step * step + ((x - block.x) * turnX(block) + (z - block.z) * turnZ(block)) * FACE_TURN;
+  const turned = (block.x * turnX(block) + block.z * turnZ(block)) * turn;
+  return depth * setback(step) + turned + block.y * (stepOf(block) - 0.5) * FACE_LEAN;
 }
 
-function crestShare(block: Block, x: number, z: number, size: number): number {
+function crestShare(block: Block, size: number): number {
   const step = ((Math.imul(block.key, 0x1b873593) >>> 8) & 1023) / 1023;
-  return step + (((x - block.x) * turnZ(block) - (z - block.z) * turnX(block)) * CREST_TURN) / size;
+  return step + ((block.x * turnZ(block) - block.z * turnX(block)) * CREST_TURN) / size;
 }
 
 /**
@@ -115,7 +131,7 @@ function crestShare(block: Block, x: number, z: number, size: number): number {
  */
 export class FractureField {
   public count = 0;
-  public readonly facets: readonly Facet[] = Array.from({ length: 21 }, () => ({ away: 0, joint: 0, bed: 0, crest: 0 }));
+  public readonly facets: readonly Facet[] = Array.from({ length: AROUND * 2 + 3 }, () => ({ away: 0, joint: 0, bed: 0, crest: 0 }));
 
   public constructor(
     private readonly relief: FractureRelief,
@@ -124,22 +140,22 @@ export class FractureField {
 
   /** Most that the blocks take off a side. */
   public static reachOf({ depth, spacing }: FractureRelief, wind: WindRelief | undefined): number {
-    const turned = spacing * FACE_TURN * (1 + FINE_JOINTS.size);
+    const turned = spacing * (FACE_TURN + FACE_LEAN * TALL) * (1 + FINE_JOINTS.size) * 0.5;
     return depth * (1 + FINE_JOINTS.depth) + turned + (wind?.bedding ?? 0) * (1 + FINE_BEDS.depth);
   }
 
   public sample(x: number, y: number, z: number): void {
     const { depth, spacing, seed } = this.relief;
     const small = spacing * FINE_JOINTS.size;
-    coarse.find(x, z, spacing, seed);
-    fine.find(x, z, small, seed + 7);
+    coarse.find(x, y, z, spacing, seed);
+    fine.find(x, y, z, small, seed + 7);
     const smallDepth = depth * FINE_JOINTS.depth;
     const main = coarse.own;
     const minor = fine.own;
-    const mainStep = faceDepth(main, x, z, depth);
-    const minorStep = faceDepth(minor, x, z, smallDepth);
-    const mainCrest = crestShare(main, x, z, spacing) * (1 - CREST_FINE);
-    const minorCrest = crestShare(minor, x, z, small) * CREST_FINE;
+    const mainStep = faceDepth(main, depth, FACE_TURN);
+    const minorStep = faceDepth(minor, smallDepth, FINE_TURN);
+    const mainCrest = crestShare(main, spacing) * (1 - CREST_FINE);
+    const minorCrest = crestShare(minor, small) * CREST_FINE;
     const level = this.wind === undefined ? 0 : bedLevel(x, y, z, this.wind);
     const thick = this.bed(level, main.key, 1, 0);
     const thin = this.bed(level, minor.key, FINE_BEDS.size, FINE_BEDS.depth);
@@ -149,15 +165,15 @@ export class FractureField {
     for (const block of coarse.blocks) {
       if (block !== main && block.away < REACH) {
         const bed = this.bed(level, block.key, 1, 0);
-        const crest = crestShare(block, x, z, spacing) * (1 - CREST_FINE);
-        this.put(block.away, faceDepth(block, x, z, depth) + minorStep, bed + thin, crest + minorCrest);
+        const crest = crestShare(block, spacing) * (1 - CREST_FINE);
+        this.put(block.away, faceDepth(block, depth, FACE_TURN) + minorStep, bed + thin, crest + minorCrest);
       }
     }
     for (const block of fine.blocks) {
       if (block !== minor && block.away < REACH) {
         const bed = this.bed(level, block.key, FINE_BEDS.size, FINE_BEDS.depth);
-        const crest = crestShare(block, x, z, small) * CREST_FINE;
-        this.put(block.away, mainStep + faceDepth(block, x, z, smallDepth), thick + bed, mainCrest + crest);
+        const crest = crestShare(block, small) * CREST_FINE;
+        this.put(block.away, mainStep + faceDepth(block, smallDepth, FINE_TURN), thick + bed, mainCrest + crest);
       }
     }
     if (this.wind === undefined || this.wind.bedding <= 0) {

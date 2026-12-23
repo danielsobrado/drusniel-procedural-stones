@@ -156,12 +156,13 @@ export interface WindLayoutConfig {
   readonly core: number;
   /** Slanting breaks across a crown: how many, their rise per metre, and distance from its middle in half widths. */
   readonly crownBreaks: { readonly count: Range; readonly rise: Range; readonly reach: Range };
-  /** Fractured rock: deepest step between blocks, crest of masses without their own, share of edge rounding kept, and fillet between masses. */
+  /** Fractured rock: deepest step between blocks, crest of masses without their own, share of edge rounding kept, fillet between masses, and widest angle shaded round. */
   readonly fracture: {
     readonly depth: number;
     readonly crest: number;
     readonly round: number;
     readonly merge: number;
+    readonly smooth: number;
   };
   readonly undercutHeight: number;
   readonly pocketSize: number;
@@ -177,8 +178,15 @@ export interface WindLayoutConfig {
     readonly warp: number;
     readonly swell: number;
   };
-  /** Thickness and edge wear of fallen slabs as shares of their width, and how far they lie from the rock. */
-  readonly slab: { readonly flat: Range; readonly bevel: number; readonly fan: number };
+  /** Fallen slabs: thickness and edge wear as shares of their width, how far they lie from the rock, and what differs from other loose rock. */
+  readonly slab: {
+    readonly flat: Range;
+    readonly bevel: number;
+    readonly fan: number;
+    readonly size: Range;
+    readonly bias: number;
+    readonly rise: number;
+  };
   /** Contrast between beds. */
   readonly shade: number;
 }
