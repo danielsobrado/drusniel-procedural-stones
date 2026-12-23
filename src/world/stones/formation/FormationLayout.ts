@@ -5,18 +5,22 @@ import {
   type FormationPart
 } from '../../../config/formationConfig';
 import { StoneRandom } from '../StoneRandom';
-import type { FormationBody, Joint, Relief, Shaft } from './FormationField';
+import { normalize, type Vector3 } from '../faceted/ConvexCut';
+import type { RockBlock } from './BlockNet';
+import type { CrownCut, FormationBody, Segment, Shaft } from './FormationField';
+import { jointPlan } from './JointPlan';
 import { planCells, type PlanCell, type PlanSide } from './PlanCells';
+import { ShaftIndex } from './ShaftIndex';
 
 const TWO_PI = Math.PI * 2;
-const RELIEF_SEED_LIMIT = 0x7fffffff;
-const MERGE = [0.6, 0.04] as const;
-const EROSION_DEPTH = 0.42;
+const SEED_LIMIT = 0x7fffffff;
+const MERGE = [0.45, 0.02] as const;
 /** Terraces step down faster at the ends than in front. */
 const SIDE_STEP = 0.6;
-/** How far paving runs in under the lowest terrace, in metres. */
-const PAVING_OVERLAP = 2.6;
-const PRISM_SECTORS = 4;
+/** How far each bed runs in under the one above it, in terrace depths. */
+const BED_OVERLAP = 0.8;
+const BED_SINK = 0.25;
+const ORIGIN_FLOOR = 0;
 
 type Range = readonly [number, number];
 
@@ -27,8 +31,17 @@ export interface FormationStand {
   readonly z: number;
 }
 
+/** Loose or packed blocks meshed as one piece. */
+export interface BlockGroup {
+  readonly part: FormationPart;
+  readonly blocks: readonly RockBlock[];
+}
+
 export interface FormationPlan {
   readonly bodies: readonly FormationBody[];
+  readonly groups: readonly BlockGroup[];
+  /** Every upright shaft, blocks included, for questions about the whole rock. */
+  readonly index: ShaftIndex;
   readonly stand: FormationStand;
 }
 
@@ -40,23 +53,49 @@ function lerp([from, to]: Range, amount: number): number {
   return from + (to - from) * amount;
 }
 
-type CellJoint = Pick<Shaft, 'seal' | 'gap' | 'edgeRound' | 'crownRound'>;
-
 /** Outward sides of an irregular polygon around the origin. */
 function roughSides(random: StoneRandom, count: number, radiusX: number, radiusZ: number): PlanSide[] {
   const turn = random.range(0, TWO_PI);
   return Array.from({ length: count }, (_, index) => {
-    const angle = turn + ((index + random.signed(0.26)) / count) * TWO_PI;
+    const angle = turn + ((index + random.signed(0.3)) / count) * TWO_PI;
     const nx = Math.cos(angle);
     const nz = Math.sin(angle);
-    return { nx, nz, reach: Math.hypot(nx * radiusX, nz * radiusZ) * random.range(0.78, 0.96) };
+    return { nx, nz, reach: Math.hypot(nx * radiusX, nz * radiusZ) * random.range(0.72, 0.98) };
   });
 }
 
-/** Turn formation controls into bodies, front towards positive z. */
+/** Distance from the axis to the farthest corner of a polygon given by ordered sides. */
+function cornerRadius(sides: readonly PlanSide[]): number {
+  return sides.reduce((most, side, index) => {
+    const next = sides[(index + 1) % sides.length];
+    const cross = side.nx * next.nz - side.nz * next.nx;
+    if (Math.abs(cross) < 0.05) {
+      return most;
+    }
+    return Math.max(
+      most,
+      Math.hypot(
+        (side.reach * next.nz - next.reach * side.nz) / cross,
+        (next.reach * side.nx - side.reach * next.nx) / cross
+      )
+    );
+  }, 0);
+}
+
+function translated(shaft: Omit<Shaft, 'radius'>, plan: number): Shaft {
+  const shift = shaft.segments.reduce(
+    (most, { shiftX, shiftZ, inset }) => Math.max(most, Math.hypot(shiftX, shiftZ) - inset),
+    0
+  );
+  return { ...shaft, radius: plan + shift + shaft.flare };
+}
+
+/** Turn formation controls into bodies and blocks, front towards positive z. */
 class FormationPlanner {
   private readonly random: StoneRandom;
   private readonly bodies: FormationBody[] = [];
+  private readonly groups: BlockGroup[] = [];
+  private readonly prismShafts: Shaft[] = [];
   private readonly root = -FORMATION_CONFIG.mesh.root;
 
   public constructor(
@@ -78,19 +117,23 @@ class FormationPlanner {
 
     const rowHalf = (Math.max(1, inFront) * step) / 2;
     const half = rowHalf + this.shoulders(rowHalf);
-    const stand = this.terraces(half);
-    return { bodies: this.bodies, stand };
+    const reach = this.terraces(half);
+    const index = this.index();
+    const front = controls.columnWidth * 0.42;
+    this.rubble(index, half + reach * SIDE_STEP, front - controls.columnWidth, front + reach);
+    return this.plan(index, half * 0.45, front + controls.ledgeDepth);
   }
 
   public prismatic(): FormationPlan {
-    const { columns, columnWidth, spread, height, heightVariation, walkability, crown } = this.controls;
+    const { columns, columnWidth, spread, height, heightVariation } = this.controls;
     const { prism } = FORMATION_CONFIG.layout;
     const size = columnWidth * spread;
-    const radius = Math.sqrt((Math.round(columns) * prism.perColumn * size * size) / Math.PI);
+    const count = Math.round(columns) * prism.perColumn;
+    const radius = Math.sqrt((count * size * size) / Math.PI);
     const cells = planCells(
       {
-        minX: -radius * 1.25,
-        maxX: radius * 1.25,
+        minX: -radius * 1.35,
+        maxX: radius * 1.35,
         minZ: -radius,
         maxZ: radius,
         sizeX: size,
@@ -100,87 +143,157 @@ class FormationPlanner {
       },
       this.random.fork('prisms')
     );
-    const sectors: Shaft[][] = Array.from({ length: PRISM_SECTORS }, () => []);
-    let stand: FormationStand = { x: 0, y: 0, z: radius + 1 };
+    // Clusters break off at their own level, which leaves sheer drops between them.
+    const plateaus = Array.from({ length: prism.plateaus }, (_, index) => {
+      const stream = this.random.fork(`plateau:${index}`);
+      const angle = index * 2.4 + stream.signed(0.5);
+      const reach = Math.sqrt(index / prism.plateaus) * radius * 1.05;
+      const level = Math.max(0.05, 1 - prism.fall * (index / (prism.plateaus - 1)) ** 0.8 + stream.signed(0.1));
+      return {
+        x: Math.cos(angle) * reach * 1.2,
+        z: Math.sin(angle) * reach - radius * 0.35,
+        top: height * level,
+        leanX: stream.signed(this.controls.lean),
+        leanZ: stream.signed(this.controls.lean)
+      };
+    });
+    const blocks: RockBlock[] = [];
     for (const cell of cells) {
       const { random } = cell;
-      const away = Math.hypot(cell.x / 1.2, cell.z + radius * 0.5) / radius;
-      if (away > 1 + random.signed(0.12)) {
+      if (Math.hypot(cell.x / 1.25, cell.z) / radius > 1 + random.signed(0.1)) {
         continue;
       }
-      const hill = height * (1 - prism.fall * Math.min(1, away) ** 1.7);
-      const stepped = Math.round(hill / prism.step) * prism.step;
-      const top = Math.max(0.12, stepped + random.signed(heightVariation * 0.9));
-      const tilt = (1 - walkability) * 0.3 + 0.03;
-      const sector = Math.floor(((Math.atan2(cell.z, cell.x) + Math.PI) / TWO_PI) * PRISM_SECTORS);
-      sectors[Math.min(PRISM_SECTORS - 1, sector)].push(
-        this.cellShaft(cell, top, tilt, { ...prism, edgeRound: prism.round, crownRound: prism.round + crown * 0.2 })
+      const cluster = plateaus.reduce((best, candidate) =>
+        Math.hypot(cell.x - candidate.x, cell.z - candidate.z) < Math.hypot(cell.x - best.x, cell.z - best.z)
+          ? candidate
+          : best
       );
-      if (cell.z > stand.z * 0.2 && Math.abs(cell.x - radius * 0.3) < size * 0.6 && top < 1.6) {
-        stand = { x: cell.x, y: top, z: cell.z };
+      const snapped = random.chance(heightVariation * 0.45) ? random.range(0.45, 0.85) : 1;
+      const top = Math.max(0.15, cluster.top * snapped + random.signed(heightVariation * 0.35));
+      blocks.push(...this.column(cell, top, cluster));
+    }
+    const index = this.index();
+    this.groups.push({ part: 'prism', blocks });
+    this.fallenPrisms(index, radius, size);
+    this.rubble(index, radius * 1.25, -radius, radius);
+    return this.plan(index, radius * 0.4, radius * 0.6);
+  }
+
+  /** One polygonal column, split into drums by its cross-joints. */
+  private column(cell: PlanCell, top: number, { leanX, leanZ }: { leanX: number; leanZ: number }): RockBlock[] {
+    const { prism } = FORMATION_CONFIG.layout;
+    const { random } = cell;
+    this.prismShafts.push(
+      this.bedShaft(cell, top, this.root, {
+        tilt: 0,
+        edgeRound: 0,
+        crownRound: 0,
+        seal: 0,
+        gap: 0,
+        segments: [],
+        leanX,
+        leanZ
+      })
+    );
+    const axis = normalize([leanX, 1, leanZ]);
+    const blocks: RockBlock[] = [];
+    let high = top;
+    while (high > ORIGIN_FLOOR - 0.1) {
+      const length = pick(random, prism.drum) * (this.controls.cracks > 0 ? 1 : 100);
+      const low = Math.max(high - length, -0.5);
+      const middle = (high + low) / 2;
+      const crown = high === top;
+      blocks.push({
+        seed: random.integer(0, SEED_LIMIT),
+        centre: [
+          cell.x + leanX * (middle - this.root) + random.signed(prism.slip),
+          middle,
+          cell.z + leanZ * (middle - this.root) + random.signed(prism.slip)
+        ],
+        sides: cell.sides.map((side) => ({ ...side, reach: side.reach - random.range(0, prism.slip) })),
+        halfHeight: (high - low) / 2,
+        axis,
+        bevel: prism.round,
+        chips: crown ? random.integer(1, 3) : random.chance(0.4) ? 1 : 0,
+        chipDepth: crown ? 0.34 : 0.2
+      });
+      high = low;
+      if (low <= -0.5) {
+        break;
       }
     }
-    sectors.forEach((shafts, index) => {
-      if (shafts.length > 0) {
-        this.addBody('prism', `prism:${index}`, shafts, 0);
+    return blocks;
+  }
+
+  /** Lengths of column that have toppled and lie at the foot. */
+  private fallenPrisms(index: ShaftIndex, radius: number, size: number): void {
+    const { rubble } = this.controls;
+    const blocks = Array.from({ length: Math.round(16 * rubble) }, (_, item): RockBlock | undefined => {
+      const random = this.random.fork(`fallen:${item}`);
+      const angle = random.range(-0.5, Math.PI + 0.5);
+      const reach = radius * random.range(0.95, 1.4);
+      const x = Math.cos(angle) * reach * 1.2;
+      const z = Math.sin(angle) * reach;
+      if (index.topAt(x, z) > 0) {
+        return undefined;
       }
-    });
-    return { bodies: this.bodies, stand };
+      const yaw = random.range(0, TWO_PI);
+      const width = size * random.range(0.42, 0.5);
+      return {
+        seed: random.integer(0, SEED_LIMIT),
+        centre: [x, width * 0.75, z],
+        sides: roughSides(random, 6, width, width),
+        halfHeight: random.range(0.35, 1.1),
+        axis: normalize([Math.cos(yaw), random.range(0, 0.3), Math.sin(yaw)]),
+        bevel: FORMATION_CONFIG.layout.prism.round,
+        chips: 3,
+        chipDepth: 0.4
+      };
+    }).filter((block): block is RockBlock => block !== undefined);
+    this.groups.push({ part: 'prism', blocks });
   }
 
-  private relief(random: StoneRandom, share: { flute: number; erosion: number; top: number }): Relief {
-    const { fluting, fluteFrequency, erosion, walkability } = this.controls;
-    return {
-      seed: random.integer(0, RELIEF_SEED_LIMIT),
-      fluting: fluting * share.flute,
-      fluteFrequency,
-      erosion: erosion * EROSION_DEPTH * share.erosion,
-      topRelief: share.top * (1 - walkability * 0.7)
-    };
+  private index(): ShaftIndex {
+    const reach = Math.max(...FORMATION_CONFIG.surface.occlusion.map(([distance]) => distance));
+    const packed = this.prismShafts.length > 0 ? [this.prismShafts] : [];
+    return new ShaftIndex([...this.bodies.map(({ shafts }) => shafts), ...packed], reach);
   }
 
-  private addBody(part: FormationPart, label: string, shafts: readonly Shaft[], jointCount: number): void {
+  private plan(index: ShaftIndex, x: number, z: number): FormationPlan {
+    // Walk outwards from the wanted spot until a low, level place turns up.
+    const lowest = this.controls.height * 0.4;
+    let stand: FormationStand = { x, y: index.topAt(x, z), z };
+    for (let step = 1; step < 40 && (stand.y > lowest || stand.y === 0); step += 1) {
+      const angle = step * 2.4;
+      const reach = step * 0.12;
+      const spot = { x: x + Math.cos(angle) * reach, z: z + Math.sin(angle) * reach };
+      stand = { ...spot, y: index.topAt(spot.x, spot.z) };
+    }
+    return { bodies: this.bodies, groups: this.groups.filter(({ blocks }) => blocks.length > 0), index, stand };
+  }
+
+  private addBody(part: FormationPart, label: string, shafts: readonly Shaft[]): void {
+    if (shafts.length === 0) {
+      return;
+    }
+    const { cleft, fluting, fluteFrequency, erosion, cracks, walkability } = this.controls;
+    const share = FORMATION_CONFIG.relief[part];
     const random = this.random.fork(`body:${label}`);
-    const share = {
-      stack: { flute: 1, erosion: 0.6, top: 0.25 },
-      block: { flute: 1, erosion: 1, top: 0.2 },
-      ledge: { flute: 1, erosion: 0.7, top: 0.1 },
-      paving: { flute: 0.3, erosion: 0.4, top: 0.05 },
-      prism: { flute: 1, erosion: 0.3, top: 0.04 }
-    }[part];
     this.bodies.push({
       part,
       shafts,
-      merge: part === 'stack' || part === 'block' ? lerp(MERGE, this.controls.cleft) : 0,
-      relief: this.relief(random, share),
-      joints: this.joints(random, shafts, jointCount)
-    });
-  }
-
-  private joints(random: StoneRandom, shafts: readonly Shaft[], count: number): Joint[] {
-    const { cracks } = this.controls;
-    if (cracks <= 0) {
-      return [];
-    }
-    return Array.from({ length: Math.round(count * cracks) }, () => {
-      const shaft = shafts[random.integer(0, shafts.length - 1)];
-      const pitch = random.chance(0.7) ? random.range(1.15, 1.5) : random.range(0.2, 0.8);
-      const azimuth = random.range(0, TWO_PI);
-      const nx = Math.cos(azimuth) * Math.cos(pitch);
-      const nz = Math.sin(azimuth) * Math.cos(pitch);
-      const ny = Math.sin(pitch);
-      const y = random.range(0.12, 0.9) * shaft.top;
-      return {
-        nx,
-        ny,
-        nz,
-        x: shaft.x,
-        y,
-        z: shaft.z,
-        reach: shaft.radius * random.range(0.7, 1.2),
-        width: random.range(0.09, 0.15),
-        depth: random.range(0.05, 0.13)
-      };
+      merge: part === 'stack' ? lerp(MERGE, cleft) : 0,
+      relief: {
+        seed: random.integer(0, SEED_LIMIT),
+        fluting: fluting * share.flute,
+        fluteFrequency,
+        breaks: erosion * share.breaks,
+        blockWidth: share.block[0],
+        blockHeight: share.block[1],
+        crackDepth: cracks > 0 ? share.crack : 0,
+        crackShare: cracks * 0.55,
+        topRelief: share.top * (1 - walkability * 0.7)
+      }
     });
   }
 
@@ -193,7 +306,7 @@ class FormationPlanner {
       const share = count === 1 ? peak : index / (count - 1);
       const fall = Math.abs(share - peak) / Math.max(peak, 1 - peak);
       const level = 1 - heightVariation * (0.72 * fall ** 1.4 + 0.42 * stream.next());
-      const width = columnWidth * (0.72 + 0.28 * level) * stream.range(0.86, 1.14);
+      const width = columnWidth * (0.72 + 0.28 * level) * stream.range(0.84, 1.16);
       this.stack(
         `${label}:${index}`,
         stream,
@@ -205,247 +318,288 @@ class FormationPlanner {
     }
   }
 
-  /** One tall shaft with shorter ones leaning on it. */
+  /** A tower: one tall shaft with shorter ones broken off around it. */
   private stack(label: string, random: StoneRandom, x: number, z: number, height: number, radius: number): void {
-    const { companions, stackSides } = FORMATION_CONFIG.layout;
-    const { crown, taper, lean, walkability } = this.controls;
+    const { companions } = FORMATION_CONFIG.layout;
+    const { lean, ledgeLevels, ledgeHeight } = this.controls;
     const leanX = random.signed(lean);
     const leanZ = random.signed(lean * 0.6);
-    const shaft = (stream: StoneRandom, px: number, pz: number, top: number, size: number): Shaft => ({
-      x: px,
-      z: pz,
-      foot: this.root,
-      top,
-      sides: roughSides(
-        stream,
-        stream.integer(...stackSides),
-        size * stream.range(0.9, 1.15),
-        size * stream.range(0.85, 1.1)
-      ),
-      radius: size * 1.5,
-      taper: taper * stream.range(0.8, 1.15) * (0.25 + 0.75 * (top / height)),
-      leanX,
-      leanZ,
-      tiltX: stream.signed(0.7 * (1 - walkability * 0.4)),
-      tiltZ: stream.signed(0.55 * (1 - walkability * 0.4)),
-      seal: 0,
-      gap: 0,
-      edgeRound: size * 0.24,
-      crownRound: size * (0.12 + crown * 1.3)
-    });
-
-    const base = Math.min(this.controls.ledgeLevels * this.controls.ledgeHeight, height * 0.5);
     const count = random.integer(...companions.count);
-    const shafts = [shaft(random.fork('main'), x, z, height, radius)];
+    const base = Math.min(ledgeLevels * ledgeHeight, height * 0.5);
+    const shafts = [this.towerShaft(random.fork('main'), x, z, height, height, radius, leanX, leanZ)];
     const turn = random.range(0, TWO_PI);
     for (let index = 0; index < count; index += 1) {
       const stream = random.fork(`companion:${index}`);
       const angle = turn + ((index + stream.signed(0.3)) / count) * TWO_PI;
       const reach = pick(stream, companions.reach) * radius;
       const size = pick(stream, companions.radius) * radius;
-      const top = base + (height - base) * lerp(companions.height, stream.next() ** 0.65);
-      shafts.push(shaft(stream, x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, top, size));
+      const top = base + (height - base) * lerp(companions.height, stream.next() ** 0.75);
+      shafts.push(
+        this.towerShaft(stream, x + Math.cos(angle) * reach, z + Math.sin(angle) * reach, top, height, size, leanX, leanZ)
+      );
     }
-    this.addBody('stack', label, shafts, 9);
+    this.addBody('stack', label, shafts);
+  }
+
+  private towerShaft(
+    random: StoneRandom,
+    x: number,
+    z: number,
+    top: number,
+    towerHeight: number,
+    size: number,
+    leanX: number,
+    leanZ: number
+  ): Shaft {
+    const { tower } = FORMATION_CONFIG.layout;
+    const { crown, taper, walkability, erosion } = this.controls;
+    const tilt = tower.tilt * (1 - walkability * 0.4) * (0.6 + taper);
+    const sides = roughSides(random, random.integer(...tower.sides), size * random.range(0.9, 1.2), size * random.range(0.85, 1.1));
+
+    // Cross-joints: each length above one is set back and shifted a little.
+    const segments: Segment[] = [];
+    let inset = 0;
+    let from = pick(random, tower.segment) * random.range(0.4, 1);
+    while (from < top - 0.5) {
+      const step = random.next();
+      inset += (step < 0.25 ? -0.5 : step * step) * tower.setback * erosion * size;
+      segments.push({
+        from,
+        inset,
+        shiftX: random.signed(tower.shift * erosion * size),
+        shiftZ: random.signed(tower.shift * erosion * size)
+      });
+      from += pick(random, tower.segment);
+    }
+
+    const cuts = Array.from({ length: random.integer(...tower.cuts) }, (): CrownCut => {
+      const angle = random.range(0, TWO_PI);
+      const rise = random.range(0.35, 1.2);
+      const length = Math.hypot(1, rise);
+      const width = size * (1 - taper * (top / towerHeight));
+      return {
+        nx: Math.cos(angle) / length,
+        ny: rise / length,
+        nz: Math.sin(angle) / length,
+        reach: (width * random.range(0.1, 0.75)) / length
+      };
+    });
+    return translated(
+      {
+        x,
+        z,
+        foot: this.root,
+        top,
+        sides,
+        taper: taper * random.range(0.8, 1.15) * (0.25 + 0.75 * (top / towerHeight)),
+        flare: tower.flare * taper * size,
+        leanX,
+        leanZ,
+        tiltX: random.signed(tilt),
+        tiltZ: random.signed(tilt),
+        edgeRound: 0.03 + crown * 0.25 * size,
+        crownRound: 0.03 + crown * 0.6 * size,
+        segments,
+        cuts,
+        seal: 0,
+        gap: 0
+      },
+      cornerRadius(sides)
+    );
   }
 
   /** Broad flat-topped blocks at both ends of the row. Returns the room they take. */
   private shoulders(rowHalf: number): number {
     const { shoulders, height, columnWidth } = this.controls;
     const { shoulder } = FORMATION_CONFIG.layout;
-    const count = Math.round(shoulders);
-    let reach = 0;
     const edge = [rowHalf, rowHalf];
-    for (let index = 0; index < count; index += 1) {
+    let reach = 0;
+    for (let index = 0; index < Math.round(shoulders); index += 1) {
       const random = this.random.fork(`shoulder:${index}`);
       const side = index % 2;
-      const sign = side === 0 ? -1 : 1;
       const scale = shoulder.step ** Math.floor(index / 2);
       const width = height * shoulder.width * scale * random.range(0.85, 1.1);
       const depth = height * shoulder.depth * scale * random.range(0.9, 1.1);
       const top = height * shoulder.height * scale * random.range(0.85, 1.05);
-      const x = sign * (edge[side] + width * 0.42);
-      this.block(`shoulder:${index}`, random, x, -columnWidth * 0.35, width, depth, top);
-      edge[side] += width * 0.92;
+      const x = (side === 0 ? -1 : 1) * (edge[side] + width * 0.4);
+      const z = -columnWidth * 0.3;
+      const cells = jointPlan(
+        {
+          minX: x - width / 2,
+          maxX: x + width / 2,
+          minZ: z - depth / 2,
+          maxZ: z + depth / 2,
+          area: [2.5, 14],
+          gap: 0.02,
+          strike: random.signed(0.3)
+        },
+        random.fork('cells')
+      );
+      const shafts = cells.map((cell) =>
+        this.bedShaft(cell, top * (cell.random.chance(0.35) ? cell.random.range(0.5, 0.8) : cell.random.range(0.9, 1.04)), this.root, {
+          tilt: 0.08 * (1.1 - this.controls.walkability),
+          edgeRound: 0.06,
+          crownRound: 0.06,
+          seal: 0.6,
+          gap: 0.02,
+          segments: this.bedding(cell.random, 0, top, 1.1, 0.22),
+          leanX: 0,
+          leanZ: 0
+        })
+      );
+      this.addBody('block', `shoulder:${index}`, shafts);
+      edge[side] += width * 0.9;
       reach = Math.max(reach, edge[side] - rowHalf);
     }
     return reach;
   }
 
-  private block(
-    label: string,
-    random: StoneRandom,
-    x: number,
-    z: number,
-    width: number,
-    depth: number,
-    top: number
-  ): void {
-    const cells = planCells(
+  /** Beds of unequal strength: some stand proud, others are eaten back. */
+  private bedding(random: StoneRandom, from: number, top: number, thickness: number, depth: number): Segment[] {
+    const segments: Segment[] = [];
+    let level = from + thickness * random.range(0.35, 1);
+    while (level < top - thickness * 0.3) {
+      segments.push({
+        from: level,
+        inset: random.range(-0.25, 1) * depth * this.controls.erosion,
+        shiftX: 0,
+        shiftZ: 0
+      });
+      level += thickness * random.range(0.5, 1.4);
+    }
+    return segments;
+  }
+
+  private bedShaft(
+    cell: PlanCell,
+    top: number,
+    foot: number,
+    form: Pick<Shaft, 'edgeRound' | 'crownRound' | 'seal' | 'gap' | 'segments' | 'leanX' | 'leanZ'> & { readonly tilt: number }
+  ): Shaft {
+    const { random } = cell;
+    const { tilt, ...shape } = form;
+    return translated(
       {
-        minX: x - width / 2,
-        maxX: x + width / 2,
-        minZ: z - depth / 2,
-        maxZ: z + depth / 2,
-        sizeX: width / 1.6,
-        sizeZ: depth / 1.4,
-        jitter: 0.6,
-        gap: 0.01
+        ...shape,
+        x: cell.x,
+        z: cell.z,
+        foot,
+        top,
+        sides: cell.sides,
+        taper: 0,
+        flare: 0,
+        tiltX: random.signed(tilt),
+        tiltZ: random.signed(tilt),
+        cuts: []
       },
-      random.fork('cells')
+      cell.radius
     );
-    const tilt = 0.12 * (1 - this.controls.walkability * 0.7);
-    const shafts = cells.map((cell) =>
-      this.cellShaft(
-        this.trimmed(cell, x, z, width / 2, depth / 2),
-        top * (cell.random.chance(0.3) ? cell.random.range(0.55, 0.8) : cell.random.range(0.92, 1.03)),
-        tilt,
-        { seal: 0, gap: 0, edgeRound: 0.16, crownRound: 0.1 + this.controls.crown * 0.3 }
-      )
-    );
-    this.addBody('block', label, shafts, 6);
   }
 
-  /** Keep a border cell from running far past the plan it belongs to. */
-  private trimmed(cell: PlanCell, x: number, z: number, halfX: number, halfZ: number): PlanCell {
-    const { random } = cell;
-    const border = (nx: number, nz: number, room: number): PlanSide => {
-      const turn = random.signed(0.35);
-      return {
-        nx: nx * Math.cos(turn) - nz * Math.sin(turn),
-        nz: nx * Math.sin(turn) + nz * Math.cos(turn),
-        reach: room * random.range(0.86, 1.08)
-      };
-    };
-    const sides = [
-      ...cell.sides,
-      border(1, 0, x + halfX - cell.x),
-      border(-1, 0, cell.x - x + halfX),
-      border(0, 1, z + halfZ - cell.z),
-      border(0, -1, cell.z - z + halfZ)
-    ];
-    return { ...cell, sides, radius: Math.min(cell.radius, Math.hypot(halfX, halfZ) * 1.1) };
-  }
-
-  private cellShaft(cell: PlanCell, top: number, tilt: number, joint: CellJoint): Shaft {
-    const { random } = cell;
-    return {
-      x: cell.x,
-      z: cell.z,
-      foot: this.root,
-      top,
-      sides: cell.sides,
-      radius: cell.radius,
-      taper: 0.03,
-      leanX: 0,
-      leanZ: 0,
-      tiltX: random.signed(tilt),
-      tiltZ: random.signed(tilt),
-      seal: joint.seal,
-      gap: joint.gap,
-      edgeRound: joint.edgeRound,
-      crownRound: joint.crownRound
-    };
-  }
-
-  /** Terraces stepping down to the front, then loose slabs on the floor. */
-  private terraces(half: number): FormationStand {
+  /** Beds of rock stacked up towards the columns. Returns how far they reach to the front. */
+  private terraces(half: number): number {
     const { columnWidth, ledgeLevels, ledgeHeight, ledgeDepth, walkability, paving } = this.controls;
     const { ledge, paving: slab } = FORMATION_CONFIG.layout;
     const levels = Math.round(ledgeLevels);
     const front = columnWidth * 0.42;
     const back = -columnWidth;
-    const stepsAway = (x: number, z: number): number =>
-      Math.max((z - front) / ledgeDepth, (Math.abs(x) - half) / (ledgeDepth * SIDE_STEP));
-    let stand: FormationStand = { x: half * 0.35, y: 0, z: front + levels * ledgeDepth + paving + 0.6 };
+    const uneven = 1.2 - walkability * 0.7;
+    const random = this.random.fork('beds');
+    const strike = random.signed(0.35);
 
-    if (levels > 0) {
-      const reach = half + levels * ledgeDepth * SIDE_STEP;
-      const cells = planCells(
-        {
-          minX: -reach,
-          maxX: reach,
-          minZ: back,
-          maxZ: front + levels * ledgeDepth,
-          sizeX: ledge.width,
-          sizeZ: ledgeDepth,
-          jitter: ledge.jitter,
-          gap: ledge.gap
-        },
-        this.random.fork('ledges')
+    const bed = (
+      part: 'ledge' | 'paving',
+      label: string,
+      inner: number,
+      reach: number,
+      foot: number,
+      top: number,
+      kept: number,
+      form: typeof ledge | typeof slab
+    ): void => {
+      const stream = random.fork(label);
+      const side = half + reach * SIDE_STEP;
+      const behind = reach < ledgeDepth * 1.5 ? back : front + inner - ledgeDepth * BED_OVERLAP;
+      const cells = jointPlan(
+        { minX: -side, maxX: side, minZ: behind, maxZ: front + reach, area: form.area, gap: form.gap, strike },
+        stream
       );
-      const byLevel = new Map<number, Shaft[]>();
-      let nearest = Infinity;
-      for (const cell of cells) {
-        const { random } = cell;
-        const away = stepsAway(cell.x, cell.z) + random.signed(0.42);
-        const level = Math.min(levels, levels - Math.floor(away) - (away >= 0 ? 1 : 0));
-        if (level < 1) {
-          continue;
-        }
-        const uneven = ledge.heightJitter * (1.15 - walkability * 0.55);
-        const top = ledgeHeight * (level + random.signed(uneven));
-        const tilt = ledge.tilt * (1.2 - walkability * 0.8);
-        const shafts = byLevel.get(level) ?? [];
-        shafts.push(this.cellShaft(cell, top, tilt, { ...ledge, edgeRound: ledge.round * 2.2, crownRound: ledge.round }));
-        byLevel.set(level, shafts);
-        const distance = Math.hypot(cell.x - half * 0.42, cell.z - front - ledgeDepth);
-        if (level < levels && distance < nearest) {
-          nearest = distance;
-          stand = { x: cell.x, y: top, z: cell.z };
-        }
-      }
-      for (const [level, shafts] of byLevel) {
-        this.addBody('ledge', `ledge:${level}`, shafts, shafts.length * 0.7);
-      }
-    }
-
-    if (paving > 0) {
-      const edge = levels * ledgeDepth;
-      const reachX = half + edge * SIDE_STEP + paving;
-      const cells = planCells(
-        {
-          minX: -reachX,
-          maxX: reachX,
-          minZ: back,
-          maxZ: front + edge + paving,
-          sizeX: slab.size * 1.25,
-          sizeZ: slab.size * 0.85,
-          jitter: slab.jitter,
-          gap: slab.gap
-        },
-        this.random.fork('paving')
-      );
+      const phase = stream.range(0, TWO_PI);
       const shafts = cells.flatMap((cell) => {
-        const { random } = cell;
-        const away = stepsAway(cell.x, cell.z) - levels;
-        const share = (away * ledgeDepth) / paving;
-        if (away * ledgeDepth < -PAVING_OVERLAP || share > 1.02 || random.chance(Math.max(0, share - 0.7))) {
+        // The broken front of a bed runs in and out from slab to slab.
+        const wave = Math.sin(cell.x * 0.55 + phase) * 0.5 + cell.random.signed(0.5);
+        const depth = (front + reach - cell.z) / Math.max(ledgeDepth, 0.1);
+        const flank = (side - Math.abs(cell.x)) / Math.max(ledgeDepth * SIDE_STEP, 0.1);
+        if (Math.min(depth, flank) < 0.45 + wave * form.ragged || !cell.random.chance(kept)) {
           return [];
         }
-        const top = lerp(slab.height, random.next() * (1 - Math.max(0, share) * 0.6));
-        const tilt = slab.tilt * (1.2 - walkability * 0.7);
-        const base = this.cellShaft(cell, top, tilt, { ...slab, edgeRound: slab.round * 3, crownRound: slab.round });
-        if (!random.chance(slab.layer)) {
-          return [base];
-        }
-        // A thinner bed left on part of the slab.
-        const turn = random.range(0, TWO_PI);
-        const bed: Shaft = {
-          ...base,
-          top: top + random.range(0.08, 0.16),
-          sides: [
-            ...base.sides.map((side) => ({ ...side, reach: side.reach - 0.1 })),
-            { nx: Math.cos(turn), nz: Math.sin(turn), reach: random.range(0.05, 0.35) }
-          ]
-        };
-        return [base, bed];
+        const thickness = top - foot;
+        const height = top + cell.random.signed(form.heightJitter * thickness * uneven);
+        return [
+          this.bedShaft(cell, height, foot - BED_SINK, {
+            tilt: form.tilt * uneven,
+            edgeRound: form.round,
+            crownRound: form.round,
+            seal: form.seal,
+            gap: form.gap,
+            segments: this.bedding(cell.random, foot, height, form.bed, form.setback),
+            leanX: 0,
+            leanZ: 0
+          })
+        ];
       });
-      if (shafts.length > 0) {
-        this.addBody('paving', 'paving', shafts, shafts.length * 0.4);
-      }
+      this.addBody(part, label, shafts);
+    };
+
+    for (let level = levels; level >= 1; level -= 1) {
+      bed('ledge', `ledge:${level}`, (levels - level) * ledgeDepth, (levels - level + 1) * ledgeDepth, ledgeHeight * (level - 1), ledgeHeight * level, 1, ledge);
     }
-    return stand;
+    const edge = levels * ledgeDepth;
+    if (paving > 0) {
+      slab.beds.forEach(([foot, top, share, kept], layer) => {
+        bed('paving', `paving:${layer}`, edge, edge + paving * share, foot, top, kept, slab);
+      });
+    }
+    return edge + paving;
+  }
+
+  /** Broken rock: chips in the joints, blocks at the foot of every drop. */
+  private rubble(index: ShaftIndex, halfX: number, back: number, front: number): void {
+    const { rubble } = this.controls;
+    const { scree } = FORMATION_CONFIG.layout;
+    const random = this.random.fork('rubble');
+    const wanted = Math.round(scree.count * rubble);
+    const blocks: RockBlock[] = [];
+    for (let attempt = 0; attempt < wanted * 14 && blocks.length < wanted; attempt += 1) {
+      const x = random.range(-halfX, halfX);
+      const z = random.range(back, front);
+      const ground = index.topAt(x, z);
+      const highest = [0, 1, 2, 3].reduce((most, turn) => {
+        const angle = (turn / 4) * TWO_PI + 0.4;
+        return Math.max(most, index.topAt(x + Math.cos(angle) * scree.probe, z + Math.sin(angle) * scree.probe));
+      }, 0);
+      const drop = highest - ground;
+      // Rock falls from drops, so it gathers beneath the tall ones.
+      if (drop < scree.minimumDrop || random.next() > 0.12 + drop / scree.fullDrop) {
+        continue;
+      }
+      const size = lerp(scree.size, random.next() ** 3.2) * Math.min(1, 0.45 + drop * 0.25);
+      blocks.push(this.looseBlock(random.fork(`block:${attempt}`), [x, ground + size * 0.22, z], size));
+    }
+    this.groups.push({ part: 'rubble', blocks });
+  }
+
+  private looseBlock(random: StoneRandom, centre: Vector3, size: number): RockBlock {
+    return {
+      seed: random.integer(0, SEED_LIMIT),
+      centre,
+      sides: roughSides(random, random.integer(4, 6), size * random.range(0.8, 1.35), size * random.range(0.6, 1)),
+      halfHeight: size * random.range(0.35, 0.75),
+      axis: normalize([random.signed(0.45), 1, random.signed(0.45)]),
+      bevel: size * 0.08,
+      chips: random.integer(1, 4),
+      chipDepth: 0.55
+    };
   }
 }
 

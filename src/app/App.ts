@@ -5,6 +5,7 @@ import {
   buildClusterPreview,
   buildSinglePreview,
   fieldWorldConfig,
+  formationRequest,
   settingsFromProject,
   type StonePreviewResult
 } from '../stones/StonePreview';
@@ -14,6 +15,7 @@ import {
   stoneMaterialSignature,
   type StoneAppearance
 } from '../stones/StoneMaterial';
+import { loadFormation, readyFormation, type FormationRequest } from '../stones/FormationLoader';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
@@ -445,6 +447,13 @@ export class App {
       return;
     }
 
+    const showsScene = state.mode === 'cluster' || (state.mode === 'walk' && state.arena.place === 'scene');
+    const formation = showsScene ? formationRequest(state, this.formationDetail(state)) : undefined;
+    if (formation !== undefined && readyFormation(formation) === undefined) {
+      this.awaitFormation(formation);
+      return;
+    }
+
     this.renderer.showSingleMode();
     this.renderer.clearStones();
     if (state.mode === 'walk') {
@@ -454,7 +463,7 @@ export class App {
 
     const preview =
       state.mode === 'cluster'
-        ? buildClusterPreview(state, this.material, this.shapingFormation)
+        ? buildClusterPreview(state, this.material, this.formationDetail(state))
         : buildSinglePreview(state, this.material);
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
@@ -514,6 +523,24 @@ export class App {
       }
       this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
     }
+  }
+
+  /** Mesh density the device can afford, and less while a slider moves. */
+  private formationDetail({ surface }: ProjectState): number {
+    const { rockDetail } = this.renderer.qualityTier(surface.quality);
+    return rockDetail * (this.shapingFormation ? FORMATION_CONFIG.mesh.farDetail : 1);
+  }
+
+  /** The scene on stage stays until its successor is built. */
+  private awaitFormation(request: FormationRequest): void {
+    void loadFormation(request)
+      .then(() => this.scheduleRebuild())
+      .catch((error: unknown) => {
+        this.shell.toast(
+          error instanceof Error ? error.message : 'The formation could not be built.',
+          'error'
+        );
+      });
   }
 
   private awaitModel(key: string): void {
@@ -590,7 +617,7 @@ export class App {
   }
 
   private buildWalkScene(state: ProjectState): BuiltCourse {
-    const { meshes, bounds } = buildClusterPreview(state, this.material);
+    const { meshes, bounds } = buildClusterPreview(state, this.material, this.formationDetail(state));
     for (const mesh of meshes) {
       this.addStone(mesh, state);
     }
