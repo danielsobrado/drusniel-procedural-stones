@@ -1,179 +1,308 @@
-import {
-  FACETED_ROCK_CONFIG,
-  type FacetedRockId
-} from '../../../config/facetedRockConfig';
+import { FACETED_ROCK_CONFIG, type FacetedRockId } from '../../../config/facetedRockConfig';
 import { measureBody } from '../MeshSignals';
 import { fingerprintMesh, type StoneMeshData } from '../StoneGeometry';
+import { StoneRandom } from '../StoneRandom';
 import {
   clamp01,
   resolveCornerBounce,
   resolveCornerMineral,
   resolveCornerTone,
-  resolveCornerWeathering
+  resolveCornerWeathering,
+  smoothstep
 } from '../StoneVertexShading';
+import { AdaptiveSurface } from './AdaptiveSurface';
+import { add, bodyDistance, dot, normalize, scale, subtract, type Vector3 } from './ConvexCut';
+import { carveMass, type Carving, type Groove } from './CrackField';
 import {
-  add,
-  bodyDistance,
-  cutBody,
-  mix,
-  normalize,
-  pointKey,
-  scale,
-  type CutPlane,
-  type Vector3
-} from './ConvexCut';
-import {
-  composeMasses,
+  composeRock,
   NEUTRAL_FACETED_ROCK_CONTROLS,
   type FacetedRockControls,
-  type Mass
+  type RockShape
 } from './FacetedRockShape';
+import { createRockBody, type Mass, type RockBody, type SurfaceSample } from './RockBody';
 
 const MAXIMUM_EMBED = 0.6;
-const FACE_TINT = 0.09;
-const EDGE_ON_FACE = 0.26;
-const EDGE_LIGHT = [0.4, 1] as const;
+const FACE_TINT = 0.055;
+const EDGE_LIGHT = [0.45, 1] as const;
 const GROUND_BAND = 0.02;
+const SEAM_EDGE = 1e-3;
 const MOSS_CLIMB = 0.45;
+const REFINE_PASSES = 9;
+/** Groove outline in half widths: floor, wall top and the end of the worn lip. */
+const GROOVE_FLOOR = 0.5;
+const GROOVE_WALL = 1;
+const GROOVE_LIP = 2.3;
+const GROOVE_OUTLINES = [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP].flatMap((width) => [-width, width]);
+const LIP_DEPTH = 0.12;
+const LIP_TILT = 0.75;
+const LIP_WEAR = 0.55;
+const PIT_CAVITY = 0.5;
+/** Lines cut along each bevel, in bevel radii outside its rim. */
+const BEVEL_OUTLINES = [0] as const;
+const PIT_OUTLINES = [0.5, 1, 1.5] as const;
+const SHALLOWEST_CROSSING = 0.25;
+/** Parts of a compound rock share its triangles: 0 gives each the full density. */
+const PART_THRIFT = 0.6;
+/** Below this, bevels of small parts fall apart. */
+const MINIMUM_DENSITY = 0.42;
+const BURIED_JOINTS = 4;
 
-interface Corner {
+interface Vertex {
   readonly point: Vector3;
   readonly normal: Vector3;
   readonly edge: number;
-  readonly crease: number;
   readonly tint: number;
-}
-
-/** A steady pseudo-random share per face, so facets differ slightly in tone. */
-function faceTint([x, y, z]: Vector3): number {
-  const value = Math.sin(x * 91.7 + y * 47.3 + z * 73.1) * 43758.5453;
-  return ((value - Math.floor(value)) * 2 - 1) * FACE_TINT;
+  readonly crease: number;
+  readonly cavity: number;
 }
 
 /** Worn edges catch more light in some places than in others. */
-function edgeLight([x, y, z]: Vector3): number {
+function edgeLight([x, y, z]: Vector3, up: number): number {
   const wave = 0.5 + 0.5 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3 - x * 1.9);
-  const upward = 0.7 + 0.3 * clamp01(y);
-  return (EDGE_LIGHT[0] + (EDGE_LIGHT[1] - EDGE_LIGHT[0]) * wave) * upward;
+  return (EDGE_LIGHT[0] + (EDGE_LIGHT[1] - EDGE_LIGHT[0]) * wave) * (0.55 + 0.45 * clamp01(up + 0.4));
 }
 
-function creaseAt(point: Vector3, others: readonly Mass[]): number {
-  const { creaseReach } = FACETED_ROCK_CONFIG.mesh;
-  return others.reduce((crease, { planes }) => {
-    const distance = bodyDistance(planes, point);
-    return Math.max(crease, clamp01(1 - Math.abs(distance) / creaseReach));
-  }, 0);
-}
-
-/** Bevel corners borrow the face they touch, which turns the bevel into a soft edge. */
-function blendNormals(planes: readonly CutPlane[], points: ReadonlyMap<string, number[]>) {
-  return (key: string, own: Vector3): Vector3 => {
-    const touching = points.get(key) ?? [];
-    const faces = touching.filter((plane) => !planes[plane].bevel);
-    const source = faces.length > 0 ? faces : touching;
-    const sum = source.reduce<Vector3>((total, plane) => add(total, planes[plane].normal), [0, 0, 0]);
-    return source.length === 0 ? own : normalize(sum);
+/** Distance to the closest neighbouring part, measured once per sample. */
+function createNeighbourhood(others: readonly RockBody[]): (sample: SurfaceSample) => number {
+  const known = new Map<SurfaceSample, number>();
+  return (sample) => {
+    let distance = known.get(sample);
+    if (distance === undefined) {
+      distance = others.reduce((least, other) => Math.min(least, other.distance(sample.point)), Infinity);
+      known.set(sample, distance);
+    }
+    return distance;
   };
 }
 
-function emitMass(mass: Mass, others: readonly Mass[], triangles: Corner[]): void {
-  const { planes } = mass;
-  const { glowWidth } = FACETED_ROCK_CONFIG.mesh;
-  const faces = cutBody(planes);
-  const byPoint = new Map<string, number[]>();
-  for (const { plane, points } of faces) {
-    for (const point of points) {
-      const key = pointKey(point);
-      byPoint.set(key, [...(byPoint.get(key) ?? []), plane]);
-    }
+/** Walls deep between two blocks are never seen. */
+function isInsideJoint(point: Vector3, { shell, creaseReach }: Mass, neighbour: number): boolean {
+  return (
+    shell !== undefined &&
+    neighbour < creaseReach &&
+    bodyDistance(shell, point) < -BURIED_JOINTS * creaseReach
+  );
+}
+
+/** Half width of a groove measured along the surface. */
+function reachOnSurface(groove: Groove, { point, normal }: SurfaceSample): number {
+  const reach = groove.reach(point);
+  if (reach <= 0) {
+    return 0;
   }
-  const normalAt = blendNormals(planes, byPoint);
-  const corner = (point: Vector3, normal: Vector3, edge: number, tint: number): Corner => ({
-    point,
-    normal,
-    edge: edge * edgeLight(point),
-    tint,
-    crease: creaseAt(point, others)
-  });
-  const push = (a: Corner, b: Corner, c: Corner): void => {
-    const hidden = others.some(({ planes: other }) =>
-      [a, b, c].every(({ point }) => bodyDistance(other, point) < -GROUND_BAND)
-    );
-    if (!hidden) {
-      triangles.push(a, b, c);
-    }
-  };
+  const facing = dot(normal, groove.across);
+  return reach * Math.max(SHALLOWEST_CROSSING, Math.sqrt(Math.max(0, 1 - facing * facing)));
+}
 
-  for (const { plane, points } of faces) {
-    const { normal, bevel } = planes[plane];
-    const tint = bevel ? 0 : faceTint(normal);
-    if (bevel) {
-      const rim = points.map((point) => corner(point, normalAt(pointKey(point), normal), 1, tint));
-      for (let index = 1; index < rim.length - 1; index += 1) {
-        push(rim[0], rim[index], rim[index + 1]);
-      }
+/** Push a surface sample into the cracks and pits that cross it. */
+function carve(sample: SurfaceSample, { grooves, pits }: Carving) {
+  const { point, normal } = sample;
+  let depth = 0;
+  let cavity = 0;
+  let lip = 0;
+  let tilt: Vector3 = [0, 0, 0];
+  for (const groove of grooves) {
+    const reach = reachOnSurface(groove, sample);
+    if (reach <= 0) {
       continue;
     }
-    const centre = scale(
-      points.reduce<Vector3>((sum, point) => add(sum, point), [0, 0, 0]),
-      1 / points.length
+    const line = groove.line(point);
+    const across = Math.abs(line) / reach;
+    if (across >= GROOVE_LIP) {
+      continue;
+    }
+    const strength = clamp01(reach / Math.max(groove.reach(point), 1e-6));
+    const full = reach * groove.depth;
+    const wall = clamp01((across - GROOVE_FLOOR) / (GROOVE_WALL - GROOVE_FLOOR));
+    const worn = clamp01((across - GROOVE_WALL) / (GROOVE_LIP - GROOVE_WALL));
+    depth = Math.max(depth, full * (1 - wall * (1 - LIP_DEPTH)) * (1 - worn));
+    cavity = Math.max(cavity, 1 - wall);
+    const rim = wall * (1 - worn) * strength;
+    lip = Math.max(lip, rim);
+    tilt = add(tilt, scale(groove.across, -Math.sign(line) * rim * LIP_TILT));
+  }
+  for (const pit of pits) {
+    const offset = subtract(point, pit.centre);
+    const distance = Math.hypot(...offset) / pit.radius;
+    if (distance >= 1.5) {
+      continue;
+    }
+    const wall = clamp01((distance - 0.5) / 0.5);
+    const rim = wall * clamp01((1.5 - distance) / 0.5);
+    depth = Math.max(depth, pit.depth * (1 - wall));
+    cavity = Math.max(cavity, (1 - wall) * PIT_CAVITY);
+    tilt = add(tilt, scale(normalize(offset), -rim * LIP_TILT * 0.7));
+  }
+  const flat = subtract(tilt, scale(normal, dot(tilt, normal)));
+  return {
+    point: add(point, scale(normal, -depth)),
+    normal: normalize(add(normal, flat)),
+    cavity,
+    lip
+  };
+}
+
+function carvedSurface(
+  mass: Mass,
+  body: RockBody,
+  others: readonly RockBody[],
+  neighbourOf: (sample: SurfaceSample) => number,
+  carving: Carving,
+  detail: number
+): AdaptiveSurface {
+  const { mesh } = FACETED_ROCK_CONFIG;
+  const surface = new AdaptiveSurface(body, mass.centre, mass.size);
+  const extent = Math.cbrt(mass.size[0] * mass.size[1] * mass.size[2]);
+  const { grooves, pits } = carving;
+  const longest = (extent * mesh.faceLength) / detail;
+  const bend = Math.max(mass.bevel * mesh.bevelLength, extent * mesh.shortestLength) / detail;
+  const turnLimit = Math.cos((mesh.bendAngle * Math.PI) / 180);
+  const isBuried = (sample: SurfaceSample): boolean => {
+    const neighbour = neighbourOf(sample);
+    return neighbour < -mesh.creaseReach / 2 || isInsideJoint(sample.point, mass, neighbour);
+  };
+
+  surface.refine((from, to) => {
+    if (isBuried(from) && isBuried(to)) {
+      return extent;
+    }
+    let wanted = longest;
+    const turn = dot(from.normal, to.normal);
+    if (turn < turnLimit) {
+      wanted = bend;
+    }
+    for (const groove of grooves) {
+      const reach = Math.max(groove.reach(from.point), groove.reach(to.point));
+      if (reach <= 0) {
+        continue;
+      }
+      const [a, b] = [groove.line(from.point), groove.line(to.point)];
+      if (a * b <= 0 || Math.min(Math.abs(a), Math.abs(b)) < reach * GROOVE_LIP) {
+        wanted = Math.min(wanted, (reach * mesh.crackLength) / detail);
+      }
+    }
+    for (const pit of pits) {
+      const near = Math.min(
+        Math.hypot(...subtract(from.point, pit.centre)),
+        Math.hypot(...subtract(to.point, pit.centre))
+      );
+      wanted = Math.min(wanted, Math.max(pit.radius, near * 0.9) / Math.min(1, detail));
+    }
+    return wanted;
+  }, REFINE_PASSES);
+
+  // Outline the bevels, so planes stay clean right up to them.
+  surface.cutCrests();
+  surface.cut(({ clearance }) => ({ value: clearance, scale: 1 }), BEVEL_OUTLINES);
+  for (const groove of grooves) {
+    surface.cut(
+      (sample) => ({ value: groove.line(sample.point), scale: reachOnSurface(groove, sample) }),
+      GROOVE_OUTLINES
     );
-    const outer = points.map((point) => corner(point, normal, EDGE_ON_FACE, tint));
-    const inner = points.map((point) => {
-      const reach = Math.hypot(point[0] - centre[0], point[1] - centre[1], point[2] - centre[2]);
-      return corner(mix(point, centre, Math.min(0.55, glowWidth / Math.max(reach, 1e-4))), normal, 0, tint);
-    });
-    const middle = corner(centre, normal, 0, tint);
-    outer.forEach((from, index) => {
-      const next = (index + 1) % outer.length;
-      push(from, outer[next], inner[next]);
-      push(from, inner[next], inner[index]);
-      push(inner[index], inner[next], middle);
-    });
+  }
+  for (const { centre, radius } of pits) {
+    surface.cut(
+      ({ point }) => ({ value: Math.hypot(...subtract(point, centre)), scale: radius }),
+      PIT_OUTLINES
+    );
+  }
+  // Blocks of one body keep apart; other parts overlap and need a clean seam.
+  for (const other of mass.shell === undefined ? others : []) {
+    surface.cut(({ point }) => ({ value: other.distance(point), scale: 1 }), [-GROUND_BAND]);
+  }
+  return surface;
+}
+
+function emitMass(
+  shape: RockShape,
+  bodies: readonly RockBody[],
+  index: number,
+  carving: Carving,
+  detail: number,
+  vertices: Vertex[],
+  indices: number[]
+): void {
+  const mass = shape.masses[index];
+  const others = bodies.filter((_, other) => other !== index);
+  const neighbourOf = createNeighbourhood(others);
+  const surface = carvedSurface(mass, bodies[index], others, neighbourOf, carving, detail);
+  const known = new Map<number, number>();
+  const vertexOf = (sampleIndex: number): number => {
+    let target = known.get(sampleIndex);
+    if (target === undefined) {
+      const sample = surface.samples[sampleIndex];
+      const carved = carve(sample, carving);
+      const crease = clamp01(1 - Math.abs(neighbourOf(sample)) / mass.creaseReach);
+      const placed = shape.bend(carved.point, carved.normal);
+      target = vertices.length;
+      known.set(sampleIndex, target);
+      vertices.push({
+        ...placed,
+        edge: Math.max(sample.edge, carved.lip * LIP_WEAR) * edgeLight(sample.point, placed.normal[1]) * (1 - carved.cavity),
+        tint: sample.tint * FACE_TINT,
+        crease,
+        cavity: carved.cavity
+      });
+    }
+    return target;
+  };
+  // Seams are cut just inside the neighbour, so a covered triangle has no corner outside it.
+  for (const triangle of surface.triangles) {
+    const corners = triangle.map((corner) => surface.samples[corner]);
+    const isHidden =
+      corners.every((sample) => neighbourOf(sample) < SEAM_EDGE - GROUND_BAND) ||
+      corners.every((sample) => isInsideJoint(sample.point, mass, neighbourOf(sample)));
+    if (!isHidden) {
+      indices.push(...triangle.map(vertexOf));
+    }
   }
 }
 
-/** Generate a faceted rock with the same vertex streams as every other stone. */
+/** Generate a carved rock with the same vertex streams as every other stone. */
 export function generateFacetedRockMesh(
   id: FacetedRockId,
   seed: number,
   controls: FacetedRockControls = NEUTRAL_FACETED_ROCK_CONTROLS
 ): StoneMeshData {
-  const masses = composeMasses(id, seed, controls);
-  const triangles: Corner[] = [];
-  masses.forEach((mass, index) => {
-    emitMass(mass, masses.filter((_, other) => other !== index), triangles);
+  const { mesh } = FACETED_ROCK_CONFIG;
+  const shape = composeRock(id, seed, controls);
+  const random = StoneRandom.fromSeed(seed).fork(`${id}:carving`);
+  const bodies = shape.masses.map(createRockBody);
+  const vertices: Vertex[] = [];
+  const triangles: number[] = [];
+  shape.masses.forEach((mass, index) => {
+    const carving = carveMass(
+      random.fork(`mass:${index}`),
+      mass,
+      bodies[index],
+      controls.cracks,
+      index === 0 ? shape.seamHeight : undefined
+    );
+    const density = Math.max(
+      Math.min(controls.detail, MINIMUM_DENSITY),
+      controls.detail * shape.masses.length ** -PART_THRIFT
+    );
+    emitMass(shape, bodies, index, carving, density, vertices, triangles);
   });
 
-  const lowest = triangles.reduce((least, { point }) => Math.min(least, point[1]), Infinity);
-  const corners: Corner[] = [];
-  const known = new Map<string, number>();
-  const indices = Uint16Array.from(triangles, (entry) => {
-    const key = `${pointKey(entry.point)}|${pointKey(entry.normal)}|${entry.edge}|${entry.tint}`;
-    let index = known.get(key);
-    if (index === undefined) {
-      index = corners.length;
-      known.set(key, index);
-      corners.push(entry);
-    }
-    return index;
-  });
+  const lowest = vertices.reduce((least, { point }) => Math.min(least, point[1]), Infinity);
+  const indices = Uint16Array.from(triangles);
   const positions = Float32Array.from(
-    corners.flatMap(({ point }) => [point[0], point[1] - lowest, point[2]])
+    vertices.flatMap(({ point }) => [point[0], point[1] - lowest, point[2]])
   );
-  const normals = Float32Array.from(corners.flatMap(({ normal }) => normal));
+  const normals = Float32Array.from(vertices.flatMap(({ normal }) => normal));
   const extent = { ...measureBody(positions), seed: seed + 1 };
   const { height, footprintRadius } = extent;
-  const stream = (resolve: (corner: Corner, x: number, y: number, z: number) => number) =>
-    Float32Array.from(corners, (corner, index) =>
-      resolve(corner, positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2])
+  const stream = (resolve: (vertex: Vertex, x: number, y: number, z: number) => number) =>
+    Float32Array.from(vertices, (vertex, index) =>
+      resolve(vertex, positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2])
     );
 
   const tones = stream(({ normal, crease, tint }, _x, y) =>
     resolveCornerTone(tint, normal[1], y, height, crease)
   );
-  const contactRadius = corners.reduce((radius, _, index) => {
-    const isLow = positions[index * 3 + 1] <= height * FACETED_ROCK_CONFIG.mesh.embed + GROUND_BAND;
+  const contactRadius = vertices.reduce((radius, _, index) => {
+    const isLow = positions[index * 3 + 1] <= height * mesh.embed + GROUND_BAND;
     return isLow
       ? Math.max(radius, Math.hypot(positions[index * 3], positions[index * 3 + 2]))
       : radius;
@@ -187,22 +316,28 @@ export function generateFacetedRockMesh(
     wears: stream(({ edge, crease }) => clamp01(edge * controls.edgeWearScale * (1 - crease))),
     bounces: stream(({ normal, crease }, _x, y) => resolveCornerBounce(y, height, normal[1], crease)),
     mosses: stream(({ normal, crease }, _x, y) =>
-      clamp01(Math.max(crease * 0.8, (1 - y / (height * MOSS_CLIMB)) * 0.6) * (0.5 + 0.5 * Math.abs(normal[1])))
+      clamp01(
+        Math.max(crease * 0.8, (1 - y / (height * MOSS_CLIMB)) * 0.6) * (0.5 + 0.5 * Math.abs(normal[1]))
+      )
     ),
-    minerals: stream((_corner, x, y, z) => resolveCornerMineral(x, y, z, extent)),
+    minerals: stream((_vertex, x, y, z) => resolveCornerMineral(x, y, z, extent)),
     weatherings: stream(({ normal }, x, y, z) =>
       resolveCornerWeathering(x, y, z, normal[1], height, extent)
     ),
-    cavities: stream(({ crease }) => crease * 0.75),
+    cavities: stream(({ crease, cavity, normal }, _x, y) => {
+      const foot = 1 - smoothstep(y, height * mesh.embed * 0.5, height * mesh.footHeight);
+      const stain = foot * mesh.footStain * (0.45 + 0.55 * clamp01(0.45 - normal[1]));
+      return clamp01(Math.max(cavity, crease * 0.8, stain));
+    }),
     metrics: {
-      vertexCount: corners.length,
+      vertexCount: vertices.length,
       triangleCount: indices.length / 3,
       height,
       contactRadius,
       footprintRadius,
       materialHeight: height,
       materialFootprintRadius: footprintRadius,
-      embed: Math.min(MAXIMUM_EMBED, FACETED_ROCK_CONFIG.mesh.embed * controls.embedScale),
+      embed: Math.min(MAXIMUM_EMBED, mesh.embed * controls.embedScale),
       bedding: 0,
       silhouetteVariant: 'weathered',
       fractureAzimuth: 0,

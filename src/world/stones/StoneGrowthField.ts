@@ -29,6 +29,7 @@ const LICHEN_ENVIRONMENT: Record<StonePaletteKey, number> = {
   basalt: 0.3,
   chalk: 0.5,
   coolBlue: 0.5,
+  weatheredTaupe: 0.45,
   jadeDusk: 0.4,
 };
 

@@ -12,6 +12,7 @@ import {
   FACETED_ROCK_IDS,
   isFacetedRockId
 } from '../config/facetedRockConfig';
+import { FORMATION_CONFIG, FORMATION_IDS, isFormationId } from '../config/formationConfig';
 import type { StoneFormId } from '../stones/StoneForm';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { escapeHtml } from '../utils/html';
@@ -36,6 +37,9 @@ const ARCHETYPE_GLYPHS: Record<StoneArchetypeId, string> = {
 function formGlyph(id: StoneFormId): string {
   if (isFacetedRockId(id)) {
     return '◈';
+  }
+  if (isFormationId(id)) {
+    return FORMATION_CONFIG.kinds[id].glyph;
   }
   return isFracturedRockId(id) ? fracturedRockFamily(id).glyph : ARCHETYPE_GLYPHS[id];
 }
@@ -141,6 +145,14 @@ export class LibraryPanel {
               <span class="object-glyph" aria-hidden="true">${ARCHETYPE_GLYPHS[id]}</span>
               <span>${id}</span>
             </button>
+          `
+          ).join('')}
+        </div>
+        <div class="section-heading rock-heading"><span>Formation</span></div>
+        <div class="rock-list" role="group" aria-label="Rock formation">
+          ${FORMATION_IDS.map(
+            (id) => `
+            <button class="tag-chip rock-chip ${isShown(id) ? 'is-active' : ''}" data-archetype="${id}">${escapeHtml(FORMATION_CONFIG.kinds[id].label)}</button>
           `
           ).join('')}
         </div>

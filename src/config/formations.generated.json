@@ -1,0 +1,282 @@
+{
+  "mesh": {
+    "cells": {
+      "stack": 0.142,
+      "block": 0.155,
+      "ledge": 0.122,
+      "paving": 0.122,
+      "prism": 0.08
+    },
+    "farDetail": 0.45,
+    "growOnOverflow": 1.2,
+    "buriedDepth": 0.25,
+    "root": 0.6
+  },
+  "surface": {
+    "creaseStart": 0.012,
+    "creaseEnd": 0.13,
+    "ridgeStart": 0.012,
+    "ridgeEnd": 0.12,
+    "edgeWear": 0.6,
+    "occlusion": [
+      [
+        0.22,
+        0.45
+      ],
+      [
+        0.6,
+        0.33
+      ],
+      [
+        1.4,
+        0.22
+      ]
+    ],
+    "occlusionStrength": 1.15,
+    "mossSlope": [
+      0.62,
+      0.86
+    ],
+    "mossPatchSize": 0.85,
+    "mossFrayed": 0.42,
+    "mossShare": {
+      "stack": 0.8,
+      "block": 1,
+      "ledge": 1.05,
+      "paving": 0.68,
+      "prism": 0.7
+    }
+  },
+  "layout": {
+    "companions": {
+      "count": [
+        7,
+        9
+      ],
+      "reach": [
+        0.46,
+        0.76
+      ],
+      "radius": [
+        0.44,
+        0.68
+      ],
+      "height": [
+        0.2,
+        0.96
+      ]
+    },
+    "backRow": {
+      "share": 0.4,
+      "offset": 0.95,
+      "height": 1.12
+    },
+    "stackSides": [
+      5,
+      7
+    ],
+    "shoulder": {
+      "height": 0.43,
+      "width": 0.5,
+      "depth": 0.36,
+      "step": 0.68
+    },
+    "ledge": {
+      "width": 3.9,
+      "jitter": 0.72,
+      "gap": 0.05,
+      "seal": 0.55,
+      "heightJitter": 0.26,
+      "tilt": 0.05,
+      "round": 0.07
+    },
+    "paving": {
+      "size": 1.75,
+      "jitter": 0.8,
+      "gap": 0.035,
+      "seal": 0.2,
+      "height": [
+        0.08,
+        0.24
+      ],
+      "layer": 0.55,
+      "tilt": 0.04,
+      "round": 0.035
+    },
+    "prism": {
+      "jitter": 0.42,
+      "gap": 0.025,
+      "seal": 0.18,
+      "round": 0.045,
+      "perColumn": 14,
+      "fall": 0.94,
+      "step": 0.55
+    }
+  },
+  "kinds": {
+    "hero-cliff": {
+      "label": "Hero cliff",
+      "glyph": "▥",
+      "paletteKey": "weatheredTaupe",
+      "textureKey": "crag",
+      "columnStyle": "fluted",
+      "defaults": {
+        "columns": 7,
+        "height": 10.5,
+        "heightVariation": 0.42,
+        "columnWidth": 3.7,
+        "spread": 0.76,
+        "fluting": 0.25,
+        "fluteFrequency": 1.4,
+        "cleft": 0.4,
+        "crown": 0.22,
+        "taper": 0.56,
+        "lean": 0.05,
+        "erosion": 0.5,
+        "shoulders": 2,
+        "ledgeLevels": 3,
+        "ledgeHeight": 0.46,
+        "ledgeDepth": 1.55,
+        "walkability": 0.85,
+        "paving": 4,
+        "cracks": 0.25,
+        "moss": 0.6,
+        "detail": 1
+      },
+      "view": {
+        "azimuth": -9,
+        "elevation": 4,
+        "distance": 16,
+        "target": [
+          -1,
+          3.3,
+          0
+        ],
+        "fov": 45
+      }
+    },
+    "spire-group": {
+      "label": "Spire group",
+      "glyph": "▲",
+      "paletteKey": "weatheredTaupe",
+      "textureKey": "basalt",
+      "columnStyle": "fluted",
+      "defaults": {
+        "columns": 6,
+        "height": 14,
+        "heightVariation": 0.62,
+        "columnWidth": 4.4,
+        "spread": 0.92,
+        "fluting": 0.2,
+        "fluteFrequency": 1.2,
+        "cleft": 0.6,
+        "crown": 0.24,
+        "taper": 0.8,
+        "lean": 0.07,
+        "erosion": 0.8,
+        "shoulders": 0,
+        "ledgeLevels": 3,
+        "ledgeHeight": 0.7,
+        "ledgeDepth": 2.1,
+        "walkability": 0.45,
+        "paving": 2,
+        "cracks": 0.8,
+        "moss": 0.45,
+        "detail": 1
+      },
+      "view": {
+        "azimuth": 14,
+        "elevation": 5,
+        "distance": 20,
+        "target": [
+          0.4,
+          4.6,
+          0
+        ],
+        "fov": 45
+      }
+    },
+    "basalt-columns": {
+      "label": "Basalt columns",
+      "glyph": "⬢",
+      "paletteKey": "basalt",
+      "textureKey": "basalt",
+      "columnStyle": "prismatic",
+      "defaults": {
+        "columns": 9,
+        "height": 6.4,
+        "heightVariation": 0.5,
+        "columnWidth": 0.86,
+        "spread": 1,
+        "fluting": 0.012,
+        "fluteFrequency": 2.4,
+        "cleft": 0.5,
+        "crown": 0.05,
+        "taper": 0,
+        "lean": 0.03,
+        "erosion": 0.1,
+        "shoulders": 0,
+        "ledgeLevels": 0,
+        "ledgeHeight": 0.5,
+        "ledgeDepth": 1.4,
+        "walkability": 0.85,
+        "paving": 0,
+        "cracks": 0.55,
+        "moss": 0.35,
+        "detail": 1
+      },
+      "view": {
+        "azimuth": 22,
+        "elevation": 9,
+        "distance": 14,
+        "target": [
+          0,
+          2.2,
+          0
+        ],
+        "fov": 45
+      }
+    },
+    "mossy-ledges": {
+      "label": "Mossy ledges",
+      "glyph": "≡",
+      "paletteKey": "weatheredTaupe",
+      "textureKey": "crag",
+      "columnStyle": "fluted",
+      "defaults": {
+        "columns": 5,
+        "height": 4.6,
+        "heightVariation": 0.5,
+        "columnWidth": 1.9,
+        "spread": 1.15,
+        "fluting": 0.15,
+        "fluteFrequency": 1.4,
+        "cleft": 0.7,
+        "crown": 0.45,
+        "taper": 0.3,
+        "lean": 0.03,
+        "erosion": 0.5,
+        "shoulders": 0,
+        "ledgeLevels": 4,
+        "ledgeHeight": 0.5,
+        "ledgeDepth": 1.7,
+        "walkability": 1,
+        "paving": 2.4,
+        "cracks": 0.35,
+        "moss": 0.95,
+        "detail": 1
+      },
+      "view": {
+        "azimuth": 16,
+        "elevation": 9,
+        "distance": 13,
+        "target": [
+          0,
+          1.6,
+          1.5
+        ],
+        "fov": 45
+      }
+    }
+  }
+}

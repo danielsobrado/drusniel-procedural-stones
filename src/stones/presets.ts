@@ -1,3 +1,4 @@
+import type { FormationControls } from '../config/formationConfig';
 import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import type { StoneFormId } from './StoneForm';
@@ -23,15 +24,24 @@ export interface StonePreset {
   readonly floor?: Readonly<Record<string, string | number>>;
   readonly look?: StoneStyle;
   readonly backdrop?: string;
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
   /** Sky map behind and over the stone. */
   readonly sky?: string;
-  /** Sun and camera settings that suit the scene. */
+  /** Sun, fill and exposure; anything left out returns to its default. */
   readonly light?: Readonly<Record<string, number>>;
-  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery';
+  /** Overrides of a formation's own values. */
+  readonly formation?: Readonly<Partial<FormationControls>>;
   readonly mode?: 'single' | 'cluster';
   readonly cluster?: Readonly<Record<string, number>>;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
 }
+
+/** Formations carry their own moss mask, so the shader's colonies stay in the background. */
+const FORMATION_STAGES: StonePreset['stages'] = {
+  texture: { enabled: true, params: { strength: 0.36, tint: 0.08, normalStrength: 0.75, size: 2 } },
+  'moss-lichen': { enabled: true, params: { moss: 1, mossCoverage: 0, lichen: 0 } },
+  grain: { enabled: true, params: { growthDetail: 0.25 } }
+};
 
 export const STONE_PRESETS: readonly StonePreset[] = [
   {
@@ -44,10 +54,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 11, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 8, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
     environment: 'gallery',
-    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0 },
-    seed: 3
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
+    seed: 8,
+    valueScale: 1.06,
+    stages: {
+      fissures: { params: { count: 3, rings: 0.25, wander: 0.75, width: 0.012, pits: 0.3 } },
+      paint: { params: { edges: 1.15, gradient: 0.15, warmth: 0.8, brush: 0.3, facets: 0.15 } }
+    }
   },
   {
     id: 'painted-boulder',
@@ -61,7 +76,31 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     mode: 'single',
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.16 },
-    seed: 4
+    seed: 7,
+    stages: {
+      fissures: { params: { count: 3, rings: 0.3, wander: 0.75, width: 0.01, pits: 0.4 } },
+      paint: { params: { edges: 1.15, gradient: 0.2, warmth: 0.6, brush: 0.3, facets: 0.15 } }
+    }
+  },
+  {
+    id: 'split-columns',
+    name: 'Split columns',
+    description: 'Upright blocks parted by joints, with broken pieces around them.',
+    tags: ['carved', 'blocks', 'columns', 'walkable', 'scene'],
+    archetype: 'carved-column',
+    paletteKey: 'limestone',
+    valueScale: 0.88,
+    look: 'painted',
+    backdrop: 'charcoal',
+    mode: 'cluster',
+    cluster: { seed: 9, budget: 10, radius: 6, aspect: 0.6, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    environment: 'gallery',
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
+    seed: 9,
+    stages: {
+      fissures: { params: { count: 6, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
+      paint: { params: { edges: 0.7, gradient: 0.35, warmth: 0.4, brush: 0.5, facets: 0.2 } }
+    }
   },
   {
     id: 'blue-rock-pile',
@@ -105,6 +144,69 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     mode: 'single',
     floor: { key: 'grass', apron: 'soil' },
     seed: 2
+  },
+  {
+    id: 'hero-cliff',
+    name: 'Hero cliff',
+    description: 'Fluted columns over mossy ledges and cracked paving at sunset.',
+    tags: ['formation', 'cliff', 'moss', 'walkable', 'scene'],
+    archetype: 'hero-cliff',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'crag',
+    mode: 'cluster',
+    sky: 'sky',
+    backdrop: 'dusk',
+    valueScale: 0.85,
+    light: { azimuth: 312, elevation: 42, sun: 0.62, sky: 1.25, exposure: 0.76 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
+    seed: 34,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'spire-group',
+    name: 'Spire group',
+    description: 'Tall tapering pinnacles on a broken base.',
+    tags: ['formation', 'spire', 'scene'],
+    archetype: 'spire-group',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'basalt',
+    mode: 'cluster',
+    sky: 'sky',
+    backdrop: 'haze',
+    light: { azimuth: 62, elevation: 32 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.5, blendHeight: 0.07 },
+    seed: 5,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'basalt-columns',
+    name: 'Basalt columns',
+    description: 'Packed polygonal columns broken off at stepped heights.',
+    tags: ['formation', 'columns', 'basalt', 'walkable', 'scene'],
+    archetype: 'basalt-columns',
+    paletteKey: 'basalt',
+    textureKey: 'basalt',
+    mode: 'cluster',
+    backdrop: 'haze',
+    light: { azimuth: 306, elevation: 30, sun: 1.15 },
+    floor: { key: 'riverPebbles', apron: 'gravel', relief: 0, brightness: 0.45, blendHeight: 0.07 },
+    seed: 7,
+    stages: FORMATION_STAGES
+  },
+  {
+    id: 'mossy-ledges',
+    name: 'Mossy ledges',
+    description: 'Low walkable terraces with thick moss on every top.',
+    tags: ['formation', 'levels', 'moss', 'walkable', 'scene'],
+    archetype: 'mossy-ledges',
+    paletteKey: 'weatheredTaupe',
+    textureKey: 'crag',
+    mode: 'cluster',
+    backdrop: 'charcoal',
+    light: { azimuth: 306, elevation: 42 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.3, blendHeight: 0.07 },
+    seed: 4,
+    stages: FORMATION_STAGES
   },
   {
     id: 'alpine-granite-block',

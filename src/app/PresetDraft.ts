@@ -1,4 +1,5 @@
 import { createDefaultStages } from '../stones/StoneStages';
+import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import type { StonePreset } from '../stones/presets';
@@ -32,10 +33,13 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.stages = createDefaultStages();
   draft.surface.backdrop = preset.backdrop ?? 'sky';
   draft.environment = preset.environment ?? 'gallery';
-  const { floor, light, surface } = createDefaultProject();
-  draft.surface.sky = preset.sky ?? surface.sky;
-  Object.assign(draft.light, light, preset.light);
-  Object.assign(draft.floor, floor);
+  const defaults = createDefaultProject();
+  draft.surface.sky = preset.sky ?? defaults.surface.sky;
+  Object.assign(draft.light, defaults.light, preset.light);
+  if (isFormationId(preset.archetype)) {
+    Object.assign(draft.formation, FORMATION_CONFIG.kinds[preset.archetype].defaults, preset.formation);
+  }
+  Object.assign(draft.floor, defaults.floor);
   applyLook(draft, preset.look ?? 'realistic');
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);

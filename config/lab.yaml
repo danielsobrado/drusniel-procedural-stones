@@ -43,6 +43,14 @@ stages:
     levels: { min: -4, max: 5, step: 1, default: 0 }
     levelHeight: { min: 0.3, max: 2, step: 0.01, default: 1 }
     walkability: { min: -1, max: 1, step: 0.01, default: 0 }
+    curvature: { min: 0, max: 3, step: 0.01, default: 1 }
+    waist: { min: -2, max: 2, step: 0.01, default: 1 }
+    kink: { min: -2, max: 2, step: 0.01, default: 1 }
+    damage: { min: -3, max: 6, step: 1, default: 0 }
+    blocks: { min: -8, max: 8, step: 1, default: 0 }
+    blockGap: { min: 0.2, max: 3, step: 0.01, default: 1 }
+    blockOffset: { min: 0, max: 4, step: 0.01, default: 1 }
+    detail: { min: 0.4, max: 1.6, step: 0.05, default: 1 }
   fissures:
     count: { min: 0, max: 8, step: 1, default: 3 }
     width: { min: 0.003, max: 0.08, step: 0.001, default: 0.014 }
@@ -51,6 +59,7 @@ stages:
     wander: { min: 0, max: 1, step: 0.01, default: 0.45 }
     branches: { min: 0, max: 1, step: 0.01, default: 0.6 }
     pits: { min: 0, max: 1, step: 0.01, default: 0.35 }
+    rings: { min: 0, max: 1, step: 0.01, default: 0.34 }
   strata:
     frequency: { min: 0.2, max: 3, step: 0.01, default: 1 }
     depth: { min: 0, max: 3, step: 0.01, default: 1 }
@@ -125,6 +134,30 @@ cluster:
   tiers: { min: 1, max: 5, step: 1, default: 3 }
   tierRatio: { min: 0.25, max: 0.95, step: 0.01, default: 0.58 }
   spacing: { min: -0.4, max: 2, step: 0.01, default: 0.35 }
+
+# Rock formations; each kind brings its own values from formations.yaml.
+formation:
+  columns: { min: 1, max: 16, step: 1, default: 8 }
+  height: { min: 1, max: 24, step: 0.1, default: 9.5 }
+  heightVariation: { min: 0, max: 1, step: 0.01, default: 0.42 }
+  columnWidth: { min: 0.4, max: 6, step: 0.02, default: 2.7 }
+  spread: { min: 0.5, max: 2.5, step: 0.01, default: 0.86 }
+  fluting: { min: 0, max: 0.5, step: 0.005, default: 0.17 }
+  fluteFrequency: { min: 0.3, max: 4, step: 0.05, default: 1.15 }
+  cleft: { min: 0, max: 1, step: 0.01, default: 0.7 }
+  crown: { min: 0, max: 1, step: 0.01, default: 0.42 }
+  taper: { min: 0, max: 0.95, step: 0.01, default: 0.4 }
+  lean: { min: 0, max: 0.4, step: 0.005, default: 0.05 }
+  erosion: { min: 0, max: 1.5, step: 0.01, default: 0.5 }
+  shoulders: { min: 0, max: 6, step: 1, default: 2 }
+  ledgeLevels: { min: 0, max: 8, step: 1, default: 3 }
+  ledgeHeight: { min: 0.1, max: 2, step: 0.01, default: 0.62 }
+  ledgeDepth: { min: 0.6, max: 4, step: 0.05, default: 1.75 }
+  walkability: { min: 0, max: 1, step: 0.01, default: 0.8 }
+  paving: { min: 0, max: 8, step: 0.1, default: 3.2 }
+  cracks: { min: 0, max: 1, step: 0.01, default: 0.45 }
+  moss: { min: 0, max: 1, step: 0.01, default: 0.6 }
+  detail: { min: 0.3, max: 1.4, step: 0.05, default: 1 }
 
 field:
   seed: { min: 0, max: 999999, step: 1, default: 42017 }

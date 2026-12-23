@@ -11,6 +11,7 @@ import {
   ROCK_TEXTURE_KEYS,
   type RockTextureKey
 } from '../config/rockTextureConfig';
+import { isFormationId } from '../config/formationConfig';
 import { SCULPT_TOOLS } from '../sculpt/SculptBrush';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
@@ -22,7 +23,15 @@ import {
 } from '../world/stones/StoneLayerShader';
 import { escapeHtml } from '../utils/html';
 
-export type SettingSection = 'floor' | 'light' | 'surface' | 'sculpt' | 'brush' | 'walk' | 'arena';
+export type SettingSection =
+  | 'floor'
+  | 'light'
+  | 'surface'
+  | 'sculpt'
+  | 'brush'
+  | 'walk'
+  | 'arena'
+  | 'formation';
 export type SettingValue = number | string | boolean;
 export type InspectorAction = 'clear-sculpt' | `look:${StoneStyle}`;
 
@@ -52,6 +61,7 @@ const PALETTE_LABELS: Record<StonePaletteKey, string> = {
   basalt: 'Basalt',
   chalk: 'Chalk',
   coolBlue: 'Cool blue',
+  weatheredTaupe: 'Weathered taupe',
   jadeDusk: 'Jade dusk'
 };
 
@@ -125,6 +135,30 @@ const BRUSH_LABELS: Record<string, string> = {
   radius: 'Radius (m)',
   strength: 'Strength',
   resolution: 'Triangles'
+};
+
+const FORMATION_LABELS: Record<string, string> = {
+  columns: 'Columns',
+  height: 'Height (m)',
+  heightVariation: 'Height variation',
+  columnWidth: 'Column width (m)',
+  spread: 'Spacing',
+  fluting: 'Fluting depth (m)',
+  fluteFrequency: 'Flutes per metre',
+  cleft: 'Cleft depth',
+  crown: 'Crown rounding',
+  taper: 'Taper',
+  lean: 'Lean',
+  erosion: 'Erosion',
+  shoulders: 'Side blocks',
+  ledgeLevels: 'Ledge levels',
+  ledgeHeight: 'Ledge height (m)',
+  ledgeDepth: 'Ledge depth (m)',
+  walkability: 'Level tops',
+  paving: 'Paving width (m)',
+  cracks: 'Cracks',
+  moss: 'Moss on tops',
+  detail: 'Mesh detail'
 };
 
 const WALK_LABELS: Record<string, string> = {
@@ -201,8 +235,9 @@ export class Inspector {
       </div>
       ${this.lookSection(state)}
       ${state.mode === 'single' ? this.stoneSection(state) : ''}
+      ${isFormationId(state.archetype) && state.modelKey === null && state.mode !== 'field' ? this.formationSection(state) : ''}
       ${state.mode === 'field' ? '' : this.stageSection(state)}
-      ${state.mode === 'cluster' ? this.clusterSection(state) : ''}
+      ${state.mode === 'cluster' && !isFormationId(state.archetype) ? this.clusterSection(state) : ''}
       ${state.mode === 'field' ? this.fieldSection(state) : ''}
       ${state.mode === 'single' ? this.sculptSection(state) : ''}
       ${state.mode === 'walk' ? this.walkSection(state) : ''}
@@ -310,6 +345,18 @@ export class Inspector {
     `;
   }
 
+  private formationSection(state: ProjectState): string {
+    return `
+      <section class="inspector-section parameter-section">
+        <div class="section-heading"><span>Formation</span></div>
+        <p class="section-note">Columns, ledges and paving grown from one seed. Moss needs the Moss stage switched on.</p>
+        ${sliderRow('data-stone', 'seed', 'Seed', LAB_CONFIG.stone.seed, state.seed)}
+        ${this.settingRows('formation', LAB_CONFIG.formation, FORMATION_LABELS, state.formation)}
+        <label class="toggle-row"><span>Figure for scale</span><input data-setting-toggle="surface:figure" type="checkbox" ${state.surface.figure ? 'checked' : ''}></label>
+      </section>
+    `;
+  }
+
   private fieldSection(state: ProjectState): string {
     const rows = Object.entries(LAB_CONFIG.field)
       .map(([key, range]) =>
@@ -332,7 +379,7 @@ export class Inspector {
   }
 
   private settingRows(
-    section: 'floor' | 'light' | 'brush' | 'walk',
+    section: 'floor' | 'light' | 'brush' | 'walk' | 'formation',
     table: Readonly<Record<string, ControlRange>>,
     labels: Readonly<Record<string, string>>,
     values: object
