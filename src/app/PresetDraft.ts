@@ -1,7 +1,7 @@
 import { createDefaultStages } from '../stones/StoneStages';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
-import type { StonePreset } from '../stones/presets';
+import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { createDefaultProject, type ProjectState } from './ProjectState';
 
 /** Switch the shading style and tune the stages and floor that support it. */
@@ -18,6 +18,7 @@ export function applyLook(draft: ProjectState, style: StoneStyle): void {
 
 /** Load a preset over a project, keeping the scene around the stone. */
 export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): void {
+  draft.presetId = preset.id;
   draft.archetype = preset.archetype;
   draft.modelKey = null;
   draft.sculptLayer = null;
@@ -56,4 +57,20 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
       }
     }
   }
+}
+
+const startingPoints = new Map<string | null, ProjectState>();
+
+/** The untouched project behind a state: its preset over the defaults. */
+export function startingPoint({ presetId }: ProjectState): ProjectState {
+  let start = startingPoints.get(presetId);
+  if (start === undefined) {
+    start = createDefaultProject();
+    const preset = STONE_PRESETS.find(({ id }) => id === presetId);
+    if (preset !== undefined) {
+      applyPresetToDraft(start, preset);
+    }
+    startingPoints.set(presetId, start);
+  }
+  return start;
 }

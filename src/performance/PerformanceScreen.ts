@@ -32,7 +32,10 @@ export interface PerformanceSource {
   readonly renderer: LabRenderer;
   /** Textures in use, which shaders bind outside the material's own slots. */
   textures(): Iterable<THREE.Texture>;
-  benchmark(onProgress: (rows: readonly BenchmarkRow[]) => void): Promise<BenchmarkRow[]>;
+  benchmark(
+    onProgress: (rows: readonly BenchmarkRow[]) => void,
+    signal: AbortSignal
+  ): Promise<BenchmarkRow[]>;
 }
 
 interface Tile {
@@ -59,7 +62,7 @@ export class PerformanceScreen {
   private readonly gpu = new SampleWindow(PERFORMANCE_CONFIG.window);
   private last: FrameSample | null = null;
   private rows: readonly BenchmarkRow[] = [];
-  private running = false;
+  private abort: AbortController | null = null;
   private timer: number | null = null;
   private hovered: number | null = null;
 
@@ -79,9 +82,9 @@ export class PerformanceScreen {
           <p data-role="verdict"></p>
         </div>
         <div class="performance-actions">
-          <button class="compact-button" data-perf="benchmark">Run benchmark</button>
-          <button class="compact-button" data-perf="export">Export JSON</button>
-          <button class="compact-button" data-perf="close">Close</button>
+          <button class="button" data-perf="benchmark">Run benchmark</button>
+          <button class="button" data-perf="export">Export JSON</button>
+          <button class="button is-primary" data-perf="close">Close</button>
         </div>
       </header>
       <div class="performance-tiles" data-role="tiles"></div>
@@ -120,6 +123,7 @@ export class PerformanceScreen {
     this.host.hidden = !open;
     const { renderer } = this.source;
     if (!open) {
+      this.abort?.abort();
       renderer.onFrame(null);
       renderer.onGpuTime(null);
       if (this.timer !== null) {
@@ -132,7 +136,7 @@ export class PerformanceScreen {
       samples.clear();
     }
     renderer.onFrame((sample) => {
-      if (this.running) {
+      if (this.abort !== null) {
         return;
       }
       this.last = sample;
@@ -141,7 +145,7 @@ export class PerformanceScreen {
       this.updates.push(sample.updateMs);
     });
     renderer.onGpuTime((value) => {
-      if (!this.running) {
+      if (this.abort === null) {
         this.gpu.push(value);
       }
     });
@@ -164,24 +168,29 @@ export class PerformanceScreen {
       this.toggle(false);
     } else if (action === 'export') {
       this.exportReport();
-    } else if (action === 'benchmark' && !this.running) {
-      void this.runBenchmark();
+    } else if (action === 'benchmark') {
+      if (this.abort === null) {
+        void this.runBenchmark();
+      } else {
+        this.abort.abort();
+      }
     }
   }
 
   private async runBenchmark(): Promise<void> {
-    this.running = true;
+    const abort = new AbortController();
+    this.abort = abort;
     this.rows = [];
     this.renderBenchmark();
     try {
       this.rows = await this.source.benchmark((rows) => {
         this.rows = [...rows];
         this.renderBenchmark();
-      });
+      }, abort.signal);
     } catch (error) {
       console.error('The benchmark stopped early.', error);
     } finally {
-      this.running = false;
+      this.abort = null;
       this.frames.clear();
       this.renderBenchmark();
     }
@@ -339,13 +348,12 @@ export class PerformanceScreen {
   private renderBenchmark(): void {
     const button = this.host.querySelector<HTMLButtonElement>('[data-perf="benchmark"]');
     if (button !== null) {
-      button.disabled = this.running;
-      button.textContent = this.running ? 'Running…' : 'Run benchmark';
+      button.textContent = this.abort === null ? 'Run benchmark' : 'Stop benchmark';
     }
     if (this.rows.length === 0) {
       const { width, height } = PERFORMANCE_CONFIG.benchmark;
       this.element('benchmark').innerHTML = `
-        <p class="performance-note">${this.running ? 'Measuring…' : `Times mesh detail, shader layers and stone counts at ${width} × ${height}, with your current stone and settings.`}</p>`;
+        <p class="performance-note">${this.abort !== null ? 'Measuring…' : `Times mesh detail, shader layers and stone counts at ${width} × ${height}, with your current stone and settings.`}</p>`;
       return;
     }
     const slowest = Math.max(...this.rows.map(({ frameMs }) => frameMs));

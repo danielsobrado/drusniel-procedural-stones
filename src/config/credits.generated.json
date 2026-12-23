@@ -1,0 +1,71 @@
+{
+  "licence": {
+    "label": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "changes": "Geometry only, simplified and rescaled.",
+  "models": {
+    "natureBoulder": {
+      "title": "Obj_Nat_Rock_01",
+      "author": "SaschaHenrichs",
+      "url": "https://sketchfab.com/3d-models/obj-nat-rock-01-62d63fd7d1dd416aac1496eb19c43cc0"
+    },
+    "simpleRock": {
+      "title": "A Simple Rock",
+      "author": "Ozonek",
+      "url": "https://sketchfab.com/3d-models/a-simple-rock-bcfc084c997f4c019d404bb92dcc4d2c"
+    },
+    "scannedRock": {
+      "title": "3D Scan Rock",
+      "author": "Trey Brown",
+      "url": "https://sketchfab.com/3d-models/3d-scan-rock-48a05d2336014bd0bd91eb71e68fcb60"
+    },
+    "stylizedSpire": {
+      "title": "Free Pack - Rocks Stylized",
+      "author": "PolyOne Studio",
+      "url": "https://sketchfab.com/3d-models/free-pack-rocks-stylized-7c60b4d1b8ab4187965f30c5e0212fc0"
+    },
+    "stylizedMassif": {
+      "title": "Free Pack - Rocks Stylized",
+      "author": "PolyOne Studio",
+      "url": "https://sketchfab.com/3d-models/free-pack-rocks-stylized-7c60b4d1b8ab4187965f30c5e0212fc0"
+    },
+    "stylizedBoulder": {
+      "title": "Free Pack - Rocks Stylized",
+      "author": "PolyOne Studio",
+      "url": "https://sketchfab.com/3d-models/free-pack-rocks-stylized-7c60b4d1b8ab4187965f30c5e0212fc0"
+    },
+    "fenceStone": {
+      "title": "Ruined rock fence",
+      "author": "VladNeko",
+      "url": "https://sketchfab.com/3d-models/ruined-rock-fence-75e2716c378e4a68bac3577303671921"
+    }
+  },
+  "others": [
+    {
+      "label": "Rock and ground scans",
+      "by": "Poly Haven and ambientCG",
+      "licence": "CC0"
+    },
+    {
+      "label": "Baked rock and ground surfaces",
+      "by": "drusniel-procedural-textures",
+      "licence": "Apache-2.0"
+    },
+    {
+      "label": "Skies",
+      "by": "Poly Haven",
+      "licence": "CC0"
+    },
+    {
+      "label": "Walking knight",
+      "by": "Kay Lousberg (KayKit Adventurers)",
+      "licence": "CC0"
+    },
+    {
+      "label": "three.js and three-mesh-bvh",
+      "by": "their contributors",
+      "licence": "MIT"
+    }
+  ]
+}

@@ -1,242 +1,186 @@
+import { startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
-import { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';
-import {
-  FRACTURED_ROCK_CONFIG,
-  FRACTURED_ROCK_IDS,
-  fracturedRockFamily,
-  isFracturedRockId
-} from '../config/fracturedRockConfig';
+import { FACETED_ROCK_IDS } from '../config/facetedRockConfig';
+import { FRACTURED_ROCK_IDS } from '../config/fracturedRockConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
-import {
-  FACETED_ROCK_CONFIG,
-  FACETED_ROCK_IDS,
-  isFacetedRockId
-} from '../config/facetedRockConfig';
-import type { StoneFormId } from '../stones/StoneForm';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
+import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
 import { escapeHtml } from '../utils/html';
+import { STONE_ARCHETYPE_IDS } from '../world/stones/StoneRecipe';
+import { icon } from './icons';
+
+const THUMBNAILS = './thumbnails';
 
 export interface LibraryCallbacks {
   onArchetype(archetype: StoneFormId): void;
   onModel(key: string): void;
   onPreset(preset: StonePreset): void;
-  onLoadPresetFile(): void;
-  onSavePresetFile(): void;
 }
 
-const ARCHETYPE_GLYPHS: Record<StoneArchetypeId, string> = {
-  pebble: '●',
-  boulder: '⬢',
-  slab: '▬',
-  block: '◼',
-  shard: '◆',
-  outcrop: '⛰'
-};
+type Shelf = 'presets' | 'shapes';
 
-function formGlyph(id: StoneFormId): string {
-  if (isFacetedRockId(id)) {
-    return '◈';
+interface Tile {
+  readonly attribute: string;
+  readonly thumbnail: string;
+  readonly label: string;
+  readonly hint?: string;
+  readonly words: string;
+}
+
+const formTile = (id: StoneFormId): Tile => ({
+  attribute: `data-archetype="${id}"`,
+  thumbnail: `form-${id}`,
+  label: stoneFormLabel(id),
+  words: stoneFormLabel(id)
+});
+
+const SHAPE_SHELVES: readonly { readonly label: string; readonly tiles: readonly Tile[] }[] = [
+  { label: 'Simple', tiles: STONE_ARCHETYPE_IDS.map(formTile) },
+  { label: 'Carved', tiles: FACETED_ROCK_IDS.map(formTile) },
+  { label: 'Fractured', tiles: FRACTURED_ROCK_IDS.map(formTile) },
+  {
+    label: 'Models',
+    tiles: Object.entries(ROCK_TEXTURE_CONFIG.models).map(([key, { label }]) => ({
+      attribute: `data-model="${key}"`,
+      thumbnail: `model-${key}`,
+      label,
+      words: label
+    }))
   }
-  return isFracturedRockId(id) ? fracturedRockFamily(id).glyph : ARCHETYPE_GLYPHS[id];
+];
+
+const PRESET_TILES: readonly Tile[] = STONE_PRESETS.map((preset) => ({
+  attribute: `data-preset="${preset.id}" data-tags="${escapeHtml(preset.tags.join('|'))}"`,
+  thumbnail: `preset-${preset.id}`,
+  label: preset.name,
+  hint: preset.description,
+  words: `${preset.name} ${preset.description} ${preset.tags.join(' ')}`
+}));
+
+function tileMarkup({ attribute, thumbnail, label, hint, words }: Tile): string {
+  return `
+    <button class="tile" type="button" ${attribute} data-words="${escapeHtml(words.toLowerCase())}" title="${escapeHtml(hint ?? label)}">
+      <span class="tile-picture">${icon('shape')}<img src="${THUMBNAILS}/${thumbnail}.webp" alt="" loading="lazy" decoding="async"></span>
+      <span class="tile-label">${escapeHtml(label)}</span>
+    </button>`;
 }
 
+/** Pictures of every preset and base shape, filtered in place. */
 export class LibraryPanel {
-  private readonly host: HTMLElement;
-  private readonly callbacks: LibraryCallbacks;
-  private search = '';
-  private activeTag: string | null = null;
+  private readonly search: HTMLInputElement;
+  private shelf: Shelf = 'presets';
+  private tag: string | null = null;
 
-  public constructor(host: HTMLElement, callbacks: LibraryCallbacks) {
-    this.host = host;
-    this.callbacks = callbacks;
-
-    this.host.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const archetype = target?.closest<HTMLElement>('[data-archetype]');
-      if (archetype) {
-        this.callbacks.onArchetype(archetype.dataset.archetype as StoneFormId);
-        return;
-      }
-      const model = target?.closest<HTMLElement>('[data-model]')?.dataset.model;
-      if (model !== undefined) {
-        this.callbacks.onModel(model);
-        return;
-      }
-      const tag = target?.closest<HTMLElement>('[data-tag]');
-      if (tag) {
-        const value = tag.dataset.tag ?? '';
-        this.activeTag = value === '' || this.activeTag === value ? null : value;
-        this.render(this.lastState);
-        return;
-      }
-      const preset = target?.closest<HTMLElement>('[data-preset]');
-      if (preset) {
-        const found = STONE_PRESETS.find((entry) => entry.id === preset.dataset.preset);
-        if (found) {
-          this.callbacks.onPreset(found);
-        }
-        return;
-      }
-      const action = target?.closest<HTMLElement>('[data-action]');
-      if (action?.dataset.action === 'load-preset') {
-        this.callbacks.onLoadPresetFile();
-      } else if (action?.dataset.action === 'save-preset') {
-        this.callbacks.onSavePresetFile();
-      }
-    });
-
-    this.host.addEventListener('input', (event) => {
-      const target = event.target as HTMLInputElement | null;
-      if (target?.dataset.role === 'search') {
-        this.search = target.value.trim().toLowerCase();
-        this.renderPresetList();
-      }
-    });
-    this.host.addEventListener(
-      'wheel',
-      (event) => {
-        const tagsContainer = (event.target as HTMLElement | null)?.closest<HTMLElement>('.preset-tags');
-        if (tagsContainer && event.deltaY !== 0 && tagsContainer.scrollWidth > tagsContainer.clientWidth) {
-          event.preventDefault();
-          tagsContainer.scrollLeft += event.deltaY;
-        }
-      },
-      { passive: false }
-    );
-  }
-
-  private lastState: ProjectState | null = null;
-
-  public render(state: ProjectState | null): void {
-    if (state === null) {
-      return;
-    }
-    this.lastState = state;
-
-    const isShown = (id: StoneFormId): boolean =>
-      state.modelKey === null && state.archetype === id;
+  public constructor(
+    private readonly host: HTMLElement,
+    private readonly callbacks: LibraryCallbacks
+  ) {
     const tags = [...new Set(STONE_PRESETS.flatMap((preset) => [...preset.tags]))].sort();
-
-    this.host.innerHTML = `
-      <div class="panel-heading">
-        <span class="eyebrow">Library</span>
-        <strong>Stones</strong>
+    host.innerHTML = `
+      <div class="panel-tools">
+        <label class="search-field">
+          ${icon('search')}
+          <input type="search" placeholder="Search rocks" aria-label="Search rocks" enterkeyhint="search">
+        </label>
       </div>
-
-      <label class="search-field">
-        <input data-role="search" type="search" placeholder="Search presets…" value="${escapeHtml(this.search)}">
-      </label>
-
-      <section class="library-section preview-library-section">
-        <div class="section-heading"><span>Archetype</span></div>
-        <div class="object-grid compact-object-grid" role="group" aria-label="Stone archetype">
-          ${STONE_ARCHETYPE_IDS.map(
-            (id) => `
-            <button
-              class="object-tile compact-object-tile ${isShown(id) ? 'is-active' : ''}"
-              data-archetype="${id}"
-              data-tooltip="${id}"
-              title="${id}"
-            >
-              <span class="object-glyph" aria-hidden="true">${ARCHETYPE_GLYPHS[id]}</span>
-              <span>${id}</span>
-            </button>
-          `
+      <div class="segmented" role="tablist" aria-label="Library shelf">
+        <button type="button" role="tab" data-shelf="presets">Presets</button>
+        <button type="button" role="tab" data-shelf="shapes">Shapes</button>
+      </div>
+      <div class="panel-scroll">
+        <div data-page="presets">
+          <div class="chips tag-row" role="group" aria-label="Filter presets">
+            ${tags.map((tag) => `<button class="chip" type="button" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}
+          </div>
+          <div class="tile-grid">${PRESET_TILES.map(tileMarkup).join('')}</div>
+        </div>
+        <div data-page="shapes">
+          ${SHAPE_SHELVES.map(
+            ({ label, tiles }) => `
+            <section class="tile-shelf">
+              <h3>${label}</h3>
+              <div class="tile-grid is-small">${tiles.map(tileMarkup).join('')}</div>
+            </section>`
           ).join('')}
         </div>
-        <div class="section-heading rock-heading"><span>Carved rock</span></div>
-        <div class="rock-list" role="group" aria-label="Carved rock">
-          ${FACETED_ROCK_IDS.map(
-            (id) => `
-            <button class="tag-chip rock-chip ${isShown(id) ? 'is-active' : ''}" data-archetype="${id}">${escapeHtml(FACETED_ROCK_CONFIG.rocks[id].label)}</button>
-          `
-          ).join('')}
-        </div>
-        <div class="section-heading rock-heading"><span>Fractured rock</span></div>
-        <div class="rock-list" role="group" aria-label="Fractured rock">
-          ${FRACTURED_ROCK_IDS.map(
-            (id) => `
-            <button
-              class="tag-chip rock-chip ${isShown(id) ? 'is-active' : ''}"
-              data-archetype="${id}"
-              title="${escapeHtml(fracturedRockFamily(id).label)}"
-            >
-              <span aria-hidden="true">${formGlyph(id)}</span>
-              ${escapeHtml(FRACTURED_ROCK_CONFIG.rocks[id].label)}
-            </button>
-          `
-          ).join('')}
-        </div>
-        <div class="section-heading rock-heading"><span>Rock models</span></div>
-        <div class="rock-list" role="group" aria-label="Rock models">
-          ${Object.entries(ROCK_TEXTURE_CONFIG.models)
-            .map(
-              ([key, { label }]) => `
-            <button class="tag-chip rock-chip ${state.modelKey === key ? 'is-active' : ''}" data-model="${key}">${escapeHtml(label)}</button>
-          `
-            )
-            .join('')}
-        </div>
-        <div class="preset-file-actions" role="group" aria-label="Share stone preset">
-          <button class="preset-file-button" data-action="load-preset" title="Load a stone preset from disk">Load preset…</button>
-          <button class="preset-file-button" data-action="save-preset" title="Save the current stone as a preset file">Save preset</button>
-        </div>
-      </section>
-
-      <section class="library-section preset-section">
-        <div class="section-heading"><span>Presets</span></div>
-        <div class="preset-tags" role="group" aria-label="Filter presets by tag">
-          <button data-tag="" class="tag-chip ${this.activeTag === null ? 'is-active' : ''}">All</button>
-          ${tags
-            .map(
-              (tag) => `
-            <button data-tag="${escapeHtml(tag)}" class="tag-chip ${this.activeTag === tag ? 'is-active' : ''}">${escapeHtml(tag)}</button>
-          `
-            )
-            .join('')}
-        </div>
-        <div class="preset-list" data-role="preset-list"></div>
-      </section>
+        <p class="empty-state" data-role="empty" hidden>
+          Nothing here matches.<br><button class="button" type="button" data-shelf-action="clear">Clear search and filter</button>
+        </p>
+      </div>
     `;
-    this.renderPresetList();
+    this.search = host.querySelector('input') as HTMLInputElement;
+    // A missing picture leaves the outline icon behind it.
+    host.addEventListener('error', (event) => (event.target as HTMLElement).remove(), true);
+    this.search.addEventListener('input', () => this.filter());
+    host.addEventListener('click', (event) => this.handleClick(event));
+    this.filter();
   }
 
-  private renderPresetList(): void {
-    const list = this.host.querySelector<HTMLElement>('[data-role="preset-list"]');
-    if (list === null) {
+  public render(state: ProjectState): void {
+    const start = startingPoint(state);
+    const onPreset =
+      state.archetype === start.archetype &&
+      state.seed === start.seed &&
+      state.modelKey === start.modelKey;
+    for (const tile of this.host.querySelectorAll<HTMLElement>('.tile')) {
+      const { preset, archetype, model } = tile.dataset;
+      const active =
+        preset !== undefined
+          ? onPreset && preset === state.presetId
+          : model !== undefined
+            ? model === state.modelKey
+            : state.modelKey === null && archetype === state.archetype;
+      tile.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  private filter(): void {
+    const query = this.search.value.trim().toLowerCase();
+    let found = false;
+    for (const page of this.host.querySelectorAll<HTMLElement>('[data-page]')) {
+      page.hidden = page.dataset.page !== this.shelf;
+    }
+    for (const button of this.host.querySelectorAll<HTMLElement>('[data-shelf]')) {
+      button.setAttribute('aria-selected', String(button.dataset.shelf === this.shelf));
+    }
+    for (const button of this.host.querySelectorAll<HTMLElement>('[data-tag]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.tag === this.tag));
+    }
+    for (const tile of this.host.querySelectorAll<HTMLElement>('.tile')) {
+      const { words = '', tags } = tile.dataset;
+      const tagged = tags === undefined || this.tag === null || tags.split('|').includes(this.tag);
+      tile.hidden = !tagged || !words.includes(query);
+      found ||= !tile.hidden && tile.closest<HTMLElement>('[data-page]')?.hidden === false;
+    }
+    for (const shelf of this.host.querySelectorAll<HTMLElement>('.tile-shelf')) {
+      shelf.hidden = shelf.querySelector('.tile:not([hidden])') === null;
+    }
+    (this.host.querySelector('[data-role="empty"]') as HTMLElement).hidden = found;
+  }
+
+  private handleClick(event: Event): void {
+    const target = event.target as HTMLElement;
+    const { preset, archetype, model } = target.closest<HTMLElement>('.tile')?.dataset ?? {};
+    const found = STONE_PRESETS.find(({ id }) => id === preset);
+    if (found !== undefined) {
+      this.callbacks.onPreset(found);
+    } else if (archetype !== undefined) {
+      this.callbacks.onArchetype(archetype as StoneFormId);
+    } else if (model !== undefined) {
+      this.callbacks.onModel(model);
+    }
+    const shelf = target.closest<HTMLElement>('[data-shelf]')?.dataset.shelf;
+    const tag = target.closest<HTMLElement>('[data-tag]')?.dataset.tag;
+    if (shelf !== undefined) {
+      this.shelf = shelf as Shelf;
+    } else if (tag !== undefined) {
+      this.tag = this.tag === tag ? null : tag;
+    } else if (target.closest('[data-shelf-action]') !== null) {
+      this.search.value = '';
+      this.tag = null;
+    } else {
       return;
     }
-    const visible = STONE_PRESETS.filter((preset) => {
-      if (this.activeTag !== null && !preset.tags.includes(this.activeTag)) {
-        return false;
-      }
-      if (this.search.length === 0) {
-        return true;
-      }
-      const haystack = `${preset.name} ${preset.description} ${preset.tags.join(' ')}`.toLowerCase();
-      return haystack.includes(this.search);
-    });
-
-    list.innerHTML =
-      visible.length === 0
-        ? '<div class="preset-empty">No presets match.</div>'
-        : visible
-            .map(
-              (preset) => `
-        <button class="preset-card" data-preset="${preset.id}" title="${escapeHtml(preset.description)}">
-          <span class="preset-swatch stage-glyph" aria-hidden="true">${formGlyph(preset.archetype)}</span>
-          <span class="preset-copy">
-            <strong>${escapeHtml(preset.name)}</strong>
-            <small>${escapeHtml(preset.description)}</small>
-            <span class="preset-card-tags">${preset.tags
-              .slice(0, 3)
-              .map((tag) => `<span>${escapeHtml(tag)}</span>`)
-              .join('')}</span>
-          </span>
-          <span class="preset-arrow" aria-hidden="true">›</span>
-        </button>
-      `
-            )
-            .join('');
+    this.filter();
   }
 }

@@ -33,6 +33,14 @@ export interface RendererStats {
   triangles: number;
 }
 
+/** Pixels of the canvas hidden behind bars and panels. */
+export interface ViewInsets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
 /** One rendered frame, for the performance screen. */
 export interface FrameSample {
   readonly frameMs: number;
@@ -47,6 +55,8 @@ const FOG_START = 2.4;
 const FOG_END = 14;
 const PHYSICAL_HEMISPHERE = 0.25;
 const PHYSICAL_SUN = 1.05;
+/** Most of the open view that a framed subject may span. */
+const FRAME_FILL = 0.85;
 const DEGREE = Math.PI / 180;
 
 interface WorldModeResources {
@@ -121,6 +131,7 @@ export class LabRenderer {
   private gpuListener: ((milliseconds: number) => void) | null = null;
   private updateListener: ((elapsed: number) => void) | null = null;
   private world: WorldModeResources | null = null;
+  private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   private turntable = false;
   private followTarget = false;
   private disposed = false;
@@ -175,7 +186,7 @@ export class LabRenderer {
     this.scene.add(this.stoneGroup);
 
     this.resize();
-    window.addEventListener('resize', this.resize);
+    this.resizeObserver.observe(host);
     this.renderer.setAnimationLoop(this.tick);
   }
 
@@ -286,7 +297,8 @@ export class LabRenderer {
 
   /** Frame the current stone group with a comfortable margin. */
   public frameStone(radius: number, height: number, closeness = 3.2): void {
-    const distance = Math.max(radius * closeness, height * 2.6, 1.4);
+    const { wide, high } = this.framingScale(closeness);
+    const distance = Math.max(radius * closeness * wide, height * 2.6 * high, 1.4);
     this.controls.target.set(0, Math.max(height * 0.42, 0.2), 0);
     this.camera.position
       .set(0.55, 0.5, 1)
@@ -418,9 +430,18 @@ export class LabRenderer {
     return meshes;
   }
 
-  public snapshotPng(): string {
+  /** The scene alone, centred, with its longer side at the given number of pixels. */
+  public snapshotPng(longEdge: number): string {
+    const ratio = this.renderer.getPixelRatio();
+    const { clientWidth: width, clientHeight: height } = this.host;
+    this.camera.clearViewOffset();
+    this.renderer.setPixelRatio(longEdge / Math.max(width, height));
+    this.renderer.setSize(width, height, false);
     this.renderer.render(this.scene, this.camera);
-    return this.canvas.toDataURL('image/png');
+    const image = this.canvas.toDataURL('image/png');
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+    return image;
   }
 
   public dispose(): void {
@@ -430,7 +451,7 @@ export class LabRenderer {
     this.disposed = true;
     this.exitWorldMode();
     this.renderer.setAnimationLoop(null);
-    window.removeEventListener('resize', this.resize);
+    this.resizeObserver.disconnect();
     this.controls.dispose();
     this.floor.dispose();
     this.renderer.dispose();
@@ -474,13 +495,54 @@ export class LabRenderer {
     this.configureShadow(halfExtent);
   }
 
+  private readonly resizeObserver = new ResizeObserver(() => this.resize());
+
   private readonly resize = (): void => {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.centreView();
+    // Resizing clears the canvas, so draw before the browser shows it empty.
+    this.renderer.render(this.scene, this.camera);
   };
+
+  /** Keep the subject in the middle of the part of the canvas left uncovered. */
+  public setInsets(insets: ViewInsets): void {
+    this.insets = insets;
+    this.centreView();
+  }
+
+  private centreView(): void {
+    const { top, right, bottom, left } = this.insets;
+    const { clientWidth: width, clientHeight: height } = this.host;
+    if (top === bottom && left === right) {
+      this.camera.clearViewOffset();
+    } else {
+      this.camera.setViewOffset(
+        width,
+        height,
+        (right - left) / 2,
+        (bottom - top) / 2,
+        width,
+        height
+      );
+    }
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** How much further back to stand for a subject spanning the view by width and by height. */
+  private framingScale(closeness: number): { readonly wide: number; readonly high: number } {
+    const { top, right, bottom, left } = this.insets;
+    const height = Math.max(1, this.host.clientHeight);
+    const openHeight = Math.max(0.2, (height - top - bottom) / height);
+    const openWidth = Math.max(0.2, (this.host.clientWidth - left - right) / height);
+    const span = 1 / (closeness * Math.tan((this.camera.fov * DEGREE) / 2));
+    return {
+      wide: Math.max(1, Math.min(span, FRAME_FILL) / Math.min(openWidth, openHeight)),
+      high: Math.max(1, FRAME_FILL / openHeight)
+    };
+  }
 
   private readonly tick = (): void => {
     const frameStart = performance.now();

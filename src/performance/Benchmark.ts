@@ -99,22 +99,36 @@ export class Benchmark {
     this.scene.add(sun, new THREE.HemisphereLight('#ffffff', '#777777', 1));
   }
 
-  public async run(onProgress: (rows: readonly BenchmarkRow[]) => void): Promise<BenchmarkRow[]> {
+  /** Resolves with the rows measured so far when the signal aborts. */
+  public async run(
+    onProgress: (rows: readonly BenchmarkRow[]) => void,
+    signal: AbortSignal
+  ): Promise<BenchmarkRow[]> {
     const rows: BenchmarkRow[] = [];
     const record = async (row: BenchmarkRow): Promise<void> => {
+      // A case cut short has no fair time.
+      if (signal.aborted) {
+        return;
+      }
       rows.push(row);
       onProgress(rows);
       await nextFrame();
     };
     try {
       for (const detail of this.detailLevels()) {
-        await record(this.measureDetail(detail));
+        if (!signal.aborted) {
+          await record(await this.measureDetail(detail, signal));
+        }
       }
       for (const layerCase of LAYER_CASES) {
-        await record(this.measureLayers(layerCase));
+        if (!signal.aborted) {
+          await record(await this.measureLayers(layerCase, signal));
+        }
       }
       for (const count of PERFORMANCE_CONFIG.benchmark.instanceCounts) {
-        await record(this.measureCopies(count));
+        if (!signal.aborted) {
+          await record(await this.measureCopies(count, signal));
+        }
       }
     } finally {
       this.target.dispose();
@@ -140,17 +154,21 @@ export class Benchmark {
         };
   }
 
-  private measureDetail(detail: number | undefined): BenchmarkRow {
+  private async measureDetail(
+    detail: number | undefined,
+    signal: AbortSignal
+  ): Promise<BenchmarkRow> {
     const settings = this.withDetail(detail);
     const started = performance.now();
     const mesh = generateStoneFormMesh(settings);
     const buildMs = performance.now() - started;
     const triangles = mesh.metrics.triangleCount;
-    const frameMs = this.time(
+    const frameMs = await this.time(
       buildStoneGeometry(mesh, settings),
       this.input.appearance,
       mesh.metrics,
-      1
+      1,
+      signal
     );
     return {
       group: 'detail',
@@ -161,10 +179,13 @@ export class Benchmark {
     };
   }
 
-  private measureLayers({ label, style, stages, floor }: LayerCase): BenchmarkRow {
+  private async measureLayers(
+    { label, style, stages, floor }: LayerCase,
+    signal: AbortSignal
+  ): Promise<BenchmarkRow> {
     const { settings, appearance } = this.input;
     const mesh = generateStoneFormMesh(settings);
-    const frameMs = this.time(
+    const frameMs = await this.time(
       buildStoneGeometry(mesh, settings),
       {
         ...appearance,
@@ -176,19 +197,21 @@ export class Benchmark {
         )
       },
       mesh.metrics,
-      1
+      1,
+      signal
     );
     return { group: 'layers', label, frameMs, triangles: mesh.metrics.triangleCount };
   }
 
-  private measureCopies(count: number): BenchmarkRow {
+  private async measureCopies(count: number, signal: AbortSignal): Promise<BenchmarkRow> {
     const { settings, appearance } = this.input;
     const mesh = generateStoneFormMesh(settings);
-    const frameMs = this.time(
+    const frameMs = await this.time(
       buildStoneGeometry(mesh, settings),
       appearance,
       mesh.metrics,
-      count
+      count,
+      signal
     );
     return {
       group: 'copies',
@@ -198,12 +221,13 @@ export class Benchmark {
     };
   }
 
-  private time(
+  private async time(
     geometry: THREE.BufferGeometry,
     appearance: StoneAppearance,
     { height, footprintRadius }: { readonly height: number; readonly footprintRadius: number },
-    count: number
-  ): number {
+    count: number,
+    signal: AbortSignal
+  ): Promise<number> {
     const { renderer } = this.input;
     const { warmupFrames, frames } = PERFORMANCE_CONFIG.benchmark;
     const material = createStoneMaterial(appearance);
@@ -232,17 +256,27 @@ export class Benchmark {
       renderer.render(this.scene, this.camera);
       // Reading a pixel back forces the GPU to finish the frame.
       renderer.readRenderTargetPixels(this.target, 0, 0, 1, 1, this.pixel);
+      renderer.setRenderTarget(null);
     };
     let elapsed = 0;
-    for (let frame = 0; frame < warmupFrames + frames; frame += 1) {
+    let measured = 0;
+    let resumed = performance.now();
+    for (let frame = 0; frame < warmupFrames + frames && !signal.aborted; frame += 1) {
       const started = performance.now();
       draw();
-      elapsed += frame < warmupFrames ? 0 : performance.now() - started;
+      const finished = performance.now();
+      if (frame >= warmupFrames) {
+        elapsed += finished - started;
+        measured += 1;
+      }
+      if (finished - resumed > PERFORMANCE_CONFIG.benchmark.sliceMs) {
+        await nextFrame();
+        resumed = performance.now();
+      }
     }
-    renderer.setRenderTarget(null);
     this.scene.remove(...meshes);
     geometry.dispose();
     material.dispose();
-    return elapsed / frames;
+    return elapsed / Math.max(1, measured);
   }
 }

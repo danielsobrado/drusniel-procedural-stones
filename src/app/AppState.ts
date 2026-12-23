@@ -23,6 +23,13 @@ export type StateChangeReason =
   | 'walk'
   | 'arena';
 
+/** A project with its own history, set aside for comparison. */
+export interface ProjectSlot {
+  readonly project: ProjectState;
+  readonly undo: readonly ProjectState[];
+  readonly redo: readonly ProjectState[];
+}
+
 export type StateListener = (state: ProjectState, reason: StateChangeReason) => void;
 
 /**
@@ -33,8 +40,8 @@ export type StateListener = (state: ProjectState, reason: StateChangeReason) => 
 export class AppState {
   private project: ProjectState;
   private readonly listeners = new Set<StateListener>();
-  private readonly undoStack: ProjectState[] = [];
-  private readonly redoStack: ProjectState[] = [];
+  private undoStack: ProjectState[] = [];
+  private redoStack: ProjectState[] = [];
   private coalesceTimer: number | null = null;
   private pendingHistoryBase: ProjectState | null = null;
   private autosaveTimer: number | null = null;
@@ -67,7 +74,7 @@ export class AppState {
       return false;
     }
     this.redoStack.push(structuredClone(this.project));
-    this.project = previous;
+    this.project = this.keepTools(previous);
     this.emit('project');
     return true;
   }
@@ -79,7 +86,7 @@ export class AppState {
       return false;
     }
     this.undoStack.push(structuredClone(this.project));
-    this.project = next;
+    this.project = this.keepTools(next);
     this.emit('project');
     return true;
   }
@@ -116,6 +123,45 @@ export class AppState {
     this.redoStack.length = 0;
     this.project = normalizeProject(raw);
     this.emit('project');
+  }
+
+  /** Apply a change to tools or the view, which undo passes over. */
+  public adjust(reason: StateChangeReason, mutate: (draft: ProjectState) => void): void {
+    this.flushHistory();
+    const draft = structuredClone(this.project);
+    mutate(draft);
+    this.project = normalizeProject(draft);
+    this.emit(reason);
+  }
+
+  /** History restores the work, not the brush in hand or the way it is viewed. */
+  private keepTools(restored: ProjectState): ProjectState {
+    const { sculpt, brush, turntable, wireframe, views } = this.project;
+    return {
+      ...restored,
+      sculpt,
+      brush: { ...brush, resolution: restored.brush.resolution },
+      turntable,
+      wireframe,
+      views
+    };
+  }
+
+  /** A copy of the present state to compare against, with an empty history. */
+  public park(): ProjectSlot {
+    this.flushHistory();
+    return { project: structuredClone(this.project), undo: [], redo: [] };
+  }
+
+  /** Bring a parked project on stage and return the one it replaces. */
+  public exchange(slot: ProjectSlot): ProjectSlot {
+    this.flushHistory();
+    const parked = { project: this.project, undo: this.undoStack, redo: this.redoStack };
+    this.project = slot.project;
+    this.undoStack = [...slot.undo];
+    this.redoStack = [...slot.redo];
+    this.emit('project');
+    return parked;
   }
 
   public resetProject(): void {

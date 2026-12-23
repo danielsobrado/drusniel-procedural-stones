@@ -19,6 +19,8 @@ import { computeSmoothNormals } from '../world/stones/MeshSignals';
 const DAB_SPACING = 0.25;
 const RING_SEGMENTS = 48;
 const RING_LIFT = 0.01;
+/** A second finger this soon after the first means a camera gesture, not a stroke. */
+const GESTURE_MS = 180;
 
 export interface BrushState {
   readonly tool: SculptTool;
@@ -28,6 +30,9 @@ export interface BrushState {
 }
 
 interface Stroke {
+  readonly pointer: PointerEvent;
+  /** Positions before the stroke, to take it back. */
+  readonly before: Float32Array;
   readonly plane: THREE.Plane;
   readonly last: THREE.Vector3;
   readonly normal: Vector;
@@ -51,6 +56,8 @@ export class SculptController {
   private editing: Editing | null = null;
   private brush: BrushState | null = null;
   private stroke: Stroke | null = null;
+  private showingOriginal = false;
+  private edited = new Float32Array();
 
   public constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -79,7 +86,8 @@ export class SculptController {
   }
 
   public attach(target: SculptTarget | null, brush: BrushState | null): void {
-    this.stroke = null;
+    this.release();
+    this.showingOriginal = false;
     this.brush = brush;
     this.ring.visible = false;
     if (target === null || brush === null) {
@@ -98,6 +106,27 @@ export class SculptController {
 
   public setBrush(brush: BrushState | null): void {
     this.brush = brush;
+  }
+
+  public hideRing(): void {
+    this.ring.visible = false;
+  }
+
+  /** Show the stone without its edits, or bring the edits back. */
+  public showOriginal(shown: boolean): void {
+    const { editing } = this;
+    if (editing === null || shown === this.showingOriginal) {
+      return;
+    }
+    this.showingOriginal = shown;
+    this.hideRing();
+    if (shown) {
+      this.edited = editing.positions.slice();
+      editing.positions.set(editing.base.positions);
+    } else {
+      editing.positions.set(this.edited);
+    }
+    this.refresh(editing);
   }
 
   public dispose(): void {
@@ -124,7 +153,18 @@ export class SculptController {
 
   private begin(event: PointerEvent): void {
     const { editing, brush } = this;
-    if (editing === null || brush === null || event.button !== 0 || !event.isPrimary) {
+    if (this.stroke !== null && event.pointerType === 'touch') {
+      this.yieldToGesture(this.stroke, event);
+      return;
+    }
+    if (
+      editing === null ||
+      brush === null ||
+      this.showingOriginal ||
+      event.button !== 0 ||
+      !event.isPrimary ||
+      !event.isTrusted
+    ) {
       return;
     }
     this.aim(event);
@@ -141,6 +181,8 @@ export class SculptController {
     const radius = brush.radius / editing.mesh.scale.x;
     const centres = brush.symmetry ? [local, local.clone().setX(-local.x)] : [local];
     this.stroke = {
+      pointer: event,
+      before: editing.positions.slice(),
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(
         this.camera.getWorldDirection(new THREE.Vector3()).negate(),
         hit.point
@@ -160,15 +202,21 @@ export class SculptController {
 
   private move(event: PointerEvent): void {
     const { editing, brush, stroke } = this;
-    if (editing === null || brush === null) {
+    if (editing === null || brush === null || this.showingOriginal) {
       return;
     }
-    this.aim(event);
     if (stroke === null) {
-      this.showRing(this.hit(), brush.radius);
+      if (event.pointerType !== 'touch' && event.buttons === 0) {
+        this.aim(event);
+        this.showRing(this.hit(), brush.radius);
+      }
       return;
     }
     event.stopImmediatePropagation();
+    if (event.pointerId !== stroke.pointer.pointerId) {
+      return;
+    }
+    this.aim(event);
     if (isDragTool(brush.tool)) {
       this.drag(editing, brush, stroke);
       return;
@@ -184,12 +232,41 @@ export class SculptController {
 
   private end(event: PointerEvent): void {
     const { editing, stroke } = this;
-    if (editing === null || stroke === null) {
+    if (editing === null || stroke === null || event.pointerId !== stroke.pointer.pointerId) {
       return;
     }
     event.stopImmediatePropagation();
-    this.stroke = null;
-    this.controls.enabled = true;
+    this.release();
+    this.ring.visible = event.pointerType !== 'touch' && this.ring.visible;
+    this.commit(editing);
+  }
+
+  private release(): void {
+    if (this.stroke !== null) {
+      this.stroke = null;
+      this.controls.enabled = true;
+    }
+  }
+
+  /** Hand both fingers to the camera, keeping only strokes that had truly begun. */
+  private yieldToGesture(stroke: Stroke, second: PointerEvent): void {
+    const { editing } = this;
+    this.release();
+    this.hideRing();
+    // The camera never saw the first finger go down, so tell it before the second.
+    this.canvas.dispatchEvent(new PointerEvent('pointerdown', stroke.pointer));
+    if (editing === null) {
+      return;
+    }
+    if (second.timeStamp - stroke.pointer.timeStamp < GESTURE_MS) {
+      editing.positions.set(stroke.before);
+      this.refresh(editing);
+    } else {
+      this.commit(editing);
+    }
+  }
+
+  private commit(editing: Editing): void {
     const { base, key, positions } = editing;
     this.onCommit(encodeSculpt(key, positions.map((value, index) => value - base.positions[index])));
   }

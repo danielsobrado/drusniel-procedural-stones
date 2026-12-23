@@ -1,0 +1,91 @@
+// Renders a picture of every library tile from a running dev server, through the
+// Lab's own renderer. Needs Playwright with Chromium, which is not a dependency.
+// Usage: node scripts/render-thumbnails.mjs http://localhost:5173 [tile-id ...]
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SIZE = 224;
+const QUALITY = 0.8;
+const SETTLE_MS = 700;
+const CLOSER = 0.8;
+
+const [address, ...only] = process.argv.slice(2);
+if (address === undefined) {
+  throw new Error('Pass the address of a running dev server.');
+}
+const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright');
+const output = resolve(dirname(fileURLToPath(import.meta.url)), '../public/thumbnails');
+await mkdir(output, { recursive: true });
+
+const browser = await chromium.launch({
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+await page.goto(address);
+await page.waitForFunction('window.stoneLab');
+await page.waitForTimeout(SETTLE_MS * 4);
+
+/** Draw the stage square, a little closer than the editor frames it. */
+function capture({ size, quality, closer }) {
+  const { renderer: lab } = window.stoneLab;
+  const { renderer, camera, controls, canvas, scene } = lab;
+  renderer.setAnimationLoop(null);
+  camera.clearViewOffset();
+  camera.position.lerpVectors(controls.target, camera.position, closer);
+  camera.lookAt(controls.target);
+  camera.aspect = 1;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(2);
+  renderer.setSize(size, size, false);
+  renderer.render(scene, camera);
+  const small = document.createElement('canvas');
+  small.width = size;
+  small.height = size;
+  small.getContext('2d').drawImage(canvas, 0, 0, size, size);
+  return small.toDataURL('image/webp', quality);
+}
+
+const tiles = await page.$$eval('.tile', (elements) =>
+  elements.map(({ dataset }) => ({ ...dataset }))
+);
+for (const { preset, archetype, model } of tiles) {
+  const [kind, attribute, key] =
+    preset !== undefined
+      ? ['preset', 'preset', preset]
+      : model !== undefined
+        ? ['model', 'model', model]
+        : ['form', 'archetype', archetype];
+  const id = `${kind}-${key}`;
+  if (only.length > 0 && !only.includes(id)) {
+    continue;
+  }
+  await page.evaluate(
+    ([name, value, isPreset]) => {
+      const { state, renderer } = window.stoneLab;
+      if (!isPreset) {
+        state.resetProject();
+      }
+      document.querySelector(`[data-${name}="${value}"]`).click();
+      if (!isPreset) {
+        // Base shapes are pictured alike, so that only their form differs.
+        state.update('project', (draft) => {
+          draft.mode = 'single';
+          draft.surface.backdrop = 'charcoal';
+          draft.floor.key = 'plain';
+          draft.floor.apron = 'plain';
+          draft.floor.brightness = 0.12;
+          draft.floor.relief = 0;
+        });
+      }
+      renderer.controls.enableDamping = false;
+    },
+    [attribute, key, preset !== undefined]
+  );
+  await page.waitForTimeout(SETTLE_MS);
+  await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));
+  const image = await page.evaluate(capture, { size: SIZE, quality: QUALITY, closer: CLOSER });
+  await writeFile(resolve(output, `${id}.webp`), Buffer.from(image.split(',')[1], 'base64'));
+  console.log(id);
+}
+await browser.close();

@@ -4,6 +4,7 @@ import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
 import { LOOKS_CONFIG } from '../config/looksConfig';
+import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import {
   DEFAULT_ROCK_TEXTURE_KEY,
@@ -94,8 +95,18 @@ export interface SculptSettings {
   symmetry: boolean;
 }
 
+/** A saved camera, in world space. */
+export interface CameraView {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
 export interface ProjectState {
   version: 1;
+  /** Built-in preset the project started from. */
+  presetId: string | null;
+  /** Camera bookmarks. */
+  views: CameraView[];
   mode: LabMode;
   archetype: StoneFormId;
   seed: number;
@@ -145,6 +156,8 @@ function tableDefaults<T>(table: RangeTable): T {
 export function createDefaultProject(): ProjectState {
   return {
     version: 1,
+    presetId: null,
+    views: [],
     mode: 'single',
     archetype: 'boulder',
     seed: rangeDefault('stone', 'seed'),
@@ -234,6 +247,14 @@ function normalizeRanges(target: object, raw: unknown, table: RangeTable): void 
   }
 }
 
+function isPoint(value: unknown): value is CameraView['position'] {
+  return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+}
+
+export function isCameraView(value: unknown): value is CameraView {
+  return isRecord(value) && isPoint(value.position) && isPoint(value.target);
+}
+
 function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): void {
   const { grounds, skies, models } = ROCK_TEXTURE_CONFIG;
   const choice = <T extends string>(value: unknown, options: object, fallback: T): T =>
@@ -278,6 +299,10 @@ export function normalizeProject(raw: unknown): ProjectState {
     return base;
   }
 
+  base.presetId = typeof raw.presetId === 'string' ? raw.presetId : null;
+  if (Array.isArray(raw.views)) {
+    base.views = raw.views.filter(isCameraView).slice(0, INTERFACE_CONFIG.limits.cameraViews);
+  }
   if (isStoneFormId(raw.archetype)) {
     base.archetype = raw.archetype;
   }
