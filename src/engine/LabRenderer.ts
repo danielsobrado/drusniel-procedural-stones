@@ -22,6 +22,7 @@ import { FloorSystem, type FloorSettings } from '../floor/FloorSystem';
 import { DRESSING_CONFIG, type QualityLevel, type QualityTier } from '../config/dressingConfig';
 import { DRESSING_NAME } from '../dressing/SprigMesh';
 import { StageDressing } from '../dressing/StageDressing';
+import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { GpuTimer } from './GpuTimer';
 import { createGradientSky } from './GradientSky';
@@ -400,7 +401,9 @@ export class LabRenderer {
   public dressStage(
     settings: FloorSettings,
     carpet: StoneCarpet | undefined,
-    { physical, reach, tier }: { physical: boolean; reach: number; tier: QualityTier }
+    {
+      physical, reach, tier, sheets
+    }: { physical: boolean; reach: number; tier: QualityTier; sheets?: StoneSheeting }
   ): void {
     const stones = this.stoneGroup.children.filter(
       (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME
@@ -409,6 +412,7 @@ export class LabRenderer {
       stones,
       carpet,
       physical,
+      sheets,
       tier,
       ground: {
         reach,

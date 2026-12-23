@@ -7,6 +7,7 @@ import { LOOKS_CONFIG } from '../../config/looksConfig';
 import { resolveSurfaceTexture, textureStrengths } from '../../stones/RockTextures';
 import { findStage } from '../../stones/StoneGeneration';
 import { createStoneMaterialWith, withoutDrawnCracks } from '../../stones/StoneMaterial';
+import { resolveSheeting } from '../../stones/StoneLayerSettings';
 import { GRAIN_PATH, type StoneTextureSource } from '../../stones/TextureSource';
 import type { StoneMaterial } from '../../world/stones/StoneGrowthShader';
 import { normalizeRockRecipe } from '../RockRecipe';
@@ -40,7 +41,7 @@ export function qualityTier(quality: RockQuality = LIBRARY_CONFIG.quality): Qual
  * `createRockGeometry`. It borrows its textures; dispose it separately.
  */
 export function createRockMaterial(recipe: unknown, options: RockMaterialOptions = {}): StoneMaterial {
-  const { archetype, model, look, stages, textureKey } = normalizeRockRecipe(recipe);
+  const { archetype, model, look, stages, textureKey, formation } = normalizeRockRecipe(recipe);
   const { textures, quality, ground } = options;
   const texture = findStage(stages, 'texture');
   const scan = textures && resolveSurfaceTexture(stages, textureKey, textures);
@@ -53,6 +54,7 @@ export function createRockMaterial(recipe: unknown, options: RockMaterialOptions
       bands: LOOKS_CONFIG.toon.bands,
       debugView: 'none',
       maxSlope: LAB_CONFIG.walk.maxSlope.default,
+      sheets: model === null ? resolveSheeting(archetype, formation) : undefined,
       rich: qualityTier(quality).rich,
       floor: ground
     },

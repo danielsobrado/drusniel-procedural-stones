@@ -12,7 +12,7 @@ import {
   isRockTextureKey,
   type RockTextureKey
 } from '../config/rockTextureConfig';
-import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
+import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 
 export const STONE_ASSET_RECIPE_VERSION = 1 as const;
 
@@ -114,7 +114,7 @@ export function normalizeStoneAssetRecipe(raw: unknown): StoneAssetRecipeV1 {
     throw new UnsupportedStoneAssetRecipeVersionError(raw.version);
   }
 
-  const archetype = isStoneFormId(raw.archetype) ? raw.archetype : fallback.archetype;
+  const archetype = savedStoneForm(raw.archetype) ?? fallback.archetype;
   const textureKey = isRockTextureKey(raw.textureKey) ? raw.textureKey : fallback.textureKey;
   const paletteKey =
     typeof raw.paletteKey === 'string' &&

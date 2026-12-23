@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { isFacetedRockId } from '../../config/facetedRockConfig';
 import { isFormationId } from '../../config/formationConfig';
 import { LIBRARY_CONFIG, type LevelSpec } from '../../config/libraryConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../../engine/OutlineMaterial';
 import type { StageDressing } from '../../dressing/StageDressing';
-import { resolveCarpet } from '../../stones/StoneLayerSettings';
+import { resolveCarpet, resolveSheeting } from '../../stones/StoneLayerSettings';
 import type { IndexedPositions } from '../../world/stones/MeshSignals';
 import { isPhysicalStyle } from '../../world/stones/StoneStyle';
 import { normalizeRockRecipe, type RockGroundSettings } from '../RockRecipe';
@@ -69,7 +70,8 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
   const { textures, quality } = options;
 
   const builder = options.builder ?? new RockBuilder();
-  const density = isFormationId(normal.archetype) ? qualityTier(quality).rockDetail : 1;
+  const { archetype } = normal;
+  const density = isFormationId(archetype) || isFacetedRockId(archetype) ? qualityTier(quality).rockDetail : 1;
   const details = levels.map(({ detail }) => detail * density);
   const built = await builder.build(normal, details, options.model);
   const scenes = ground.heightAt ? built.map((scene) => settleRockScene(scene, heightAt)) : built;
@@ -122,6 +124,7 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
           return copy;
         }),
         carpet: nearest ? resolveCarpet(normal.stages, normal.look) : undefined,
+        sheets: normal.model === null ? resolveSheeting(normal.archetype, normal.formation) : undefined,
         physical: isPhysicalStyle(normal.look),
         tier: qualityTier(quality),
         ground: {

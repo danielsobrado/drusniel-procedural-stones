@@ -41,9 +41,9 @@ const FORMATION_STAGES: StonePreset['stages'] = {
   texture: { enabled: true, params: { strength: 0.3, tint: 0.08, normalStrength: 0.6, size: 2.6 } },
   'moss-lichen': {
     enabled: true,
-    params: { moss: 0.85, mossCoverage: 0, lichen: 0, thickness: 0.02, patchiness: 1, patchSize: 1.1, freshness: 0.08, brightness: 1.1 }
+    params: { moss: 0.85, mossCoverage: 0, lichen: 0, thickness: 0.02, patchiness: 0.8, patchSize: 0.9, freshness: 0.05, brightness: 0.95 }
   },
-  patina: { params: { crust: 0.08, stain: 0.3, grit: 0.25, cracks: 0.12 } },
+  patina: { params: { crust: 0.08, stain: 0.3, grit: 0.2, cracks: 0.12, cavity: 0.55 } },
   grain: { enabled: true, params: { growthDetail: 0.25 } }
 };
 
@@ -58,14 +58,18 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 8, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 16, budget: 24, radius: 6, aspect: 0.85, tiers: 4, tierRatio: 0.52, spacing: 0.05 },
     environment: 'gallery',
-    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
-    seed: 8,
+    floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5, occlusion: 1 },
+    light: { azimuth: 306, elevation: 44 },
+    seed: 16,
     valueScale: 1.06,
     stages: {
-      fissures: { params: { count: 3, rings: 0.25, wander: 0.75, width: 0.012, pits: 0.3 } },
-      paint: { params: { edges: 1.15, gradient: 0.15, warmth: 0.8, brush: 0.3, facets: 0.15 } }
+      shape: { params: { embedScale: 1.7 } },
+      fissures: { params: { count: 2, rings: 0.35, wander: 0.8, width: 0.011, pits: 0.5 } },
+      paint: {
+        params: { edges: 0.55, gradient: 0.2, warmth: 0.8, brush: 0.4, facets: 0.2, mottle: 1, chips: 1, scratches: 0.9 }
+      }
     }
   },
   {
@@ -83,7 +87,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     seed: 7,
     stages: {
       fissures: { params: { count: 3, rings: 0.3, wander: 0.75, width: 0.01, pits: 0.4 } },
-      paint: { params: { edges: 1.15, gradient: 0.2, warmth: 0.6, brush: 0.3, facets: 0.15 } }
+      paint: { params: { edges: 0.55, gradient: 0.25, warmth: 0.6, brush: 0.4, facets: 0.15, mottle: 1, chips: 1 } }
     }
   },
   {
@@ -97,13 +101,16 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 9, budget: 10, radius: 6, aspect: 0.6, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 9, budget: 16, radius: 8, aspect: 0.6, tiers: 4, tierRatio: 0.48, spacing: 0.3 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
+    light: { azimuth: 306, elevation: 42, ambient: 1.7, sky: 1 },
     seed: 9,
     stages: {
-      fissures: { params: { count: 6, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
-      paint: { params: { edges: 0.7, gradient: 0.35, warmth: 0.4, brush: 0.5, facets: 0.2 } }
+      fissures: { params: { count: 3, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
+      paint: {
+        params: { edges: 0.5, gradient: 0.25, warmth: 0.4, brush: 0.5, facets: 0.3, mottle: 1.2, chips: 0.9, scratches: 1 }
+      }
     }
   },
   {
@@ -117,9 +124,14 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     backdrop: 'ice',
     environment: 'gallery',
     mode: 'cluster',
-    cluster: { seed: 24, budget: 12, radius: 5.5, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: -0.12 },
-    floor: { key: 'snow', apron: 'snow' },
-    seed: 9
+    cluster: { seed: 24, budget: 14, radius: 6, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: 0.05 },
+    floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 1.5, occlusion: 0.9 },
+    seed: 9,
+    stages: {
+      'moss-lichen': { enabled: false },
+      fissures: { enabled: true, params: { count: 1, rings: 0.2, width: 0.008, pits: 0.1 } },
+      paint: { params: { edges: 0.4, mottle: 0.8, chips: 0.6, scratches: 0.3 } }
+    }
   },
   {
     id: 'dusk-trio',
@@ -131,10 +143,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 5, budget: 4, radius: 2.4, aspect: 1, tiers: 2, tierRatio: 0.7, spacing: -0.22 },
+    cluster: { seed: 2, budget: 4, radius: 6, aspect: 1, tiers: 3, tierRatio: 0.62, spacing: -0.12 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.09 },
-    seed: 6
+    light: { azimuth: 62, elevation: 38, ambient: 1.4 },
+    seed: 2,
+    stages: {
+      fissures: { params: { count: 1, rings: 0, width: 0.008, pits: 0.3 } },
+      paint: { params: { edges: 0.5, gradient: 0.6, mottle: 1.1, chips: 1, scratches: 0.5 } }
+    }
   },
   {
     id: 'walkable-terrace',
@@ -146,8 +163,12 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'stylised',
     backdrop: 'sky',
     mode: 'single',
-    floor: { key: 'grass', apron: 'soil' },
-    seed: 2
+    floor: { key: 'grass', apron: 'grass' },
+    seed: 2,
+    stages: {
+      shape: { params: { embedScale: 1.6 } },
+      paint: { params: { mottle: 0.5, chips: 0.6, scratches: 0.4 } }
+    }
   },
   {
     id: 'hero-cliff',
@@ -161,7 +182,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     sky: 'sky',
     backdrop: 'dusk',
     valueScale: 0.85,
-    light: { azimuth: 306, elevation: 36, sun: 1.45, sky: 1.05, exposure: 1.12 },
+    light: { azimuth: 306, elevation: 36, sun: 1.5, ambient: 1.6, sky: 1.1, exposure: 0.95 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, berm: 0.03, brightness: 0.4, blendHeight: 0.07 },
     seed: 34,
     stages: FORMATION_STAGES
@@ -179,7 +200,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     valueScale: 0.62,
     backdrop: 'haze',
     light: { azimuth: 62, elevation: 30, sun: 1.5, sky: 0.8 },
-    floor: { key: 'grass', apron: 'gravel', relief: 0.5, berm: 0.45, bermWidth: 1.6, apronWidth: 0.6, blendHeight: 0.3, brightness: 0.55 },
+    floor: { key: 'grass', apron: 'gravel', relief: 0.5, berm: 0.6, bermWidth: 2, apronWidth: 1.6, blendHeight: 0.6, blendStrength: 0.9, brightness: 0.5 },
     seed: 12,
     stages: FORMATION_STAGES
   },
@@ -193,8 +214,8 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     textureKey: 'basalt',
     mode: 'cluster',
     backdrop: 'haze',
-    light: { azimuth: 304, elevation: 34, sun: 1.6, sky: 0.7 },
-    floor: { key: 'riverPebbles', apron: 'gravel', relief: 0, brightness: 0.45, blendHeight: 0.07 },
+    light: { azimuth: 304, elevation: 34, sun: 1.9, ambient: 1.4, sky: 0.9 },
+    floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.35, blendHeight: 0.07 },
     seed: 7,
     stages: FORMATION_STAGES
   },
@@ -309,48 +330,49 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'sandstone',
     textureKey: 'crag',
     floor: {
-      key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 1.6, berm: 0.2, bermWidth: 0.45, bank: 4.5, shade: 0.6
+      key: 'moss', apron: 'leafLitter', apronWidth: 0, hills: 0.35, tile: 1.6, berm: 0.22, bermWidth: 0.6, relief: 0.6, blendStrength: 0.2, bank: 4.5, shade: 0.72, wear: 0.45, brightness: 0.6
     },
     sky: 'forest',
-    light: { azimuth: 345, elevation: 56, sun: 2.1, sky: 0.42, haze: 0.8, exposure: 1.55 },
+    light: { azimuth: 345, elevation: 56, sun: 1.15, sky: 1.5, haze: 0.25, exposure: 1.4 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 2.6, heightScale: 1.25 } },
-      strata: { params: { depth: 0.3, detail: 22 } },
-      'fracture-relief': { params: { strength: 0.6 } },
+      shape: { params: { embedScale: 3.3, heightScale: 1.2 } },
+      strata: { params: { depth: 0.2, foot: 0, detail: 22 } },
+      'fracture-relief': { params: { strength: 0.25 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, mossCoverage: 0.62, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.5 }
+        params: { moss: 1, ledges: 0, mossCoverage: 0.66, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.25 }
       }
     }
   },
   {
     id: 'moorland-tor',
     name: 'Moorland tor',
-    description: 'Massive rounded granite split by long level joints, with shoulders, stacks and half-buried slabs.',
-    tags: ['tor', 'granite', 'fractured', 'scene', 'moor'],
-    archetype: 'tor-dome',
-    paletteKey: 'graniteGrey',
+    description: 'Massive granite dome cut by sheet joints, with a split shoulder, broken blocks and half-buried slabs.',
+    tags: ['tor', 'granite', 'formation', 'scene', 'moor'],
+    archetype: 'granite-tor',
+    paletteKey: 'limestone',
     textureKey: 'crag',
     mode: 'cluster',
-    cluster: { seed: 4, budget: 38, radius: 10, aspect: 0.75 },
-    floor: { key: 'grass', apron: 'soil', apronWidth: 0.4, berm: 0.3, bermWidth: 1.6, relief: 0.6, tile: 2.4, blendHeight: 0.3, coverSize: 1.3, brightness: 0.85 },
-    light: { azimuth: 318, elevation: 44, sun: 1.3, sky: 0.8, haze: 0.4, exposure: 1.25 },
-    seed: 0,
-    valueScale: 1.2,
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.35, berm: 0.5, bermWidth: 1.8, relief: 0.45, tile: 2.4, blendHeight: 0.35, coverSize: 1, cover: 0.75, hills: 0, mound: 5, wear: 0.55, brightness: 0.8 },
+    light: { azimuth: 322, elevation: 44, sun: 1.6, sky: 0.85, haze: 0.3, exposure: 1.35 },
+    seed: 4,
+    valueScale: 0.8,
     stages: {
-      texture: { enabled: true, params: { size: 3.4, tint: 0, strength: 0.9, normalStrength: 1.3, detail: 0.8 } },
+      weathering: { params: { strength: 0.4 } },
+      texture: { enabled: true, params: { size: 2.6, tint: 0, strength: 0.7, normalStrength: 0.9, detail: 0.6 } },
       patina: {
         enabled: true,
-        params: { stain: 0.5, iron: 0, streaks: 0.4, crust: 0.65, cavity: 0.95, grit: 1.1, cracks: 0.9, scale: 1.8 }
+        params: { stain: 0.5, zones: 0.85, iron: 0, streaks: 0.6, crust: 0.35, cavity: 0.9, grit: 0.55, cracks: 0.35, scale: 1.8 }
       },
       'moss-lichen': {
         enabled: true,
         params: {
-          moss: 0.66, mossCoverage: 0.26, lichen: 0.35, thickness: 0.024, freshness: 0.12, patchiness: 1.3, patchSize: 1.7, rosetteSize: 0.2
+          moss: 0.63, mossCoverage: 0.25, lichen: 0.2, thickness: 0.018, freshness: 0, brightness: 0.62, patchiness: 1.15, patchSize: 2.8,
+          ledges: 0.8, layered: 0.7, rosetteSize: 0.14
         }
       }
     }

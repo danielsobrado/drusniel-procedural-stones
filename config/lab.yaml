@@ -47,6 +47,8 @@ stages:
     waist: { min: -2, max: 2, step: 0.01, default: 1 }
     kink: { min: -2, max: 2, step: 0.01, default: 1 }
     damage: { min: -3, max: 6, step: 1, default: 0 }
+    steps: { min: -3, max: 5, step: 1, default: 0 }
+    rubble: { min: -8, max: 12, step: 1, default: 0 }
     blocks: { min: -8, max: 8, step: 1, default: 0 }
     blockGap: { min: 0.2, max: 3, step: 0.01, default: 1 }
     blockOffset: { min: 0, max: 4, step: 0.01, default: 1 }
@@ -78,6 +80,7 @@ stages:
     streaks: { min: 0, max: 1, step: 0.01, default: 0.5 }
     crust: { min: 0, max: 1, step: 0.01, default: 0.35 }
     cavity: { min: 0, max: 1.5, step: 0.01, default: 1 }
+    zones: { min: 0, max: 1, step: 0.01, default: 0 }
     grit: { min: 0, max: 1.5, step: 0.01, default: 0.7 }
     cracks: { min: 0, max: 1, step: 0.01, default: 0.5 }
     scale: { min: 0.3, max: 4, step: 0.01, default: 1 }
@@ -92,6 +95,8 @@ stages:
     thickness: { min: 0, max: 0.2, step: 0.002, default: 0.04 }
     patchiness: { min: 0, max: 1.5, step: 0.01, default: 0.7 }
     patchSize: { min: 0.1, max: 4, step: 0.01, default: 0.7 }
+    ledges: { min: 0, max: 1.5, step: 0.01, default: 0 }
+    layered: { min: 0, max: 1, step: 0.01, default: 0 }
     freshness: { min: 0, max: 1, step: 0.01, default: 0.55 }
     brightness: { min: 0.2, max: 1.6, step: 0.01, default: 1 }
     rosetteSize: { min: 0.02, max: 0.5, step: 0.005, default: 0.11 }
@@ -120,6 +125,9 @@ stages:
     warmth: { min: 0, max: 1, step: 0.01, default: 0.5 }
     brush: { min: 0, max: 1, step: 0.01, default: 0.35 }
     facets: { min: 0, max: 1, step: 0.01, default: 0.3 }
+    mottle: { min: 0, max: 2, step: 0.01, default: 0 }
+    chips: { min: 0, max: 1.5, step: 0.01, default: 0 }
+    scratches: { min: 0, max: 1.5, step: 0.01, default: 0 }
   grain:
     strength: { min: 0, max: 1, step: 0.01, default: 0 }
     normalStrength: { min: 0, max: 0.4, step: 0.005, default: 0.05 }
@@ -191,6 +199,8 @@ floor:
   bank: { min: 0, max: 8, step: 0.05, default: 0 }
   bankBearing: { min: 0, max: 360, step: 1, default: 205 }
   shade: { min: 0, max: 1, step: 0.01, default: 0 }
+  mound: { min: 0, max: 12, step: 0.1, default: 0 }
+  wear: { min: 0, max: 1, step: 0.01, default: 0 }
 
 light:
   azimuth: { min: 0, max: 360, step: 1, default: 300 }

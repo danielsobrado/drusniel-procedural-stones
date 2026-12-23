@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG, type QualityTier } from '../config/dressingConfig';
+import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { scatterCover, type CoverGround } from './GroundScatter';
 import { scatterMoss } from './MossScatter';
@@ -19,6 +20,7 @@ export interface DressingPlan {
   readonly cover: number;
   readonly coverSize: number;
   readonly carpet: StoneCarpet | undefined;
+  readonly sheets: StoneSheeting | undefined;
   readonly physical: boolean;
   readonly tier: QualityTier;
 }
@@ -136,7 +138,7 @@ export class StageDressing {
     const planted: { list: SprigList; style: SprigStyle; parent: THREE.Group }[] = [];
     if (carpet && carpet.cover > 0 && carpet.thickness >= DRESSING_CONFIG.moss.frondThreshold) {
       const bodies = stones.map(({ geometry, matrix }) => ({ geometry, matrix }));
-      const { cushion, fringe, leaves, twigs } = yield* scatterMoss(bodies, carpet, tier.fronds);
+      const { cushion, fringe, leaves, twigs } = yield* scatterMoss(bodies, carpet, tier.fronds, plan.sheets);
       const parent = this.growth;
       planted.push(
         { list: cushion, style: { shape: 'frond', physical }, parent },

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
+import type { FormationControls } from '../config/formationConfig';
+import { torSheeting } from '../world/stones/formation/TorLayout';
+import type { StoneFormId } from './StoneForm';
+import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import {
   isPhysicalStyle,
@@ -18,6 +22,8 @@ export interface LayerContext {
   readonly bands: number;
   readonly debugView: StoneDebugView;
   readonly maxSlope: number;
+  /** Joints the shown rock was stepped along. */
+  readonly sheets?: StoneSheeting;
   /** Compile the finest surface layers. */
   readonly rich?: boolean;
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
@@ -67,6 +73,8 @@ export function resolveCarpet(
     cover: growth('moss') * (0.45 + 0.55 * growth('mossCoverage')),
     patchiness: growth('patchiness'),
     patchSize: growth('patchSize'),
+    ledges: growth('ledges'),
+    layered: growth('layered'),
     thickness: growth('thickness'),
     frondScale: isPhysicalStyle(style) ? 1 : DRESSING_CONFIG.moss.drawnScale,
     mossColors: {
@@ -79,6 +87,14 @@ export function resolveCarpet(
     rosetteSize: growth('rosetteSize'),
     lichenColors: [pale, grey, ochre, dark].map((color) => new THREE.Color(color))
   };
+}
+
+/** Joints the material draws, for the one formation that is cut along them. */
+export function resolveSheeting(
+  archetype: StoneFormId,
+  formation: FormationControls
+): StoneSheeting | undefined {
+  return archetype === 'granite-tor' ? torSheeting(formation) : undefined;
 }
 
 /** Translate the enabled stages into shader layers. */
@@ -100,6 +116,7 @@ export function resolveStoneLayers(
       streaks: patina('streaks'),
       crust: patina('crust'),
       cavity: patina('cavity'),
+      zones: patina('zones'),
       grit: patina('grit'),
       cracks: patina('cracks'),
       scale: patina('scale')
@@ -117,7 +134,11 @@ export function resolveStoneLayers(
       gradient: paint('gradient'),
       warmth: paint('warmth'),
       brush: paint('brush'),
-      facets: paint('facets')
+      facets: paint('facets'),
+      edges: paint('edges'),
+      mottle: paint('mottle'),
+      chips: paint('chips'),
+      scratches: paint('scratches')
     },
     veins: veins && {
       amount: veins('amount'),

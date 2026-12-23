@@ -43,6 +43,12 @@ describe('rock recipes', () => {
     expect(parts[0].surface.colors).toEqual(before.surface.colors);
   });
 
+  it('opens retired tor rocks as the granite tor', () => {
+    const recipe = normalizeRockRecipe({ version: 1, archetype: 'tor-dome', seed: 3 });
+    expect(recipe).toEqual(normalizeRockRecipe({ version: 1, archetype: 'granite-tor', seed: 3 }));
+    expect(recipe.archetype).toBe('granite-tor');
+  });
+
   it('holds broken input to safe values', () => {
     const recipe = normalizeRockRecipe({
       version: 2,
@@ -71,7 +77,7 @@ describe('rock recipes', () => {
 describe('rock scenes', () => {
   it.each([
     ['cracked-collection', SMALL],
-    ['moorland-tor', SMALL],
+    ['alpine-granite-block', { layout: 'cluster', ...SMALL }],
     ['meadow-boulder', { layout: 'cluster', ...SMALL }]
   ] as const)('keeps every part of %s in place across levels', (id, overrides) => {
     const [near, far] = generateRockLevels(createRockRecipe(id, overrides), [1, 0.4]);
@@ -155,6 +161,12 @@ describe('three.js rocks', () => {
     rock.dispose();
     expect(freed).toHaveBeenCalledTimes(meshes.length);
     expect(mapFreed).not.toHaveBeenCalled();
+  });
+
+  it('draws the joints a granite tor is cut along', () => {
+    const material = createRockMaterial(createRockRecipe('moorland-tor'));
+    expect(material.customProgramCacheKey()).toContain('STONE_SHEETS');
+    material.dispose();
   });
 
   it('asks the texture source only for the maps a recipe uses', () => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { recipeFromProject } from '../app/ProjectRecipe';
 import type { ProjectState } from '../app/ProjectState';
+import { isFacetedRockId } from '../config/facetedRockConfig';
 import { isFormationId, type FormationView } from '../config/formationConfig';
 import { floorRelief } from '../floor/GroundField';
 import type { RockRecipe } from '../library/RockRecipe';
@@ -107,12 +108,13 @@ export function formationRequest(state: ProjectState, detail = 1): FormationRequ
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.Material,
-  formationDetail = 1
+  rockDetail = 1
 ): StonePreviewResult {
   const recipe = recipeFromProject({ ...state, mode: 'cluster', modelKey: null });
-  const request = formationRequest(state, formationDetail);
+  const request = formationRequest(state, rockDetail);
   const { relief } = state.floor;
   const composition = composeRocks(recipe, {
+    detail: isFacetedRockId(recipe.archetype) ? rockDetail : 1,
     groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
     formation: request && formationFor(request)
   });

@@ -17,7 +17,7 @@ import { loadFormation, readyFormation, type FormationRequest } from '../stones/
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
-import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
+import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { labGrainTexture, LAB_TEXTURES, surfaceMaps } from '../stones/SurfaceMaps';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
@@ -95,10 +95,14 @@ const FLOOR_SHAPE_KEYS = new Set([
   'hills',
   'bank',
   'bankBearing',
-  'shade'
+  'shade',
+  'mound',
+  'wear'
 ]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
+/** Mesh density of the many carved stones on a walking course. */
+const COURSE_DETAIL = 0.6;
 const CLUSTER_CLOSENESS = 2.3;
 const BRUSH_STEP = 0.05;
 
@@ -348,6 +352,7 @@ export class App {
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
+      sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
@@ -373,14 +378,15 @@ export class App {
       {
         reach,
         physical: isPhysicalStyle(surface.style),
-        tier: this.renderer.qualityTier(surface.quality)
+        tier: this.renderer.qualityTier(surface.quality),
+        sheets: this.appearance(state).sheets
       }
     );
   }
 
   /** Plain backdrops keep their level studio floor. */
   private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
-    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0 };
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
   }
 
   private refreshMaterial(state: ProjectState): void {
@@ -548,7 +554,7 @@ export class App {
     this.leaveWalk();
     this.sculptor.attach(null, null);
     const { walk } = state;
-    const floor = { ...this.stageFloor(state), relief: 0, bank: 0 };
+    const floor = { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
     const course =
       state.arena.place === 'scene'
         ? this.buildWalkScene({ ...state, floor })
@@ -591,7 +597,11 @@ export class App {
   private buildWalkCourse(state: ProjectState): BuiltCourse {
     const settings = settingsFromProject(state);
     const course = buildCourse(
-      (index) => generateStoneFormMesh({ ...settings, seed: state.seed + index }),
+      (index) =>
+        generateStoneFormMesh(
+          { ...settings, seed: state.seed + index },
+          isFacetedRockId(state.archetype) ? COURSE_DETAIL * this.formationDetail(state) : undefined
+        ),
       state.walk
     );
     for (const { platform, mesh } of course.platforms) {

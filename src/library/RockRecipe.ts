@@ -8,7 +8,7 @@ import {
   type RockTextureKey
 } from '../config/rockTextureConfig';
 import { isSculptLayer } from '../sculpt/SculptCodec';
-import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
+import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { createDefaultStages, type StoneStage } from '../stones/StoneStages';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneStyle } from '../world/stones/StoneStyle';
@@ -200,7 +200,7 @@ function assertReadable(raw: Fields): void {
 export function normalizeRockRecipe(input: unknown): RockRecipe {
   const raw = fieldsOf(input);
   assertReadable(raw);
-  const archetype = isStoneFormId(raw.archetype) ? raw.archetype : 'boulder';
+  const archetype = savedStoneForm(raw.archetype) ?? 'boulder';
   const { min, max, default: seed } = rangeOf('stone', 'seed');
   return {
     format: ROCK_RECIPE_FORMAT,

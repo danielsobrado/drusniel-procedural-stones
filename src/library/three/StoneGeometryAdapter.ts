@@ -37,6 +37,7 @@ export function createStoneAssetGeometry(asset: {
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(surface.colors, 3));
+  geometry.setAttribute('stoneEdge', new THREE.BufferAttribute(mesh.wears, 1));
   geometry.setAttribute('stoneWet', new THREE.BufferAttribute(surface.wetness, 1));
   geometry.setAttribute('stoneBedding', new THREE.BufferAttribute(surface.bedding, 1));
   geometry.setAttribute('stoneWeathering', new THREE.BufferAttribute(surface.weathering, 1));

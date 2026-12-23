@@ -138,6 +138,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'waist', label: 'Waist' },
       { key: 'kink', label: 'Kinked stance' },
       { key: 'damage', label: 'Broken corners' },
+      { key: 'steps', label: 'Ledges and notches' },
+      { key: 'rubble', label: 'Fallen pieces' },
       { key: 'blocks', label: 'Extra blocks' },
       { key: 'blockGap', label: 'Block gap' },
       { key: 'blockOffset', label: 'Block slip' },
@@ -201,6 +203,7 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'streaks', label: 'Drip lines' },
       { key: 'crust', label: 'Pale crust' },
       { key: 'cavity', label: 'Cavities' },
+      { key: 'zones', label: 'Tonal zones' },
       { key: 'grit', label: 'Grit' },
       { key: 'cracks', label: 'Hairline cracks' },
       { key: 'scale', label: 'Stain size' }
@@ -231,6 +234,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'thickness', label: 'Thickness (m)' },
       { key: 'patchiness', label: 'Patchiness' },
       { key: 'patchSize', label: 'Patch size (m)' },
+      { key: 'ledges', label: 'Follows joints' },
+      { key: 'layered', label: 'Level bands' },
       { key: 'freshness', label: 'Freshness' },
       { key: 'brightness', label: 'Moss brightness' },
       { key: 'rosetteSize', label: 'Lichen size (m)' }
@@ -298,7 +303,10 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'gradient', label: 'Dark foot' },
       { key: 'warmth', label: 'Warm shade' },
       { key: 'brush', label: 'Brushwork' },
-      { key: 'facets', label: 'Facet tones' }
+      { key: 'facets', label: 'Facet tones' },
+      { key: 'mottle', label: 'Painted values' },
+      { key: 'chips', label: 'Chipped edges' },
+      { key: 'scratches', label: 'Scratches and pits' }
     ]
   },
   grain: {

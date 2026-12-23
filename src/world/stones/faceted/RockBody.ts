@@ -14,6 +14,8 @@ export interface Mass {
   readonly detail: number;
   /** Distance over which neighbouring parts shade each other. */
   readonly creaseReach: number;
+  /** Mesh density relative to the rock. */
+  readonly density?: number;
   /** The unsplit body a block came from; faces deep inside it are never seen. */
   readonly shell?: readonly CutPlane[];
 }
@@ -27,13 +29,17 @@ export interface SurfaceSample {
   readonly plane: number;
   /** Clearance to the nearest bevel in bevel radii; negative inside one. */
   readonly clearance: number;
+  /** 1 in the inner corner of a step. */
+  readonly hollow: number;
   /** Steady value per plane in -1..1, blended across edges. */
   readonly tint: number;
 }
 
 const SOLVE_STEPS = 12;
 const SOLVE_TOLERANCE = 1e-5;
-const BEVEL_VARIATION = 0.35;
+/** Narrowest and widest bevel along an edge, relative to the authored one. */
+const BEVEL_RANGE = [0.4, 1.9] as const;
+const HOLLOW_REACH = 2.5;
 const EDGE_GAIN = 2;
 /** Bevels between planes that barely turn are drawn in, or they would swallow the planes. */
 const SHALLOW_TIGHTEN = 0.75;
@@ -48,7 +54,8 @@ function planeTint([x, y, z]: Vector3): number {
 /** Edges wear unevenly along their length. */
 function bevelAt(bevel: number, [x, y, z]: Vector3): number {
   const wave = Math.sin(x * 4.3 + z * 2.9) * Math.cos(y * 3.7 - x * 1.7 + z * 1.1);
-  return bevel * (1 + BEVEL_VARIATION * wave);
+  const worn = (0.5 + 0.5 * wave) ** 2;
+  return bevel * (BEVEL_RANGE[0] + (BEVEL_RANGE[1] - BEVEL_RANGE[0]) * worn);
 }
 
 export interface RockBody {
@@ -65,13 +72,14 @@ export interface RockBody {
 export function createRockBody({ planes, centre, bevel, curvature }: Mass): RockBody {
   const count = planes.length;
   const tints = planes.map(({ normal }) => planeTint(normal));
-  const tighten = planes.map(({ normal: a }, self) =>
+  // Row by row, how much the bevel towards each other plane is drawn in.
+  const tighten = Float64Array.from(planes.flatMap(({ normal: a }, self) =>
     planes.map(({ normal: b }, other) =>
       self === other
         ? 1
         : Math.max(1, Math.max(SHALLOW_LIMIT, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])) ** -SHALLOW_TIGHTEN)
     )
-  );
+  ));
   const heights = new Float64Array(count);
   const shares = new Float64Array(count);
   const pulls = new Float64Array(count);
@@ -79,9 +87,26 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
   let plane = 0;
   const gradient = [0, 0, 0];
   // Plane terms relative to the centre, flat for the inner loop.
+  const partnered = planes.flatMap(({ partner }, index) => (partner ? [{ index, partner }] : []));
+  const partnerSlot = new Int32Array(count).fill(-1);
+  partnered.forEach(({ index }, order) => {
+    partnerSlot[index] = count + order;
+  });
   const terms = Float64Array.from(
-    planes.flatMap(({ normal, distance }) => [...normal, distance - dot(normal, centre)])
+    [...planes, ...partnered.map(({ partner }) => partner)].flatMap(({ normal, distance }) => [
+      ...normal,
+      distance - dot(normal, centre)
+    ])
   );
+  const slots = new Int32Array(count);
+  const steps = new Float64Array(count);
+  let hollow = 0;
+
+  const heightOf = (slot: number, x: number, y: number, z: number, squared: number): number => {
+    const term = slot * 4;
+    const along = terms[term] * x + terms[term + 1] * y + terms[term + 2] * z;
+    return along - terms[term + 3] + curvature * (squared - along * along);
+  };
 
   const evaluate = (point: Vector3): number => {
     const radius = Math.max(1e-4, bevelAt(bevel, point));
@@ -91,19 +116,32 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     const squared = x * x + y * y + z * z;
     let top = 0;
     for (let index = 0; index < count; index += 1) {
-      const term = index * 4;
-      const along = terms[term] * x + terms[term + 1] * y + terms[term + 2] * z;
-      heights[index] = along - terms[term + 3] + curvature * (squared - along * along);
+      let slot = index;
+      let height = heightOf(slot, x, y, z, squared);
+      const partner = partnerSlot[index];
+      if (partner >= 0) {
+        const other = heightOf(partner, x, y, z, squared);
+        steps[index] = Math.abs(height - other);
+        if (other < height) {
+          slot = partner;
+          height = other;
+        }
+      }
+      slots[index] = slot;
+      heights[index] = height;
       if (heights[index] > heights[top]) {
         top = index;
       }
     }
-    plane = top;
+    plane = slots[top];
+    hollow =
+      partnerSlot[top] < 0 ? 0 : Math.max(0, 1 - steps[top] / Math.max(1e-4, bevel * HOLLOW_REACH));
     const highest = heights[top];
+    const row = top * count;
     let sum = 0;
     let second = -Infinity;
     for (let index = 0; index < count; index += 1) {
-      const height = highest + (heights[index] - highest) * tighten[top][index];
+      const height = highest + (heights[index] - highest) * tighten[row + index];
       if (index !== top) {
         second = Math.max(second, height);
       }
@@ -113,6 +151,10 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     }
     clearance = -second / radius - 1;
     if (sum === 0) {
+      const term = plane * 4;
+      gradient[0] = terms[term];
+      gradient[1] = terms[term + 1];
+      gradient[2] = terms[term + 2];
       return highest;
     }
     const length = Math.sqrt(sum);
@@ -120,17 +162,18 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     for (let index = 0; index < count; index += 1) {
       const share = shares[index] / length;
       shares[index] = share;
-      pulls[index] += share * tighten[top][index];
-      pulls[top] += share * (1 - tighten[top][index]);
+      pulls[index] += share * tighten[row + index];
+      pulls[top] += share * (1 - tighten[row + index]);
     }
     gradient.fill(0);
     const bulge = 2 * curvature;
     for (let index = 0; index < count; index += 1) {
       const pull = pulls[index];
       if (pull !== 0) {
-        const nx = terms[index * 4];
-        const ny = terms[index * 4 + 1];
-        const nz = terms[index * 4 + 2];
+        const term = slots[index] * 4;
+        const nx = terms[term];
+        const ny = terms[term + 1];
+        const nz = terms[term + 2];
         const along = nx * x + ny * y + nz * z;
         gradient[0] += pull * (nx + bulge * (x - nx * along));
         gradient[1] += pull * (ny + bulge * (y - ny * along));
@@ -153,15 +196,13 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
         centre[1] + ray[1] * t,
         centre[2] + ray[2] * t
       ];
+      // Rays mostly aim at points close to the surface, so the search starts there.
       let inside = 0;
-      let outside = 1;
-      while (evaluate(at(outside)) < 0 && outside < 1e4) {
-        inside = outside;
-        outside *= 2;
-      }
-      let t = outside;
+      let outside = Infinity;
+      let t = 1;
+      let point = at(t);
       for (let step = 0; step < SOLVE_STEPS; step += 1) {
-        const value = evaluate(at(t));
+        const value = evaluate(point);
         if (Math.abs(value) < SOLVE_TOLERANCE) {
           break;
         }
@@ -171,11 +212,15 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
           inside = t;
         }
         const slope = gradient[0] * ray[0] + gradient[1] * ray[1] + gradient[2] * ray[2];
-        const next = t - value / (slope || 1);
-        t = next > inside && next < outside ? next : (inside + outside) / 2;
+        const next = value > -bevel && slope > 0 ? t - value / slope : NaN;
+        t =
+          next > inside && next < outside
+            ? next
+            : outside === Infinity
+              ? inside * 2
+              : (inside + outside) / 2;
+        point = at(t);
       }
-      const point = at(t);
-      evaluate(point);
       const length = Math.hypot(...gradient) || 1;
       let evenness = 0;
       let tint = 0;
@@ -189,6 +234,7 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
         normal: [gradient[0] / length, gradient[1] / length, gradient[2] / length],
         plane,
         clearance,
+        hollow,
         edge: Math.min(1, (1 - evenness) * EDGE_GAIN),
         tint
       };

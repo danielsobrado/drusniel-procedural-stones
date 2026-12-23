@@ -165,18 +165,16 @@ interface Spot {
   readonly yaw: number;
   readonly scale: number;
   readonly ground: number;
-  /** Share of the height below ground, doubled; the kernel's own when absent. */
-  readonly embed?: number;
 }
 
 function placeRock(
   settings: StoneBuildSettings,
   mesh: StoneMeshData,
-  { x, z, yaw, scale, ground, embed }: Spot,
+  { x, z, yaw, scale, ground }: Spot,
   remesh: RemeshableRock['remesh']
 ): RemeshableRock {
   const { metrics } = mesh;
-  const sunk = -(embed ?? metrics.embed) * metrics.height * scale * 0.5;
+  const sunk = -metrics.embed * metrics.height * scale * 0.5;
   return { settings, mesh, x, y: ground + sunk, z, yaw, scale, ground, remesh };
 }
 
@@ -290,11 +288,7 @@ function composeTorScene(
     return placeRock(
       settings,
       meshAt(settings, detail, base),
-      {
-        ...stone,
-        ground: groundAt(stone.x, stone.z),
-        embed: stone.sink === undefined ? undefined : stone.sink * 2
-      },
+      { ...stone, ground: groundAt(stone.x, stone.z) },
       (at) => meshAt(settings, at, base)
     );
   });

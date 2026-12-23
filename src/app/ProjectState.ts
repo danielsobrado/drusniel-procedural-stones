@@ -15,7 +15,7 @@ import {
 } from '../config/rockTextureConfig';
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
-import { isStoneFormId, type StoneFormId } from '../stones/StoneForm';
+import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
   createDefaultStages,
@@ -317,9 +317,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   if (Array.isArray(raw.views)) {
     base.views = raw.views.filter(isCameraView).slice(0, INTERFACE_CONFIG.limits.cameraViews);
   }
-  if (isStoneFormId(raw.archetype)) {
-    base.archetype = raw.archetype;
-  }
+  base.archetype = savedStoneForm(raw.archetype) ?? base.archetype;
   if (isRockTextureKey(raw.textureKey)) {
     base.textureKey = raw.textureKey;
   }
