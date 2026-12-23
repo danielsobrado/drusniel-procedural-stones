@@ -527,7 +527,8 @@ export const STONE_COVER_COLOR = `
     float streaks = stoneNoise3(patchPoint * 9.0 + 5.0) * 0.6 + stoneNoise3(patchPoint * 21.0 + 11.0) * 0.4;
     // Detail finer than a few pixels would only sparkle.
     float near = 1.0 - smoothstep(0.012, 0.05, stonePixel * uStoneSnowHabit.y);
-    float rough = snowHollow * 0.12 * uStoneSnowHabit.z;
+    float crisp = 1.0 - smoothstep(0.003, 0.012, stonePixel);
+    float rough = snowHollow * 0.12 * uStoneSnowHabit.z * crisp;
     float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.16) * uStoneSnowHabit.z;
     float torn = smoothstep(-0.05, 1.0, stoneUp) + snowScour * 0.06 - snowLee * 0.04 +
       (rough + hold) * smoothstep(0.0, 0.4, stoneUp) +
@@ -537,7 +538,7 @@ export const STONE_COVER_COLOR = `
     float soft = mix(0.09, 0.035, near);
     // Grain may fray a patch, but scatters no specks beyond it.
     float calm = torn - rough * smoothstep(0.0, 0.4, stoneUp) - (streaks - 0.5) * 0.3 * near * uStoneSnowHabit.x;
-    inside = min(inside, calm - tornEdge + 0.03);
+    inside = min(inside, calm - tornEdge);
     float lying = smoothstep(0.02, 0.22, stoneUp);
     snowCap = smoothstep(-soft, soft, inside) * lying;
     // Thin rime lets the rock show through round every patch.
@@ -545,7 +546,7 @@ export const STONE_COVER_COLOR = `
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.
     snowShade = smoothstep(0.0, soft, inside) * (1.0 - smoothstep(soft, 0.24, inside));
     diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.14, -soft, inside) * lying;
-    stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * smoothstep(-soft, 0.2, inside) * lying *
+    stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * mix(0.4, 1.0, crisp) * smoothstep(-soft, 0.2, inside) * lying *
       (0.75 + 0.25 * stoneNoise3(vStoneWorldPosition * 3.1));
     float mantle = clamp(-vStoneMantle, 0.0, 1.0);
     snowCap = mix(snowCap, 1.0, mantle);
