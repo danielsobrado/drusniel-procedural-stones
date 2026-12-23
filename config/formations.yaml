@@ -64,6 +64,8 @@ layout:
   # Rock worn by wind, built from the masses listed with each weathered kind.
   wind:
     cell: 0.115
+    # Bodies with cells this many times larger are far scenery: they set neither the radius nor the light.
+    distant: 2
     jitter: 0.06
     dip: 0.05
     tilt: 0.12
@@ -76,6 +78,9 @@ layout:
     core: 0.8
     crownBreaks: { count: [2, 4], rise: [0.5, 1.8], reach: [-0.1, 0.6] }
     undercutHeight: 2.4
+    # Calm rock swells in broad bulges; breaks gather at crowns and feet, given as
+    # height in metres and weight, and in patches of the noise.
+    calm: { swell: 0.95, swellPeriod: 4.2, patch: 5, crown: [1, 0.26], foot: [1, 0.1], fade: 0.22, merge: 1.1, round: 0.9 }
     fracture: { depth: 0.75, crest: 0.35, round: 0.12, merge: 0.12, smooth: 20, firm: 0.75 }
     pocketSize: 0.62
     merge: [1.7, 0.15]
@@ -212,150 +217,169 @@ kinds:
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 10.5, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.7, cleft: 0.5, crown: 0.05, taper: 0.5, lean: 0.1, erosion: 0.85, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1.9, bedding: 0.5, bedThickness: 0.8, undercut: 0.3, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 1.5, jointHeight: 5.4, arches: 0, detail: 1 }
+    defaults: { columns: 8, height: 10.5, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.7, cleft: 0.75, crown: 0.05, taper: 0.5, lean: 0.1, erosion: 0.85, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1.6, bedding: 0.6, bedThickness: 1.15, undercut: 0.1, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 2.1, jointHeight: 4, calm: 0.72, bedRound: 0.45, bedTint: 0.7, arches: 0, detail: 0.8 }
     view: { azimuth: -10, elevation: 7, distance: 21, target: [1.2, 4.6, 0], fov: 45 }
     masses:
-      - { at: [0.1, -1.4], rise: [0, 11], radii: [1.8, 1.5], taper: 0.45, lean: [0.03, 0], sides: 5, crest: 2.4, bedded: 0.3 }
-      - { at: [1.3, -1.7], rise: [0, 12.6], radii: [1.2, 1.3], taper: 0.5, lean: [0, 0], sides: 4, yaw: 20, crest: 1.4, bedded: 0.25 }
-      - { at: [-1.3, -1.1], rise: [0, 8.2], radii: [1.4, 1.4], taper: 0.45, lean: [0.07, 0], sides: 5, crest: 2.2, bedded: 0.4 }
-      - { at: [0.2, 2.8], rise: [0, 6.8], radii: [1.5, 1.4], taper: 0.8, lean: [-0.03, 0], sides: 5, crest: 0.9, bedded: 0.4, body: 1 }
-      - { at: [0.9, 2.6], rise: [0, 5], radii: [1.2, 1.2], taper: 0.6, lean: [0, 0], sides: 5, crest: 1.4, bedded: 0.5, body: 1 }
-      - { at: [0.6, 3], rise: [0, 3], radii: [2.1, 1.9], taper: 0.15, head: 0, sides: 6, body: 1 }
-      - { at: [-1.4, 3.2], rise: [0, 1.3], radii: [2.4, 1.7], taper: 0.25, tilt: [-0.1, 0], sides: 6, body: 1 }
-      - { at: [3.9, -0.8], rise: [0, 4.7], radii: [2.4, 2.6], taper: 0.1, head: 0, sides: 6, body: 2 }
-      - { at: [4.8, -0.7], rise: [4.05, 5.3], radii: [3.1, 2.6], tilt: [0.05, -0.04], head: 0, bedded: 0.45, sides: 6, body: 2 }
-      - { at: [3.2, -0.9], rise: [4.65, 5.8], radii: [1.8, 1.9], tilt: [0.08, -0.03], head: 0, bedded: 0.45, sides: 5, body: 2 }
-      - { at: [3.4, 1.2], rise: [0, 3], radii: [2.2, 1.9], taper: 0.1, head: 0, sides: 6, body: 2 }
-      - { at: [4.1, 1.3], rise: [2.35, 3.5], radii: [2.8, 2.1], tilt: [0.03, -0.07], head: 0, bedded: 0.45, sides: 5, body: 2 }
-      - { at: [6.4, 0.4], rise: [0, 2.6], radii: [2.6, 2.3], taper: 0.15, head: 0, sides: 6, body: 4 }
-      - { at: [6.9, 0.4], rise: [1.95, 3.1], radii: [3.1, 2.3], tilt: [0.04, -0.05], head: 0, bedded: 0.45, sides: 5, body: 4 }
-      - { at: [5.4, 2.8], rise: [0, 1.5], radii: [2.6, 1.6], taper: 0.2, tilt: [0.06, -0.05], head: 0, sides: 6, body: 4 }
-      - { at: [6, 2.7], rise: [0.95, 1.95], radii: [2.3, 1.4], tilt: [0.08, -0.06], head: 0, bedded: 0.45, sides: 5, body: 4 }
-      - { at: [9, 0.9], rise: [0, 1.7], radii: [2.6, 2.2], taper: 0.2, tilt: [0.12, 0], head: 0, sides: 6, body: 4 }
-      - { at: [11.4, 1.6], rise: [0, 0.75], radii: [2.6, 1.8], taper: 0.3, tilt: [0.12, -0.04], sides: 6, body: 4 }
-      - { at: [8.6, 3.6], rise: [0, 0.7], radii: [2.1, 1.3], taper: 0.3, tilt: [0.1, -0.08], sides: 5, body: 4 }
-      - { at: [-3, -0.6], rise: [0, 3.7], radii: [2, 2.1], taper: 0.1, head: 0, sides: 6, body: 3 }
-      - { at: [-3.4, -0.4], rise: [3.05, 4.2], radii: [2.4, 2.2], tilt: [-0.08, -0.04], head: 0, bedded: 0.45, sides: 5, body: 3 }
-      - { at: [-3.4, 1.1], rise: [0, 2.5], radii: [1.8, 1.5], taper: 0.15, head: 0, sides: 5, body: 3 }
-      - { at: [-3.7, 1.2], rise: [1.85, 2.85], radii: [2.2, 1.7], tilt: [-0.1, -0.06], head: 0, bedded: 0.45, sides: 5, body: 3 }
-      - { at: [-5, 0.3], rise: [0, 1.8], radii: [2.1, 2], taper: 0.15, head: 0, sides: 6, body: 3 }
-      - { at: [-5.3, 0.4], rise: [1.15, 2.15], radii: [2.5, 2], tilt: [-0.1, -0.02], head: 0, bedded: 0.45, sides: 5, body: 3 }
-      - { at: [-7.4, 0.9], rise: [0, 0.8], radii: [2.8, 1.9], taper: 0.3, tilt: [-0.12, 0], sides: 6, body: 3 }
-      - { at: [-9.6, 1.6], rise: [0, 0.35], radii: [2.2, 1.3], taper: 0.3, tilt: [-0.1, 0], sides: 6, body: 3 }
+      - { at: [0.1, -1.4], rise: [0, 11], radii: [1.8, 1.5], taper: 0.45, lean: [0.03, 0], sides: 5, crest: 2.4, bedded: 0.3, calm: 0 }
+      - { at: [1.3, -1.7], rise: [0, 12.6], radii: [1.2, 1.3], taper: 0.5, lean: [0, 0], sides: 4, yaw: 20, crest: 1.4, bedded: 0.25, calm: 0 }
+      - { at: [-1.3, -1.1], rise: [0, 8.2], radii: [1.4, 1.4], taper: 0.45, lean: [0.07, 0], sides: 5, crest: 2.2, bedded: 0.4, calm: 0 }
+      - { at: [0.6, 3], rise: [0, 7.6], radii: [2.3, 1.9], taper: 0.92, lean: [-0.08, -0.05], sides: 4, yaw: 25, crest: 0.8, bedded: 0.5, calm: 0.7, body: 1 }
+      - { at: [1, 3.3], rise: [0, 3.7], radii: [2.8, 2.2], taper: 0.4, tilt: [0.1, -0.1], head: 0, sides: 6, body: 1 }
+      - { at: [0.5, 3.9], rise: [0, 1.8], radii: [3.2, 2.6], taper: 0.2, tilt: [0.03, -0.06], head: 0, sides: 6, body: 1 }
+      - { at: [1.8, -1.4], rise: [0, 5.2], radii: [3.8, 3.2], taper: 0.1, tilt: [-0.03, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [5, -1], rise: [0, 5.1], radii: [3, 2.6], taper: -0.05, tilt: [0.06, -0.06], head: 0, sides: 5, body: 2 }
+      - { at: [4.6, 0.8], rise: [0, 3.9], radii: [3.4, 2.4], taper: 0, tilt: [0.03, -0.08], head: 0, sides: 6, body: 2 }
+      - { at: [7.8, -0.6], rise: [0, 3.7], radii: [3, 2.8], taper: 0, tilt: [0.05, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [5.8, 2.6], rise: [0, 2.5], radii: [3.4, 2.4], taper: 0, tilt: [0.05, -0.08], head: 0, sides: 6, body: 2 }
+      - { at: [9.4, 1], rise: [0, 2.4], radii: [3.2, 2.6], taper: 0.05, tilt: [-0.08, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [7.4, 4.4], rise: [0, 1.2], radii: [3.4, 2], taper: 0.05, tilt: [0.04, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [12, 1.6], rise: [0, 1.3], radii: [3.4, 2.6], taper: 0.1, tilt: [-0.1, -0.04], head: 0, sides: 6, body: 2 }
+      - { at: [15, 2], rise: [0, 0.6], radii: [3.4, 2.2], taper: 0.2, tilt: [-0.08, 0], head: 0, sides: 6, body: 2 }
+      - { at: [-2.8, -0.8], rise: [0, 4.1], radii: [2.6, 2.4], taper: 0, tilt: [0.05, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [-4.4, 0.4], rise: [0, 2.8], radii: [3, 2.4], taper: 0, tilt: [0.08, -0.06], head: 0, sides: 6, body: 2 }
+      - { at: [-6.8, 0.6], rise: [0, 1.6], radii: [3, 2.4], taper: 0.05, tilt: [0.12, -0.04], head: 0, sides: 6, body: 2 }
+      - { at: [-9.6, 1], rise: [0, 0.7], radii: [3.4, 2.2], taper: 0.2, tilt: [0.1, 0], head: 0, sides: 6, body: 2 }
+      - { at: [-6.9, 10], rise: [0, 3.4], radii: [2.8, 2.2], taper: 0.3, tilt: [0.25, 0], sides: 6, body: 3 }
+      - { at: [-4.6, 11.8], rise: [0, 1.9], radii: [2, 1.6], taper: 0.3, tilt: [0.2, 0], sides: 6, body: 3 }
+      - { at: [-26, -32], rise: [0, 12], radii: [4, 4], taper: 0.25, crest: 2, sides: 5, coarse: 2.8, body: 4 }
+      - { at: [-20, -33], rise: [0, 8.5], radii: [6, 4], taper: 0.1, crest: 1, sides: 6, coarse: 2.8, body: 4 }
+      - { at: [-12, -34], rise: [0, 5], radii: [6, 4], taper: 0.2, tilt: [-0.1, 0], coarse: 2.8, body: 4 }
+      - { at: [22, -38], rise: [0, 7], radii: [7, 5], taper: 0.15, sides: 6, crest: 1, coarse: 2.8, body: 5 }
+      - { at: [28, -38], rise: [0, 11], radii: [4, 4], taper: 0.3, sides: 5, crest: 2, coarse: 2.8, body: 5 }
   wind-arches:
     label: Wind arches
     glyph: "∩"
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 11, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.5, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 0.8, bedding: 0.5, bedThickness: 0.9, undercut: 0, overhang: 0, pockets: 0, fracture: 0.6, jointSpacing: 3.6, jointHeight: 1.9, arches: 1, detail: 0.8 }
+    defaults: { columns: 8, height: 11, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.1, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 0.9, bedding: 0.45, bedThickness: 1.3, undercut: 0.15, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 2.6, jointHeight: 3, calm: 0.78, bedRound: 0.8, bedTint: 0.7, arches: 3, detail: 0.8 }
     view: { azimuth: -14, elevation: -3, distance: 24, target: [0.8, 6.4, 0], fov: 45 }
     masses:
-      - { at: [-9.6, 0.8], rise: [0, 7], radii: [1.25, 1.35], taper: 0, lean: [0.3, 0], flare: 1.6, bloom: 1.9, head: 0, bedded: 0.45, sides: 6, body: 2 }
-      - { at: [-10.6, 1], rise: [0, 1.6], radii: [2.6, 2], taper: 0.4, sides: 5, body: 2 }
-      - { at: [-0.8, 0.8], rise: [0, 7.4], radii: [1.8, 1.8], taper: 0, lean: [0.05, 0], flare: 1.5, bloom: 2.2, head: 0, bedded: 0.5, sides: 6 }
-      - { at: [0.6, 2], rise: [0, 2.2], radii: [2.2, 1.7], taper: 0.3, sides: 5 }
-      - { at: [7.2, -3], rise: [0, 7.4], radii: [1.3, 1.4], taper: -0.15, lean: [-0.08, 0], flare: 0.4, bloom: 2.1, head: 0, bedded: 0.45, sides: 6, body: 1 }
-      - { at: [6.8, -2.8], rise: [2.4, 5.2], radii: [1.9, 1.8], tilt: [0.04, 0], head: 0, sides: 6, body: 1 }
-      - { at: [-7.6, 0.6], rise: [6.3, 7.8], radii: [2.3, 2], tilt: [0.05, 0.02], head: 0, sides: 6, body: 2 }
-      - { at: [-7.2, 0.4], rise: [7, 8.7], radii: [3.4, 2.6], tilt: [0.06, 0], head: 0, sides: 7, body: 2 }
-      - { at: [-4, 0.4], rise: [7.4, 9], radii: [3, 2.3], tilt: [0.05, 0], head: 0, sides: 6, body: 2 }
-      - { at: [-5.6, 0.2], rise: [8.5, 9.4], radii: [2.6, 2.2], tilt: [0.1, 0], head: 0, sides: 5, body: 2 }
-      - { at: [0.6, 0.5], rise: [6.4, 8.4], radii: [3.4, 2.9], tilt: [0.1, 0.02], head: 0, sides: 7 }
-      - { at: [1.6, 0.4], rise: [7.9, 10.2], radii: [4.6, 3.8], tilt: [0.12, 0.03], head: 0, sides: 7 }
-      - { at: [3, 0.6], rise: [9.6, 11.8], radii: [5.4, 4.4], tilt: [0.14, 0.03], head: 0, sides: 7 }
-      - { at: [6.4, 0.6], rise: [11.2, 13.2], radii: [5.8, 4.4], tilt: [0.12, 0.02], head: 0, sides: 7, body: 3 }
-      - { at: [11, 1], rise: [12.3, 13.6], radii: [4.4, 3.2], tilt: [0.08, 0], head: 0, sides: 6, body: 3 }
-      - { at: [4.4, 0.2], rise: [12.6, 14.2], radii: [2.6, 2.4], tilt: [0.1, 0], head: 0, sides: 5, body: 3 }
-      - { at: [0.2, 0.2], rise: [10.2, 12], radii: [2, 2], tilt: [-0.05, 0], head: 0, sides: 5 }
-      - { at: [-8.4, 0.2], rise: [8.3, 9.3], radii: [1.7, 1.6], tilt: [-0.1, 0], head: 0, sides: 5, body: 2 }
-      - { at: [6.2, -1.8], rise: [7.2, 9.6], radii: [3.6, 3], tilt: [0.08, 0], head: 0, sides: 7, body: 1 }
-      - { at: [5.4, -0.6], rise: [8.8, 11], radii: [4.2, 3.2], tilt: [0.12, 0], head: 0, sides: 6, body: 1 }
-      - { at: [9.4, -2], rise: [7.5, 8.9], radii: [3.4, 2.3], tilt: [-0.05, 0], head: 0, sides: 5, body: 1 }
-      - { at: [12.4, -2.2], rise: [7.5, 8.4], radii: [2.8, 1.6], tilt: [-0.1, 0], head: 0, sides: 5, body: 1 }
-      - { at: [15, -2.3], rise: [7.3, 7.9], radii: [2.2, 0.9], tilt: [-0.08, 0], head: 0, sides: 4, yaw: 8, body: 1 }
+      - { at: [-10.2, 0.4], rise: [0, 10], radii: [2.6, 2.3], taper: -0.25, lean: [0.2, 0], flare: 1.6, sides: 7 }
+      - { at: [-5.6, 0.2], rise: [0, 11], radii: [3.6, 2.4], tilt: [0.06, 0], sides: 7 }
+      - { at: [-1.4, 0.2], rise: [0, 12], radii: [3.4, 2.7], tilt: [0.1, 0], flare: 1.7, bedded: 0.7, sides: 7 }
+      - { at: [2.4, 0], rise: [0, 13], radii: [3.4, 2.7], tilt: [0.1, 0], sides: 7 }
+      - { at: [6.4, -0.6], rise: [0, 13.6], radii: [3.4, 2.5], tilt: [0.05, 0], flare: 1.2, bedded: 0.5, sides: 7 }
+      - { at: [2.4, 0.8], rise: [9.2, 14.2], radii: [5, 3.8], tilt: [0.1, 0.03], head: 0, sides: 7 }
+      - { at: [8.6, 0.8], rise: [10.6, 15], radii: [5.4, 4], tilt: [0.06, 0.02], head: 0, sides: 7 }
+      - { at: [14.6, 0.8], rise: [11.8, 15.4], radii: [4.6, 3.2], tilt: [0.02, 0], head: 0, sides: 7 }
+      - { at: [10, -1], rise: [5.6, 9.6], radii: [3.6, 1.9], tilt: [-0.12, 0], head: 0, sides: 6 }
+      - { at: [13.6, -1], rise: [6.2, 8.8], radii: [3, 1.5], tilt: [-0.1, 0], head: 0, sides: 6 }
+      - { at: [16.6, -1], rise: [6.8, 8.2], radii: [2.2, 1], tilt: [-0.08, 0], head: 0, sides: 5 }
+      - { at: [-10.6, 0.9], rise: [0, 1.8], radii: [2.8, 2.2], taper: 0.4 }
+      - { at: [-0.2, 2], rise: [0, 1.7], radii: [2.8, 2], taper: 0.4 }
+      - { at: [5, 11.4], rise: [0, 3], radii: [2.2, 1.8], taper: 0.35, tilt: [0.25, 0], body: 1 }
+      - { at: [-10.3, 11], rise: [0, 9], radii: [2, 2], taper: -0.1, lean: [0.06, 0], body: 7 }
+      - { at: [-31, -34], rise: [0, 15], radii: [4, 4], taper: 0.3, sides: 5, crest: 2, coarse: 2.8, body: 5 }
+      - { at: [-25, -35], rise: [0, 10.5], radii: [5, 4], taper: 0.2, sides: 6, crest: 1.6, coarse: 2.8, body: 5 }
+      - { at: [-17, -36], rise: [0, 7], radii: [6, 4], taper: 0.3, tilt: [-0.15, 0], coarse: 2.8, body: 5 }
+      - { at: [10, -40], rise: [0, 11], radii: [5, 4], taper: 0.2, crest: 2, sides: 5, coarse: 2.8, body: 6 }
+      - { at: [17, -42], rise: [0, 16], radii: [5, 5], taper: 0.3, crest: 2, sides: 5, coarse: 2.8, body: 6 }
+      - { at: [25, -40], rise: [0, 9], radii: [8, 5], taper: 0.3, coarse: 2.8, body: 6 }
     holes:
-      - { at: [9.9, 9.2, -1.8], size: [0.9, 0.7], body: 1 }
+      - { at: [-5.7, 2.9, 0.2], size: [2.6, 4.4], flare: 0.18 }
+      - { at: [3.5, 2.5, 0], size: [1.6, 3.9], flare: 0.12 }
+      - { at: [10.6, 10.2, -0.4], size: [2.3, 0.75], flare: 0.05 }
   desert-pillars:
     label: Desert pillars
     glyph: "⫿"
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 16, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.5, crown: 0.05, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1.4, bedding: 0.4, bedThickness: 1, undercut: 0.3, overhang: 0, pockets: 0, fracture: 0.9, jointSpacing: 2.2, jointHeight: 7, arches: 0, detail: 0.8 }
+    defaults: { columns: 8, height: 16, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.4, crown: 0.05, taper: 0.5, lean: 0.1, erosion: 0.65, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1.9, bedding: 0.4, bedThickness: 1, undercut: 0.1, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 2.4, jointHeight: 5, calm: 0.72, bedRound: 0.55, bedTint: 0.5, arches: 1, detail: 0.74 }
     view: { azimuth: 4, elevation: 1, distance: 27, target: [0.6, 7, 0], fov: 45 }
     masses:
-      - { at: [2.2, -0.4], rise: [0, 17.6], radii: [2.9, 2.3], taper: 0.1, lean: [0.05, 0], cut: [-0.8, 0.6, 0, 1.1], sides: 5, crest: 1, bedded: 0.45 }
-      - { at: [0.4, -0.2], rise: [0, 13.4], radii: [1.9, 2], taper: 0.12, lean: [0.04, 0], sides: 5, crest: 2.4, bedded: 0.45 }
-      - { at: [5, -0.2], rise: [0, 10.4], radii: [2, 2], taper: 0.3, lean: [-0.04, 0], cut: [0.8, 0.6, 0, 0.5], sides: 5, crest: 1.6, bedded: 0.6 }
-      - { at: [6.6, 0.4], rise: [0, 6.2], radii: [2, 1.9], taper: 0.3, sides: 5, crest: 1.2, bedded: 0.8 }
-      - { at: [0.6, 1.4], rise: [0, 4.4], radii: [2.2, 1.7], taper: 0.2, sides: 6, crest: 1 }
-      - { at: [3.8, 1.6], rise: [0, 2.6], radii: [3.2, 1.7], taper: 0.2, sides: 6 }
-      - { at: [7.8, 1.2], rise: [0, 1.8], radii: [2.6, 2], taper: 0.2, sides: 6 }
-      - { at: [-8.4, 0], rise: [0, 8], radii: [2, 1.8], taper: 0.45, lean: [0.06, 0], head: 0, sides: 5, body: 1 }
-      - { at: [-7.8, 0], rise: [7, 10.6], radii: [1.15, 1.1], taper: 0.2, head: 0, sides: 5, bedded: 1.2, body: 1 }
-      - { at: [-7.6, 0], rise: [10, 11.5], radii: [0.75, 0.8], head: 0, sides: 5, body: 1 }
-      - { at: [-7.7, 0.1], rise: [11.1, 12.9], radii: [1.3, 1.15], tilt: [0.16, 0], head: 0, sides: 6, body: 1 }
-      - { at: [-9.4, 0.8], rise: [0, 4.6], radii: [2, 1.8], taper: 0.25, sides: 5, crest: 1, body: 1 }
-      - { at: [-10.4, 1.2], rise: [0, 1.3], radii: [3.4, 2.4], taper: 0.2, head: 0, sides: 6, body: 1 }
-      - { at: [-4, 2.6], rise: [0, 6.6], radii: [2.5, 2], taper: 0.25, lean: [0.03, 0], head: 0, sides: 5, bedded: 0.6, body: 2 }
-      - { at: [-3.8, 2.6], rise: [6.2, 7], radii: [2.1, 1.8], tilt: [0.06, 0], head: 0, sides: 5, body: 2 }
-      - { at: [-2.2, 3.2], rise: [0, 2.4], radii: [2, 1.6], taper: 0.2, sides: 5, body: 2 }
-      - { at: [-3.4, -8], rise: [0, 11.5], radii: [1.4, 1.4], taper: 0.2, sides: 5, crest: 1.4, bedded: 0.4, body: 3 }
-      - { at: [-1.2, -8], rise: [0, 7], radii: [3.4, 2], head: 0, sides: 6, body: 3 }
-      - { at: [0.6, -8], rise: [6.3, 7.6], radii: [4, 2], head: 0, sides: 6, body: 3 }
-      - { at: [13.6, -1], rise: [0, 11], radii: [2.4, 2.4], taper: 0.05, head: 0, sides: 5, bedded: 0.4, body: 4 }
-      - { at: [13.2, -1], rise: [10.4, 14.4], radii: [2.9, 2.6], tilt: [0.06, 0], bedded: 0.6, crest: 1, sides: 5, body: 4 }
-      - { at: [13, 0.4], rise: [0, 3.4], radii: [2.6, 2.2], taper: 0.2, sides: 6, body: 4 }
+      - { at: [2.2, -0.4], rise: [0, 17.6], radii: [2.9, 2.3], taper: 0.12, lean: [0.05, 0], cut: [-0.8, 0.6, 0, 1.1], sides: 5, crest: 1, bedded: 0.7 }
+      - { at: [0.4, -0.2], rise: [0, 13.4], radii: [1.9, 2], taper: 0.15, lean: [0.04, 0], sides: 5, crest: 2, bedded: 0.7 }
+      - { at: [5, -0.2], rise: [0, 10.4], radii: [2.2, 2], taper: 0.35, lean: [-0.04, 0], cut: [0.8, 0.6, 0, 0.5], sides: 5, crest: 1.4, bedded: 0.8 }
+      - { at: [6.6, 0.4], rise: [0, 6.2], radii: [2.2, 2], taper: 0.4, sides: 6, crest: 1 }
+      - { at: [0.4, 1.4], rise: [0, 4.4], radii: [2.4, 1.8], taper: 0.4, sides: 6 }
+      - { at: [3.8, 1.8], rise: [0, 2.8], radii: [3.6, 2.2], taper: 0.45, sides: 7 }
+      - { at: [8.6, 1.4], rise: [0, 2.6], radii: [3.4, 2.6], taper: 0.4, tilt: [-0.15, 0], head: 0, sides: 7 }
+      - { at: [11.2, 0.6], rise: [0, 1.6], radii: [3, 2.4], taper: 0.4, head: 0, sides: 7 }
+      - { at: [2.4, 3], rise: [0, 1.1], radii: [5.4, 2.4], taper: 0.5, sides: 7 }
+      - { at: [-8.6, 0], rise: [0, 8.4], radii: [2.2, 1.9], taper: 0.45, lean: [0.06, 0], head: 0, sides: 6, body: 1 }
+      - { at: [-8.15, 0], rise: [6.6, 11.6], radii: [1.15, 1.1], taper: 0.3, head: 0, sides: 6, body: 1 }
+      - { at: [-8.05, 0.1], rise: [10.9, 13], radii: [1.35, 1.2], tilt: [0.12, 0], head: 0, sides: 7, body: 1 }
+      - { at: [-9.6, 0.8], rise: [0, 4.6], radii: [2.2, 2], taper: 0.4, sides: 6, body: 1 }
+      - { at: [-10.6, 1.4], rise: [0, 1.7], radii: [4, 2.8], taper: 0.45, sides: 7, body: 1 }
+      - { at: [-4, 2.6], rise: [0, 6.8], radii: [2.6, 2.1], taper: 0.25, lean: [0.03, 0], head: 0, sides: 6, body: 2 }
+      - { at: [-2.6, 3.4], rise: [0, 2.6], radii: [2.6, 2], taper: 0.45, sides: 6, body: 2 }
+      - { at: [-4.6, 4], rise: [0, 1.2], radii: [3.4, 2], taper: 0.5, sides: 7, body: 2 }
+      - { at: [-3.4, -8], rise: [0, 11.5], radii: [1.4, 1.4], taper: 0.25, sides: 5, crest: 1.4, coarse: 1.4, body: 3 }
+      - { at: [-1.2, -8], rise: [0, 7.4], radii: [3.4, 2], head: 0, sides: 6, body: 3 }
+      - { at: [1.6, -8], rise: [0, 7.6], radii: [3, 2], head: 0, sides: 6, body: 3 }
+      - { at: [13.6, -1], rise: [0, 11.6], radii: [2.6, 2.5], taper: 0.05, head: 0, sides: 6, body: 4 }
+      - { at: [13.2, -1], rise: [10, 14.6], radii: [3, 2.7], tilt: [0.06, 0], crest: 1, sides: 6, body: 4 }
+      - { at: [12.8, 0.6], rise: [0, 3.6], radii: [3.2, 2.6], taper: 0.5, sides: 7, body: 4 }
+      - { at: [9.5, 14], rise: [0, 1.4], radii: [3.4, 2.2], taper: 0.4, sides: 7, body: 7 }
+      - { at: [-14, -34], rise: [0, 15], radii: [3.4, 3], taper: 0.3, crest: 2, sides: 5, coarse: 3, body: 5 }
+      - { at: [-9, -35], rise: [0, 6], radii: [6, 4], taper: 0.3, coarse: 3, body: 5 }
+      - { at: [22, -38], rise: [0, 22], radii: [4, 4], taper: 0.25, crest: 3, sides: 5, coarse: 3, body: 6 }
+      - { at: [15, -39], rise: [0, 9], radii: [7, 4], taper: 0.25, coarse: 3, body: 6 }
+    holes:
+      - { at: [0.4, 3.4, -8], size: [1.5, 2.6], flare: 0.1, body: 3 }
   canyon-wall:
     label: Canyon wall
     glyph: "▥"
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 13, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.15, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.9, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.4, bedThickness: 1.2, undercut: 0.3, overhang: 0.8, pockets: 0, fracture: 0.85, jointSpacing: 2.4, jointHeight: 6.5, arches: 1, detail: 0.76 }
+    defaults: { columns: 8, height: 13, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.1, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.9, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1.3, bedding: 0.4, bedThickness: 1.5, undercut: 0.1, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 2.8, jointHeight: 4, calm: 0.84, bedRound: 0.75, bedTint: 0.55, arches: 1, detail: 0.76 }
     view: { azimuth: 4, elevation: 1, distance: 22, target: [-0.6, 6.2, 0], fov: 45 }
     masses:
-      - { at: [-8.6, -0.4], rise: [0, 9.2], radii: [2.7, 3], taper: 0.15 }
-      - { at: [-5.2, 0.2], rise: [0, 9.7], radii: [2.9, 3], taper: 0.15 }
-      - { at: [-1.8, 0.4], rise: [0, 8.8], radii: [2.8, 2.9], taper: 0.2 }
-      - { at: [-9.6, -3.4], rise: [0, 15], radii: [2.2, 2.2], taper: 0.15, body: 3 }
-      - { at: [-7, -3.6], rise: [0, 14.2], radii: [2, 2.2], taper: 0.15, body: 3 }
-      - { at: [-4.8, -3.8], rise: [0, 12.4], radii: [1.8, 2.1], taper: 0.2, body: 3 }
-      - { at: [1, -1.8], rise: [0, 12.4], radii: [4.2, 2.8], taper: 0.6, lean: [-0.08, 0], body: 1 }
-      - { at: [-1.1, -1.7], rise: [11, 13.4], radii: [2.2, 1.7], tilt: [-0.15, 0], head: 0, body: 1 }
-      - { at: [4, -1.6], rise: [0, 8], radii: [3.2, 2.2], taper: 0.3, tilt: [-0.2, 0], body: 1 }
-      - { at: [7.4, -1.6], rise: [3.6, 6.4], radii: [3.8, 1.7], tilt: [-0.16, 0], body: 1 }
-      - { at: [10, -1.6], rise: [0, 4.6], radii: [2.1, 1.7], taper: 0.2, body: 1 }
-      - { at: [2.4, 1.6], rise: [0, 6.4], radii: [2.6, 1.7], taper: 0.35, lean: [0.24, 0], yaw: 30, cut: [-0.8, 0.6, 0, 0.1], sides: 5, body: 2 }
-      - { at: [5.4, 1.8], rise: [0, 1.8], radii: [3.2, 2.2], taper: 0.2, body: 2 }
-      - { at: [-2, 3.2], rise: [0, 1.5], radii: [5, 2.2], taper: 0.2, head: 0.5, body: 2 }
+      - { at: [12.4, -3], rise: [0, 20], radii: [5, 5], taper: 0.15, sides: 7 }
+      - { at: [8, -2.4], rise: [0, 15.6], radii: [4.6, 4], taper: 0.25, tilt: [-0.3, 0], sides: 7 }
+      - { at: [4.2, -1.4], rise: [0, 11.6], radii: [4.2, 3.6], taper: 0.3, tilt: [-0.3, 0], sides: 7 }
+      - { at: [1, -0.4], rise: [0, 7.6], radii: [3.8, 3.4], taper: 0.3, tilt: [-0.2, 0], sides: 7 }
+      - { at: [9, 2], rise: [0, 10.4], radii: [3, 2.6], taper: 0.55, lean: [-0.02, -0.1], sides: 6 }
+      - { at: [5, 2], rise: [0, 7], radii: [3, 2.6], taper: 0.5, lean: [0, -0.12], sides: 6 }
+      - { at: [12.6, 3.6], rise: [0, 7.4], radii: [3.4, 2.8], taper: 0.5, sides: 6 }
+      - { at: [2, 3], rise: [0, 3.4], radii: [3, 2.2], taper: 0.45, tilt: [-0.2, -0.1], sides: 6 }
+      - { at: [7.4, 4.6], rise: [0, 2.8], radii: [3.4, 2], taper: 0.45, tilt: [0.1, -0.1], sides: 6 }
+      - { at: [0.6, -0.8], rise: [7, 9.4], radii: [3, 2], tilt: [-0.12, 0], head: 0, sides: 6 }
+      - { at: [-1.6, -0.2], rise: [4.4, 5.8], radii: [2.8, 1.8], tilt: [-0.08, 0], head: 0, sides: 6 }
+      - { at: [3.6, -1.8], rise: [9.6, 13.2], radii: [1.2, 1.2], taper: 0.35, lean: [-0.25, 0], flare: 0.8, tilt: [-0.2, 0], head: 0, sides: 6 }
+      - { at: [2.9, -1.8], rise: [12.6, 14.2], radii: [1.5, 1.2], tilt: [-0.15, 0], head: 0, sides: 7 }
+      - { at: [6.8, -2.4], rise: [14, 18], radii: [1.1, 1.1], lean: [0.1, 0], head: 0, sides: 6 }
+      - { at: [6.9, -2.4], rise: [17, 19.6], radii: [1.9, 1.5], tilt: [0.1, 0], head: 0, sides: 6 }
+      - { at: [-9.4, 1.4], rise: [0, 6.6], radii: [1.8, 1.4], taper: 0, lean: [0.06, 0], tilt: [-0.5, 0], flare: 0.7, sides: 6, body: 1 }
+      - { at: [-6.6, 1.2], rise: [0, 7], radii: [2.8, 1.6], tilt: [-0.35, 0], sides: 6, body: 1 }
+      - { at: [-3.6, 1], rise: [0, 5.2], radii: [2.6, 1.8], tilt: [-0.35, 0], flare: 0.7, sides: 6, body: 1 }
+      - { at: [-1.6, 3.4], rise: [0, 1.4], radii: [2.8, 1.8], taper: 0.3, sides: 6, body: 2 }
+      - { at: [-9.6, 3], rise: [0, 1.2], radii: [2.6, 1.8], taper: 0.3, sides: 6, body: 2 }
+      - { at: [6.2, 12.4], rise: [0, 2.2], radii: [2.6, 2], taper: 0.3, tilt: [0.2, 0], body: 3 }
+      - { at: [-30, -30], rise: [0, 24], radii: [7, 6], taper: 0.15, crest: 2, sides: 5, coarse: 3.2, body: 4 }
+      - { at: [-21, -34], rise: [0, 17], radii: [6, 5], taper: 0.2, crest: 2, sides: 5, coarse: 3.2, body: 4 }
+      - { at: [-12, -37], rise: [0, 11], radii: [7, 5], taper: 0.2, sides: 6, crest: 1, coarse: 3.2, body: 4 }
+      - { at: [-3, -40], rise: [0, 6], radii: [8, 5], taper: 0.3, coarse: 3.2, body: 4 }
     holes:
-      - { at: [4.4, 2.6, -1.6], size: [1.4, 2.1], body: 1 }
+      - { at: [-6.2, 1, 1.2], size: [1.8, 2.5], flare: 0.08, body: 1 }
   mushroom-rocks:
     label: Mushroom rocks
     glyph: "⏉"
     paletteKey: ironSandstone
     textureKey: beddedSandstone
     columnStyle: weathered
-    defaults: { columns: 8, height: 6, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.5, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.8, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.34, bedThickness: 0.7, undercut: 0.4, overhang: 0, pockets: 0.12, fracture: 0.85, jointSpacing: 2, jointHeight: 6, arches: 0, detail: 0.64 }
+    defaults: { columns: 8, height: 6, heightVariation: 0.3, columnWidth: 3, spread: 1, fluting: 0, fluteFrequency: 0.8, cleft: 0.2, crown: 0.1, taper: 0.5, lean: 0.1, erosion: 0.8, shoulders: 0, ledgeLevels: 0, ledgeHeight: 0.5, ledgeDepth: 1.4, walkability: 0.6, paving: 0, cracks: 0.4, moss: 0, rubble: 1, bedding: 0.4, bedThickness: 1.1, undercut: 0.4, overhang: 0, pockets: 0, fracture: 1, jointSpacing: 2.6, jointHeight: 9, calm: 0.86, bedRound: 0.7, bedTint: 0.6, arches: 0, detail: 0.7 }
     view: { azimuth: 3, elevation: 3, distance: 19, target: [0.6, 4.4, 0], fov: 45 }
     masses:
-      - { at: [2.4, -1.5], rise: [0, 4.4], radii: [1.05, 1], taper: 0, flare: 1.2, bloom: 1, head: 0, sides: 6, bedded: 0.6 }
-      - { at: [2.5, -1.5], rise: [3.8, 5], radii: [3, 2.4], tilt: [0.05, -0.04], head: 0, sides: 6 }
-      - { at: [2.2, -1.6], rise: [4.7, 5.5], radii: [2.5, 2], tilt: [-0.05, 0], head: 0, sides: 5 }
-      - { at: [-1.6, -4.4], rise: [0, 3.4], radii: [0.85, 0.85], taper: 0, flare: 1, bloom: 0.8, head: 0, sides: 6, bedded: 0.6, body: 1 }
-      - { at: [-1.5, -4.4], rise: [3, 4.1], radii: [2.3, 1.9], tilt: [-0.12, -0.03], head: 0, sides: 5, body: 1 }
-      - { at: [-6.6, 2.6], rise: [0, 3.6], radii: [3.4, 2.4], tilt: [-0.42, 0.06], lean: [0.3, 0], yaw: -12, head: 0, sides: 6, bedded: 1.2, body: 2 }
-      - { at: [-7.6, 2.4], rise: [2.6, 4.6], radii: [3.4, 2.3], tilt: [-0.4, 0.05], head: 0, sides: 6, body: 2 }
-      - { at: [-9, -9], rise: [0, 17], radii: [4.4, 3.4], taper: 0.12, sides: 5, crest: 2, bedded: 0.2, body: 3 }
-      - { at: [-4.6, -10], rise: [0, 14.5], radii: [3, 3], taper: 0.15, cut: [0.8, 0.6, 0, 0.9], sides: 5, crest: 2.4, bedded: 0.2, body: 3 }
-      - { at: [-2, -9], rise: [0, 6.4], radii: [2, 2], taper: 0.3, sides: 5, crest: 1.6, bedded: 0.5, body: 3 }
-      - { at: [12.4, 0.6], rise: [0, 16], radii: [3.4, 4], taper: -0.1, lean: [-0.16, 0], sides: 5, crest: 1.6, bedded: 0.15, body: 4 }
-      - { at: [10.6, 2], rise: [0, 6], radii: [2.2, 2], taper: 0.4, lean: [-0.06, 0], sides: 5, crest: 1.8, bedded: 0.3, body: 8 }
-      - { at: [8.4, -8.5], rise: [0, 4.6], radii: [3.6, 2.8], taper: 0.4, lean: [-0.08, 0], crest: 1.2, bedded: 0.5, sides: 5, body: 5 }
-      - { at: [8.2, -8.5], rise: [3.6, 4.8], radii: [2.8, 2.2], tilt: [0.12, 0], head: 0, sides: 6, body: 5 }
-      - { at: [0.6, -14], rise: [0, 7], radii: [2.6, 2.4], taper: 0.2, head: 0, sides: 5, body: 6 }
-      - { at: [0.9, -14], rise: [6.4, 9.4], radii: [3.3, 2.7], tilt: [0.12, 0], sides: 5, body: 6 }
-      - { at: [1.6, 4.4], rise: [0, 0.6], radii: [2.4, 1.3], taper: 0.3, tilt: [0.1, 0.06], head: 0, sides: 6, body: 7 }
-      - { at: [-2.6, 4.8], rise: [0, 0.45], radii: [1.7, 1], taper: 0.3, tilt: [-0.1, 0.06], head: 0, sides: 5, body: 7 }
+      - { at: [2.4, -1.5], rise: [0, 4.6], radii: [1.2, 1.1], taper: 0, flare: 1.4, bloom: 1.5, head: 0, sides: 7 }
+      - { at: [2.5, -1.5], rise: [4.1, 6], radii: [3.2, 2.6], tilt: [0.06, -0.03], head: 0, sides: 7, bedded: 0.5 }
+      - { at: [-1.6, -4.4], rise: [0, 3.6], radii: [1, 1], taper: 0, flare: 1.2, bloom: 1.2, head: 0, sides: 7, body: 1 }
+      - { at: [-1.5, -4.4], rise: [3, 4.8], radii: [2.3, 2], tilt: [-0.1, -0.03], head: 0, sides: 7, bedded: 0.5, body: 1 }
+      - { at: [-6.8, 2.6], rise: [0, 3.4], radii: [3.4, 2.6], lean: [0.2, 0], tilt: [-0.3, -0.12], yaw: -12, sides: 7, body: 2 }
+      - { at: [-8, 2.2], rise: [0, 5.2], radii: [3.4, 2.6], lean: [0.1, 0], tilt: [-0.3, -0.12], taper: 0.2, sides: 7, body: 2 }
+      - { at: [-9.6, -9], rise: [0, 17.4], radii: [4.6, 3.6], taper: 0.1, sides: 5, crest: 1.6, bedded: 0.4, body: 3 }
+      - { at: [-5, -10], rise: [0, 14.6], radii: [3.6, 3.2], taper: 0.18, sides: 6, crest: 1.4, bedded: 0.4, body: 3 }
+      - { at: [-2, -9.6], rise: [0, 7], radii: [2.8, 2.4], taper: 0.45, sides: 6, crest: 1.2, bedded: 0.7, body: 3 }
+      - { at: [12.4, 0.6], rise: [0, 17], radii: [3.6, 4], taper: -0.12, lean: [-0.17, 0], sides: 6, crest: 1.2, bedded: 0.4, body: 4 }
+      - { at: [10.8, 2.2], rise: [0, 6], radii: [2.4, 2.2], taper: 0.4, lean: [-0.06, 0], sides: 6, bedded: 0.5, body: 4 }
+      - { at: [8.4, -9], rise: [0, 4.8], radii: [3.6, 2.8], taper: 0.4, lean: [-0.08, 0], bedded: 0.6, sides: 6, body: 5 }
+      - { at: [8.2, -9], rise: [3.4, 5.6], radii: [2.8, 2.3], tilt: [0.12, 0], head: 0, sides: 7, body: 5 }
+      - { at: [0.6, -20], rise: [0, 10], radii: [4, 3], taper: 0.2, head: 0, sides: 6, coarse: 1.8, body: 6 }
+      - { at: [1, -20], rise: [8.6, 12.4], radii: [4.8, 3.6], tilt: [0.12, 0], sides: 6, coarse: 1.8, body: 6 }
+      - { at: [16, -36], rise: [0, 21], radii: [8, 6], taper: 0.15, sides: 5, crest: 2, coarse: 3.2, body: 8 }
+      - { at: [5, -40], rise: [0, 14], radii: [7, 5], taper: 0.2, sides: 6, crest: 2, coarse: 3.2, body: 8 }
+      - { at: [1.8, 4.4], rise: [0, 0.8], radii: [2.6, 1.4], taper: 0.3, tilt: [0.1, 0.06], sides: 7, body: 7 }
+      - { at: [-2.6, 5.4], rise: [0, 0.6], radii: [2, 1.2], taper: 0.3, tilt: [-0.1, 0.06], sides: 7, body: 7 }

@@ -153,7 +153,7 @@ class FormationPlanner {
   /** An authored desert scene: rounded masses carved by one stack of beds, with slabs fallen round them. */
   public weathered(spec: FormationSpec): FormationPlan {
     const { controls } = this;
-    const { relief, slab } = FORMATION_CONFIG.layout.wind;
+    const { relief, slab, calm } = FORMATION_CONFIG.layout.wind;
     const random = this.random.fork('weathered');
     // Joints take the place of the rounded relief.
     const soft = 1 - controls.fracture;
@@ -172,7 +172,8 @@ class FormationPlanner {
           crackShare: controls.cracks * 0.55,
           topRelief: relief.top * (1 - controls.walkability * 0.7),
           warp: relief.warp * (1 - controls.fracture * 0.75),
-          swell: controls.erosion * relief.swell * soft,
+          swell: controls.erosion * relief.swell * soft + controls.calm * calm.swell,
+          swellPeriod: controls.calm > 0 ? calm.swellPeriod : undefined,
           wind: this.wind,
           fracture: fractureRelief(controls, this.random.fork('fracture'))
         },
@@ -180,7 +181,7 @@ class FormationPlanner {
       )
     );
     const index = this.index();
-    const shafts = this.bodies.flatMap((body) => body.shafts);
+    const shafts = this.bodies.flatMap((body) => (body.distant ? [] : body.shafts));
     const reachOf = (axis: 'x' | 'z'): number => Math.max(...shafts.map((shaft) => Math.abs(shaft[axis]) + shaft.radius));
     const [halfX, halfZ] = [reachOf('x'), reachOf('z')];
     const stand = this.standNear(index, halfX * 0.3, halfZ);

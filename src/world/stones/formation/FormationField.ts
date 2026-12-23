@@ -69,6 +69,8 @@ export interface Shaft {
   readonly crest?: number;
   /** Share of the bedding that shows on the sides. */
   readonly bedded?: number;
+  /** Share of the calm that the shaft keeps. */
+  readonly calm?: number;
 }
 
 export interface Relief {
@@ -88,6 +90,7 @@ export interface Relief {
   readonly warp: number;
   /** Depth of broad, smooth hollows, in metres. */
   readonly swell?: number;
+  readonly swellPeriod?: number;
   readonly wind?: WindRelief;
   readonly fracture?: FractureRelief;
 }
@@ -102,6 +105,8 @@ export interface FormationBody {
   readonly holes?: readonly WindHole[];
   /** Size of a mesh cell at detail 1, where it differs from the part's own. */
   readonly cell?: number;
+  /** Far scenery: it sets neither the size nor the light of the formation. */
+  readonly distant?: boolean;
 }
 
 export interface Bounds {
@@ -136,7 +141,9 @@ const WAIST_FOOT = 0.45;
 const WORN_PERIOD = 3.4;
 /** Depth of the steps across a top, as a share of the breaks in the sides. */
 const PLATE_SHARE = 0.45;
-const HOLE_ROUND = 0.5;
+const HOLE_ROUND = 0.9;
+/** Distance from an opening within which beds still show. */
+const HOLE_RELIEF = 1.6;
 /** How fast a shaft narrows below the rock it carries, and how deep splinters reach into a cut crown. */
 const BLOOM_FALL = 0.32;
 const CUT_SPLINTER = 0.6;
@@ -240,7 +247,7 @@ export function shaftDistance(
     if (least > limit) {
       return least;
     }
-    broken.settle();
+    const loose = broken.brokenness(shaft.calm ?? 1, -above, y - foot);
     const carved = share * size;
     const hangs = foot > 0;
     // Undersides follow the tilt of the top and break along the same blocks.
@@ -250,10 +257,19 @@ export function shaftDistance(
       cut = Math.max(cut, localX * nx + over * ny + localZ * nz - reach);
     }
     const edge = shaft.footRound ?? 0;
+    const { crownRound } = shaft;
+    if (loose < 1) {
+      inset += broken.wornBeds() * bedded * carved * (1 - loose);
+    }
+    if (loose === 0) {
+      const face = roundMax(roundMax(distance + levelled(inset, most), above, crownRound), cut, crownRound);
+      return hangs ? roundMax(face, under, edge) : Math.max(face, foot - y);
+    }
+    broken.settle();
     return foldFacets(broken, (facet) => {
-      const splinter = crest * facet.crest;
-      const wall = distance + levelled(inset + (facet.joint + facet.bed * bedded) * carved, most);
-      const face = Math.max(roundMax(wall, above + splinter, shaft.crownRound), cut + splinter * CUT_SPLINTER);
+      const splinter = crest * facet.crest * loose;
+      const wall = distance + levelled(inset + (facet.joint + facet.bed * bedded) * carved * loose, most);
+      const face = roundMax(roundMax(wall, above + splinter, crownRound), cut + splinter * CUT_SPLINTER, crownRound);
       return hangs ? roundMax(face, under + splinter, edge) : Math.max(face, foot - y);
     });
   }
@@ -352,10 +368,11 @@ export class BodyField implements SolidField<Shaft> {
     }
     const plates = relief.wind === undefined ? 0 : side * PLATE_SHARE;
     if (relief.swell) {
-      side += fieldNoise(x / SWELL_PERIOD, y / SWELL_PERIOD, z / SWELL_PERIOD, seed + 31) * relief.swell;
+      const { swellPeriod = SWELL_PERIOD } = relief;
+      side += fieldNoise(x / swellPeriod, y / swellPeriod, z / swellPeriod, seed + 31) * relief.swell;
     }
     if (relief.wind !== undefined) {
-      side += windDepth(x, y, z, relief.wind, this.broken === undefined ? relief.wind.bedding : 0);
+      side += windDepth(x, y, z, relief.wind, this.broken === undefined);
     }
     const top =
       topRelief > 0
@@ -368,7 +385,12 @@ export class BodyField implements SolidField<Shaft> {
     this.broken?.moveTo(x, y, z);
     let distance = this.join(x, y, z, side, top + plates, shafts, worn, this.broken);
     for (const hole of this.body.holes ?? []) {
-      distance = roundMax(distance, -holeDistance(x, y, z, hole, seed), HOLE_ROUND);
+      let open = -holeDistance(x, y, z, hole, seed);
+      if (this.broken !== undefined && Math.abs(open) < HOLE_RELIEF && distance < HOLE_RELIEF) {
+        // Beds run on round the inside of an opening.
+        open += (this.broken.wornBeds() + side * 0.5) * (1 - Math.abs(open) / HOLE_RELIEF);
+      }
+      distance = roundMax(distance, open, HOLE_ROUND);
     }
     return distance;
   }

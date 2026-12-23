@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FORMATION_CONFIG, type FormationControls, type FormationId } from '../src/config/formationConfig';
+import { FORMATION_CONFIG, FORMATION_IDS, type FormationControls, type FormationId } from '../src/config/formationConfig';
 import { DESERT_PRESETS } from '../src/stones/presets/desert';
-import { generateFormation, type Formation } from '../src/world/stones/formation/FormationMesh';
+import { latticeOf } from '../src/world/stones/formation/DistanceLattice';
+import { generateFormation, generateFormationPiece, type Formation } from '../src/world/stones/formation/FormationMesh';
 import { FLUSH, foldFacets, FractureField } from '../src/world/stones/formation/Fracture';
 import { planFormation } from '../src/world/stones/formation/FormationLayout';
 import { windDepth, windReach, type WindRelief } from '../src/world/stones/formation/WindRelief';
@@ -73,8 +74,49 @@ describe('wind-carved rock', { timeout: BUILD_TIMEOUT }, () => {
     const holes = (arches: number): number =>
       planFormation('wind-arches', SEED, { ...FORMATION_CONFIG.kinds['wind-arches'].defaults, arches }).bodies
         .flatMap((body) => body.holes ?? []).length;
-    expect(holes(0)).toBe(0);
-    expect(holes(1)).toBe(1);
+    expect([0, 1, 2].map(holes)).toEqual([0, 1, 2]);
+  });
+
+  it.each(DESERT_KINDS)('changes %s with how calm, round and coloured its beds are', (id) => {
+    const plain = fingerprints(build(id));
+    const streams = ({ pieces }: Formation): number[] => pieces.map(({ mesh }) => mesh.minerals.reduce((sum, value) => sum + value, 0));
+    expect(fingerprints(build(id, { calm: 0 }))).not.toEqual(plain);
+    expect(fingerprints(build(id, { bedRound: 0 }))).not.toEqual(plain);
+    expect(streams(build(id, { bedTint: 0 }))).not.toEqual(streams(build(id)));
+  });
+
+  it('gathers breaks at crowns and feet once faces are calm', () => {
+    const calm = { amount: 1, patch: 5, crown: [1, 0.6], foot: [1, 0.6], fade: 0.2 } as const;
+    const relief = { seed: 5, depth: 0.7, spacing: 1.5, height: 5, turn: 1, firm: 0.4 };
+    const meanAt = (field: FractureField, below: number): number => {
+      let sum = 0;
+      for (let step = 0; step < 400; step += 1) {
+        field.moveTo(step * 0.7, 4, step * 0.31);
+        sum += field.brokenness(1, below, 9);
+      }
+      return sum / 400;
+    };
+    const field = new FractureField({ ...relief, calm }, undefined);
+    expect(meanAt(field, 0)).toBeGreaterThan(meanAt(field, 5) + 0.3);
+    expect(meanAt(new FractureField(relief, undefined), 5)).toBe(1);
+  });
+
+  it.each(FORMATION_IDS)('gives %s a leading piece of its own', (id) => {
+    const mesh = generateFormationPiece(id, SEED);
+    expect(mesh.indices.length).toBeGreaterThan(0);
+    expect(mesh.positions.every(Number.isFinite)).toBe(true);
+  });
+
+  it('keeps far scenery out of the size of a scene', () => {
+    const { masses = [] } = FORMATION_CONFIG.kinds['red-basin'];
+    const farthest = Math.max(...masses.map(({ at }) => Math.hypot(...at)));
+    expect(build('red-basin').radius).toBeLessThan(farthest * 0.7);
+  });
+
+  it('reads smooth distances from a lattice', () => {
+    const plane = (x: number, y: number, z: number): number => x * 0.6 + y * 0.8 - z * 0.1;
+    const read = latticeOf(plane, 0.4);
+    expect(read(-3.13, 2.71, 5.09)).toBeCloseTo(plane(-3.13, 2.71, 5.09), 6);
   });
 
   it('leaves rock whole unless fractures are asked for', () => {

@@ -86,6 +86,9 @@ labels:
     fracture: Upright fractures
     jointSpacing: Fractured block width (m)
     jointHeight: Fractured block height (m)
+    calm: Calm faces
+    bedRound: Rounded beds
+    bedTint: Bed colours
     arches: Openings
     cushion: Moss cushion (m)
     snowpack: Snow depth (m)
