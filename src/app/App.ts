@@ -15,6 +15,7 @@ import {
 } from '../stones/StoneMaterial';
 import { loadFormation, readyFormation, type FormationRequest } from '../stones/FormationLoader';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
+import { torSheeting } from '../world/stones/formation/TorLayout';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
 import { resolveCarpet, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
@@ -94,7 +95,9 @@ const FLOOR_SHAPE_KEYS = new Set([
   'hills',
   'bank',
   'bankBearing',
-  'shade'
+  'shade',
+  'mound',
+  'wear'
 ]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
@@ -351,6 +354,10 @@ export class App {
       bands: LOOKS_CONFIG.toon.bands,
       debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope,
+      sheets:
+        state.archetype === 'granite-tor' && state.modelKey === null
+          ? torSheeting(state.formation)
+          : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       floor: this.renderer.floor.stoneUniforms
     };
@@ -376,14 +383,15 @@ export class App {
       {
         reach,
         physical: isPhysicalStyle(surface.style),
-        tier: this.renderer.qualityTier(surface.quality)
+        tier: this.renderer.qualityTier(surface.quality),
+        sheets: this.appearance(state).sheets
       }
     );
   }
 
   /** Plain backdrops keep their level studio floor. */
   private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
-    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0 };
+    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
   }
 
   private refreshMaterial(state: ProjectState): void {
@@ -551,7 +559,7 @@ export class App {
     this.leaveWalk();
     this.sculptor.attach(null, null);
     const { walk } = state;
-    const floor = { ...this.stageFloor(state), relief: 0, bank: 0 };
+    const floor = { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
     const course =
       state.arena.place === 'scene'
         ? this.buildWalkScene({ ...state, floor })

@@ -13,12 +13,7 @@ export const FRACTURED_ROCK_IDS = [
   'crag-cleft',
   'crag-slab',
   'crag-massif',
-  'basalt-river-boulder',
-  'tor-dome',
-  'tor-shoulder',
-  'tor-stack',
-  'tor-slab',
-  'tor-boulder'
+  'basalt-river-boulder'
 ] as const;
 
 export type FracturedRockId = (typeof FRACTURED_ROCK_IDS)[number];
@@ -26,8 +21,7 @@ export type FracturedRockFamilyId =
   | 'alpineGranite'
   | 'sedimentarySandstone'
   | 'weatheredLimestone'
-  | 'mossyBasalt'
-  | 'sheetedGranite';
+  | 'mossyBasalt';
 
 type Range = readonly [number, number];
 type Vector3 = readonly [number, number, number];
@@ -35,23 +29,6 @@ type Vector3 = readonly [number, number, number];
 export type CleavagePlane = readonly [number, number, number, number];
 /** Normal, offset, width and depth of a recessed groove. */
 export type FractureCrack = readonly [number, number, number, number, number, number];
-
-/** Long level joints of a sheeted rock, in units of its size. */
-export interface SheetJoints {
-  readonly thickness: number;
-  readonly width: number;
-  readonly depth: number;
-  /** How far neighbouring sheets stand out from each other. */
-  readonly shift: number;
-  /** Rounding of each sheet between its joints. */
-  readonly bulge: number;
-  /** How far joints bend down towards the flanks, and how much they waver. */
-  readonly sag: number;
-  readonly wander: number;
-  readonly tilt: readonly [number, number];
-  /** 2 is an ellipsoid; more is squarer. */
-  readonly squareness: number;
-}
 
 export interface FracturedRockSpec {
   readonly label: string;
@@ -69,9 +46,6 @@ export interface FracturedRockSpec {
   readonly lobeShift: Vector3;
   readonly planes: readonly CleavagePlane[];
   readonly cracks: readonly FractureCrack[];
-  readonly sheets?: SheetJoints;
-  /** Edge subdivisions at normal mesh detail, when the shared level is too coarse. */
-  readonly detail?: number;
 }
 
 export interface FracturedRockFamily {
@@ -83,34 +57,6 @@ export interface FracturedRockFamily {
   readonly beddingSeam: number;
   /** How strongly mineral colour follows the bedding instead of patches. */
   readonly strataBanding: number;
-}
-
-/** One authored mass of an outcrop, in shares of the outcrop's half width. */
-export interface OutcropMass {
-  readonly rock: FracturedRockId;
-  readonly x: number;
-  readonly z: number;
-  /** Degrees. */
-  readonly yaw: number;
-  readonly scale: number;
-  /** Share of its height below ground. */
-  readonly sink: number;
-}
-
-export interface OutcropLayout {
-  readonly family: FracturedRockFamilyId;
-  /** Half width of the main mass as a share of the scene radius. */
-  readonly size: number;
-  readonly jitter: number;
-  readonly masses: readonly OutcropMass[];
-  readonly rubble: {
-    readonly rocks: readonly FracturedRockId[];
-    readonly reach: Range;
-    /** Middle and half width of the arc the rubble lies in, in degrees. */
-    readonly arc: Range;
-    readonly scale: Range;
-    readonly sink: Range;
-  };
 }
 
 export interface TorLayout {
@@ -150,7 +96,6 @@ interface FracturedRockConfig {
   };
   readonly families: Readonly<Record<FracturedRockFamilyId, FracturedRockFamily>>;
   readonly tor: TorLayout;
-  readonly outcrop: OutcropLayout;
   readonly rocks: Readonly<Record<FracturedRockId, FracturedRockSpec>>;
 }
 

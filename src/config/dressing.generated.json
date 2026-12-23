@@ -23,7 +23,7 @@
     "high": {
       "label": "High",
       "rockDetail": 1,
-      "fronds": 36000,
+      "fronds": 52000,
       "cover": 1,
       "rays": 220000,
       "rich": true,
@@ -46,11 +46,11 @@
   "moss": {
     "colors": {
       "deep": "#25330c",
-      "mid": "#4c7016",
-      "fresh": "#8fae2c",
-      "dry": "#6f6426"
+      "mid": "#4c681a",
+      "fresh": "#82982a",
+      "dry": "#615c2c"
     },
-    "frondLength": 0.85,
+    "frondLength": 0.7,
     "spacing": 0.4,
     "drawnScale": 1.9,
     "maxGrowth": 1.7,
@@ -132,61 +132,61 @@
     "moss": [
       {
         "shape": "frond",
-        "amount": 26000,
+        "amount": 48000,
         "size": [
-          0.045,
-          0.12
+          0.035,
+          0.085
         ],
-        "spread": 2.7,
-        "crowd": 0.1,
-        "tint": 0.1,
-        "colors": [
-          "#3a5210",
-          "#5d7a1a",
-          "#86982c"
-        ]
-      },
-      {
-        "shape": "fern",
-        "amount": 230,
-        "size": [
-          0.1,
-          0.3
-        ],
-        "spread": 2.7,
-        "crowd": 0.1,
+        "spread": 2,
+        "crowd": 0.45,
         "tint": 0,
         "colors": [
-          "#263b0c",
-          "#3f5a18",
-          "#5c7a2c"
+          "#33480f",
+          "#546c1c",
+          "#7d8a30"
         ]
       },
       {
         "shape": "spray",
-        "amount": 700,
+        "amount": 1700,
         "size": [
-          0.08,
-          0.22
+          0.06,
+          0.2
         ],
-        "spread": 2.6,
-        "crowd": 0.2,
+        "spread": 2.7,
+        "crowd": 0.05,
         "tint": 0,
         "colors": [
-          "#2c4212",
-          "#46602a",
-          "#5f7a3a"
+          "#22340e",
+          "#364c1c",
+          "#4d6429"
+        ]
+      },
+      {
+        "shape": "fern",
+        "amount": 420,
+        "size": [
+          0.12,
+          0.34
+        ],
+        "spread": 2.7,
+        "crowd": 0,
+        "tint": 0,
+        "colors": [
+          "#22350b",
+          "#365013",
+          "#4e6a22"
         ]
       },
       {
         "shape": "blades",
         "amount": 900,
         "size": [
-          0.08,
-          0.24
+          0.06,
+          0.2
         ],
-        "spread": 2.4,
-        "crowd": 0.4,
+        "spread": 2.6,
+        "crowd": 0.2,
         "tint": 0,
         "colors": [
           "#4b6321",
@@ -195,28 +195,28 @@
       },
       {
         "shape": "leaf",
-        "amount": 800,
+        "amount": 1500,
         "size": [
           0.03,
-          0.08
+          0.075
         ],
-        "spread": 2.4,
-        "crowd": 0.2,
+        "spread": 2.6,
+        "crowd": 0.1,
         "tint": 0,
         "colors": [
-          "#7a5534",
-          "#5b3d25",
-          "#97744a"
+          "#5a3e27",
+          "#3f2b1c",
+          "#6e5637"
         ]
       },
       {
         "shape": "twig",
-        "amount": 420,
+        "amount": 260,
         "size": [
-          0.12,
-          0.6
+          0.1,
+          0.4
         ],
-        "spread": 2.4,
+        "spread": 2.2,
         "crowd": 0.2,
         "tint": 0,
         "colors": [

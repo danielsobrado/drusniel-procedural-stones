@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
+import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import {
   isPhysicalStyle,
@@ -18,6 +19,8 @@ export interface LayerContext {
   readonly bands: number;
   readonly debugView: StoneDebugView;
   readonly maxSlope: number;
+  /** Joints the shown rock was stepped along. */
+  readonly sheets?: StoneSheeting;
   /** Compile the finest surface layers. */
   readonly rich?: boolean;
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
@@ -67,6 +70,8 @@ export function resolveCarpet(
     cover: growth('moss') * (0.45 + 0.55 * growth('mossCoverage')),
     patchiness: growth('patchiness'),
     patchSize: growth('patchSize'),
+    ledges: growth('ledges'),
+    layered: growth('layered'),
     thickness: growth('thickness'),
     frondScale: isPhysicalStyle(style) ? 1 : DRESSING_CONFIG.moss.drawnScale,
     mossColors: {
@@ -100,6 +105,7 @@ export function resolveStoneLayers(
       streaks: patina('streaks'),
       crust: patina('crust'),
       cavity: patina('cavity'),
+      zones: patina('zones'),
       grit: patina('grit'),
       cracks: patina('cracks'),
       scale: patina('scale')

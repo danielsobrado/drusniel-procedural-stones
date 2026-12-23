@@ -152,15 +152,6 @@ export function applyFracturedRockControls(
     ],
     shatter: spec.shatter * controls.reliefScale,
     strataFreq: spec.strataFreq * controls.strataFrequencyScale,
-    ...(spec.sheets && {
-      sheets: {
-        ...spec.sheets,
-        thickness: spec.sheets.thickness / controls.strataFrequencyScale,
-        width: spec.sheets.width * controls.softnessScale,
-        depth: spec.sheets.depth * controls.strataDepthScale,
-        shift: spec.sheets.shift * controls.strataDepthScale
-      }
-    }),
     strataDepth: spec.strataDepth * controls.reliefScale * controls.strataDepthScale,
     cleaveSmooth: spec.cleaveSmooth * controls.softnessScale,
     baseFlare: spec.baseFlare * controls.footScale,

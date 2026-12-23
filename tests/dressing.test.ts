@@ -10,8 +10,10 @@ import { scatterMoss } from '../src/dressing/MossScatter';
 import { bakeOcclusion } from '../src/dressing/RockOcclusion';
 import { sprigGeometry } from '../src/dressing/SprigGeometry';
 import { STONE_PRESETS } from '../src/stones/presets';
-import { composeTor } from '../src/stones/TorComposition';
-import { generateStoneFromAssetRecipe, normalizeStoneAssetRecipe } from '../src/library/index';
+import { FORMATION_CONFIG } from '../src/config/formationConfig';
+import { sampleSheets } from '../src/world/stones/StoneSheeting';
+import { generateFormation } from '../src/world/stones/formation/FormationMesh';
+import { torSheeting } from '../src/world/stones/formation/TorLayout';
 import { resolveCarpet } from '../src/stones/StoneLayerSettings';
 import { createDefaultStages } from '../src/stones/StoneStages';
 import { mossAmount } from '../src/world/stones/StoneMossField';
@@ -46,7 +48,7 @@ function carpet() {
 }
 
 describe('moss', () => {
-  const growth = { cover: 0.5, patchiness: 0.7, patchSize: 0.7 };
+  const growth = { cover: 0.5, patchiness: 0.7, patchSize: 0.7, ledges: 0, layered: 0 };
   const share = (up: number, cover: number): number => {
     let sum = 0;
     for (let index = 0; index < 400; index += 1) {
@@ -87,30 +89,33 @@ describe('moss', () => {
   });
 });
 
-describe('outcrop', () => {
-  const settings = { seed: 4, budget: 20, radius: 10, aspect: 0.75 };
+describe('granite tor', () => {
+  const controls = { ...FORMATION_CONFIG.kinds['granite-tor'].defaults, detail: 0.35 };
 
-  it('keeps its ruling mass and adds rubble by budget', () => {
-    const stones = composeTor('tor-dome', settings);
-    expect(stones).toEqual(composeTor('tor-dome', settings));
-    const masses = stones.filter(({ debris }) => !debris);
-    expect(stones.length - masses.length).toBe(settings.budget);
-    expect(masses[0].rock).toBe('tor-dome');
-    expect(Math.max(...stones.map(({ scale }) => scale))).toBe(masses[0].scale);
+  it('repeats by seed and follows its controls', () => {
+    const shape = (changes = {}): number[] =>
+      generateFormation('granite-tor', 4, { ...controls, ...changes }).pieces.map(
+        ({ mesh }) => mesh.metrics.fingerprint
+      );
+    const first = shape();
+    expect(shape()).toEqual(first);
+    expect(shape({ ledgeHeight: 0.9 })).not.toEqual(first);
+    expect(shape({ columns: 2, rubble: 0 })).toHaveLength(2);
   });
 
-  it('cuts deeper joints when the strata stage asks for them', () => {
-    const shape = (depth: number): number => {
-      const { mesh } = generateStoneFromAssetRecipe(
-        normalizeStoneAssetRecipe({
-          archetype: 'tor-stack',
-          seed: 1,
-          stages: [{ kind: 'strata', enabled: true, params: { depth } }]
-        })
-      );
-      return mesh.metrics.fingerprint;
-    };
-    expect(shape(0.5)).not.toBe(shape(2));
+  it('steps sheets back only below open joints', () => {
+    const sheets = torSheeting(controls);
+    const sample = { recess: 0, below: 0, open: 0 };
+    let stepped = 0;
+    for (let index = 0; index < 400; index += 1) {
+      const [x, y, z] = [(index % 20) * 0.7, index * 0.02, (index % 7) * 0.9];
+      sampleSheets(x, y, z, { ...sheets, open: 0 }, sample);
+      expect(sample.recess).toBe(0);
+      sampleSheets(x, y, z, { ...sheets, open: 1 }, sample);
+      stepped += sample.recess > 0.05 ? 1 : 0;
+      expect(sample.recess).toBeLessThanOrEqual(1.25);
+    }
+    expect(stepped).toBeGreaterThan(100);
   });
 });
 
@@ -167,6 +172,12 @@ describe('scene settings', () => {
     expect(floor.hills).toBe(0);
     expect(surface.quality).toBe('auto');
     expect(stages.find(({ kind }) => kind === 'patina')?.enabled).toBe(false);
+  });
+
+  it('opens projects saved with the retired tor rocks as the granite tor', () => {
+    const project = normalizeProject({ archetype: 'tor-dome', mode: 'cluster' });
+    expect(project.archetype).toBe('granite-tor');
+    expect(project.formation.height).toBe(FORMATION_CONFIG.kinds['granite-tor'].defaults.height);
   });
 
   it('only names known skies and controls in presets', () => {

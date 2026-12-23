@@ -76,7 +76,7 @@ function card(
 
 function frond(): Builder {
   const build = new Builder();
-  card(build, 2, { width: 0.44, arch: 0.85, droop: 0.65, cup: 0.18 });
+  card(build, 1, { width: 0.44, arch: 0.5, droop: 0.45, cup: 0.22 });
   return build;
 }
 
@@ -203,7 +203,7 @@ function pebble(): Builder {
 }
 
 const SHAPES: Record<SprigShape, () => SprigGeometry> = {
-  blades: () => blades(5),
+  blades: () => blades(4),
   frond,
   fern: () => crown(6, 0.19, 1.05, 0.8),
   spray: () => crown(4, 0.36, 1.5, 0.7),

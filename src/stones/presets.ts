@@ -330,48 +330,49 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'sandstone',
     textureKey: 'crag',
     floor: {
-      key: 'moss', apron: 'needleLitter', hills: 0.35, tile: 1.6, berm: 0.2, bermWidth: 0.45, bank: 4.5, shade: 0.6
+      key: 'moss', apron: 'leafLitter', apronWidth: 0, hills: 0.35, tile: 1.6, berm: 0.22, bermWidth: 0.6, relief: 0.6, blendStrength: 0.2, bank: 4.5, shade: 0.72, wear: 0.45, brightness: 0.6
     },
     sky: 'forest',
-    light: { azimuth: 345, elevation: 56, sun: 2.1, sky: 0.42, haze: 0.8, exposure: 1.55 },
+    light: { azimuth: 345, elevation: 56, sun: 1.15, sky: 1.5, haze: 0.25, exposure: 1.4 },
     seed: 0,
     valueScale: 1,
     stages: {
-      shape: { params: { embedScale: 2.6, heightScale: 1.25 } },
-      strata: { params: { depth: 0.3, detail: 22 } },
-      'fracture-relief': { params: { strength: 0.6 } },
+      shape: { params: { embedScale: 3.3, heightScale: 1.2 } },
+      strata: { params: { depth: 0.2, foot: 0, detail: 22 } },
+      'fracture-relief': { params: { strength: 0.25 } },
       texture: { enabled: true, params: { normalStrength: 1.4, detail: 0.8 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.5 } },
       'moss-lichen': {
         enabled: true,
-        params: { moss: 1, mossCoverage: 0.62, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.5 }
+        params: { moss: 1, ledges: 0, mossCoverage: 0.66, lichen: 0.2, thickness: 0.055, freshness: 0.85, patchiness: 0.25 }
       }
     }
   },
   {
     id: 'moorland-tor',
     name: 'Moorland tor',
-    description: 'Massive rounded granite split by long level joints, with shoulders, stacks and half-buried slabs.',
-    tags: ['tor', 'granite', 'fractured', 'scene', 'moor'],
-    archetype: 'tor-dome',
-    paletteKey: 'graniteGrey',
+    description: 'Massive granite dome cut by sheet joints, with a split shoulder, broken blocks and half-buried slabs.',
+    tags: ['tor', 'granite', 'formation', 'scene', 'moor'],
+    archetype: 'granite-tor',
+    paletteKey: 'limestone',
     textureKey: 'crag',
     mode: 'cluster',
-    cluster: { seed: 4, budget: 38, radius: 10, aspect: 0.75 },
-    floor: { key: 'grass', apron: 'soil', apronWidth: 0.4, berm: 0.3, bermWidth: 1.6, relief: 0.6, tile: 2.4, blendHeight: 0.3, coverSize: 1.3, brightness: 0.85 },
-    light: { azimuth: 318, elevation: 44, sun: 1.3, sky: 0.8, haze: 0.4, exposure: 1.25 },
-    seed: 0,
-    valueScale: 1.2,
+    floor: { key: 'grass', apron: 'soil', apronWidth: 0.35, berm: 0.5, bermWidth: 1.8, relief: 0.45, tile: 2.4, blendHeight: 0.35, coverSize: 1, cover: 0.75, hills: 0, mound: 5, wear: 0.55, brightness: 0.8 },
+    light: { azimuth: 322, elevation: 44, sun: 1.6, sky: 0.85, haze: 0.3, exposure: 1.35 },
+    seed: 4,
+    valueScale: 0.8,
     stages: {
-      texture: { enabled: true, params: { size: 3.4, tint: 0, strength: 0.9, normalStrength: 1.3, detail: 0.8 } },
+      weathering: { params: { strength: 0.4 } },
+      texture: { enabled: true, params: { size: 2.6, tint: 0, strength: 0.7, normalStrength: 0.9, detail: 0.6 } },
       patina: {
         enabled: true,
-        params: { stain: 0.5, iron: 0, streaks: 0.4, crust: 0.65, cavity: 0.95, grit: 1.1, cracks: 0.9, scale: 1.8 }
+        params: { stain: 0.5, zones: 0.85, iron: 0, streaks: 0.6, crust: 0.35, cavity: 0.9, grit: 0.55, cracks: 0.35, scale: 1.8 }
       },
       'moss-lichen': {
         enabled: true,
         params: {
-          moss: 0.66, mossCoverage: 0.26, lichen: 0.35, thickness: 0.024, freshness: 0.12, patchiness: 1.3, patchSize: 1.7, rosetteSize: 0.2
+          moss: 0.63, mossCoverage: 0.25, lichen: 0.2, thickness: 0.018, freshness: 0, brightness: 0.62, patchiness: 1.15, patchSize: 2.8,
+          ledges: 0.8, layered: 0.7, rosetteSize: 0.14
         }
       }
     }

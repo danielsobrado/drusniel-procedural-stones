@@ -28,6 +28,7 @@ uniform float uFloorVariation;
 uniform float uFloorBrightness;
 /** Amount, start and end radius, and the darkest share of light. */
 uniform vec4 uFloorShade;
+uniform float uFloorWear;
 varying vec3 vFloorPosition;
 varying vec3 vFloorNormal;
 
@@ -77,6 +78,16 @@ floorColor *= mix(
   uFloorVariation * (0.35 + 0.65 * floorFar)
 );
 
+// Grazed turf: straw and moss tones in patches, worn through in places.
+float floorPatch = floorNoise(vFloorPosition.xz * 0.55 + 11.0) * 0.5 +
+  floorNoise(vFloorPosition.xz * 1.9) * 0.3 + floorNoise(vFloorPosition.xz * 6.7) * 0.2;
+float floorTone = dot(floorColor, vec3(0.3, 0.6, 0.1));
+floorColor = mix(
+  floorColor,
+  floorTone * mix(vec3(1.0, 1.02, 0.42), vec3(1.65, 1.45, 0.72), smoothstep(0.38, 0.66, floorPatch)),
+  uFloorWear * 0.85
+);
+
 float floorMacro = floorNoise(vFloorPosition.xz * 0.23) * 0.6 +
   floorNoise(vFloorPosition.xz * 0.71 + 7.3) * 0.4;
 floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
@@ -84,16 +95,27 @@ floorColor *= mix(1.0, mix(0.8, 1.18, floorMacro), uFloorVariation);
 // Banks are seen face on, where a map laid from above would smear.
 float floorSteep = smoothstep(0.12, 0.4, 1.0 - vFloorNormal.y) * uFloorVariation;
 float floorClump = floorNoise(vFloorPosition.xz * 5.3 + vFloorPosition.y * 4.1);
-floorColor = mix(floorColor, floorMean * mix(0.25, 1.0, floorClump), floorSteep);
-floorArm = mix(floorArm, vec3(1.0, 0.95, 0.5), floorSteep);
-floorSlope *= 1.0 - floorSteep;
+if (floorSteep > 0.0) {
+  vec2 floorSide = vec2(
+    abs(vFloorNormal.x) > abs(vFloorNormal.z) ? vFloorPosition.z : vFloorPosition.x, vFloorPosition.y
+  ) / uFloorTile;
+  // Moss gives way to litter and bare soil where the bank is steepest.
+  vec3 floorBank = mix(
+    texture2D(uFloorColor, floorSide).rgb,
+    texture2D(uFloorApronColor, floorSide * 3.3).rgb * 0.6,
+    smoothstep(0.35, 0.65, floorNoise(vFloorPosition.xz * 1.7 + vFloorPosition.y * 1.3))
+  );
+  floorColor = mix(floorColor, floorBank * mix(0.35, 1.1, floorClump), floorSteep);
+  floorArm = mix(floorArm, texture2D(uFloorArm, floorSide).rgb, floorSteep);
+  floorSlope *= 1.0 - floorSteep;
+}
 
 // Under dense shaded growth the map is only the gaps between plants.
 floorColor = mix(floorColor, floorMean * mix(0.3, 1.05, floorClump), uFloorShade.x * 0.8 * (1.0 - floorSteep));
 
 vec3 floorApronArm = texture2D(uFloorApronArm, floorUv).rgb;
 float floorBare = smoothstep(0.62, 0.8, floorLand * 0.5 + floorNoise(vFloorPosition.xz * 0.9) * 0.5) *
-  0.45 * uFloorVariation * step(0.01, uFloorShade.x);
+  0.45 * uFloorVariation * step(0.01, uFloorShade.x + uFloorWear);
 float floorApronEdge = max(floorField.b * 1.5, floorBare * 1.6) - 0.35 +
   (floorNoise(vFloorPosition.xz * 2.7) - 0.5) * 0.7 +
   (floorApronArm.b - floorArm.b) * 0.5;

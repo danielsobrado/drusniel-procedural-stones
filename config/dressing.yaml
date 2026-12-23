@@ -7,7 +7,7 @@
 quality:
   low: { label: Low, rockDetail: 0.7, fronds: 9000, cover: 0.3, rays: 40000, rich: false, shadowMap: 1024, pixelRatio: 1.5 }
   medium: { label: Medium, rockDetail: 0.85, fronds: 20000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
-  high: { label: High, rockDetail: 1, fronds: 36000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
+  high: { label: High, rockDetail: 1, fronds: 52000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
 
 occlusion:
   # Share of the scene radius a ray may travel, within these limits in metres.
@@ -20,11 +20,11 @@ occlusion:
 moss:
   colors:
     deep: "#25330c"
-    mid: "#4c7016"
-    fresh: "#8fae2c"
-    dry: "#6f6426"
+    mid: "#4c681a"
+    fresh: "#82982a"
+    dry: "#615c2c"
   # Frond length as a multiple of the moss thickness, and its smallest spacing.
-  frondLength: 0.85
+  frondLength: 0.7
   spacing: 0.4
   drawnScale: 1.9
   # Large scenes stretch their fronds to cover more, up to this factor.
@@ -56,12 +56,12 @@ cover:
     - { shape: blades, amount: 1600, size: [0.18, 0.36], spread: 2.2, crowd: 0.9, tint: 0.1, colors: ["#6d7c2f", "#a39a58", "#54702a"] }
     - { shape: pebble, amount: 160, size: [0.02, 0.09], spread: 1.7, crowd: 0.8, tint: 0, colors: ["#77736a", "#5d5a54", "#8c8475"] }
   moss:
-    - { shape: frond, amount: 26000, size: [0.045, 0.12], spread: 2.7, crowd: 0.1, tint: 0.1, colors: ["#3a5210", "#5d7a1a", "#86982c"] }
-    - { shape: fern, amount: 230, size: [0.1, 0.3], spread: 2.7, crowd: 0.1, tint: 0, colors: ["#263b0c", "#3f5a18", "#5c7a2c"] }
-    - { shape: spray, amount: 700, size: [0.08, 0.22], spread: 2.6, crowd: 0.2, tint: 0, colors: ["#2c4212", "#46602a", "#5f7a3a"] }
-    - { shape: blades, amount: 900, size: [0.08, 0.24], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#4b6321", "#77833b"] }
-    - { shape: leaf, amount: 800, size: [0.03, 0.08], spread: 2.4, crowd: 0.2, tint: 0, colors: ["#7a5534", "#5b3d25", "#97744a"] }
-    - { shape: twig, amount: 420, size: [0.12, 0.6], spread: 2.4, crowd: 0.2, tint: 0, colors: ["#33271b", "#4b3a28"] }
+    - { shape: frond, amount: 48000, size: [0.035, 0.085], spread: 2, crowd: 0.45, tint: 0, colors: ["#33480f", "#546c1c", "#7d8a30"] }
+    - { shape: spray, amount: 1700, size: [0.06, 0.2], spread: 2.7, crowd: 0.05, tint: 0, colors: ["#22340e", "#364c1c", "#4d6429"] }
+    - { shape: fern, amount: 420, size: [0.12, 0.34], spread: 2.7, crowd: 0, tint: 0, colors: ["#22350b", "#365013", "#4e6a22"] }
+    - { shape: blades, amount: 900, size: [0.06, 0.2], spread: 2.6, crowd: 0.2, tint: 0, colors: ["#4b6321", "#77833b"] }
+    - { shape: leaf, amount: 1500, size: [0.03, 0.075], spread: 2.6, crowd: 0.1, tint: 0, colors: ["#5a3e27", "#3f2b1c", "#6e5637"] }
+    - { shape: twig, amount: 260, size: [0.1, 0.4], spread: 2.2, crowd: 0.2, tint: 0, colors: ["#33271b", "#4b3a28"] }
   leafLitter: &litter
     - { shape: leaf, amount: 5000, size: [0.04, 0.1], spread: 2.4, crowd: 0.4, tint: 0, colors: ["#8a5a2c", "#a8763a", "#5f3d20", "#7b6a2e"] }
     - { shape: twig, amount: 300, size: [0.1, 0.4], spread: 2, crowd: 0.3, tint: 0, colors: ["#4b3a2a", "#6a543c"] }
