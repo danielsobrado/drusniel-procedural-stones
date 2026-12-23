@@ -33,6 +33,7 @@ const GROOVE_FLOOR = 0.5;
 const GROOVE_WALL = 1;
 const GROOVE_LIP = 2.3;
 const GROOVE_OUTLINES = [GROOVE_FLOOR, GROOVE_WALL, GROOVE_LIP].flatMap((width) => [-width, width]);
+const HOLLOW_SHADE = 0.4;
 const LIP_DEPTH = 0.12;
 const LIP_TILT = 0.75;
 const LIP_WEAR = 0.55;
@@ -223,7 +224,14 @@ function emitMass(
   indices: number[]
 ): void {
   const mass = shape.masses[index];
-  const others = bodies.filter((_, other) => other !== index);
+  const others = bodies.filter((_, other) => {
+    const { centre, size } = shape.masses[other];
+    return (
+      other !== index &&
+      Math.hypot(...subtract(centre, mass.centre)) <
+        Math.hypot(...size) + Math.hypot(...mass.size) + mass.creaseReach
+    );
+  });
   const neighbourOf = createNeighbourhood(others);
   const surface = carvedSurface(mass, bodies[index], others, neighbourOf, carving, detail);
   const known = new Map<number, number>();
@@ -241,7 +249,7 @@ function emitMass(
         edge: Math.max(sample.edge, carved.lip * LIP_WEAR) * edgeLight(sample.point, placed.normal[1]) * (1 - carved.cavity),
         tint: sample.tint * FACE_TINT,
         crease,
-        cavity: carved.cavity
+        cavity: Math.max(carved.cavity, sample.hollow * HOLLOW_SHADE)
       });
     }
     return target;
@@ -270,6 +278,7 @@ export function generateFacetedRockMesh(
   const bodies = shape.masses.map(createRockBody);
   const vertices: Vertex[] = [];
   const triangles: number[] = [];
+  const parts = shape.masses.filter(({ density }) => density === undefined).length;
   shape.masses.forEach((mass, index) => {
     const carving = carveMass(
       random.fork(`mass:${index}`),
@@ -280,8 +289,8 @@ export function generateFacetedRockMesh(
     );
     const density = Math.max(
       Math.min(controls.detail, MINIMUM_DENSITY),
-      controls.detail * shape.masses.length ** -PART_THRIFT
-    );
+      controls.detail * parts ** -PART_THRIFT
+    ) * (mass.density ?? 1);
     emitMass(shape, bodies, index, carving, density, vertices, triangles);
   });
 

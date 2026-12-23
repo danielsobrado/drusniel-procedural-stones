@@ -1,11 +1,16 @@
 export type Vector3 = readonly [number, number, number];
 
-/** Half-space `normal · point <= distance`. */
-export interface CutPlane {
+export interface HalfSpace {
   readonly normal: Vector3;
   readonly distance: number;
+}
+
+/** Half-space `normal · point <= distance`. */
+export interface CutPlane extends HalfSpace {
   /** Parts two blocks of one body. */
   readonly isJoint?: boolean;
+  /** Only what lies beyond both planes is cut away, which leaves a step. */
+  readonly partner?: HalfSpace;
 }
 
 export interface CutFace {
@@ -71,8 +76,9 @@ function polygonArea(points: readonly Vector3[]): number {
   return Math.hypot(...sum) / 2;
 }
 
-/** Faces of the convex body all planes enclose, wound counter-clockwise from outside. */
-export function cutBody(planes: readonly CutPlane[]): CutFace[] {
+/** Faces of the convex body the planes enclose without their steps, wound counter-clockwise from outside. */
+export function cutBody(cuts: readonly CutPlane[]): CutFace[] {
+  const planes = cuts.filter(({ partner }) => partner === undefined);
   return planes.flatMap((plane, index) => {
     const { normal, distance } = plane;
     const helper: Vector3 = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
@@ -92,11 +98,25 @@ export function cutBody(planes: readonly CutPlane[]): CutFace[] {
   });
 }
 
-/** Signed distance to a convex body; negative inside. */
+/** Move a cut by a vector. */
+export function shifted(plane: CutPlane, by: Vector3): CutPlane {
+  const { normal, distance, partner } = plane;
+  return {
+    ...plane,
+    distance: distance + dot(normal, by),
+    ...(partner && { partner: { normal: partner.normal, distance: partner.distance + dot(partner.normal, by) } })
+  };
+}
+
+/** Signed distance to a cut body; negative inside. */
 export function bodyDistance(planes: readonly CutPlane[], point: Vector3): number {
   let distance = -Infinity;
-  for (const plane of planes) {
-    distance = Math.max(distance, dot(plane.normal, point) - plane.distance);
+  for (const { normal, distance: limit, partner } of planes) {
+    const height = dot(normal, point) - limit;
+    distance = Math.max(
+      distance,
+      partner === undefined ? height : Math.min(height, dot(partner.normal, point) - partner.distance)
+    );
   }
   return distance;
 }

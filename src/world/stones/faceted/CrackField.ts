@@ -1,4 +1,5 @@
 import type { StoneRandom } from '../StoneRandom';
+import { clamp01, smoothstep } from '../StoneVertexShading';
 import { add, cross, dot, normalize, scale, subtract, type Vector3 } from './ConvexCut';
 import type { Mass, RockBody } from './RockBody';
 
@@ -43,7 +44,10 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const MAXIMUM_PITS = 16;
 const PIT_SIZE = [0.014, 0.034] as const;
 const DEPTH_PER_WIDTH = 2.4;
-const RING_TILT = 0.62;
+const RING_TILT = 0.95;
+/** Chance that a run-round crack follows the bend, and that it dies out part way. */
+const SEAM_CHANCE = 0.4;
+const OPEN_RING_CHANCE = 0.6;
 const FORK_WIDTH = 0.75;
 const DEAD_END_WIDTH = 0.85;
 
@@ -120,10 +124,8 @@ export function carveMass(
   const extent = Math.cbrt(size[0] * size[1] * size[2]);
   const share = random.fork('share');
   const count = Math.floor(controls.count * mass.detail * share.range(0.7, 1.1) + share.next());
-  const rings = Math.max(
-    Math.floor(count * controls.rings + share.next()),
-    seamHeight !== undefined && controls.rings > 0 ? 1 : 0
-  );
+  const rings = Math.floor(count * controls.rings + share.next());
+  const followsSeam = share.chance(SEAM_CHANCE);
   const depth = DEPTH_PER_WIDTH * controls.depth;
   const grooves: Groove[] = [];
   if (controls.width > 0 && depth > 0) {
@@ -132,7 +134,7 @@ export function carveMass(
       const azimuth = index * GOLDEN_ANGLE + stream.signed(0.6);
       const isRing = index < rings;
       const level = isRing ? stream.range(-0.45, 0.45) : stream.range(-0.35, 0.7);
-      const seamed = isRing && index === 0 && seamHeight !== undefined;
+      const seamed = isRing && index === 0 && followsSeam && seamHeight !== undefined;
       const outward = normalize([Math.cos(azimuth), 0, Math.sin(azimuth)]);
       const origin = body.project(
         add(centre, [
@@ -154,15 +156,23 @@ export function carveMass(
       );
       const width = controls.width * (isRing ? 1 : DEAD_END_WIDTH) * stream.range(0.85, 1.15);
       const beat = stream.range(0, TWO_PI);
+      const openness = stream.chance(OPEN_RING_CHANCE) ? stream.range(-0.1, 0.7) : Infinity;
+      const chip = stream.range(5, 8) / extent;
+      const ragged = ([x, y, z]: Vector3): number =>
+        1 + 1.1 * smoothstep(Math.sin(x * chip + beat) * Math.sin(z * chip * 1.2 + y * chip), 0.5, 0.9);
       const groove: Groove = {
         depth,
         across,
         line,
         reach: isRing
-          ? (point) => width * (1 + 0.3 * Math.sin(beat + (point[0] * 5 + point[2] * 4) / extent))
+          ? (point) => {
+              const [x, , z] = subtract(point, centre);
+              const facing = (x * outward[0] + z * outward[2]) / (Math.hypot(x, z) || 1);
+              return width * ragged(point) * clamp01((facing + openness) * 2.5);
+            }
           : (point) => {
               const spent = Math.hypot(...subtract(point, origin.point)) / length;
-              return width * Math.min(1, Math.max(0, 1 - spent) * 2);
+              return width * ragged(point) * clamp01((1 - spent) * 2);
             }
       };
       grooves.push(groove);

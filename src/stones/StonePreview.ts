@@ -312,7 +312,8 @@ function buildTorPreview(
 function buildCollectionPreview(
   state: ProjectState,
   hero: FacetedRockId,
-  material: THREE.Material
+  material: THREE.Material,
+  meshDetail: number
 ): StonePreviewResult {
   const settings = settingsFromProject(state);
   const built = new Map<string, StoneMeshData>();
@@ -320,7 +321,7 @@ function buildCollectionPreview(
     const key = `${rock}:${seed}:${tier}`;
     let mesh = built.get(key);
     if (mesh === undefined) {
-      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed }, tierDetail(tier));
+      mesh = generateStoneFormMesh({ ...settings, archetype: rock, seed }, tierDetail(tier) * meshDetail);
       built.set(key, mesh);
     }
     return mesh;
@@ -383,13 +384,14 @@ function buildFormationPreview(
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.Material,
-  draft = false
+  draft = false,
+  meshDetail = 1
 ): StonePreviewResult {
   if (isFormationId(state.archetype)) {
     return buildFormationPreview(state, state.archetype, material, draft);
   }
   if (isFacetedRockId(state.archetype)) {
-    return buildCollectionPreview(state, state.archetype, material);
+    return buildCollectionPreview(state, state.archetype, material, meshDetail);
   }
   if (isFracturedRockId(state.archetype)) {
     return buildTorPreview(state, state.archetype, material);

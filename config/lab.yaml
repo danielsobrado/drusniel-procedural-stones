@@ -47,6 +47,8 @@ stages:
     waist: { min: -2, max: 2, step: 0.01, default: 1 }
     kink: { min: -2, max: 2, step: 0.01, default: 1 }
     damage: { min: -3, max: 6, step: 1, default: 0 }
+    steps: { min: -3, max: 5, step: 1, default: 0 }
+    rubble: { min: -8, max: 12, step: 1, default: 0 }
     blocks: { min: -8, max: 8, step: 1, default: 0 }
     blockGap: { min: 0.2, max: 3, step: 0.01, default: 1 }
     blockOffset: { min: 0, max: 4, step: 0.01, default: 1 }
@@ -117,6 +119,9 @@ stages:
     warmth: { min: 0, max: 1, step: 0.01, default: 0.5 }
     brush: { min: 0, max: 1, step: 0.01, default: 0.35 }
     facets: { min: 0, max: 1, step: 0.01, default: 0.3 }
+    mottle: { min: 0, max: 2, step: 0.01, default: 0 }
+    chips: { min: 0, max: 1.5, step: 0.01, default: 0 }
+    scratches: { min: 0, max: 1.5, step: 0.01, default: 0 }
   grain:
     strength: { min: 0, max: 1, step: 0.01, default: 0 }
     normalStrength: { min: 0, max: 0.4, step: 0.005, default: 0.05 }

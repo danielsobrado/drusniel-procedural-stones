@@ -138,6 +138,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'waist', label: 'Waist' },
       { key: 'kink', label: 'Kinked stance' },
       { key: 'damage', label: 'Broken corners' },
+      { key: 'steps', label: 'Ledges and notches' },
+      { key: 'rubble', label: 'Fallen pieces' },
       { key: 'blocks', label: 'Extra blocks' },
       { key: 'blockGap', label: 'Block gap' },
       { key: 'blockOffset', label: 'Block slip' },
@@ -295,7 +297,10 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'gradient', label: 'Dark foot' },
       { key: 'warmth', label: 'Warm shade' },
       { key: 'brush', label: 'Brushwork' },
-      { key: 'facets', label: 'Facet tones' }
+      { key: 'facets', label: 'Facet tones' },
+      { key: 'mottle', label: 'Painted values' },
+      { key: 'chips', label: 'Chipped edges' },
+      { key: 'scratches', label: 'Scratches and pits' }
     ]
   },
   grain: {

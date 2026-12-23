@@ -28,7 +28,7 @@ looks:
       grain: { enabled: false }
       moss-lichen: { enabled: false }
       fissures: { enabled: true }
-      paint: { enabled: true, params: { edges: 1, gradient: 0.65, warmth: 0.6, brush: 0.4 } }
+      paint: { enabled: true, params: { edges: 0.6, gradient: 0.65, warmth: 0.6, brush: 0.4, mottle: 0.8, chips: 0.8, scratches: 0.7 } }
     floor: { normalStrength: 0.3, occlusion: 0.6, blendHeight: 0.05, blendStrength: 0.35 }
   toon:
     label: Toon

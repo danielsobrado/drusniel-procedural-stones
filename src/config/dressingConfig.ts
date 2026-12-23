@@ -5,6 +5,8 @@ export type QualityLevel = (typeof QUALITY_LEVELS)[number];
 
 export interface QualityTier {
   readonly label: string;
+  /** Mesh density of generated stones, relative to full detail. */
+  readonly mesh: number;
   readonly fronds: number;
   readonly cover: number;
   readonly rays: number;

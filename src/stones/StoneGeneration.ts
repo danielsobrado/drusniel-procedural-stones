@@ -285,6 +285,8 @@ export function resolveFacetedRockControls(
     kinkScale: param('facets', 'kink', 1),
     curvatureScale: param('facets', 'curvature', 1),
     extraDamage: Math.round(param('facets', 'damage', 0)),
+    extraSteps: Math.round(param('facets', 'steps', 0)),
+    extraRubble: Math.round(param('facets', 'rubble', 0)),
     extraBlocks: Math.round(param('facets', 'blocks', 0)),
     blockGapScale: param('facets', 'blockGap', 1),
     blockOffsetScale: param('facets', 'blockOffset', 1),

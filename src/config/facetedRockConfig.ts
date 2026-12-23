@@ -40,6 +40,12 @@ export interface FacetedRockSpec {
   readonly damage: number;
   /** Parts the body is split into along crack planes. */
   readonly blocks: number;
+  /** Blocks stand side by side as prisms with heights of their own. */
+  readonly isBundle?: boolean;
+  /** Ledges and inner corners cut into the upper body. */
+  readonly steps: number;
+  /** Broken pieces around the foot. */
+  readonly rubble: number;
   /** 0 spreads planes all round, 1 stands them upright like a column. */
   readonly upright: number;
 }
@@ -79,6 +85,16 @@ export interface FacetedRockConfig {
     readonly blockGap: number;
     readonly blockOffset: number;
     readonly maxBlocks: number;
+    /** Share of the height that separates the tallest prism from the shortest. */
+    readonly columnSpread: number;
+    readonly columnBreaks: Range;
+    /** Chance that a block stands far back and leaves a ledge. */
+    readonly columnRecess: number;
+    /** Gap between prisms, relative to the block gap. */
+    readonly columnGap: number;
+    /** Piece size relative to the body, and distance in footprint radii. */
+    readonly rubbleScale: Range;
+    readonly rubbleReach: Range;
   };
   readonly palette: StonePaletteKey;
   readonly rocks: Readonly<Record<FacetedRockId, FacetedRockSpec>>;

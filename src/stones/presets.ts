@@ -54,14 +54,17 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    cluster: { seed: 8, budget: 17, radius: 6.5, aspect: 0.8, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 8, budget: 26, radius: 6, aspect: 0.8, tiers: 4, tierRatio: 0.56, spacing: 0.15 },
     environment: 'gallery',
     floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5 },
     seed: 8,
     valueScale: 1.06,
     stages: {
-      fissures: { params: { count: 3, rings: 0.25, wander: 0.75, width: 0.012, pits: 0.3 } },
-      paint: { params: { edges: 1.15, gradient: 0.15, warmth: 0.8, brush: 0.3, facets: 0.15 } }
+      shape: { params: { embedScale: 1.7 } },
+      fissures: { params: { count: 2, rings: 0.35, wander: 0.8, width: 0.011, pits: 0.5 } },
+      paint: {
+        params: { edges: 0.55, gradient: 0.2, warmth: 0.8, brush: 0.4, facets: 0.2, mottle: 1, chips: 1, scratches: 0.9 }
+      }
     }
   },
   {
@@ -79,7 +82,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     seed: 7,
     stages: {
       fissures: { params: { count: 3, rings: 0.3, wander: 0.75, width: 0.01, pits: 0.4 } },
-      paint: { params: { edges: 1.15, gradient: 0.2, warmth: 0.6, brush: 0.3, facets: 0.15 } }
+      paint: { params: { edges: 0.55, gradient: 0.25, warmth: 0.6, brush: 0.4, facets: 0.15, mottle: 1, chips: 1 } }
     }
   },
   {
@@ -93,13 +96,15 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
-    cluster: { seed: 9, budget: 10, radius: 6, aspect: 0.6, tiers: 3, tierRatio: 0.55, spacing: 0.3 },
+    cluster: { seed: 9, budget: 14, radius: 7, aspect: 0.6, tiers: 4, tierRatio: 0.5, spacing: 0.35 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
     seed: 9,
     stages: {
       fissures: { params: { count: 6, rings: 0.4, wander: 0.5, width: 0.007, pits: 0.2 } },
-      paint: { params: { edges: 0.7, gradient: 0.35, warmth: 0.4, brush: 0.5, facets: 0.2 } }
+      paint: {
+        params: { edges: 0.5, gradient: 0.25, warmth: 0.4, brush: 0.5, facets: 0.3, mottle: 1.2, chips: 0.9, scratches: 1 }
+      }
     }
   },
   {

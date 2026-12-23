@@ -107,7 +107,11 @@ export function resolveStoneLayers(
       gradient: paint('gradient'),
       warmth: paint('warmth'),
       brush: paint('brush'),
-      facets: paint('facets')
+      facets: paint('facets'),
+      edges: paint('edges'),
+      mottle: paint('mottle'),
+      chips: paint('chips'),
+      scratches: paint('scratches')
     },
     veins: veins && {
       amount: veins('amount'),

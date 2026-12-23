@@ -83,6 +83,8 @@ const FLOOR_SHAPE_KEYS = new Set([
 ]);
 const FIELD_RADIUS = 60;
 const WALK_REACH = 26;
+/** Mesh density of the many carved stones on a walking course. */
+const COURSE_DETAIL = 0.6;
 const CLUSTER_CLOSENESS = 2.3;
 
 export class App {
@@ -451,7 +453,7 @@ export class App {
 
     const preview =
       state.mode === 'cluster'
-        ? buildClusterPreview(state, this.material, this.shapingFormation)
+        ? buildClusterPreview(state, this.material, this.shapingFormation, this.meshDetail(state))
         : buildSinglePreview(state, this.material);
     for (const mesh of preview.meshes) {
       this.addStone(mesh, state);
@@ -571,10 +573,18 @@ export class App {
     this.lastMode = 'walk';
   }
 
+  private meshDetail(state: ProjectState): number {
+    return this.renderer.qualityTier(state.surface.quality).mesh;
+  }
+
   private buildWalkCourse(state: ProjectState): BuiltCourse {
     const settings = settingsFromProject(state);
     const course = buildCourse(
-      (index) => generateStoneFormMesh({ ...settings, seed: state.seed + index }),
+      (index) =>
+        generateStoneFormMesh(
+          { ...settings, seed: state.seed + index },
+          isFacetedRockId(state.archetype) ? COURSE_DETAIL * this.meshDetail(state) : undefined
+        ),
       state.walk
     );
     for (const { platform, mesh } of course.platforms) {
@@ -587,7 +597,7 @@ export class App {
   }
 
   private buildWalkScene(state: ProjectState): BuiltCourse {
-    const { meshes, bounds } = buildClusterPreview(state, this.material);
+    const { meshes, bounds } = buildClusterPreview(state, this.material, false, this.meshDetail(state));
     for (const mesh of meshes) {
       this.addStone(mesh, state);
     }
