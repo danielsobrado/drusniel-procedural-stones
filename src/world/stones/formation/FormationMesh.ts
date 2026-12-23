@@ -109,7 +109,7 @@ function withFaces({ positions, indices, facings }: FacetNet, keep: (face: numbe
 }
 
 /** Drop undersides and triangles hidden inside other bodies. */
-function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: number): FacetNet {
+function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: number, restingDepth = 0): FacetNet {
   const { positions, indices } = net;
   const hidden = Uint8Array.from({ length: positions.length / 3 }, (_, vertex) =>
     index.distance(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2], body) < -depth ? 1 : 0
@@ -121,7 +121,7 @@ function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: nu
       positions[indices[face] * 3 + 1] - RESTING_PROBE,
       positions[indices[face] * 3 + 2],
       body
-    ) < 0;
+    ) < -restingDepth;
   return withFaces(
     net,
     (face) => !resting(face) && !(hidden[indices[face]] && hidden[indices[face + 1]] && hidden[indices[face + 2]])
@@ -304,14 +304,14 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
   const layout = torLayoutOf(id);
   const plan = planTor(seed, controls, layout);
   const index: NearbyRock = { distance: torDistance(plan) };
-  const { cells, buried } = layout;
+  const { cells, buried, resting } = layout;
   const { growOnOverflow } = FORMATION_CONFIG.mesh;
   const pieces = plan.bodies
     .map(({ field, loose }, body) => {
       let cell = (cells[loose ? 2 : Math.min(body, 1)] * coarsenessOf(field)) / Math.max(MINIMUM_DETAIL, controls.detail);
       for (;;) {
         const net = meshField(field, cell, -buried);
-        const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack));
+        const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack, resting));
         if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
           return { part: loose ? ('rubble' as const) : ('block' as const), mesh };
         }

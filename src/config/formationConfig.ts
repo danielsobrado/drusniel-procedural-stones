@@ -196,6 +196,8 @@ export interface TorLayoutConfig {
   /** Depth the masses reach below the floor, for uneven ground. */
   readonly buried: number;
   readonly jitter: number;
+  /** Depth inside lower rock from which an underside is left out. */
+  readonly resting?: number;
   readonly sheeting: Omit<StoneSheeting, 'thickness' | 'open'>;
   readonly relief: Omit<TorRelief, 'sheeting'>;
   readonly masses: readonly TorMassSpec[];
