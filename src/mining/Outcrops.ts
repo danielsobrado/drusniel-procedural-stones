@@ -87,7 +87,7 @@ function addPrism(builder: PieceBuilder, { base, axis, length, radius, sides, ti
       return add(add(add(base, axis, at + (roll(20 + side) - 0.5) * uneven), u, Math.cos(angle) * reach), v, Math.sin(angle) * reach * flat);
     });
   const foot = ring(0, 1, 0);
-  const shoulder = ring(length * (1 - tip), tip === 0 ? 1 : 0.9, length * tip * 0.55);
+  const shoulder = ring(length * (1 - tip), tip === 0 ? 1 : 0.9, length * tip * 0.4);
   // The point sits off the middle, as one face outgrows the others.
   const point = add(add(add(base, axis, length), u, (roll(2) - 0.5) * radius * 0.7), v, (roll(3) - 0.5) * radius * 0.7 * flat);
   for (let side = 0; side < sides; side += 1) {
@@ -151,7 +151,7 @@ function addCluster(builder: PieceBuilder, { kind, size, every }: OutcropHabit, 
     const out = piece === 0 ? 0 : every * (0.08 + 0.26 * own(4));
     const aside = add([u[0] * Math.cos(angle), u[1] * Math.cos(angle), u[2] * Math.cos(angle)], v, Math.sin(angle));
     const base = add(spot.point, aside, out);
-    const axis = unit(add(lean, aside, (piece === 0 ? 0.15 : 0.35 + 0.6 * own(5))));
+    const axis = unit(add(lean, aside, (piece === 0 ? 0.12 : 0.15 + 0.5 * own(5))));
     if (kind === 'nuggets') {
       addNugget(builder, add(base, spot.normal, long * 0.12), spot.normal, long * 0.5, own);
     } else if (kind === 'cubes') {
@@ -160,7 +160,7 @@ function addCluster(builder: PieceBuilder, { kind, size, every }: OutcropHabit, 
     } else if (kind === 'blades') {
       addPrism(builder, { base: add(base, axis, -long * 0.3), axis, length: long, radius: long * 0.52, sides: 7, tip: 0.45, flat: 0.13, roll: own });
     } else {
-      addPrism(builder, { base: add(base, axis, -long * 0.22), axis, length: long * 1.22, radius: long * (0.12 + 0.07 * own(6)), sides: 6, tip: 0.3, flat: 0.85, roll: own });
+      addPrism(builder, { base: add(base, axis, -long * 0.22), axis, length: long * 1.22, radius: long * (0.14 + 0.08 * own(6)), sides: 6, tip: 0.3, flat: 0.85, roll: own });
     }
   }
 }

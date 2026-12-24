@@ -88,9 +88,9 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#cfc6bb",
-          "#dba995",
-          "#33302f"
+          "#b5aba0",
+          "#bb8a76",
+          "#2b2827"
         ],
         "mix": [
           0.3,
@@ -126,9 +126,9 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#dcb486",
-          "#eacda4",
-          "#a8683f"
+          "#c1935f",
+          "#d3ae7c",
+          "#8a5230"
         ],
         "mix": [
           0.34,
@@ -164,9 +164,9 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#e6dfcd",
-          "#f4efe3",
-          "#b7aa8f"
+          "#c9bfa9",
+          "#ddd5c3",
+          "#958970"
         ],
         "mix": [
           0.3,
@@ -249,13 +249,13 @@
       },
       "look": {
         "fresh": [
-          "#c9703f",
-          "#eda271",
-          "#5c2a18"
+          "#d9804c",
+          "#f4b184",
+          "#7c3a20"
         ],
         "mix": [
-          0.3,
-          0.16
+          0.34,
+          0.1
         ],
         "skin": "#2f7a62",
         "cover": 0.62,
@@ -263,8 +263,8 @@
         "stain": 0.55,
         "habit": "crystals",
         "grain": 0.022,
-        "rough": 0.3,
-        "metal": 1,
+        "rough": 0.36,
+        "metal": 0.72,
         "clear": 0,
         "sparkle": 0.5,
         "glow": 0
@@ -361,14 +361,14 @@
           0.32,
           0.2
         ],
-        "skin": "#8a3b1d",
+        "skin": "#7a3620",
         "cover": 0.8,
         "coat": 0,
         "stain": 0.75,
         "habit": "grains",
         "grain": 0.014,
-        "rough": 0.42,
-        "metal": 0.6,
+        "rough": 0.45,
+        "metal": 0.4,
         "clear": 0,
         "sparkle": 0.7,
         "glow": 0
@@ -419,8 +419,8 @@
         "stain": 0.2,
         "habit": "crystals",
         "grain": 0.02,
-        "rough": 0.2,
-        "metal": 1,
+        "rough": 0.3,
+        "metal": 0.7,
         "clear": 0,
         "sparkle": 0.8,
         "glow": 0
@@ -538,10 +538,10 @@
       "crumble": 0.1,
       "yield": 10,
       "vein": {
-        "spacing": 0.75,
-        "sheets": 0.012,
+        "spacing": 0.62,
+        "sheets": 0.02,
         "web": 0,
-        "nodules": 0.23,
+        "nodules": 0.2,
         "dip": 12,
         "wander": 0.4
       },

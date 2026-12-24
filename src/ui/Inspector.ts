@@ -6,6 +6,7 @@ import { escapeHtml } from '../utils/html';
 import { icon } from './icons';
 import { withPieceToggled, type KitOwner } from '../app/PieceKits';
 import { PIECE_CONFIG } from '../config/pieceConfig';
+import { materialField } from './MaterialTiles';
 import { pieceField, syncPieceField, type KitAction } from './PieceTiles';
 import {
   controlGroups,
@@ -34,6 +35,9 @@ export interface InspectorCallbacks {
 }
 
 function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
+  if (type === 'materials') {
+    return materialField(id, label);
+  }
   if (type === 'select') {
     return `
       <label class="field choice-field" data-field="${id}">
@@ -332,7 +336,7 @@ export class Inspector {
       return;
     }
     const value = control.read(state);
-    if (control.type === 'chips' || control.type === 'swatches') {
+    if (control.type === 'chips' || control.type === 'swatches' || control.type === 'materials') {
       for (const chip of field.querySelectorAll<HTMLElement>('[data-option]')) {
         chip.setAttribute('aria-checked', String(chip.dataset.option === value));
       }

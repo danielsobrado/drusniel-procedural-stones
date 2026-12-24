@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MINERAL_HABITS, type MaterialLook } from '../../config/materialConfig';
-import { ACROSS, EDGE, FAR, type VeinShape } from '../../mining/VeinField';
+import { ACROSS, EDGE, FAR, PINCH, type VeinShape } from '../../mining/VeinField';
 
 /** Ore in the rock, and the raw inside that fresh faces show. */
 export interface StoneOre {
@@ -43,11 +43,11 @@ float oreDepth(vec3 point, float inner) {
   float reach = ${FAR} * uVeinSize.x;
   float inside = -reach;
   if (uVeinSize.y > 0.0) {
-    inside = max(inside, uVeinSize.y * width - abs(fract(dot(q, uVeinNormal)) - 0.5) * uVeinSize.x);
-    inside = max(inside, uVeinSize.y * ${ACROSS} * width - abs(fract(dot(q, uVeinAcross)) - 0.5) * uVeinSize.x);
+    inside = max(inside, uVeinSize.y * width - ${PINCH} - abs(fract(dot(q, uVeinNormal)) - 0.5) * uVeinSize.x);
+    inside = max(inside, uVeinSize.y * ${ACROSS} * width - ${PINCH} - abs(fract(dot(q, uVeinAcross)) - 0.5) * uVeinSize.x);
   }
   if (uVeinSize.z > 0.0) {
-    inside = max(inside, uVeinSize.z * width - abs(stoneNoise3(q * 1.9 + 71.0) - 0.5) * uVeinSize.x * 0.45);
+    inside = max(inside, uVeinSize.z * width - ${PINCH} - abs(stoneNoise3(q * 1.9 + 71.0) - 0.5) * uVeinSize.x * 0.45);
   }
   if (uVeinSize.w > 0.0) {
     vec3 base = floor(q - 0.5);
@@ -55,7 +55,7 @@ float oreDepth(vec3 point, float inner) {
     for (int corner = 0; corner < 8; corner += 1) {
       vec3 cell = base + vec3(float(corner & 1), float((corner >> 1) & 1), float((corner >> 2) & 1));
       vec3 centre = cell + 0.25 + 0.5 * vec3(stoneHash3(cell + 17.0), stoneHash3(cell + 31.0), stoneHash3(cell + 53.0));
-      float radius = uVeinSize.w * width * (0.35 + 0.65 * stoneHash3(cell + 71.0)) * (1.0 + lumps);
+      float radius = uVeinSize.w * width * (0.35 + 0.65 * stoneHash3(cell + 71.0)) * (1.0 + lumps) - ${PINCH};
       inside = max(inside, radius - length(q - centre) * uVeinSize.x);
     }
   }
@@ -164,10 +164,10 @@ OreFace oreFace(vec3 point) {
     // Crystals: each a plane of its own, split by thin seams.
     vec4 cell = oreCells(bent / uOreGrain.z);
     vec4 fine = oreCells(bent / (uOreGrain.z * 0.41) + 17.0);
-    face.color = oreMix(uOreColors, uOreGrain, cell.z) * mix(0.72, 1.22, cell.w) * mix(0.9, 1.08, fine.y);
+    face.color = mix(oreMix(uOreColors, uOreGrain, cell.z), oreMix(uOreColors, uOreGrain, fine.z), 0.35) * mix(0.72, 1.22, cell.w) * mix(0.9, 1.08, fine.y);
     float seam = 1.0 - smoothstep(0.02, 0.1 + orePixel / uOreGrain.z, cell.x);
     face.color *= 1.0 - seam * 0.45 * near;
-    face.tilt = ((cell.yzw - 0.5) * 0.85 + (fine.yzw - 0.5) * 0.3) * near;
+    face.tilt = ((cell.yzw - 0.5) * 0.85 + (fine.yzw - 0.5) * 0.3) * near * (1.0 - 0.45 * uOreLight.x);
     face.height = ((cell.w - 0.5) * 0.16 - seam * 0.05) * uOreGrain.z * near;
     face.glint = step(0.8, fine.y) * uOreLight.z * near;
     vec3 mean = mix(mix(uOreColors[0], uOreColors[1], uOreGrain.x), uOreColors[2], uOreGrain.y);
@@ -335,11 +335,18 @@ if (vOreFresh > 0.005) {
     glow = uOreColors[0] * uOreLight.w * share * mix(0.4, 1.7, dot(inside, STONE_LUMA));
   }
   // Hackles: the small steps that a crack leaves behind.
-  float hackle = (abs(stoneNoise3(point * 13.0 + 3.0) - 0.5) + abs(stoneNoise3(point * 31.0 + 9.0) - 0.5) * 0.5) * (1.0 - smoothstep(0.004, 0.02, orePixel));
+  vec3 torn = point + (vec3(stoneNoise3(point * 4.0), stoneNoise3(point * 4.0 + 7.0), stoneNoise3(point * 4.0 + 15.0)) - 0.5) * 0.12;
+  float steps = stoneNoise3(torn * vec3(6.0, 15.0, 6.0) + 3.0);
+  float ledge = floor(steps * 7.0) / 7.0 + smoothstep(0.55, 1.0, fract(steps * 7.0)) / 7.0;
+  float hackle = (ledge + abs(stoneNoise3(torn * 33.0 + 9.0) - 0.5) * 0.35) * (1.0 - smoothstep(0.006, 0.03, orePixel));
+  float riser = smoothstep(0.5, 0.75, fract(steps * 7.0)) * (1.0 - smoothstep(0.85, 1.0, fract(steps * 7.0)));
+  color *= 1.0 - riser * 0.2 * (1.0 - share);
+  // Water has crept in along flaws and left its colour.
+  color *= mix(vec3(1.0), vec3(0.86, 0.72, 0.56), smoothstep(0.56, 0.8, stoneNoise3(torn * 2.3 + 77.0)) * 0.55 * (1.0 - share));
   diffuseColor.rgb = mix(diffuseColor.rgb, color * mix(0.72, 1.0, stoneOpen), broken);
   stoneRoughness = mix(stoneRoughness, rough, broken);
   stoneTilt = mix(stoneTilt, tilt + stoneTilt * 0.4, broken);
-  stoneHeight = mix(stoneHeight, height + hackle * 0.012 * (1.0 - share * 0.6), broken);
+  stoneHeight = mix(stoneHeight, height + hackle * 0.05 * (1.0 - share * 0.75), broken);
   oreMetal = mix(oreMetal, metal, broken);
   oreShine = mix(oreShine, shine, broken);
   oreClear = mix(oreClear, clear, broken);

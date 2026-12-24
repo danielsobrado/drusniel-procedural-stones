@@ -28,6 +28,8 @@ export const ACROSS = 0.55;
 const WIDEST = 0.4;
 /** Distances beyond this many spacings are not told apart. */
 export const FAR = 0.12;
+/** Veins thinner than this pinch out, so that none runs on as a hairline. */
+export const PINCH = 0.007;
 /** Width over which ore gives way to host, in metres. */
 export const EDGE = 0.004;
 
@@ -107,13 +109,13 @@ export function veinDepth(shape: VeinShape, x: number, y: number, z: number, dep
   let inside = -reach;
 
   const flat = (unit: Point, half: number): number =>
-    half * width - Math.abs(fract(qx * unit[0] + qy * unit[1] + qz * unit[2]) - 0.5) * spacing;
+    half * width - PINCH - Math.abs(fract(qx * unit[0] + qy * unit[1] + qz * unit[2]) - 0.5) * spacing;
   if (shape.sheets > 0) {
     inside = Math.max(inside, flat(normal, shape.sheets), flat(across, shape.sheets * ACROSS));
   }
   if (shape.web > 0) {
     const ridge = Math.abs(noise3(qx * 1.9 + 71, qy * 1.9 + 71, qz * 1.9 + 71) - 0.5);
-    inside = Math.max(inside, shape.web * width - ridge * spacing * 0.45);
+    inside = Math.max(inside, shape.web * width - PINCH - ridge * spacing * 0.45);
   }
   if (shape.nodules > 0) {
     const [bx, by, bz] = [Math.floor(qx - 0.5), Math.floor(qy - 0.5), Math.floor(qz - 0.5)];
@@ -125,7 +127,7 @@ export function veinDepth(shape: VeinShape, x: number, y: number, z: number, dep
         qy - cy - 0.25 - 0.5 * hash3(cx + 31, cy + 31, cz + 31),
         qz - cz - 0.25 - 0.5 * hash3(cx + 53, cy + 53, cz + 53)
       );
-      const radius = shape.nodules * width * (0.35 + 0.65 * hash3(cx + 71, cy + 71, cz + 71)) * (1 + lumps);
+      const radius = shape.nodules * width * (0.35 + 0.65 * hash3(cx + 71, cy + 71, cz + 71)) * (1 + lumps) - PINCH;
       inside = Math.max(inside, radius - away * spacing);
     }
   }
@@ -139,10 +141,10 @@ export function veinShare(shape: VeinShape, x: number, y: number, z: number, dep
   return smoothstep(-EDGE, EDGE, veinDepth(shape, x, y, z, depth));
 }
 
-const TRIES = 14;
+const TRIES = 24;
 const SAMPLES = 480;
 /** Share of the skin that ore should take, at least, to lead the player to it. */
-const LEAD = 0.07;
+const LEAD = 0.06;
 const ROOM = 40;
 
 /** Surface points of a rock in its own space, lengths in metres. */
