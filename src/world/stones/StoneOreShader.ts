@@ -141,7 +141,9 @@ OreFace oreGrains(vec3 point, vec3 colors[3], vec4 grain, float sparkle) {
   float broad = stoneNoise3(point * 3.1 + 7.0) * 0.6 + stoneNoise3(point * 9.7 + 19.0) * 0.4;
   float coarse = stoneNoise3(point / max(grain.z * 5.0, orePixel * 2.0));
   vec3 mean = mix(mix(colors[0], colors[1], grain.x), colors[2], grain.y);
-  OreFace face = OreFace(mean * mix(0.8, 1.2, coarse), vec3(0.0), 0.0, grain.w, 0.0);
+  // Clumps of like minerals still show where single grains no longer do.
+  float speck = mix(0.5, stoneNoise3(point * 41.0) * 0.6 + stoneNoise3(point * 83.0 + 3.0) * 0.4, 1.0 - smoothstep(0.008, 0.03, orePixel));
+  OreFace face = OreFace(mean * mix(0.8, 1.2, coarse) * mix(0.62, 1.38, speck), vec3(0.0), 0.0, grain.w, 0.0);
   if (near > 0.0) {
     vec4 cell = oreCells(point / grain.z);
     vec4 large = oreCells(point / (grain.z * 2.6) + 31.0);
@@ -366,7 +368,10 @@ if (vOreFresh > 0.005) {
   float ridge = (1.0 - smoothstep(0.0, 0.1, slabs.x)) * 0.6 + (1.0 - smoothstep(0.0, 0.14, chips.x)) * 0.25;
   tilt += ((slabs.yzw - 0.5) * 0.5 + (chips.yzw - 0.5) * 0.32) * chipNear;
   color *= 1.0 + (slabs.w - 0.5) * 0.22 * chipNear;
-  float hackle = (slabs.z * 0.6 + chips.z * 0.2 + ridge * 0.1 + stoneNoise3(torn * 61.0) * 0.12) * chipNear;
+  // Facets run down to a common level at their seams, or a step there would show as a line of dots.
+  float slabLevel = (slabs.z - 0.5) * smoothstep(0.0, max(0.12, orePixel * 14.0), slabs.x) + 0.5;
+  float chipLevel = (chips.z - 0.5) * smoothstep(0.0, max(0.16, orePixel * 48.0), chips.x) + 0.5;
+  float hackle = (slabLevel * 0.6 + chipLevel * 0.2 + ridge * 0.1 + stoneNoise3(torn * 61.0) * 0.12) * chipNear;
   // Water has crept in along flaws and left its colour.
   color *= mix(vec3(1.0), vec3(0.86, 0.72, 0.56), smoothstep(0.56, 0.8, stoneNoise3(torn * 2.3 + 77.0)) * 0.55 * (1.0 - share));
   diffuseColor.rgb = mix(diffuseColor.rgb, color * mix(0.72, 1.0, stoneOpen), broken);

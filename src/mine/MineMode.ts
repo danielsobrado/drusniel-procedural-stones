@@ -685,6 +685,9 @@ export class MineMode {
     const fast = Math.max(1.2, speed * MINING_CONFIG.swing.chipSpeed);
     const spray: Spray = { at: point, out: normal, speed: fast, spread: 0.7 };
     this.particles.chip(feel.chips * force, spray, look.fresh, 0.009, 0.02);
+    for (let left = (feel.chips * force) / MINING_CONFIG.swing.stay; left > Math.random(); left -= 1) {
+      this.particles.stone({ ...spray, speed: fast * 0.6 }, look.fresh, 0.006 + 0.016 * Math.random() ** 3);
+    }
     this.particles.dust(feel.dust * force * look.dust, { ...spray, speed: fast * 0.3 }, look.dustColor, { size: 0.15, hang: 1.1, alpha: 0.32, scatter: 0.03 });
     this.particles.spark(feel.sparks * force * look.spark, { ...spray, speed: fast * 1.4, spread: 0.9 });
     if (feel.kind === 'swing') {
@@ -780,6 +783,13 @@ export class MineMode {
         geometry.dispose();
       }
     });
+    this.litter(chunk, shards);
+    const skirt = cfg.skirt * breadth * look.dust;
+    const foot = this.toWorld(chunk, new THREE.Vector3()).setY(this.stage.heightAt(middle.x, middle.z) + breadth * 0.12);
+    for (let turn = 0; turn < 8; turn += 1) {
+      const out = new THREE.Vector3(Math.cos(turn * 0.785), 0.08, Math.sin(turn * 0.785));
+      this.particles.dust(skirt / 8, { at: foot.clone().addScaledVector(out, breadth * 0.55), out, speed: 1.5, spread: 0.35 }, look.dustColor, { size: cfg.puff * 1.5 * Math.max(0.4, breadth), hang: cfg.hang * 1.25, alpha: 0.26, scatter: breadth * 0.2 });
+    }
     this.fading.add(material).add(glowing);
     this.drop(chunk);
     this.particles.chip(cfg.chips * 0.3, { at: point, out: way.clone().negate(), speed: 2.6, spread: 0.8 }, look.fresh, 0.014, 0.05);
@@ -792,6 +802,31 @@ export class MineMode {
     this.lastTarget = null;
     this.reports.onSay(shards.length === 0 ? 'Ground to dust.' : `Broke into ${shards.length} pieces.`);
     this.report();
+  }
+
+  /** Small stones break out of the faces that part, as many as the material crumbles into, and stay where they fall. */
+  private litter(chunk: Chunk, shards: readonly RockShard[]): void {
+    const { count, least, largest, speed, budget } = MINING_CONFIG.break.stones;
+    const { crumble } = MATERIAL_CONFIG.materials[this.stage.material];
+    const { fresh } = miningLook(this.stage.material);
+    const breadth = Math.cbrt(chunk.volume);
+    const stones = Math.min(this.stage.budget.stones * budget, count * Math.sqrt(crumble * chunk.volume));
+    const middle = this.toWorld(chunk, new THREE.Vector3());
+    const whole = shards.reduce((sum, { volume }) => sum + volume ** (2 / 3), 0);
+    const [at, out] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (const shard of shards) {
+      const { mesh: { positions }, center, volume } = shard;
+      const own = (stones * volume ** (2 / 3)) / whole;
+      for (let left = own; left > Math.random(); left -= 1) {
+        // Skin crumbles as well, so any corner will do.
+        const vertex = Math.floor((Math.random() * positions.length) / 3) * 3;
+        at.set(positions[vertex] + center[0], positions[vertex + 1] + center[1], positions[vertex + 2] + center[2]).applyQuaternion(chunk.quaternion).add(chunk.position);
+        out.copy(at).sub(middle).setY(0).normalize().addScaledVector(UP, 0.35);
+        // Many crumbs and few stones.
+        const size = breadth * (least + (largest - least) * Math.random() ** 3.5);
+        this.particles.stone({ at, out, speed, spread: 0.8 }, fresh, size, Math.random() ** 2 * 0.6);
+      }
+    }
   }
 
   /** Draw a piece where it was in the chunk that lets go of it; the physics moves it from there. */
@@ -1190,7 +1225,7 @@ export class MineMode {
     glowing.forEach((material) => material.glow(glow));
     this.fading.forEach((material) => {
       material.fadeCracks(Math.exp(-time * 4), MINING_CONFIG.cracks.left);
-      if (material.cracks <= MINING_CONFIG.cracks.left) {
+      if (material.open(Math.exp(-time * 5)) && material.cracks <= MINING_CONFIG.cracks.left) {
         this.fading.delete(material);
       }
     });

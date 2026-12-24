@@ -26,40 +26,48 @@
     "speed": 5
   },
   "break": {
-    "momentum": 24,
+    "momentum": 3,
     "reach": 0.8,
     "fastest": 2.8,
     "away": 0.6,
-    "lift": 0.25
+    "lift": 0.3
   },
   "styles": {
     "blocks": {
-      "friction": 0.62,
-      "burst": 2.3
+      "friction": 0.6,
+      "burst": 420
     },
     "slabs": {
       "friction": 0.48,
-      "burst": 2.6
+      "burst": 380
     },
     "crumble": {
-      "friction": 0.6,
-      "burst": 2.7
+      "friction": 0.58,
+      "burst": 420
     },
     "columns": {
       "friction": 0.5,
-      "burst": 2.1
+      "burst": 360
     },
     "shards": {
       "friction": 0.38,
-      "burst": 4
+      "burst": 700
     },
     "flakes": {
       "friction": 0.42,
-      "burst": 3.2
+      "burst": 600
     },
     "cubes": {
       "friction": 0.5,
-      "burst": 2.4
+      "burst": 380
+    },
+    "plates": {
+      "friction": 0.45,
+      "burst": 320
+    },
+    "bricks": {
+      "friction": 0.6,
+      "burst": 320
     }
   },
   "flour": {

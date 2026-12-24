@@ -16,6 +16,7 @@ const WORLD_READS: readonly (readonly [string, string])[] = [
 export class MineMaterial {
   private readonly uniforms = {
     uMineHome: { value: new THREE.Matrix4() },
+    uMineOpen: { value: 0 },
     uMineCrack: { value: new THREE.Vector4(0, 0, 0, MINING_CONFIG.cracks.hairlines) },
     uMineLip: { value: new THREE.Vector2(MINING_CONFIG.cracks.grit, MINING_CONFIG.cracks.depth) },
     uMineMarks: { value: Array.from({ length: MOST_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -48,7 +49,7 @@ export class MineMaterial {
         .replace('#include <normal_fragment_begin>', `${MINE_COLOR}#include <normal_fragment_begin>`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${MINE_NORMAL}`);
     };
-    material.customProgramCacheKey = () => `${key}:mine-1:${shared.map(([name]) => name).join()}`;
+    material.customProgramCacheKey = () => `${key}:mine-2:${shared.map(([name]) => name).join()}`;
   }
 
   /** Cracks run up to this share of their way; `size` is the breadth of the rock. */
@@ -64,6 +65,13 @@ export class MineMaterial {
   public fadeCracks(share: number, least: number): void {
     const { value } = this.uniforms.uMineCrack;
     value.z = Math.max(least, value.z * share);
+  }
+
+  /** Light reaches faces that lay in the dark while the rock was whole; `share` is how much of that dark is left. */
+  public open(share: number): boolean {
+    const { uMineOpen } = this.uniforms;
+    uMineOpen.value = 1 - (1 - uMineOpen.value) * share;
+    return uMineOpen.value > 0.995;
   }
 
   /** How much of the cracks shows. */
@@ -96,6 +104,7 @@ export class MineMaterial {
   public copyMarks(other: MineMaterial): this {
     other.uniforms.uMineMarks.value.forEach((mark, index) => this.uniforms.uMineMarks.value[index].copy(mark));
     this.marks = other.marks;
+    this.uniforms.uMineOpen.value = other.uniforms.uMineOpen.value;
     return this;
   }
 

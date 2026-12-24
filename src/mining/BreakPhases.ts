@@ -39,29 +39,51 @@ function crack(reached: number, goal: number, seconds: number, breadth: number):
   return Math.min(goal, reached + (RUBBLE_CONFIG.crack.speed * seconds) / Math.max(breadth, 0.05));
 }
 
+/** Where the pieces that a list names as neighbours are in it, though some may have dropped off before. */
+function pairsOf(shards: readonly RockShard[]): readonly (readonly [number, number])[] {
+  const places = new Map(shards.map(({ id }, place) => [Number(id.slice(id.lastIndexOf('.') + 1)), place]));
+  return shards.flatMap(({ touching }, first) =>
+    touching.flatMap((index) => {
+      const second = places.get(index);
+      return second !== undefined && second > first ? [[first, second] as const] : [];
+    })
+  );
+}
+
 /**
- * Share the momentum out: most to what lies near, and speed by mass, so that heavy pieces hardly stir.
- * The strain a rock held on top of that opens it sideways, the outer pieces most.
+ * Two things move the pieces apart. The blow goes on into those that lie near, as momentum shared by nearness.
+ * And the rock lets go of the strain that all the blows have wedged into it: every pair of neighbours pushes off
+ * each other, alike and opposite, so that a heavy block hardly stirs while a small one beside it jumps clear.
+ * The rest is left to weight and friction.
  */
 function part(shards: readonly RockShard[], { point, direction }: Strike, { momentum }: Impact): readonly Point[] {
   const { momentum: weight, reach, fastest, away, lift } = RUBBLE_CONFIG.break;
-  const volume = shards.reduce((sum, shard) => sum + shard.volume, 0);
-  const breadth = Math.max(Math.cbrt(volume), 1e-3);
-  const middle = [0, 1, 2].map((axis) => shards.reduce((sum, shard) => sum + shard.center[axis] * shard.volume, 0) / volume);
+  const breadth = Math.max(Math.cbrt(shards.reduce((sum, shard) => sum + shard.volume, 0)), 1e-3);
   const ways = shards.map(({ center }) => [center[0] - point[0], center[1] - point[1], center[2] - point[2]] as const);
   const shares = ways.map((way) => Math.exp(-Math.hypot(...way) / (reach * breadth)));
   const all = shares.reduce((sum, share) => sum + share, 0);
-  return shards.map(({ mass, material, center }, index): Point => {
-    const way = ways[index];
+  const pushes = ways.map((way, index) => {
     const length = Math.hypot(...way) || 1;
-    const { burst } = RUBBLE_CONFIG.styles[MATERIAL_CONFIG.materials[material].breaks] ?? RUBBLE_CONFIG.styles.blocks;
-    const speed = Math.min(fastest, (momentum * weight * shares[index]) / all / mass);
-    // Wide open near the top, held down by the rest at the foot.
-    const open = (burst * (0.6 + 0.8 * Math.min(1, Math.max(0, (center[1] - middle[1]) / breadth + 0.5)))) / breadth;
-    const out = [(center[0] - middle[0]) * open, 0, (center[2] - middle[2]) * open];
-    const push = way.map((value, axis) => (value / length) * (axis === 1 && value > 0 ? lift : 1) * speed * away);
-    const [x, y, z] = push.map((value, axis) => value + direction[axis] * speed * (1 - away) + out[axis]);
-    return [x, y, z];
+    const push = (momentum * weight * shares[index]) / all;
+    return way.map((value, axis) => (value / length) * push * away + direction[axis] * push * (1 - away));
+  });
+  for (const [first, second] of pairsOf(shards)) {
+    const [a, b] = [shards[first], shards[second]];
+    const { burst } = RUBBLE_CONFIG.styles[MATERIAL_CONFIG.materials[a.material].breaks] ?? RUBBLE_CONFIG.styles.blocks;
+    const between = b.center.map((value, axis) => value - a.center[axis]);
+    const length = Math.hypot(...between) || 1;
+    // Energy goes by the face they share, which is about as wide as the smaller of the two.
+    const energy = burst * Math.min(a.volume, b.volume) ** (2 / 3);
+    const push = Math.sqrt((2 * energy * a.mass * b.mass) / (a.mass + b.mass)) / length;
+    between.forEach((value, axis) => {
+      pushes[first][axis] -= value * push;
+      pushes[second][axis] += value * push;
+    });
+  }
+  return shards.map(({ mass }, index): Point => {
+    const [x, y, z] = pushes[index].map((value, axis) => (value / mass) * (axis === 1 ? lift : 1));
+    const slow = Math.min(1, fastest / Math.max(1e-9, Math.hypot(x, y, z)));
+    return [x * slow, y * slow, z * slow];
   });
 }
 

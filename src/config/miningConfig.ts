@@ -43,6 +43,7 @@ export type ToolFeel = SwungTool | SteadyTool;
 export interface MiningBudget {
   readonly pieces: number;
   readonly chips: number;
+  readonly stones: number;
   readonly puffs: number;
   readonly sparks: number;
 }

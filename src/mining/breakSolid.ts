@@ -86,7 +86,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   const settings: BreakSettings = {
     material,
     style,
-    grain: rockGrain(jointAzimuth(solid.mesh), style, StoneRandom.fromSeed(solid.seed).fork('grain')),
+    grain: rockGrain(jointAzimuth(solid.mesh), style, blow?.direction ?? DEFAULT_DIRECTION, StoneRandom.fromSeed(solid.seed).fork('grain')),
     impact: blow?.point ?? top,
     direction: blow?.direction ?? DEFAULT_DIRECTION,
     spacing: Math.cbrt(volume / wanted) / breaking.resolution,

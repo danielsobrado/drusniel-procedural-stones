@@ -18,26 +18,28 @@ contact:
 crack: { speed: 5 }
 
 break:
-  # The blow goes on into the pieces: how much of its momentum they take, counting the player's weight behind it,
-  # how far it reaches in breadths of the rock, and the most speed it gives to one.
-  momentum: 24
+  # The blow goes on into the pieces: how much of its momentum they take, counting the arms and the weight behind
+  # the head, how far it reaches in breadths of the rock, and the most speed it gives to one.
+  momentum: 3
   reach: 0.8
   fastest: 2.8
   # Share of the push that goes away from the blow rather than along it.
   away: 0.6
-  # Share of it that is left upwards, against the weight of the rock.
-  lift: 0.25
+  # Share of all of it that is left up and down, where the weight of the rock and the ground hold on.
+  lift: 0.3
 
-# Broken faces on each other, by the way a material breaks. `burst` is the speed at which
-# the outer pieces part by the strain the rock held: a slump for most, while glassy rock flies apart.
+# Broken faces on each other, by the way a material breaks. `burst` is the strain that lets go, in joules for a square
+# metre of broken face: neighbours push off each other with it, alike and opposite, so that small pieces jump and big ones stir.
 styles:
-  blocks: { friction: 0.62, burst: 2.3 }
-  slabs: { friction: 0.48, burst: 2.6 }
-  crumble: { friction: 0.6, burst: 2.7 }
-  columns: { friction: 0.5, burst: 2.1 }
-  shards: { friction: 0.38, burst: 4 }
-  flakes: { friction: 0.42, burst: 3.2 }
-  cubes: { friction: 0.5, burst: 2.4 }
+  blocks: { friction: 0.6, burst: 420 }
+  slabs: { friction: 0.48, burst: 380 }
+  crumble: { friction: 0.58, burst: 420 }
+  columns: { friction: 0.5, burst: 360 }
+  shards: { friction: 0.38, burst: 700 }
+  flakes: { friction: 0.42, burst: 600 }
+  cubes: { friction: 0.5, burst: 380 }
+  plates: { friction: 0.45, burst: 320 }
+  bricks: { friction: 0.6, burst: 320 }
 
 # Rock flour lets pieces slip off each other: share of the friction right after the break, and seconds until it is all back.
 flour: { friction: 0.3, time: 1.6 }

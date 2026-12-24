@@ -1,14 +1,23 @@
 import * as THREE from 'three';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import type { MiningBudget } from '../config/miningConfig';
 
 type Rgb = readonly [number, number, number];
 
 const QUAD = [-1, -1, 1, -1, 1, 1, -1, 1];
 const CORNERS = [0, 1, 2, 0, 2, 3];
+const UPRIGHT = new THREE.Vector3(0, 1, 0);
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 const GRAVITY = 9.81;
 /** Air slows dust to this share of its speed each second. */
 const DUST_DRAG = 0.12;
-const DUST_RISE = 0.1;
+/** Dust lifts at first and sinks once it is spread, in metres per second. */
+const DUST_RISE = 0.14;
+const DUST_SINK = 0.24;
+/** Shapes of small stones, and how much of their speed they keep when they land. */
+const STONE_SHAPES = 3;
+const STONE_BOUNCE = 0.22;
+const STONE_SLIDE = 0.35;
 const CHIP_BOUNCE = 0.28;
 const CHIP_REST = 0.35;
 
@@ -159,6 +168,32 @@ function chipGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+/** A small stone with flat sides and sharp corners that fits into a ball of one. */
+function stoneGeometry(shape: number): THREE.BufferGeometry {
+  const corners = Array.from({ length: 10 }, (_, index) => {
+    const roll = (salt: number): number => Math.abs(Math.sin((index + 1) * 12.9898 + salt * 78.233 + shape * 37.719) * 43758.5453) % 1;
+    const up = 1 - ((index + 0.5) / 10) * 2;
+    const [level, turn] = [Math.sqrt(1 - up * up), index * 2.4 + roll(1) * 1.3];
+    const far = 0.72 + 0.4 * roll(2);
+    return new THREE.Vector3(Math.cos(turn) * level * far, up * 0.62 * far, Math.sin(turn) * level * far * 0.8);
+  });
+  return new ConvexGeometry(corners);
+}
+
+/** A small stone that falls, knocks against the ground once and stays. */
+interface Stone {
+  readonly at: THREE.Vector3;
+  readonly speed: THREE.Vector3;
+  readonly turn: THREE.Quaternion;
+  readonly axis: THREE.Vector3;
+  whirl: number;
+  size: number;
+  landed: boolean;
+  moving: boolean;
+  /** Seconds until it breaks away. */
+  wait: number;
+}
+
 export interface Spray {
   readonly at: THREE.Vector3;
   /** Way that most of it flies. */
@@ -168,7 +203,7 @@ export interface Spray {
   readonly spread: number;
 }
 
-/** Dust, chips and sparks. */
+/** Dust, chips, sparks, and small stones that stay. */
 export class MineParticles {
   public readonly group = new THREE.Group();
   private readonly puffs: Pool<Puff>;
@@ -177,10 +212,13 @@ export class MineParticles {
   private readonly puffMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly chipMesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly sparkMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly stones: Stone[];
+  private readonly stoneMeshes: readonly THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
+  private nextStone = 0;
   private readonly sun = new THREE.Vector3(0, 1, 0);
   private readonly scratch = { matrix: new THREE.Matrix4(), size: new THREE.Vector3(), turn: new THREE.Quaternion(), color: new THREE.Color(), way: new THREE.Vector3() };
 
-  public constructor({ chips, puffs, sparks }: MiningBudget, private readonly heightAt: (x: number, z: number) => number) {
+  public constructor({ chips, puffs, sparks, stones }: MiningBudget, private readonly heightAt: (x: number, z: number) => number) {
     const flying = (): Flying => ({ life: 0, span: 1, at: new THREE.Vector3(), speed: new THREE.Vector3() });
     this.puffs = new Pool<Puff>(puffs, () => ({ ...flying(), size: 0, grow: 0, alpha: 0, turn: 0, whirl: 0, look: 0, color: [1, 1, 1] }));
     this.chips = new Pool<Chip>(chips, () => ({ ...flying(), size: 0, rest: false, turn: new THREE.Quaternion(), axis: new THREE.Vector3(), whirl: 0, color: [1, 1, 1] }));
@@ -207,7 +245,21 @@ export class MineParticles {
     this.chipMesh.castShadow = true;
     this.puffMesh.renderOrder = 5;
     this.sparkMesh.renderOrder = 6;
-    for (const mesh of [this.chipMesh, this.puffMesh, this.sparkMesh]) {
+    const each = Math.ceil(stones / STONE_SHAPES);
+    this.stones = Array.from({ length: each * STONE_SHAPES }, () => ({
+      at: new THREE.Vector3(), speed: new THREE.Vector3(), turn: new THREE.Quaternion(), axis: new THREE.Vector3(), whirl: 0, size: 0, landed: false, moving: false, wait: 0
+    }));
+    this.stoneMeshes = Array.from({ length: STONE_SHAPES }, (_, shape) => {
+      const mesh = new THREE.InstancedMesh(stoneGeometry(shape), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), each);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(each * 3).fill(1), 3);
+      mesh.count = 0;
+      mesh.visible = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      return mesh;
+    });
+    for (const mesh of [this.chipMesh, this.puffMesh, this.sparkMesh, ...this.stoneMeshes]) {
       mesh.frustumCulled = false;
       mesh.raycast = () => undefined;
       this.group.add(mesh);
@@ -270,6 +322,32 @@ export class MineParticles {
     }
   }
 
+  /** Let one small stone go; it stays until so many more have come that its place is needed. */
+  public stone({ at, out, speed, spread }: Spray, color: Rgb, size: number, wait = 0): void {
+    const slot = this.nextStone;
+    this.nextStone = (slot + 1) % this.stones.length;
+    const stone = this.stones[slot];
+    this.send(stone.speed, { at, out, speed, spread });
+    stone.at.copy(at);
+    stone.size = size;
+    stone.landed = false;
+    stone.moving = true;
+    stone.wait = wait;
+    stone.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    stone.turn.setFromAxisAngle(stone.axis, Math.random() * 6.28);
+    stone.whirl = (Math.random() - 0.5) * 14;
+    const [mesh, index] = [this.stoneMeshes[slot % STONE_SHAPES], Math.floor(slot / STONE_SHAPES)];
+    const shade = 0.42 + Math.random() * 0.38;
+    mesh.setColorAt(index, this.scratch.color.setRGB(color[0] * shade, color[1] * shade, color[2] * shade));
+    mesh.instanceColor!.needsUpdate = true;
+    for (let empty = mesh.count; empty <= index; empty += 1) {
+      mesh.setMatrixAt(empty, HIDDEN);
+    }
+    mesh.count = Math.max(mesh.count, index + 1);
+    mesh.setMatrixAt(index, HIDDEN);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
   public spark(count: number, spray: Spray): void {
     for (let left = count; left > Math.random(); left -= 1) {
       const spark = this.sparks.take();
@@ -280,13 +358,49 @@ export class MineParticles {
   }
 
   public get busy(): boolean {
-    return this.puffs.busy || this.sparks.busy || this.chips.items.some(({ life, rest }) => life > 0 && (!rest || life < 0.6));
+    return this.puffs.busy || this.sparks.busy || this.stones.some(({ moving }) => moving) || this.chips.items.some(({ life, rest }) => life > 0 && (!rest || life < 0.6));
   }
 
   public advance(elapsed: number, camera: THREE.Camera): void {
     this.advanceDust(elapsed, camera);
     this.advanceChips(elapsed);
     this.advanceSparks(elapsed);
+    this.advanceStones(elapsed);
+  }
+
+  private advanceStones(elapsed: number): void {
+    const { matrix, size, turn } = this.scratch;
+    this.stones.forEach((stone, slot) => {
+      if (!stone.moving) {
+        return;
+      }
+      stone.wait -= elapsed;
+      if (stone.wait > 0) {
+        return;
+      }
+      const { at, speed, axis } = stone;
+      const lie = stone.size * 0.5;
+      speed.y -= GRAVITY * elapsed;
+      at.addScaledVector(speed, elapsed);
+      stone.turn.premultiply(turn.setFromAxisAngle(axis, stone.whirl * elapsed));
+      const floor = this.heightAt(at.x, at.z) + lie;
+      if (at.y < floor) {
+        at.y = floor;
+        stone.moving = !stone.landed && speed.lengthSq() > 0.09;
+        stone.landed = true;
+        speed.set(speed.x * STONE_SLIDE, -speed.y * STONE_BOUNCE, speed.z * STONE_SLIDE);
+        stone.whirl *= 0.5;
+        if (!stone.moving) {
+          // Flat side down, only turned about the upright.
+          stone.turn.setFromAxisAngle(UPRIGHT, axis.x * 6.28);
+          at.y -= lie * 0.5;
+        }
+      }
+      const mesh = this.stoneMeshes[slot % STONE_SHAPES];
+      mesh.setMatrixAt(Math.floor(slot / STONE_SHAPES), matrix.compose(at, stone.turn, size.setScalar(stone.size)));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = true;
+    });
   }
 
   private advanceDust(elapsed: number, camera: THREE.Camera): void {
@@ -301,7 +415,8 @@ export class MineParticles {
       puff.life -= elapsed;
       puff.speed.multiplyScalar(drag);
       puff.at.addScaledVector(puff.speed, elapsed);
-      puff.at.y = Math.max(puff.at.y + DUST_RISE * elapsed, this.heightAt(puff.at.x, puff.at.z) + 0.02);
+      const old = 1 - puff.life / puff.span;
+      puff.at.y = Math.max(puff.at.y + (DUST_RISE - (DUST_RISE + DUST_SINK) * old) * elapsed, this.heightAt(puff.at.x, puff.at.z) + 0.02);
       puff.turn += puff.whirl * elapsed;
       if (puff.life > 0) {
         shown.push(puff);
@@ -386,14 +501,23 @@ export class MineParticles {
         item.life = 0;
       });
     }
+    this.stones.forEach((stone) => {
+      stone.moving = false;
+    });
+    this.nextStone = 0;
+    this.stoneMeshes.forEach((mesh) => {
+      mesh.count = 0;
+      mesh.visible = false;
+    });
   }
 
   public dispose(): void {
     this.group.removeFromParent();
-    for (const mesh of [this.puffMesh, this.chipMesh, this.sparkMesh]) {
+    for (const mesh of [this.puffMesh, this.chipMesh, this.sparkMesh, ...this.stoneMeshes]) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
     }
     this.chipMesh.dispose();
+    this.stoneMeshes.forEach((mesh) => mesh.dispose());
   }
 }

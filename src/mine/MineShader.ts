@@ -4,6 +4,8 @@ export const MOST_MARKS = 8;
 
 export const MINE_VERTEX_COMMON = `
 uniform mat4 uMineHome;
+/** How far the pieces have come out of the dark that the whole rock stood in, 0 to 1. */
+uniform float uMineOpen;
 /** Distance to the nearest crack, and when it gets there. */
 attribute vec2 crack;
 varying vec2 vMineCrack;
@@ -17,6 +19,11 @@ vMineCrack = crack;
 vMinePoint = position;
 vMineWorld = (uMineHome * vec4(position, 1.0)).xyz;
 vStoneWorldNormal = mat3(uMineHome) * objectNormal;
+// The foot of a rock was baked as dark as the ground it lay on.
+#ifdef USE_COLOR
+  vColor.rgb *= 1.0 + 0.75 * uMineOpen * clamp(vStoneOcclusion, 0.0, 1.0);
+#endif
+vStoneOcclusion *= 1.0 - 0.9 * uMineOpen;
 `;
 
 export const MINE_FRAGMENT_COMMON = `

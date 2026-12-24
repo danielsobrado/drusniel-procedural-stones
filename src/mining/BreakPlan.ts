@@ -54,10 +54,16 @@ function axes(first: Vector, second: Vector): Grain {
   return { along, up: second, across };
 }
 
-/** Grain of a rock with a joint set at an azimuth. */
-export function rockGrain(azimuth: number, style: BreakStyle, random: StoneRandom): Grain {
-  const tilt = style.along === 'grid' ? 0 : style.along === 'beds' ? 7 : 5;
-  return axes([Math.cos(azimuth), 0, Math.sin(azimuth)], lean([0, 1, 0], tilt, random));
+/**
+ * Grain of a rock with a joint set at an azimuth. Its level joints dip towards whoever struck it:
+ * a rock is worked from the side that its blocks can slide out of.
+ */
+export function rockGrain(azimuth: number, style: BreakStyle, blow: Vector, random: StoneRandom): Grain {
+  const { along, dip } = style;
+  const [x, , z] = unit([blow[0], 0, blow[2]], [Math.cos(azimuth), 0, Math.sin(azimuth)]);
+  const slope = Math.tan(dip * random.range(0.75, 1.25) * RADIAN);
+  const up = unit([-x * slope, 1, -z * slope]);
+  return axes([Math.cos(azimuth), 0, Math.sin(azimuth)], along === 'grid' ? up : lean(up, 5, random));
 }
 
 /** Axes that the next break of a lump may be square to. */
