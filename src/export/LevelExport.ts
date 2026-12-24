@@ -42,11 +42,6 @@ export function trianglesOf(meshes: readonly THREE.Mesh[]): number {
   }, 0);
 }
 
-/** Leave out levels that are no lighter than the one before. */
-export function lighterLevels<T extends { readonly triangles: number }>(levels: readonly T[]): T[] {
-  return levels.filter(({ triangles }, index) => index === 0 || triangles < levels[index - 1].triangles);
-}
-
 function placed(geometry: THREE.BufferGeometry, stone: THREE.Mesh): THREE.BufferGeometry {
   stone.updateMatrix();
   // Attributes may be shared with the stage, so the copy is moved.
@@ -126,7 +121,7 @@ export async function exportLevels(
     throw new Error('Choose at least one level to export.');
   }
   const skin = createExportSkin(surface);
-  const ghost = new THREE.MeshBasicMaterial();
+  const ghost = new THREE.MeshStandardMaterial();
   ghost.name = 'collision';
   const single = levels.length === 1;
   const nameOf = (index: number): string => (single ? name : `${name}_LOD${index}`);

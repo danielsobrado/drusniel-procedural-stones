@@ -793,7 +793,7 @@
     "reach": {
       "min": 0,
       "max": 200,
-      "step": 1,
+      "step": 0.5,
       "default": 0
     }
   },

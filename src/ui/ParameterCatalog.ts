@@ -732,12 +732,12 @@ export function controlGroups(state: ProjectState): readonly ControlGroup[] {
   const [stone, ...mesh] = stoneGroups(state, family);
   return [
     ...lookGroups(state),
+    ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP, levelGroup(state)] : []),
     ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,
-    ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
-    ...(state.mode === 'field' ? [] : [levelGroup(state)]),
+    ...(state.mode === 'single' ? [levelGroup(state)] : []),
     {
       id: 'floor',
       tab: 'floor',
