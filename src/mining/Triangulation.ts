@@ -81,8 +81,11 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
     );
   };
 
+  /** Turns and flips left before the outline counts as too tangled. */
+  let patience = 200 * count + 2000;
   const settle = (stack: number[], point: number): void => {
-    while (stack.length > 0) {
+    while (stack.length > 0 && patience > 0) {
+      patience -= 1;
       const triangle = stack.pop()!;
       const corner = cornerOf(triangle, point);
       const other = across[triangle * 3 + corner];
@@ -106,6 +109,7 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
       }
       let worst = -ON_EDGE;
       let way = -1;
+      let touched = 0;
       edge = -1;
       for (let corner = 0; corner < 3; corner += 1) {
         const a = corners[triangle * 3 + NEXT[corner]];
@@ -116,9 +120,14 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
           way = corner;
         } else if (area <= ON_EDGE) {
           edge = corner;
+          touched += 1;
         }
       }
       if (way < 0) {
+        if (touched > 1) {
+          // Two points at one place.
+          return false;
+        }
         break;
       }
       triangle = across[triangle * 3 + way];
@@ -161,7 +170,7 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
   };
 
   for (let point = 0; point < count; point += 1) {
-    if (!insert(point)) {
+    if (!insert(point) || patience <= 0) {
       return undefined;
     }
   }
@@ -173,6 +182,10 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
     let triangle = at[from];
     const start = triangle;
     do {
+      patience -= 1;
+      if (patience < 0) {
+        return false;
+      }
       const corner = cornerOf(triangle, from);
       const a = corners[triangle * 3 + NEXT[corner]];
       const b = corners[triangle * 3 + LAST[corner]];
@@ -212,10 +225,10 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
     if (crossed.length === 0) {
       return false;
     }
-    let patience = crossed.length * 16 + 64;
+    let tries = crossed.length * 16 + 64;
     while (crossed.length > 0) {
-      patience -= 1;
-      if (patience < 0) {
+      tries -= 1;
+      if (tries < 0) {
         return false;
       }
       const [a, b] = crossed.splice(0, 2);
@@ -223,6 +236,10 @@ export function fillOutline(xs: readonly number[], ys: readonly number[], outlin
       const begin = current;
       let apex = -1;
       do {
+        patience -= 1;
+        if (patience < 0) {
+          return false;
+        }
         const corner = cornerOf(current, a);
         if (corners[current * 3 + NEXT[corner]] === b) {
           apex = LAST[corner];

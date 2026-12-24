@@ -80,7 +80,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   const [fewest, most] = material.pieces;
   // Bodies that only lean on each other come apart by themselves.
   const pieces = Math.round(random.range(fewest, most) * volume ** breaking.growth) + lumps.length - 1;
-  const wanted = Math.min(breaking.most + lumps.length, Math.max(2, pieces));
+  const wanted = Math.max(2, lumps.length, Math.min(breaking.most, pieces));
   const size = Math.cbrt(volume);
   const top: Vector = [lumps[0].center[0], rubble.extent(lumps[0], [0, 1, 0])[1], lumps[0].center[2]];
   const settings: BreakSettings = {
@@ -188,7 +188,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     .map((lump, index) => ({ index, ...rubble.thinnestEnd(lump, TIP_DIRECTIONS, TIP.from) }))
     .filter(({ share }) => share < TIP.surface)
     .sort((a, b) => a.share - b.share)
-    .slice(0, Math.ceil(wanted * TIP.most));
+    .slice(0, Math.ceil(Math.min(wanted, breaking.most) * TIP.most));
   const snapped = new Map(
     tips.map(({ index, direction, reach }) => {
       tag += 1;

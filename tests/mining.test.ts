@@ -85,6 +85,10 @@ describe('filling outlines', () => {
     expect(area).toBeCloseTo(12);
     expect(fillOutline([0, 1, 0, 1], [0, 1, 1, 0], [0, 1, 1, 2, 2, 3, 3, 0])).toBeUndefined();
   });
+
+  it('refuses points at one place instead of going round for ever', () => {
+    expect(fillOutline([0, 4, 4, 0, 4], [0, 0, 4, 4, 0], [0, 1, 1, 2, 2, 3, 3, 0])).toBeUndefined();
+  });
 });
 
 describe('breaking', () => {
