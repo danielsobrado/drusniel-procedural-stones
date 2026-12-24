@@ -26,12 +26,19 @@ export interface PieceShape {
   readonly mean: readonly [number, number, number];
 }
 
+/** The levels from one on, coarser ones last. */
+export interface FrontLevels {
+  readonly levels: readonly Uint16Array[];
+  /** Vertices that any of them uses. */
+  readonly used: readonly number[];
+}
+
 /** The front of a piece as relief over its own leaning plane. */
 export interface PieceFront {
   readonly shape: PieceShape;
   readonly levels: readonly Uint16Array[];
-  /** Vertices that any level uses. */
-  readonly used: readonly number[];
+  /** The front as it is when its finest levels are left out: entry 0 is all of it. */
+  readonly from: readonly FrontLevels[];
   /** Height over the plane per vertex. */
   readonly relief: Float32Array;
   /** Distance to the outline, seen from the front. */
@@ -62,31 +69,57 @@ function colorsOf({ colors, positions }: PieceGeometry): Pick<PieceShape, 'color
   return { colors: linear, mean: [mean[0] / count, mean[1] / count, mean[2] / count] };
 }
 
-/** Values per vertex, `width` numbers each, read from the finest level that uses the vertex. */
-export function fromFinest(
-  levels: readonly Uint16Array[], count: number, width: number, read: (level: Uint16Array) => Float32Array
-): Float32Array {
-  const values = new Float32Array(count * width);
+/** Vertices of each level that no finer one uses. */
+function freshIn(levels: readonly Uint16Array[], count: number): number[][] {
   const known = new Uint8Array(count);
-  for (const level of levels) {
-    if (!level.some((vertex) => known[vertex] === 0)) {
-      continue;
-    }
-    const own = read(level);
-    const fresh = level.filter((vertex) => known[vertex] === 0);
-    for (const vertex of fresh) {
-      known[vertex] = 1;
-      for (let part = 0; part < width; part += 1) {
-        values[vertex * width + part] = own[vertex * width + part];
+  return levels.map((level) => {
+    const fresh: number[] = [];
+    for (const vertex of level) {
+      if (known[vertex] === 0) {
+        known[vertex] = 1;
+        fresh.push(vertex);
       }
     }
-  }
-  return values;
+    return fresh;
+  });
 }
 
+const freshOf = new WeakMap<readonly Uint16Array[], number[][]>();
+
 /** Smooth normals of a piece from its finest triangles, whichever level is drawn. */
-export function finestNormals(positions: Float32Array, levels: readonly Uint16Array[]): Float32Array {
-  return fromFinest(levels, positions.length / 3, 3, (indices) => computeSmoothNormals({ positions, indices }));
+export function finestNormals(
+  positions: Float32Array, levels: readonly Uint16Array[], oriented: (level: Uint16Array) => Uint16Array = (level) => level
+): Float32Array {
+  let fresh = freshOf.get(levels);
+  if (fresh === undefined) {
+    fresh = freshIn(levels, positions.length / 3);
+    freshOf.set(levels, fresh);
+  }
+  const normals = computeSmoothNormals({ positions, indices: oriented(levels[0]) });
+  for (let level = 1; level < levels.length; level += 1) {
+    if (fresh[level].length === 0) {
+      continue;
+    }
+    const own = computeSmoothNormals({ positions, indices: oriented(levels[level]) });
+    for (const vertex of fresh[level]) {
+      normals.set(own.subarray(vertex * 3, vertex * 3 + 3), vertex * 3);
+    }
+  }
+  return normals;
+}
+
+/** Curvature of a piece per vertex, from the finest level that uses it. */
+function finestCurvature(positions: Float32Array, levels: readonly Uint16Array[], normals: Float32Array): Float32Array {
+  const curvature = computeCurvature({ positions, indices: levels[0] }, normals);
+  freshIn(levels, positions.length / 3).forEach((fresh, level) => {
+    if (level > 0 && fresh.length > 0) {
+      const own = computeCurvature({ positions, indices: levels[level] }, normals);
+      fresh.forEach((vertex) => {
+        curvature[vertex] = own[vertex];
+      });
+    }
+  });
+  return curvature;
 }
 
 /** Bring a piece to its size in life and read its edges and colours. */
@@ -102,7 +135,7 @@ export function shapePiece(key: string, geometry: PieceGeometry): PieceShape {
   const origin = [(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2];
   const positions = geometry.positions.map((value, at) => (value - origin[at % 3]) * scale);
   const normals = finestNormals(positions, geometry.levels);
-  const curvature = fromFinest(geometry.levels, positions.length / 3, 1, (indices) => computeCurvature({ positions, indices }, normals));
+  const curvature = finestCurvature(positions, geometry.levels, normals);
   const { curvature: range } = PIECE_CONFIG.surface;
   return {
     key,
@@ -223,5 +256,9 @@ export function frontOf(shape: PieceShape): PieceFront {
   const steps = Array.from({ length: QUANTILES + 1 }, (_, step) =>
     sorted[Math.min(sorted.length - 1, Math.floor((step / QUANTILES) * sorted.length))]
   );
-  return { shape, levels, edges: levels.map((level) => longEdge(positions, level)), used, relief, rim, reliefAt: (share) => steps[Math.round(Math.min(1, Math.max(0, share)) * QUANTILES)] };
+  return { shape, levels, edges: levels.map((level) => longEdge(positions, level)),
+    from: levels.map((_, first) => {
+      const rest = levels.slice(first);
+      return { levels: rest, used: [...new Set(rest.flatMap((level) => [...level]))] };
+    }), relief, rim, reliefAt: (share) => steps[Math.round(Math.min(1, Math.max(0, share)) * QUANTILES)] };
 }

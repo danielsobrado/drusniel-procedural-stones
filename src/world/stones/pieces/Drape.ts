@@ -1,4 +1,5 @@
 import { MANTLES, type FormationControls, type MantleKind } from '../../../config/formationConfig';
+import { PIECE_CONFIG } from '../../../config/pieceConfig';
 import { fieldNoise } from '../formation/FieldNoise';
 import type { CreasedMesh } from '../formation/CreaseNormals';
 import { computeSmoothNormals } from '../MeshSignals';
@@ -7,17 +8,16 @@ import { smoothstep } from '../StoneVertexShading';
 const BARE = -1e3;
 /** Slope at which a layer begins to thin out, and at which none is left. */
 const HOLDS = { snow: [0.75, 1.7], moss: [1.1, 2.4] } as const;
-/** Drop between neighbouring cells, in cells, over which the layer hangs instead of running down. */
+/** Drop between neighbouring cells, in cells, that part one level of the rock from the next. */
 const EDGE_DROP = 2.6;
 const LARGEST_GRID = 60000;
 const PATCHY = 0.3;
 /** Smoothing passes for the rock below the layer and for its depth. */
-const PASSES = { ground: 2, depth: 3 } as const;
+const PASSES = { ground: 6, depth: 3 } as const;
 /** Depth at which the border of the layer passes into the rock. */
 const SUNK = 0.05;
-const LIP = 0.07;
-const FOLDS = 1024;
-const FOLD_STEP = 0.2;
+/** Share of the full depth from which the layer hides the shape of the rock. */
+const WHOLE = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 export interface DrapedRock {
@@ -27,7 +27,8 @@ export interface DrapedRock {
 
 /**
  * Snow or moss lying on rock that has no distance field: a sheet over the highest
- * surface seen from above, thick where it lies level and hanging over edges.
+ * surface seen from above, only where a level place is broad enough to hold it. Small
+ * ledges are left to the snow of the material.
  */
 export function drape(
   kind: MantleKind, rocks: readonly DrapedRock[], covered: (x: number, y: number, z: number) => boolean, controls: FormationControls, seed: number, coarse: number
@@ -106,23 +107,18 @@ export function drape(
     const worn = (fieldNoise(x / patch, 0.5, z / patch, seed) - 0.5) * 2 * PATCHY * (2 - settled);
     return depth * (1 - smoothstep(slope + worn, begin, end));
   });
-  const layer = smooth(raw, PASSES.depth);
+  const layer = smooth(broadOnly(raw, base, columns, cell, drop), PASSES.depth);
 
   const positions: number[] = [];
-  const whole = new Map<number, number>();
-  const put = (at: number, hanging: boolean, from: number): number => {
-    // Each fold hangs from its own edge, so that no two share a corner.
-    const key = hanging ? -1 - (at * FOLDS + Math.round(from / FOLD_STEP)) : at;
-    let vertex = whole.get(key);
+  const known = new Map<number, number>();
+  const put = (at: number): number => {
+    let vertex = known.get(at);
     if (vertex === undefined) {
       vertex = positions.length / 3;
-      const lies = layer[at] * (1 + SUNK / depth) - SUNK;
-      positions.push(
-        startX + (at % columns) * cell,
-        hanging ? from - LIP - depth * 0.5 : base[at] + lies,
-        startZ + Math.floor(at / columns) * cell
-      );
-      whole.set(key, vertex);
+      const share = smoothstep(layer[at], 0, depth * WHOLE);
+      const y = (tops[at] - SUNK) * (1 - share) + (base[at] + layer[at]) * share;
+      positions.push(startX + (at % columns) * cell, y, startZ + Math.floor(at / columns) * cell);
+      known.set(at, vertex);
     }
     return vertex;
   };
@@ -131,11 +127,11 @@ export function drape(
     for (let column = 0; column < columns - 1; column += 1) {
       const at = row * columns + column;
       const corners = [at, at + columns, at + columns + 1, at + 1];
-      const top = Math.max(...corners.map((corner) => (layer[corner] > SUNK * 0.5 ? base[corner] : BARE)));
-      if (top === BARE) {
+      const heights = corners.map((corner) => base[corner]);
+      if (Math.max(...heights) - Math.min(...heights) > drop || !corners.some((corner) => layer[corner] > SUNK * 0.5)) {
         continue;
       }
-      const ring = corners.map((corner) => put(corner, base[corner] < top - drop, top));
+      const ring = corners.map(put);
       indices.push(ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]);
     }
   }
@@ -145,6 +141,63 @@ export function drape(
   const net = { positions: Float32Array.from(positions), indices: Uint16Array.from(indices) };
   const count = positions.length / 3;
   return { ...net, normals: computeSmoothNormals(net), ridge: new Float32Array(count), crease: new Float32Array(count) };
+}
+
+/** Keep a layer on places that are broad on every side and large in all, and thin it out towards drops. */
+function broadOnly(raw: Float32Array, base: Float32Array, columns: number, cell: number, drop: number): Float32Array {
+  const { reach, area } = PIECE_CONFIG.laying.drape;
+  const rows = raw.length / columns;
+  const steps = Math.max(1, Math.round(reach / cell));
+  const spread = (from: Uint8Array, wanted: number): Uint8Array => {
+    let last = from;
+    for (let step = 0; step < steps; step += 1) {
+      const next = last.slice();
+      for (let row = 1; row < rows - 1; row += 1) {
+        for (let column = 1; column < columns - 1; column += 1) {
+          const at = row * columns + column;
+          // Drops count as bare, and nothing spreads across them.
+          const meets = NEIGHBOURS.some(([dx, dz]) => {
+            const other = at + dx + dz * columns;
+            const parted = Math.abs(base[other] - base[at]) >= drop;
+            return parted ? wanted === 0 : last[other] === wanted;
+          });
+          if (meets) {
+            next[at] = wanted;
+          }
+        }
+      }
+      last = next;
+    }
+    return last;
+  };
+  const cores = spread(Uint8Array.from(raw, (depth) => (depth > SUNK ? 1 : 0)), 0);
+  const met = new Uint8Array(cores.length);
+  for (let start = 0; start < cores.length; start += 1) {
+    if (cores[start] === 0 || met[start] === 1) {
+      continue;
+    }
+    const patch = [start];
+    met[start] = 1;
+    for (let index = 0; index < patch.length; index += 1) {
+      for (const [dx, dz] of NEIGHBOURS) {
+        const other = patch[index] + dx + dz * columns;
+        if (cores[other] === 1 && met[other] === 0) {
+          met[other] = 1;
+          patch.push(other);
+        }
+      }
+    }
+    if (patch.length * cell * cell < area) {
+      for (const at of patch) {
+        cores[at] = 0;
+      }
+    }
+  }
+  const kept = spread(cores, 1);
+  return raw.map((depth, at) => {
+    const besideDrop = NEIGHBOURS.some(([dx, dz]) => Math.abs((base[at + dx + dz * columns] ?? base[at]) - base[at]) >= drop);
+    return kept[at] === 1 && !besideDrop ? depth : 0;
+  });
 }
 
 /** Raise a grid of heights to the triangles of a rock, seen from above. */

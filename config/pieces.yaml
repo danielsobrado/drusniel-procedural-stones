@@ -55,7 +55,7 @@ laying:
   face:
     # Largest patch relative to the width of the face it lies on, and its smallest side.
     around: 2.4
-    least: 1.5
+    least: 1.8
     # Unequal scaling, uneven size and tilt of the beds in degrees.
     stretch: 1.35
     vary: [0.8, 1.2]
@@ -63,12 +63,14 @@ laying:
     # Relief relative to the scale of the piece, and at most this share of the rock's half
     # thickness, which may always be `leastRelief` metres.
     relief: 1.15
-    mostRelief: 0.5
+    mostRelief: 0.4
     leastRelief: 0.2
     # Share of the relief that tops keep, so that people can walk on them.
-    topRelief: 0.5
-    # Tips thinner than twice this stay bare.
-    thinnest: 0.3
+    topRelief: 0.4
+    # Whole stones stand round rock thinner than twice this, and pieces wrap round slim
+    # rock no farther than this many times half its thickness.
+    thinnest: 0.45
+    wrap: 2.8
     # Width of the border that sinks into the rock, as a share of the patch.
     border: 0.12
     # How much larger than life pieces may be on far scenery.
@@ -94,6 +96,9 @@ laying:
     sink: 0.3
     tilt: 14
     fineFrom: 0.8
+  # Snow and moss with a body lie where a top is level for `reach` metres each way and
+  # `area` square metres in all.
+  drape: { reach: 0.3, area: 0.5 }
   rock:
     stretch: 1.3
     # Smaller pieces leaning on a rock wider than `from`, relative to it.

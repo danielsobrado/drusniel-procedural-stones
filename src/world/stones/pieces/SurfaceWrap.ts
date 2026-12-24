@@ -7,6 +7,7 @@ type Distance = (x: number, y: number, z: number) => number;
 const MARGIN = 1.5;
 const SETTLE_STEPS = 3;
 const LONGEST_PULL = 0.8;
+const LEAST_SLOPE = 0.15;
 /** Slopes flatter than this have no level direction worth keeping. */
 const LEVEL_FROM = 0.75;
 
@@ -45,13 +46,19 @@ function boxedLattice(distance: Distance, { min, max }: Bounds, pitch: number, r
     return value;
   };
   return (px, py, pz) => {
-    const [u, v, w] = [(px - origin[0]) / pitch, (py - origin[1]) / pitch, (pz - origin[2]) / pitch];
+    const u = (px - origin[0]) / pitch;
+    const v = (py - origin[1]) / pitch;
+    const w = (pz - origin[2]) / pitch;
     // Beyond the box the nearest point of it answers, and the way there is added.
     const cu = Math.min(countX - 1.001, Math.max(0, u));
     const cv = Math.min(countY - 1.001, Math.max(0, v));
     const cw = Math.min(countZ - 1.001, Math.max(0, w));
-    const [x, y, z] = [Math.floor(cu), Math.floor(cv), Math.floor(cw)];
-    const [s, t, r] = [cu - x, cv - y, cw - z];
+    const x = Math.floor(cu);
+    const y = Math.floor(cv);
+    const z = Math.floor(cw);
+    const s = cu - x;
+    const t = cv - y;
+    const r = cw - z;
     const inside =
       ((at(x, y, z) * (1 - s) + at(x + 1, y, z) * s) * (1 - t) + (at(x, y + 1, z) * (1 - s) + at(x + 1, y + 1, z) * s) * t) * (1 - r) +
       ((at(x, y, z + 1) * (1 - s) + at(x + 1, y, z + 1) * s) * (1 - t) + (at(x, y + 1, z + 1) * (1 - s) + at(x + 1, y + 1, z + 1) * s) * t) * r;
@@ -75,24 +82,36 @@ export class SmoothSurface {
     this.distance = (x, y, z) => lattice(x, Math.max(y, floor), z);
   }
 
-  public normal([x, y, z]: Point): Point {
+  /** How fast the distance grows, which slim tapering rock overstates or understates. */
+  private slopes([x, y, z]: Point): Point {
     const step = this.pitch / 2;
-    return unit([
+    return [
       this.distance(x + step, y, z) - this.distance(x - step, y, z),
       this.distance(x, y + step, z) - this.distance(x, y - step, z),
       this.distance(x, y, z + step) - this.distance(x, y, z - step)
-    ]);
+    ];
+  }
+
+  public normal(point: Point): Point {
+    return unit(this.slopes(point));
+  }
+
+  /** Metres between a point and the surface, whatever the scale of the distances there. */
+  public offset(point: Point): number {
+    return this.distance(...point) / Math.max(LEAST_SLOPE, Math.hypot(...this.slopes(point)) / this.pitch);
   }
 
   /** The point of the surface near a given one. */
   public settle(point: Point): Point {
     let [x, y, z] = point;
     for (let step = 0; step < SETTLE_STEPS; step += 1) {
-      const away = Math.min(LONGEST_PULL, Math.max(-LONGEST_PULL, this.distance(x, y, z)));
-      const [nx, ny, nz] = this.normal([x, y, z]);
-      x -= nx * away;
-      y -= ny * away;
-      z -= nz * away;
+      const [sx, sy, sz] = this.slopes([x, y, z]);
+      const steep = Math.hypot(sx, sy, sz) || 1;
+      const away = this.distance(x, y, z) / Math.max(LEAST_SLOPE, steep / this.pitch);
+      const pull = Math.min(LONGEST_PULL, Math.max(-LONGEST_PULL, away)) / steep;
+      x -= sx * pull;
+      y -= sy * pull;
+      z -= sz * pull;
     }
     return [x, y, z];
   }
@@ -161,5 +180,31 @@ export function walkSurface(
       row(halfRows + index * side, point, normal, [heading[0] * side, heading[1] * side, heading[2] * side])
     );
   }
-  return { columns, rows, points, normals };
+  // Softening cuts across bends, so the net is laid back onto the rock.
+  const laid = softened(softened(points, columns, rows), columns, rows).map((point) => surface.settle(point));
+  return { columns, rows, points: laid, normals: softened(softened(normals, columns, rows), columns, rows) };
+}
+
+/** Mean of every entry of a net with its neighbours. */
+function softened(net: readonly Point[], columns: number, rows: number): Point[] {
+  return net.map((own, at) => {
+    const [column, row] = [at % columns, Math.floor(at / columns)];
+    const sum = [own[0] * 2, own[1] * 2, own[2] * 2];
+    const add = (first: number, second: number): void => {
+      for (let axis = 0; axis < 3; axis += 1) {
+        sum[axis] += net[first][axis] + net[second][axis];
+      }
+    };
+    let weight = 2;
+    // Borders only follow their own line, so that the net keeps its size.
+    if (column > 0 && column < columns - 1) {
+      add(at - 1, at + 1);
+      weight += 2;
+    }
+    if (row > 0 && row < rows - 1) {
+      add(at - columns, at + columns);
+      weight += 2;
+    }
+    return [sum[0] / weight, sum[1] / weight, sum[2] / weight];
+  });
 }

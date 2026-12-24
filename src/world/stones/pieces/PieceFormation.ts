@@ -129,10 +129,10 @@ export function buildPieceFormation(
       index, seed, height, wind: core.wind, bedTint: controls.bedTint, moss: controls.moss
     };
     const part = body.part === 'prism' ? 'block' : body.part;
-    const { faces, core: seen } = cladBody(prepared, shelf.fronts(laying.pieces), {
+    const faces = cladBody(prepared, shelf.fronts(laying.pieces), stones, {
       seed: own, cover: laying.cover, size, sink: laying.sink, budget: allowed('face'), reserved
     });
-    const hidden = splitCreases(seen, SMOOTH_CORE);
+    const hidden = splitCreases(prepared.core, SMOOTH_CORE);
     const clear = (laid: readonly LaidPiece[]): readonly LaidPiece[] =>
       reserved === undefined ? laid : laid.filter(({ positions }) => !intrudes(positions, reserved));
     const finish = (laid: readonly LaidPiece[], as: FormationPiece['part'], settings: Surroundings): FormationPiece[] =>

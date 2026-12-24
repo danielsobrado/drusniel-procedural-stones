@@ -36,6 +36,7 @@ export interface LayingConfig {
     readonly leastRelief: number;
     readonly topRelief: number;
     readonly thinnest: number;
+    readonly wrap: number;
     readonly border: number;
     readonly distantSize: number;
     readonly window: number;
@@ -57,6 +58,7 @@ export interface LayingConfig {
     readonly tilt: number;
     readonly fineFrom: number;
   };
+  readonly drape: { readonly reach: number; readonly area: number };
   readonly rock: {
     readonly stretch: number;
     readonly companions: { readonly from: number; readonly count: number; readonly size: Range };

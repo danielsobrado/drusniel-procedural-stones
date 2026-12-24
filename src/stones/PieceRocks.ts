@@ -117,9 +117,9 @@ export function rockFromPieces(
   const laid: LaidPiece[] = [];
   if (shapes.length === 0) {
     const [prepared] = prepareBodies([roundBody(size)], rockSeed);
-    laid.push(...cladBody(prepared, shelf.fronts(laying.pieces), {
+    laid.push(...cladBody(prepared, shelf.fronts(laying.pieces), [], {
       seed, cover: 1, size: laying.size, sink: laying.sink, budget: budget.boulder * detail
-    }).faces);
+    }));
   } else {
     const { shape, stance } = fitPiece(shapes, size, random);
     const deep = shape.size[1] * stance.scale[1] * rock.sink;

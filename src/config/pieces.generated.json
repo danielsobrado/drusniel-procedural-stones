@@ -229,7 +229,7 @@
     "distantShare": 0.12,
     "face": {
       "around": 2.4,
-      "least": 1.5,
+      "least": 1.8,
       "stretch": 1.35,
       "vary": [
         0.8,
@@ -237,10 +237,11 @@
       ],
       "tilt": 5,
       "relief": 1.15,
-      "mostRelief": 0.5,
+      "mostRelief": 0.4,
       "leastRelief": 0.2,
-      "topRelief": 0.5,
-      "thinnest": 0.3,
+      "topRelief": 0.4,
+      "thinnest": 0.45,
+      "wrap": 2.8,
       "border": 0.12,
       "distantSize": 2,
       "window": 1.5,
@@ -267,6 +268,10 @@
       "sink": 0.3,
       "tilt": 14,
       "fineFrom": 0.8
+    },
+    "drape": {
+      "reach": 0.3,
+      "area": 0.5
     },
     "rock": {
       "stretch": 1.3,
