@@ -636,6 +636,16 @@ export class LabRenderer {
     this.dressing.clear();
   }
 
+  /** Moss on the stones, which turns with them. */
+  public get growth(): THREE.Group {
+    return this.dressing.growth;
+  }
+
+  /** Plants and litter on the ground. */
+  public get cover(): THREE.Group {
+    return this.dressing.cover;
+  }
+
   /** Whether occlusion and plants have caught up with the stones. */
   public get settled(): boolean {
     return this.dressing.settled;

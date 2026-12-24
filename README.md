@@ -133,6 +133,7 @@ Any rock you make in the Lab can be exported as a recipe from its menu and built
 - **Cluster** mode: a family of rocks. Carved rocks compose a collection in size tiers, fractured rocks a tor, and formations a whole scene.
 - **Field** mode: streamed chunks of the original stones over rolling ground, with the same LOD split the world uses.
 - **Walk** mode: walk and jump over the scene, or over platforms cut from the current rock. **Analyse** sends a pilot along the course and reports what it passed.
+- **Mine** mode: strike the rocks on stage with a pickaxe, hammer, drill or cutting beam until they crack, give way and fall apart under physics, against the ground and whatever stands beside them. Break the pieces again, gather what glows, and export the broken rock as named pieces. The project stays as it is.
 - **Sculpt:** grab, move vertices, inflate, carve, crack, smooth, flatten and chip, stored as a layer over the generated mesh.
 - **Looks:** realistic, stylised, hand-painted, toon, low poly and clay.
 - **Performance:** frame statistics, scene inventory and a benchmark that adds one feature at a time.
@@ -146,6 +147,7 @@ Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, vei
 - Rock kernels, free of Three.js: `src/world/stones/` (clipped), `fractured/`, `faceted/` (carved) and `formation/`
 - Stages, materials and compositions: `src/stones/*`
 - Shaders: `src/world/stones/*Shader.ts`; ground: `src/floor/*`; moss, plants and litter: `src/dressing/*`
+- Mining: `src/mining/*` for the library, `src/mine/*` for the Lab; numbers in `config/rubble.yaml` and `config/mining.yaml`
 - Sculpting: `src/sculpt/*`; walking test: `src/walk/*`; profiler: `src/performance/*`
 - Settings: `config/*.yaml`. Run `npm run generate:config` after editing them.
 - Library pictures: `scripts/render-thumbnails.mjs`

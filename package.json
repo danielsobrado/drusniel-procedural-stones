@@ -37,6 +37,10 @@
       "types": "./package-dist/types/mining/index.d.ts",
       "import": "./package-dist/mining.js"
     },
+    "./mining/physics": {
+      "types": "./package-dist/types/mining/physics/index.d.ts",
+      "import": "./package-dist/physics.js"
+    },
     "./worker": "./package-dist/worker.js"
   },
   "scripts": {
@@ -57,9 +61,13 @@
     "release:npm": "npm run pack:check && npm publish --tag next --access public"
   },
   "peerDependencies": {
+    "@dimforge/rapier3d-compat": ">=0.19.0 <1",
     "three": ">=0.185.0 <1"
   },
   "peerDependenciesMeta": {
+    "@dimforge/rapier3d-compat": {
+      "optional": true
+    },
     "three": {
       "optional": true
     }

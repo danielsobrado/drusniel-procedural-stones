@@ -221,7 +221,8 @@
 
 .is-sculpting .level-bar,
 [data-on-stage="walk"] .tool-rail,
-[data-on-stage="walk"] .stage-label { display: none; }
+[data-on-stage="walk"] .stage-label,
+[data-on-stage="mine"] :is([data-command="sculpt"], [data-command="compare"], [data-command="reroll"], .performance-hud) { display: none; }
 
 .toast {
   position: absolute;
@@ -297,7 +298,8 @@
     padding: var(--safe-top) max(2px, var(--safe-right)) 0 max(2px, var(--safe-left));
   }
 
-  .mode-switch { flex: 0 1 236px; margin: 0 auto; }
+  .mode-switch { flex: 0 1 262px; margin: 0 auto; }
+  .mode-switch button { flex: 1 1 auto; min-width: 0; padding: 0 3px; }
 
   .tabs {
     position: absolute;
