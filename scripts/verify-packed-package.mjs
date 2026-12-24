@@ -157,9 +157,6 @@ running.dispose();
   const engine = join(consumerNodeModules, '@dimforge');
   await rm(engine, { recursive: true, force: true });
   await run(process.execPath, [join(consumerDirectory, 'smoke.mjs')], consumerDirectory);
-  await cp(resolve(repositoryRoot, 'node_modules/@dimforge'), engine, { recursive: true });
-  await writeFile(join(consumerDirectory, 'physics.mjs'), physicsSource.trimStart(), 'utf8');
-  await run(process.execPath, [join(consumerDirectory, 'physics.mjs')], consumerDirectory);
 
   const typeSource = `
 import {
@@ -168,8 +165,7 @@ import {
   generateStoneFromAssetRecipe,
   type StoneSurfaceData
 } from '@drusniel/procedural-stone';
-import { breakSolid, type BreakAnimator, type RockShard } from '@drusniel/procedural-stone/mining';
-import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
+import { breakSolid, createBallisticAnimator, type BreakAnimator, type RockShard } from '@drusniel/procedural-stone/mining';
 import {
   createStoneAssetGeometry,
   createStoneGeometry
@@ -183,7 +179,7 @@ createStoneAssetGeometry(asset);
 void surface;
 const shards: RockShard[] = breakSolid({ mesh: generated.mesh, material: 'basalt', seed: 1, generation: 0 });
 void shards;
-const animator: Promise<BreakAnimator> = createRapierAnimator();
+const animator: BreakAnimator = createBallisticAnimator();
 void animator;
 `;
   await writeFile(join(consumerDirectory, 'consumer.ts'), typeSource.trimStart(), 'utf8');
@@ -205,6 +201,29 @@ void animator;
   await run(
     process.execPath,
     [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.json'],
+    consumerDirectory
+  );
+
+  // With its engine the physics works too. The engine's own types ask for disposable resources.
+  await cp(resolve(repositoryRoot, 'node_modules/@dimforge'), engine, { recursive: true });
+  await writeFile(join(consumerDirectory, 'physics.mjs'), physicsSource.trimStart(), 'utf8');
+  await run(process.execPath, [join(consumerDirectory, 'physics.mjs')], consumerDirectory);
+  const configuration = JSON.parse(await readFile(join(consumerDirectory, 'tsconfig.json'), 'utf8'));
+  configuration.compilerOptions.lib = ['ES2022', 'DOM', 'DOM.Iterable', 'ESNext.Disposable'];
+  configuration.include = ['physics.ts'];
+  await writeFile(join(consumerDirectory, 'tsconfig.physics.json'), JSON.stringify(configuration), 'utf8');
+  await writeFile(
+    join(consumerDirectory, 'physics.ts'),
+    `import type { BreakAnimator } from '@drusniel/procedural-stone/mining';
+import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
+
+export const animator: Promise<BreakAnimator> = createRapierAnimator({ gravity: 3.7 });
+`,
+    'utf8'
+  );
+  await run(
+    process.execPath,
+    [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', 'tsconfig.physics.json'],
     consumerDirectory
   );
 

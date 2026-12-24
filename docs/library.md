@@ -333,7 +333,8 @@ const result = strikeRock(solid, damage, strike, shards);
 
 `./mining/physics` moves the pieces as rigid bodies: they start where they were, held by each other, and get only
 the momentum of the blow and their own weight. It needs `@dimforge/rapier3d-compat`, an optional peer
-dependency that no other entry touches. The engine is fetched by `createRapierAnimator`.
+dependency that no other entry touches. The engine is fetched by `createRapierAnimator`. Its own types need
+`"ESNext.Disposable"` in the `lib` of your `tsconfig.json`, or `skipLibCheck`.
 
 ```ts
 import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
