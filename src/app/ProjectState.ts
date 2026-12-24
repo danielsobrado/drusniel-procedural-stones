@@ -16,6 +16,7 @@ import {
 } from '../config/rockTextureConfig';
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
+import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
@@ -194,6 +195,8 @@ export interface ProjectState {
   field: FieldSettings;
   /** Imported rock model shown instead of a generated stone. */
   modelKey: string | null;
+  /** What the rocks are made of, and the detail pieces chosen for them. */
+  source: Mutable<RockSource>;
   surface: SurfaceSettings;
   floor: Mutable<FloorSettings>;
   light: LightSettings;
@@ -269,6 +272,7 @@ export function createDefaultProject(): ProjectState {
     },
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
+    source: normalizeRockSource({}),
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
@@ -469,6 +473,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);
+  base.source = normalizeRockSource(raw.source);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);

@@ -33,6 +33,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
       : [state.cluster, state.floor.relief],
     isFormationId(archetype) && state.formation,
     detail,
+    state.source.kind === 'pieces' && state.source,
     mode === 'walk' && [state.walk, state.arena]
   ]);
 }

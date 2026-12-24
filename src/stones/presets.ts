@@ -3,6 +3,7 @@ import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
+import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
 import { SNOW_PRESETS } from './presets/snow';
@@ -43,6 +44,8 @@ export interface StonePreset {
   readonly mode?: 'single' | 'cluster';
   readonly cluster?: Readonly<Record<string, number>>;
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
+  /** Detail pieces, and how they are laid, when the rock is built from scans. */
+  readonly source?: Readonly<Partial<RockSource>>;
 }
 
 /** Formations carry their own moss mask, so the shader's colonies stay in the background. */

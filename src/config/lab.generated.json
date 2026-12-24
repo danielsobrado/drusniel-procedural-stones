@@ -1005,6 +1005,50 @@
       "default": 1
     }
   },
+  "pieces": {
+    "seed": {
+      "min": 0,
+      "max": 9999,
+      "step": 1,
+      "default": 1
+    },
+    "cover": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.85
+    },
+    "size": {
+      "min": 0.3,
+      "max": 3,
+      "step": 0.01,
+      "default": 1
+    },
+    "sink": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.35
+    },
+    "boulders": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
+    },
+    "loose": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
+    },
+    "colour": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.35
+    }
+  },
   "field": {
     "seed": {
       "min": 0,

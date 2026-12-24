@@ -43,6 +43,11 @@
   },
   "others": [
     {
+      "label": "Scanned rocks and cliffs",
+      "by": "Poly Haven",
+      "licence": "CC0"
+    },
+    {
       "label": "Rock and ground scans",
       "by": "Poly Haven and ambientCG",
       "licence": "CC0"

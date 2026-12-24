@@ -29,6 +29,7 @@ models:
 
 # No attribution required, listed with thanks.
 others:
+  - { label: Scanned rocks and cliffs, by: Poly Haven, licence: CC0 }
   - { label: Rock and ground scans, by: Poly Haven and ambientCG, licence: CC0 }
   - { label: Baked rock and ground surfaces, by: drusniel-procedural-textures, licence: Apache-2.0 }
   - { label: Skies, by: Poly Haven, licence: CC0 }

@@ -18,6 +18,7 @@ export interface LabConfig {
   readonly stages: Record<string, Record<string, ControlRange>>;
   readonly cluster: Record<string, ControlRange>;
   readonly formation: Record<string, ControlRange>;
+  readonly pieces: Record<string, ControlRange>;
   readonly field: Record<string, ControlRange>;
   readonly floor: Record<string, ControlRange>;
   readonly light: Record<string, ControlRange>;
@@ -78,6 +79,7 @@ function parseLabConfig(source: unknown): LabConfig {
     stages: stageRanges,
     cluster: asRangeMap(raw.cluster, 'cluster'),
     formation: asRangeMap(raw.formation, 'formation'),
+    pieces: asRangeMap(raw.pieces, 'pieces'),
     field: asRangeMap(raw.field, 'field'),
     floor: asRangeMap(raw.floor, 'floor'),
     light: asRangeMap(raw.light, 'light'),

@@ -45,6 +45,33 @@ taken from the npm package `@pmndrs/assets` 1.7.0.
 [KayKit Adventurers](https://github.com/KayKit-Game-Assets) by Kay Lousberg
 (CC0), cut down to four animations and without its weapons.
 
+## Detail pieces
+
+`public/models/pieces/` holds rocks by [Poly Haven](https://polyhaven.com),
+CC0 1.0 Universal, which requires no attribution. `tools/pieces/build.mjs`
+simplified them, scaled them and moved their colour onto the vertices. The files
+came from a public [mirror](https://github.com/zuujis-cc0/polyhaven-models-nature)
+that lists each original with its checksum. The npm package does not contain them.
+
+| Files | Asset | Authors |
+|---|---|---|
+| `layered-face.glb` | [rock_face_01](https://polyhaven.com/a/rock_face_01) | Dario Barresi |
+| `bedded-wall.glb` | [rock_face_02](https://polyhaven.com/a/rock_face_02) | Dario Barresi, Rico Cilliers |
+| `block-wall.glb` | [namaqualand_cliff_01](https://polyhaven.com/a/namaqualand_cliff_01) | Jenelle van Heerden, Rico Cilliers |
+| `cracked-cliff.glb` | [namaqualand_cliff_02](https://polyhaven.com/a/namaqualand_cliff_02) | Dario Barresi, Rico Cilliers |
+| `sea-cliff.glb` | [coastal_cliff_02](https://polyhaven.com/a/coastal_cliff_02) | Rob Tuytel |
+| `jagged-boulder.glb` | [boulder_01](https://polyhaven.com/a/boulder_01) | Rico Cilliers |
+| `split-blocks.glb` | [namaqualand_boulder_02](https://polyhaven.com/a/namaqualand_boulder_02) | Greg Zaal, Rico Cilliers |
+| `square-block.glb` | [namaqualand_boulder_03](https://polyhaven.com/a/namaqualand_boulder_03) | Dario Barresi, Jenelle van Heerden |
+| `rust-boulder.glb` | [namaqualand_boulder_04](https://polyhaven.com/a/namaqualand_boulder_04) | Jenelle van Heerden |
+| `long-slab.glb` | [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05) | Dario Barresi, Jenelle van Heerden |
+| `round-boulder.glb` | [namaqualand_boulder_06](https://polyhaven.com/a/namaqualand_boulder_06) | Greg Zaal, Jenelle van Heerden |
+| `perched-slab.glb` | [coast_rocks_05](https://polyhaven.com/a/coast_rocks_05) | Rob Tuytel |
+| `saddle-rock.glb` | [moon_rock_04](https://polyhaven.com/a/moon_rock_04) | Greg Zaal, Jenelle van Heerden, Rico Cilliers |
+| `leaning-tooth.glb` | [moon_rock_05](https://polyhaven.com/a/moon_rock_05) | Greg Zaal, Jenelle van Heerden, Rico Cilliers |
+| `wedge-stone.glb`, `flat-stone.glb`, `chunk-stone.glb` | [rock_moss_set_01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen |
+| `broken-stone.glb` | [rock_07](https://polyhaven.com/a/rock_07) | Jenelle van Heerden |
+
 ## Rock models: attribution required
 
 These models are licensed under

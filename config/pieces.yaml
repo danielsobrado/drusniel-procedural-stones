@@ -1,0 +1,36 @@
+# Detail pieces that the "Scanned & sculpted" rock source builds rocks from.
+#
+# role says where a piece belongs: a face clads steep rock, a boulder stands on
+# its own or crowns a rock, loose rock lies at the foot. size is the longest
+# side in metres. kind tells a photogrammetry scan from a hand-sculpted model.
+# credit names the work in credits.yaml where a licence asks for it.
+# source, node, turn and triangles are read by tools/pieces/build.mjs only.
+
+directory: ./models/pieces
+# What a rock is built from until someone chooses.
+defaultKit: [layeredFace, crackedCliff, squareBlock, rustBoulder, wedgeStone, flatStone]
+kinds: { scan: Scanned, sculpt: Sculpted }
+roles: { face: Rock faces, boulder: Boulders, loose: Loose rock }
+
+pieces:
+  layeredFace: { label: Layered face, file: layered-face, kind: scan, role: face, size: 5, source: rock_face_01, triangles: 14000 }
+  beddedWall: { label: Bedded wall, file: bedded-wall, kind: scan, role: face, size: 4, source: rock_face_02, triangles: 14000 }
+  blockWall: { label: Rounded blocks, file: block-wall, kind: scan, role: face, size: 8, source: namaqualand_cliff_01, triangles: 14000 }
+  crackedCliff: { label: Cracked cliff, file: cracked-cliff, kind: scan, role: face, size: 14, source: namaqualand_cliff_02, triangles: 20000 }
+  seaCliff: { label: Sea cliff, file: sea-cliff, kind: scan, role: face, size: 18, source: coastal_cliff_02, triangles: 20000 }
+  jaggedBoulder: { label: Jagged boulder, file: jagged-boulder, kind: scan, role: boulder, size: 2, source: boulder_01, triangles: 12000 }
+  splitBlocks: { label: Split blocks, file: split-blocks, kind: scan, role: boulder, size: 3, source: namaqualand_boulder_02, triangles: 12000 }
+  squareBlock: { label: Square block, file: square-block, kind: scan, role: boulder, size: 3, source: namaqualand_boulder_03, triangles: 10000 }
+  rustBoulder: { label: Rust boulder, file: rust-boulder, kind: scan, role: boulder, size: 3, source: namaqualand_boulder_04, triangles: 10000 }
+  longSlab: { label: Long slab, file: long-slab, kind: scan, role: boulder, size: 2, source: namaqualand_boulder_05, triangles: 9000 }
+  roundBoulder: { label: Round boulder, file: round-boulder, kind: scan, role: boulder, size: 2, source: namaqualand_boulder_06, triangles: 9000 }
+  perchedSlab: { label: Perched slab, file: perched-slab, kind: scan, role: boulder, size: 4, source: coast_rocks_05, triangles: 14000 }
+  saddleRock: { label: Saddle rock, file: saddle-rock, kind: scan, role: boulder, size: 3, source: moon_rock_04, triangles: 5000 }
+  leaningTooth: { label: Leaning tooth, file: leaning-tooth, kind: scan, role: boulder, size: 4, source: moon_rock_05, triangles: 5000 }
+  wedgeStone: { label: Wedge stone, file: wedge-stone, kind: scan, role: loose, size: 1.6, source: rock_moss_set_01, node: rock_moss_set_01_rock01, triangles: 4000 }
+  flatStone: { label: Flat stone, file: flat-stone, kind: scan, role: loose, size: 1.4, source: rock_moss_set_01, node: rock_moss_set_01_rock05, triangles: 4000 }
+  chunkStone: { label: Chunky stone, file: chunk-stone, kind: scan, role: loose, size: 1.2, source: rock_moss_set_01, node: rock_moss_set_01_rock04, triangles: 4000 }
+  brokenStone: { label: Broken stone, file: broken-stone, kind: scan, role: loose, size: 1, source: rock_07, triangles: 4000 }
+  sculptedSpire: { label: Sculpted spire, file: ../rocks/stylized-spire, kind: sculpt, role: boulder, size: 4, credit: stylizedSpire }
+  sculptedMassif: { label: Sculpted massif, file: ../rocks/stylized-massif, kind: sculpt, role: boulder, size: 5, credit: stylizedMassif }
+  sculptedBoulder: { label: Sculpted boulder, file: ../rocks/stylized-boulder, kind: sculpt, role: boulder, size: 2.5, credit: stylizedBoulder }
