@@ -33,6 +33,10 @@
       "types": "./package-dist/types/library/collision.d.ts",
       "import": "./package-dist/collision.js"
     },
+    "./mining": {
+      "types": "./package-dist/types/mining/index.d.ts",
+      "import": "./package-dist/mining.js"
+    },
     "./worker": "./package-dist/worker.js"
   },
   "scripts": {

@@ -17,6 +17,7 @@ Procedural Stone Lab
         +-- .            recipes and typed-array geometry, no three.js, no DOM
         +-- ./presets    the Lab's presets as recipes
         +-- ./collision  merged triangles, places to stand
+        +-- ./mining     blows, cracks and solid pieces of broken rock
         +-- ./three      objects, materials, levels of detail, moss
         +-- ./worker     geometry off the main thread
 ```
@@ -247,6 +248,53 @@ import { analyseRockWalkability, createRockCollision } from '@drusniel/procedura
 const shape = rock.levels[rock.levels.length - 1];
 const { positions, indices } = createRockCollision(shape); // relative to rock.object
 const { area, levels } = analyseRockWalkability(shape, 45);
+```
+
+## Mining
+
+`./mining` breaks a rock into solid pieces that fill it exactly. It is plain functions over plain data, without
+three.js or physics, and the same rock and the same first blow give the same pieces everywhere.
+
+```ts
+import { crackField, NO_DAMAGE, strikeRock, yieldOf, type Solid } from '@drusniel/procedural-stone/mining';
+
+const [part] = generateRockScene(recipe).parts;
+const solid: Solid = { mesh: part.mesh, material: 'granite', seed: recipe.seed, generation: 0 };
+let damage = NO_DAMAGE;
+
+function hit(point, direction) {
+  // Both in the rock's own space, `direction` of length 1.
+  const result = strikeRock(solid, damage, { point, direction, tool: 'pickaxe' });
+  damage = result.damage; // plain JSON, worth saving
+  if (result.shards) {
+    for (const { mesh, center, mass, hull, touching, pickup } of result.shards) {
+      // mesh and hull lie around the piece's centre of mass, which was at `center` in the rock
+    }
+  } else if (result.stage > 0) {
+    const cracks = crackField(solid, damage);
+  }
+}
+```
+
+- `config/materials.yaml` in the repository lists the materials and tools. A tool below a material's `tier` glances off.
+- `breakSolid(solid, { strike, damage })` gives the pieces without counting work. The first blow that left a mark sets
+  the pattern; later ones only drive its cracks on. A saved `damage` therefore brings back the same pieces.
+- A `RockShard` is a `Solid`, so it can be struck and broken again. `pickup` marks pieces that are too small or were
+  broken often enough; `yieldOf(shard)` is what one is worth.
+- The outside of a piece keeps every attribute of the rock. `fresh` is 1 on broken faces, which carry no moss,
+  lichen or stains. Pass `occlusion` with the solid if you baked it, and the pieces carry it on.
+- Textures of the rock material are laid out in the rock's own space. Draw `meshInPlace(shard)` below a pivot at
+  `shard.origin` and they stay where they were. `buildShardSurface(shard, recipe)` gives its colours.
+- `crackField` gives a mesh that looks the same and has vertices along the cracks, with two numbers each: `distance`
+  to the nearest crack in metres, and `arrival`, when the crack gets there. Draw a crack where `distance` is below
+  its width and `arrival` below `reach`.
+- Rocks that are open at the foot are closed first. Rocks made of several bodies come apart into those as well.
+
+A break takes from 50 to a few hundred milliseconds. Ask for it at the first blow and it is ready long before the last:
+
+```ts
+const { shards, cracks } = await builder.break(solid, damage); // a RockBuilder, see below
+const result = strikeRock(solid, damage, strike, shards);
 ```
 
 ## Workers

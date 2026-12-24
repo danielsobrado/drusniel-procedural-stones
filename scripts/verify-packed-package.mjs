@@ -89,6 +89,7 @@ import {
   generateStoneFromAssetRecipe
 } from '@drusniel/procedural-stone';
 import { createRockCollision } from '@drusniel/procedural-stone/collision';
+import { breakSolid, crackField, NO_DAMAGE, strikeRock } from '@drusniel/procedural-stone/mining';
 import {
   createRock,
   createStoneAssetGeometry,
@@ -108,6 +109,12 @@ const assetGeometry = createStoneAssetGeometry(asset);
 if (!assetGeometry.getAttribute('color')) throw new Error('Three asset geometry is missing color.');
 coreGeometry.dispose();
 assetGeometry.dispose();
+const solid = { mesh: generated.mesh, material: 'granite', seed: 5, generation: 0 };
+const strike = { point: [0, 0.6, 0.4], direction: [0, -0.6, -0.8], tool: 'hammer' };
+const { damage } = strikeRock(solid, NO_DAMAGE, strike);
+if (breakSolid(solid, { damage }).length < 2 || crackField(solid, damage) === undefined) {
+  throw new Error('The rock does not break.');
+}
 const recipe = normalizeRockRecipe(JSON.parse(serializeRockRecipe(createRockRecipe('moss-blanket'))));
 const [near, far] = generateRockLevels(recipe, [1, 0.4]);
 if (createRockCollision(far).indices.length >= createRockCollision(near).indices.length) {
@@ -128,6 +135,7 @@ import {
   generateStoneFromAssetRecipe,
   type StoneSurfaceData
 } from '@drusniel/procedural-stone';
+import { breakSolid, type RockShard } from '@drusniel/procedural-stone/mining';
 import {
   createStoneAssetGeometry,
   createStoneGeometry
@@ -139,6 +147,8 @@ const asset = generateStoneFromAssetRecipe(createDefaultStoneAssetRecipe());
 const surface: StoneSurfaceData = asset.surface;
 createStoneAssetGeometry(asset);
 void surface;
+const shards: RockShard[] = breakSolid({ mesh: generated.mesh, material: 'basalt', seed: 1, generation: 0 });
+void shards;
 `;
   await writeFile(join(consumerDirectory, 'consumer.ts'), typeSource.trimStart(), 'utf8');
   await writeFile(

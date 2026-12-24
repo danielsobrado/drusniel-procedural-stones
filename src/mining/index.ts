@@ -1,4 +1,5 @@
 export { MATERIAL_CONFIG, isMaterialKey, isToolKey, type BreakStyle, type MiningTool, type RockMaterial } from '../config/materialConfig';
+export { previewBreak, type BreakPreview } from './breakJob';
 export { breakSolid, type BreakOptions } from './breakSolid';
 export { crackField, type CrackField } from './crackField';
 export type { Point, RockDamage, RockShard, Solid, Strike, StrikeResult } from './MiningTypes';

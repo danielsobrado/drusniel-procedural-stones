@@ -1,7 +1,7 @@
 import { MATERIAL_CONFIG } from '../config/materialConfig';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { breakSolid } from './breakSolid';
-import type { Point, RockDamage, Solid, Strike, StrikeResult } from './MiningTypes';
+import type { Point, RockDamage, RockShard, Solid, Strike, StrikeResult } from './MiningTypes';
 
 /** Share of a blow that a face struck at a flat angle still takes. */
 const GRAZE = 0.35;
@@ -65,8 +65,8 @@ function facingAt({ positions, normals }: StoneMeshData, [x, y, z]: Point): Poin
 
 const rounded = ([x, y, z]: Point): Point => [Math.round(x * PRECISION) / PRECISION, Math.round(y * PRECISION) / PRECISION, Math.round(z * PRECISION) / PRECISION];
 
-/** Land a blow on a solid with the damage it has so far. */
-export function strikeRock(solid: Solid, damage: RockDamage, strike: Strike): StrikeResult {
+/** Land a blow on a solid with the damage it has so far. `pieces` are those of a break worked out ahead. */
+export function strikeRock(solid: Solid, damage: RockDamage, strike: Strike, pieces?: readonly RockShard[]): StrikeResult {
   const { breaking, materials, tools } = MATERIAL_CONFIG;
   const material = materials[solid.material];
   const tool = tools[strike.tool];
@@ -93,5 +93,5 @@ export function strikeRock(solid: Solid, damage: RockDamage, strike: Strike): St
     // Nothing worth keeping as a piece is left.
     return { damage: next, glanced: false, stage, shards: [], yields: { [solid.material]: freed + yieldOf(solid)[solid.material] } };
   }
-  return { damage: next, glanced: false, stage, shards: breakSolid(solid, { strike, damage: next }), yields: { [solid.material]: freed } };
+  return { damage: next, glanced: false, stage, shards: pieces ?? breakSolid(solid, { strike, damage: next }), yields: { [solid.material]: freed } };
 }

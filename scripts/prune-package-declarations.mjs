@@ -9,6 +9,7 @@ const entrypoints = [
   resolve(declarationsRoot, 'library/index.d.ts'),
   resolve(declarationsRoot, 'library/presets.d.ts'),
   resolve(declarationsRoot, 'library/collision.d.ts'),
+  resolve(declarationsRoot, 'mining/index.d.ts'),
   resolve(declarationsRoot, 'library/three/index.d.ts')
 ];
 const specifierPattern = /(?:from\s+|import\s*\()(['"])([^'"]+)\1/g;

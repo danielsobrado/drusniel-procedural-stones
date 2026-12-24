@@ -32,6 +32,7 @@ export default defineConfig({
         three: fileURLToPath(new URL('./src/library/three/index.ts', import.meta.url)),
         presets: fileURLToPath(new URL('./src/library/presets.ts', import.meta.url)),
         collision: fileURLToPath(new URL('./src/library/collision.ts', import.meta.url)),
+        mining: fileURLToPath(new URL('./src/mining/index.ts', import.meta.url)),
         worker: fileURLToPath(new URL('./src/library/worker.ts', import.meta.url))
       },
       formats: ['es'],

@@ -1,9 +1,10 @@
 import { generateRockLevels, type RockScene } from './rockScene';
+import { answerBreak, type BreakReply, type BreakRequest } from '../mining/breakJob';
 import type { RockReply, RockRequest } from './rockMessages';
 
 const host = self as unknown as {
-  onmessage: ((event: MessageEvent<RockRequest>) => void) | null;
-  postMessage(reply: RockReply, transfer: Transferable[]): void;
+  onmessage: ((event: MessageEvent<RockRequest | BreakRequest>) => void) | null;
+  postMessage(reply: RockReply | BreakReply, transfer: Transferable[]): void;
 };
 
 /** Every distinct buffer of the scenes, so they move instead of being copied. */
@@ -20,8 +21,14 @@ function buffersOf(scenes: readonly RockScene[]): ArrayBuffer[] {
 }
 
 /** One reply per request, in order. */
-host.onmessage = ({ data: { id, recipe, details, model, pieces } }) => {
+host.onmessage = ({ data }) => {
+  const { id } = data;
   try {
+    if ('solid' in data) {
+      host.postMessage({ id, broken: answerBreak(data) }, []);
+      return;
+    }
+    const { recipe, details, model, pieces } = data;
     const scenes = generateRockLevels(recipe, details, { model, pieces });
     host.postMessage({ id, scenes }, buffersOf(scenes));
   } catch (error) {
