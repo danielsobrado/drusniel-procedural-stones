@@ -2,8 +2,22 @@ const HULL_CORNERS = 72;
 /** Corners nearer to each other than this share of the piece are one, as nearly flush faces tremble. */
 const CLOSE = 0.07;
 
-/** Corners of a small convex hull round points: the furthest one in each of many directions. */
+const known = new WeakMap<object, Float32Array>();
+
+/**
+ * Corners of a small convex hull round points: the furthest one in each of many directions. Kept with the
+ * points, so that a host can ask for them ahead of a break; the answer is not to be changed.
+ */
 export function hullCorners(positions: ArrayLike<number>): Float32Array {
+  let corners = known.get(positions as object);
+  if (corners === undefined) {
+    corners = findCorners(positions);
+    known.set(positions as object, corners);
+  }
+  return corners;
+}
+
+function findCorners(positions: ArrayLike<number>): Float32Array {
   const corners = new Set<number>();
   for (let index = 0; index < HULL_CORNERS; index += 1) {
     const y = 1 - ((index + 0.5) / HULL_CORNERS) * 2;

@@ -103,18 +103,28 @@ const PLACE = 1e4;
 /** Farther from a crack than anything drawn beside it. */
 const FAR = 1;
 
+const placeKey = (positions: Float32Array, vertex: number, [x, y, z]: Point): string =>
+  `${Math.round((positions[vertex * 3] + x) * PLACE)},${Math.round((positions[vertex * 3 + 1] + y) * PLACE)},${Math.round((positions[vertex * 3 + 2] + z) * PLACE)}`;
+
+const linesOf = new WeakMap<CrackField, ReadonlyMap<string, readonly [number, number]>>();
+
+/** Cracks by place, once for all pieces. */
+function crackLines(field: CrackField): ReadonlyMap<string, readonly [number, number]> {
+  let lines = linesOf.get(field);
+  if (lines === undefined) {
+    lines = new Map(Array.from(field.distance, (distance, vertex) => [placeKey(field.mesh.positions, vertex, [0, 0, 0]), [distance, field.arrival[vertex]]]));
+    linesOf.set(field, lines);
+  }
+  return lines;
+}
+
 /** The cracks of a rock on one of its pieces, so that nothing changes in the frame it comes apart. */
 export function rimCracks({ mesh, fresh, center }: RockShard, field: CrackField): CrackStreams {
-  const keyOf = (positions: Float32Array, vertex: number, [x, y, z]: Point): string =>
-    `${Math.round((positions[vertex * 3] + x) * PLACE)},${Math.round((positions[vertex * 3 + 1] + y) * PLACE)},${Math.round((positions[vertex * 3 + 2] + z) * PLACE)}`;
-  const lines = new Map<string, readonly [number, number]>();
-  field.distance.forEach((distance, vertex) => {
-    lines.set(keyOf(field.mesh.positions, vertex, [0, 0, 0]), [distance, field.arrival[vertex]]);
-  });
+  const lines = crackLines(field);
   const distance = new Float32Array(fresh.length).fill(FAR);
   const arrival = new Float32Array(fresh.length).fill(1);
   fresh.forEach((value, vertex) => {
-    const found = value > 0.5 ? undefined : lines.get(keyOf(mesh.positions, vertex, center));
+    const found = value > 0.5 ? undefined : lines.get(placeKey(mesh.positions, vertex, center));
     if (found !== undefined) {
       [distance[vertex], arrival[vertex]] = found;
     }

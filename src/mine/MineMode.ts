@@ -112,6 +112,8 @@ interface Chunk {
   waiting: Blow | null;
   /** The cracks as they came, and the pieces that have dropped off since. */
   field: CrackField | null;
+  /** The same with the holes that they left. */
+  holed: CrackField | null;
   readonly gone: RockShard[];
   readonly extra?: THREE.Mesh;
   hull: THREE.LineSegments | null;
@@ -526,7 +528,7 @@ export class MineMode {
     }
   }
 
-  private place({ geometry, crystals, ...rest }: Omit<Chunk, 'mesh' | 'extra' | 'feed' | 'field' | 'gone' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry; readonly crystals?: THREE.BufferGeometry }): Chunk {
+  private place({ geometry, crystals, ...rest }: Omit<Chunk, 'mesh' | 'extra' | 'feed' | 'field' | 'holed' | 'gone' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry; readonly crystals?: THREE.BufferGeometry }): Chunk {
     const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geometry, rest.material.material);
     const extra = crystals && new THREE.Mesh(crystals, rest.material.material);
     for (const part of extra === undefined ? [mesh] : [mesh, extra]) {
@@ -535,7 +537,7 @@ export class MineMode {
       part.matrixAutoUpdate = false;
       this.group.add(part);
     }
-    const chunk: Chunk = { ...rest, mesh, extra, feed: null, field: null, gone: [], loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
+    const chunk: Chunk = { ...rest, mesh, extra, feed: null, field: null, holed: null, gone: [], loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
     this.chunks.set(chunk.key, chunk);
     this.pose(chunk);
     this.showHull(chunk);
@@ -1114,8 +1116,11 @@ export class MineMode {
         mesh.material = chunk.material.material;
       }
     }
+    // Only the newest hole has to be cut while the cracks stay the same.
+    const newest = chunk.gone[chunk.gone.length - 1];
+    chunk.holed = chunk.field === field && chunk.holed !== null && newest !== undefined ? withoutPiece(chunk.holed, newest) : chunk.gone.reduce(withoutPiece, field);
     chunk.field = field;
-    const { mesh, fresh, occlusion, distance, arrival } = chunk.gone.reduce(withoutPiece, field);
+    const { mesh, fresh, occlusion, distance, arrival } = chunk.holed;
     chunk.mesh.geometry.dispose();
     chunk.mesh.geometry = stageGeometry({ mesh, fresh, occlusion, origin: entry.solid.origin, material: entry.solid.material }, chunk.rock.look, { distance, arrival });
     chunk.material.setCracks(chunk.material.reach, Math.cbrt(chunk.volume));

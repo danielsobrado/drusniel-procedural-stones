@@ -5,20 +5,40 @@ import type { StoneMeshData } from '../world/stones/StoneGeometry';
 /** How far below the skin a triangle is looked for, in metres. */
 const BELOW = 0.004;
 
-/** Whether a point lies in a closed mesh around its own centre, by the turns of its surface seen from there. */
+/** Along the edge between two corners, where it passes a height z: its y, or with `axis` 0 its x. */
+function passes(p: Float32Array, from: number, to: number, z: number, axis: 0 | 1): number {
+  // The same edge gives the same place from either side.
+  const [one, two] = from < to ? [from, to] : [to, from];
+  return p[one + axis] + ((p[two + axis] - p[one + axis]) * (z - p[one + 2])) / (p[two + 2] - p[one + 2]);
+}
+
+/** Whether a point lies in a closed mesh around its own centre: a line from there along x leaves it an odd number of times. */
 function inside({ positions: p, indices }: StoneMeshData, x: number, y: number, z: number): boolean {
-  let turns = 0;
+  let odd = false;
   for (let at = 0; at < indices.length; at += 3) {
-    const [a, b, c] = [indices[at] * 3, indices[at + 1] * 3, indices[at + 2] * 3];
-    const [ax, ay, az] = [p[a] - x, p[a + 1] - y, p[a + 2] - z];
-    const [bx, by, bz] = [p[b] - x, p[b + 1] - y, p[b + 2] - z];
-    const [cx, cy, cz] = [p[c] - x, p[c + 1] - y, p[c + 2] - z];
-    const [la, lb, lc] = [Math.hypot(ax, ay, az), Math.hypot(bx, by, bz), Math.hypot(cx, cy, cz)];
-    const volume = ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
-    const spread = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (bx * cx + by * cy + bz * cz) * la + (cx * ax + cy * ay + cz * az) * lb;
-    turns += Math.atan2(volume, spread);
+    const a = indices[at] * 3;
+    const b = indices[at + 1] * 3;
+    const c = indices[at + 2] * 3;
+    // Corners on the line count as above it, so that an edge belongs to one of its triangles.
+    const [high, low, last] = [p[a + 2] >= z, p[b + 2] >= z, p[c + 2] >= z];
+    if ((high === low && low === last) || (p[a] < x && p[b] < x && p[c] < x)) {
+      continue;
+    }
+    // The corner that is alone on its side of z; the line can only cross between the two edges from there.
+    const alone = low === last ? a : high === last ? b : c;
+    const next = alone === a ? b : alone === b ? c : a;
+    const other = alone === a ? c : alone === b ? a : b;
+    const y1 = passes(p, alone, next, z, 1);
+    const y2 = passes(p, alone, other, z, 1);
+    if (y1 >= y !== y2 >= y) {
+      const x1 = passes(p, alone, next, z, 0);
+      const x2 = passes(p, alone, other, z, 0);
+      if (x1 + ((x2 - x1) * (y - y1)) / (y2 - y1) > x) {
+        odd = !odd;
+      }
+    }
   }
-  return Math.abs(turns) > Math.PI;
+  return odd;
 }
 
 /**
@@ -38,13 +58,15 @@ export function withoutPiece(field: CrackField, { mesh: piece, fresh, center }: 
   });
   const kept: number[] = [];
   for (let at = 0; at < indices.length; at += 3) {
-    const corners = [indices[at], indices[at + 1], indices[at + 2]];
-    const [x, y, z] = [0, 1, 2].map(
-      (axis) => corners.reduce((sum, corner) => sum + p[corner * 3 + axis] - n[corner * 3 + axis] * BELOW, 0) / 3 - center[axis]
-    );
-    const near = [x, y, z].every((value, axis) => value > reach[axis][0] && value < reach[axis][1]);
-    if (!near || !inside(piece, x, y, z)) {
-      kept.push(...corners);
+    const [a, b, c] = [indices[at], indices[at + 1], indices[at + 2]];
+    const middle = (axis: number): number =>
+      (p[a * 3 + axis] + p[b * 3 + axis] + p[c * 3 + axis] - (n[a * 3 + axis] + n[b * 3 + axis] + n[c * 3 + axis]) * BELOW) / 3 - center[axis];
+    const near = (value: number, axis: number): boolean => value > reach[axis][0] && value < reach[axis][1];
+    const x = middle(0);
+    const y = middle(1);
+    const z = middle(2);
+    if (!(near(x, 0) && near(y, 1) && near(z, 2) && inside(piece, x, y, z))) {
+      kept.push(a, b, c);
     }
   }
   const first = mesh.tones.length;

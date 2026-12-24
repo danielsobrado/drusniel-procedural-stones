@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { RockBuilder } from '../library/three/RockBuilder';
 import type { CrackField } from '../mining/crackField';
+import { hullCorners } from '../mining/hullCorners';
 import type { RockDamage, RockShard, Solid } from '../mining/MiningTypes';
 import { rimCracks, stageGeometry, type RockLook } from './StageSolid';
 
@@ -64,6 +65,8 @@ export class PieceFeed {
     const start = performance.now();
     while (shards !== undefined && this.built.length < shards.length && performance.now() - start < slice) {
       const shard = shards[this.built.length];
+      // Asked for again when the pieces are let go, and ready by then.
+      hullCorners(shard.mesh.positions);
       this.built.push(stageGeometry(shard, this.look, this.lines && rimCracks(shard, this.lines)));
     }
   }

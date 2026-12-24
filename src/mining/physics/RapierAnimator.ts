@@ -174,12 +174,17 @@ class RapierBreak implements RunningBreak {
   private apart(shards: readonly RockShard[], hulls: readonly Float32Array[]): void {
     const { margin } = RUBBLE_CONFIG.physics;
     const still = quaternion(STILL.rotation);
+    const shapes = hulls.map((hull) => new this.rapier.ConvexPolyhedron(hull));
+    const boxes = shards.map(({ center }, index) => regionAround(hulls[index], { position: center, rotation: STILL.rotation }, 0));
     for (let first = 0; first < shards.length; first += 1) {
       for (let second = first + 1; second < shards.length; second += 1) {
+        const [near, far] = [boxes[first], boxes[second]];
+        if ([0, 1, 2].some((axis) => near.least[axis] >= far.most[axis] || near.most[axis] <= far.least[axis])) {
+          continue;
+        }
         const [a, b] = [shards[first].center, shards[second].center].map(vector);
         for (let cut = 0; cut < CUTS; cut += 1) {
-          const [one, two] = [hulls[first], hulls[second]].map((hull) => new this.rapier.ConvexPolyhedron(hull));
-          const contact = one.contactShape(a, still, two, b, still, 0);
+          const contact = shapes[first].contactShape(a, still, shapes[second], b, still, 0);
           if (contact === null || contact.distance > -TOUCH) {
             break;
           }
@@ -190,6 +195,8 @@ class RapierBreak implements RunningBreak {
           const room = (center: RAPIER.Vector): number => seam - (center.x * normal[0] + center.y * normal[1] + center.z * normal[2]);
           cutBack(hulls[first], normal, room(a) - margin);
           cutBack(hulls[second], [-normal[0], -normal[1], -normal[2]], -room(b) - margin);
+          shapes[first] = new this.rapier.ConvexPolyhedron(hulls[first]);
+          shapes[second] = new this.rapier.ConvexPolyhedron(hulls[second]);
         }
       }
     }
