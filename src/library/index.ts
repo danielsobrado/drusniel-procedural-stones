@@ -2,8 +2,10 @@ export {
   DEFAULT_ROCK_LEVELS,
   generateRockLevels,
   generateRockScene,
+  partOre,
   settleRockScene,
   type GroundHeight,
+  type PartMaterial,
   type RockPart,
   type RockScene,
   type RockSceneOptions
@@ -45,6 +47,9 @@ export {
   type StonePreset,
   type StonePresetStageOverride
 } from './presets';
+export { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
+export { oreVolume, veinDepth, veinShape, veinShare, type VeinShape } from '../mining/VeinField';
+export { MATERIAL_CONFIG, type RockMaterial } from '../config/materialConfig';
 export type { LevelSpec } from '../stones/DetailLevels';
 export type { SceneSettings } from '../stones/SceneSize';
 export { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';

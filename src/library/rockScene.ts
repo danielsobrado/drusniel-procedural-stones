@@ -8,7 +8,7 @@ import {
   type PlacedRock
 } from '../stones/RockComposition';
 import { growOutcrops } from '../mining/Outcrops';
-import { veinOrigin } from '../mining/VeinField';
+import { meshVolume, oreVolume, veinOrigin } from '../mining/VeinField';
 import type { Point } from '../mining/MiningTypes';
 import type { StoneFormId } from '../stones/StoneForm';
 import { buildStoneSurfaceData, type StoneSurfaceData } from '../stones/StoneSurface';
@@ -109,6 +109,17 @@ function withMaterial(parts: readonly RockPart[], { material, seed }: RockRecipe
     return { ...part, material: { key: material.key, origin, solid: false } };
   });
   return [...bodies, ...outcrops];
+}
+
+/** Volume of a closed part in the scene, and of the ore in it, in cubic metres. */
+export function partOre({ mesh, scale, material }: RockPart, recipe: RockRecipe): { readonly volume: number; readonly ore: number } {
+  const positions = mesh.positions.map((value) => value * scale);
+  const settings = recipe.material;
+  if (material === undefined || settings === null) {
+    return { volume: meshVolume({ positions, indices: mesh.indices }), ore: 0 };
+  }
+  const { volume, ore } = oreVolume({ positions, indices: mesh.indices }, settings, material.origin);
+  return { volume, ore: material.solid ? volume : ore };
 }
 
 /** Finish a composition with its surface attributes. */

@@ -190,6 +190,19 @@ export interface ClosedMesh {
   readonly indices: ArrayLike<number>;
 }
 
+/** Volume of a closed mesh. */
+export function meshVolume({ positions, indices }: ClosedMesh): number {
+  let volume = 0;
+  for (let at = 0; at < indices.length; at += 3) {
+    const [a, b, c] = [indices[at] * 3, indices[at + 1] * 3, indices[at + 2] * 3];
+    volume +=
+      positions[a] * (positions[b + 1] * positions[c + 2] - positions[b + 2] * positions[c + 1]) +
+      positions[a + 1] * (positions[b + 2] * positions[c] - positions[b] * positions[c + 2]) +
+      positions[a + 2] * (positions[b] * positions[c + 1] - positions[b + 1] * positions[c]);
+  }
+  return volume / 6;
+}
+
 const COLUMNS = 22;
 
 /**
@@ -202,13 +215,13 @@ export function oreVolume(
   origin: Point,
   columns = COLUMNS
 ): { readonly volume: number; readonly ore: number } {
-  let volume = 0;
+  const volume = meshVolume({ positions, indices });
   const low = [Infinity, Infinity];
   const high = [-Infinity, -Infinity];
   const corner = (index: number, axis: number): number => positions[indices[index] * 3 + axis];
   for (let at = 0; at < indices.length; at += 3) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2].flatMap((step) => [0, 1, 2].map((axis) => corner(at + step, axis)));
-    volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6;
+    const [ax, bx, cx] = [0, 1, 2].map((step) => corner(at + step, 0));
+    const [az, bz, cz] = [0, 1, 2].map((step) => corner(at + step, 2));
     low[0] = Math.min(low[0], ax, bx, cx);
     low[1] = Math.min(low[1], az, bz, cz);
     high[0] = Math.max(high[0], ax, bx, cx);

@@ -353,9 +353,9 @@
       },
       "look": {
         "fresh": [
-          "#7a3527",
-          "#8d8f96",
-          "#3a1a16"
+          "#7d3420",
+          "#8c6f62",
+          "#42201a"
         ],
         "mix": [
           0.32,
@@ -500,9 +500,9 @@
       "yield": 14,
       "look": {
         "fresh": [
-          "#15141a",
-          "#2a2530",
-          "#050507"
+          "#1a1820",
+          "#3a3140",
+          "#08080b"
         ],
         "mix": [
           0.3,
@@ -628,9 +628,9 @@
       "yield": 16,
       "look": {
         "fresh": [
-          "#f3e6df",
-          "#efb7a5",
-          "#c98a7c"
+          "#d9cdc6",
+          "#d9a593",
+          "#a86f62"
         ],
         "mix": [
           0.3,
@@ -641,7 +641,7 @@
         "coat": 0.9,
         "stain": 0,
         "habit": "cubes",
-        "grain": 0.07,
+        "grain": 0.17,
         "rough": 0.25,
         "metal": 0,
         "clear": 0.7,
@@ -680,18 +680,18 @@
       },
       "look": {
         "fresh": [
-          "#37e0c0",
-          "#b6ffe9",
-          "#0b6b6e"
+          "#17a892",
+          "#9ff5dd",
+          "#06464d"
         ],
         "mix": [
-          0.3,
-          0.2
+          0.22,
+          0.32
         ],
-        "skin": "#1f7f78",
+        "skin": "#1c5f5c",
         "cover": 0.3,
         "coat": 0,
-        "stain": 0.3,
+        "stain": 0.12,
         "habit": "crystals",
         "grain": 0.05,
         "rough": 0.12,
@@ -744,9 +744,9 @@
         "cover": 0.25,
         "coat": 0,
         "stain": 0.6,
-        "habit": "crystals",
-        "grain": 0.012,
-        "rough": 0.35,
+        "habit": "grains",
+        "grain": 0.0055,
+        "rough": 0.4,
         "metal": 0.25,
         "clear": 0.3,
         "sparkle": 1,
@@ -754,8 +754,8 @@
       },
       "grows": {
         "kind": "blades",
-        "size": 0.2,
-        "every": 0.36
+        "size": 0.3,
+        "every": 0.34
       }
     }
   },

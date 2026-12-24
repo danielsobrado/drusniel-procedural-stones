@@ -1,4 +1,4 @@
-export { createStoneAssetGeometry, createStoneGeometry } from './StoneGeometryAdapter';
+export { createStoneAssetGeometry, createStoneGeometry, veinAttribute } from './StoneGeometryAdapter';
 export { createRock, type Rock, type RockGround, type RockOptions } from './createRock';
 export { createRockGeometry, createRockMeshes } from './rockObject';
 export { createRockMaterial, type RockMaterialOptions, type RockQuality } from './rockMaterial';

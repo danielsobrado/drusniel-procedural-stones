@@ -192,17 +192,17 @@ OreFace oreFace(vec3 point) {
     vec3 small = floor(frame * 3.0 + 0.5);
     vec3 roll = oreHash(large + 5.0);
     vec3 part = oreHash(small + 41.0);
-    float split = step(0.55, roll.y);
+    float split = step(0.68, roll.y) * (1.0 - smoothstep(0.1, 0.35, orePixel / uOreGrain.z));
     vec3 within = abs(fract(split > 0.5 ? frame * 3.0 + 0.5 : frame) - 0.5);
     vec3 facing = abs(vOreNormal);
     // The edge that lies in the face itself is no seam.
     within = mix(within, vec3(0.0), step(max(facing.yzx, facing.zxy), facing));
     float edge = max(within.x, max(within.y, within.z));
-    float line = smoothstep(0.44 - orePixel / uOreGrain.z, 0.5, edge) * near;
+    float line = smoothstep(0.46 - orePixel / uOreGrain.z, 0.5, edge) * near * near;
     float tone = mix(roll.x, part.x, split);
-    face.color = oreMix(uOreColors, uOreGrain, mix(roll.z, part.z, split * 0.6)) * mix(0.84, 1.1, tone) * (1.0 - line * 0.28);
+    face.color = oreMix(uOreColors, uOreGrain, mix(roll.z, part.z, split * 0.6)) * mix(0.84, 1.1, tone) * (1.0 - line * 0.16);
     face.tilt = (mix(roll, part, split) - 0.5) * 0.22 * near;
-    face.height = (tone * 0.12 - line * 0.05) * uOreGrain.z * near;
+    face.height = (tone * 0.05 - line * 0.015) * uOreGrain.z * near;
     face.glint = step(0.85, part.y) * uOreLight.z * near;
   #endif
   face.rough = mix(uOreGrain.w, 0.06, face.glint);
@@ -259,7 +259,7 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
     float rim = smoothstep(-0.02 - soft, -0.002, depth) * (1.0 - share);
     diffuseColor.rgb *= 1.0 - 0.5 * rim;
     stoneHeight -= rim * 0.004;
-    stoneGlow += uOreColors[0] * uOreLight.w * 0.35 * exp(min(depth, 0.0) * 26.0) * (1.0 - share);
+    stoneGlow += uOreColors[0] * uOreLight.w * 0.22 * exp(min(depth, 0.0) * 26.0) * (1.0 - share);
   }
 #else
   if (vOrePoint.w < 1.5) {
@@ -283,7 +283,7 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
     oreClear = uOreLight.y * share * (1.0 - tarnish * 0.7);
     stoneTilt = mix(stoneTilt, face.tilt * (1.0 - tarnish * 0.6) + stoneTilt * 0.35, share);
     stoneHeight += (face.height + 0.004 + ragged * 0.004) * share;
-    stoneGlow += uOreColors[0] * uOreLight.w * share * (1.0 - tarnish * 0.8) * mix(0.35, 1.5, dot(color, STONE_LUMA));
+    stoneGlow += color * uOreLight.w * share * (1.0 - tarnish * 0.8) * mix(0.3, 1.1, dot(color, STONE_LUMA));
   }
 }
 `;
@@ -332,21 +332,23 @@ if (vOreFresh > 0.005) {
     shine = mix(shine, max(0.4, 1.0 - face.rough), share);
     metal = uOreLight.x * share;
     clear = uOreLight.y * share;
-    glow = uOreColors[0] * uOreLight.w * share * mix(0.4, 1.7, dot(inside, STONE_LUMA));
+    glow = inside * uOreLight.w * share * mix(0.3, 1.1, dot(inside, STONE_LUMA));
   }
-  // Hackles: the small steps that a crack leaves behind.
-  vec3 torn = point + (vec3(stoneNoise3(point * 4.0), stoneNoise3(point * 4.0 + 7.0), stoneNoise3(point * 4.0 + 15.0)) - 0.5) * 0.12;
-  float steps = stoneNoise3(torn * vec3(6.0, 15.0, 6.0) + 3.0);
-  float ledge = floor(steps * 7.0) / 7.0 + smoothstep(0.55, 1.0, fract(steps * 7.0)) / 7.0;
-  float hackle = (ledge + abs(stoneNoise3(torn * 33.0 + 9.0) - 0.5) * 0.35) * (1.0 - smoothstep(0.006, 0.03, orePixel));
-  float riser = smoothstep(0.5, 0.75, fract(steps * 7.0)) * (1.0 - smoothstep(0.85, 1.0, fract(steps * 7.0)));
-  color *= 1.0 - riser * 0.2 * (1.0 - share);
+  // Chips: flat facets at two sizes, each sprung off at its own angle.
+  vec3 torn = point + (vec3(stoneNoise3(point * 5.0), stoneNoise3(point * 5.0 + 7.0), stoneNoise3(point * 5.0 + 15.0)) - 0.5) * 0.1;
+  float chipNear = (1.0 - share * 0.75) * (1.0 - smoothstep(0.01, 0.05, orePixel));
+  vec4 slabs = oreCells(torn * vec3(5.0, 7.5, 5.0));
+  vec4 chips = oreCells(torn * vec3(17.0, 24.0, 17.0) + 5.0);
+  float ridge = (1.0 - smoothstep(0.0, 0.1, slabs.x)) * 0.6 + (1.0 - smoothstep(0.0, 0.14, chips.x)) * 0.25;
+  tilt += ((slabs.yzw - 0.5) * 0.5 + (chips.yzw - 0.5) * 0.32) * chipNear;
+  color *= 1.0 + (slabs.w - 0.5) * 0.22 * chipNear;
+  float hackle = (slabs.z * 0.6 + chips.z * 0.2 + ridge * 0.25 + stoneNoise3(torn * 61.0) * 0.12) * chipNear;
   // Water has crept in along flaws and left its colour.
   color *= mix(vec3(1.0), vec3(0.86, 0.72, 0.56), smoothstep(0.56, 0.8, stoneNoise3(torn * 2.3 + 77.0)) * 0.55 * (1.0 - share));
   diffuseColor.rgb = mix(diffuseColor.rgb, color * mix(0.72, 1.0, stoneOpen), broken);
   stoneRoughness = mix(stoneRoughness, rough, broken);
   stoneTilt = mix(stoneTilt, tilt + stoneTilt * 0.4, broken);
-  stoneHeight = mix(stoneHeight, height + hackle * 0.05 * (1.0 - share * 0.75), broken);
+  stoneHeight = mix(stoneHeight, height + hackle * 0.012, broken);
   oreMetal = mix(oreMetal, metal, broken);
   oreShine = mix(oreShine, shine, broken);
   oreClear = mix(oreClear, clear, broken);

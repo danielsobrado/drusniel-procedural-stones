@@ -1,9 +1,10 @@
-// Renders a picture of every library tile and detail piece from a running dev server, through the
+// Renders a picture of every library tile, detail piece and material from a running dev server, through the
 // Lab's own renderer. Needs Playwright with Chromium, which is not a dependency.
 // Usage: node scripts/render-thumbnails.mjs http://localhost:5173 [tile-id ...]
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const SIZE = 224;
 const QUALITY = 0.8;
@@ -61,6 +62,38 @@ for (const key of await portraits.evaluate(({ PIECE_KEYS }) => PIECE_KEYS)) {
     const picture = [key, SIZE, QUALITY];
     await save(`piece-${key}`, await portraits.evaluate(({ portrait }, options) => portrait(...options), picture));
   }
+}
+
+/** One boulder pictured in every material, on the palette of its host. */
+const { materials } = parse(await readFile(resolve(dirname(fileURLToPath(import.meta.url)), '../config/materials.yaml'), 'utf8'));
+const HOST_PALETTES = { granite: 'graniteGrey', sandstone: 'dryTan', limestone: 'limestone', basalt: 'basalt', obsidian: 'basalt', ice: 'coolBlue', salt: 'chalk' };
+for (const [key, { host = key }] of Object.entries(materials)) {
+  if (!wanted(`material-${key}`)) {
+    continue;
+  }
+  await page.evaluate(
+    ([material, palette]) => {
+      const { state, renderer } = window.stoneLab;
+      state.resetProject();
+      document.querySelector('[data-preset="quarry-granite"]').click();
+      state.update('project', (draft) => {
+        draft.archetype = 'alpine-granite-block';
+        draft.seed = 2;
+        draft.paletteKey = palette;
+        draft.valueScale = 1.15;
+        draft.surface.backdrop = 'charcoal';
+        draft.floor = { ...draft.floor, key: 'plain', apron: 'plain', brightness: 0.12, relief: 0, cover: 0 };
+        draft.stages.find(({ kind }) => kind === 'moss-lichen').enabled = false;
+        draft.material = { ...draft.material, key: material, amount: 0.9, thickness: 1.5 };
+      });
+      renderer.controls.enableDamping = false;
+    },
+    [key, HOST_PALETTES[host]]
+  );
+  await page.waitForTimeout(SETTLE_MS);
+  await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));
+  await page.waitForFunction('window.stoneLab.settled');
+  await save(`material-${key}`, await page.evaluate(capture, { size: SIZE, quality: QUALITY, closer: 0.6 }));
 }
 
 const tiles = await page.$$eval('[data-page] .tile', (elements) =>
