@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { RockBuilder } from '../library/three/RockBuilder';
 import type { CrackField } from '../mining/crackField';
 import type { RockDamage, RockShard, Solid } from '../mining/MiningTypes';
-import { stageGeometry, type RockLook } from './StageSolid';
+import { rimCracks, stageGeometry, type RockLook } from './StageSolid';
 
 /** Time in milliseconds that a frame may spend on pieces that are not needed yet. */
 const SLICE = 3;
@@ -14,6 +14,7 @@ export class PieceFeed {
   public cracked = false;
   private readonly built: THREE.BufferGeometry[] = [];
   private cracks: CrackField | undefined;
+  private lines: CrackField | undefined;
   private asked = 0;
   private answered = 0;
   private waiting: RockDamage | null = null;
@@ -35,6 +36,7 @@ export class PieceFeed {
         if (!this.disposed) {
           this.shards ??= shards;
           this.cracks = cracks;
+          this.lines ??= cracks;
           const { waiting } = this;
           this.waiting = null;
           if (waiting !== null) {
@@ -57,11 +59,12 @@ export class PieceFeed {
   }
 
   /** Make some of the pieces that are still missing. */
-  public advance(): void {
+  public advance(slice = SLICE): void {
     const { shards } = this;
     const start = performance.now();
-    while (shards !== undefined && this.built.length < shards.length && performance.now() - start < SLICE) {
-      this.built.push(stageGeometry(shards[this.built.length], this.look));
+    while (shards !== undefined && this.built.length < shards.length && performance.now() - start < slice) {
+      const shard = shards[this.built.length];
+      this.built.push(stageGeometry(shard, this.look, this.lines && rimCracks(shard, this.lines)));
     }
   }
 
@@ -74,6 +77,7 @@ export class PieceFeed {
 
   /** The geometry made so far; the caller owns it from here on. */
   public take(): THREE.BufferGeometry[] {
+    this.advance(Infinity);
     return this.built.splice(0);
   }
 

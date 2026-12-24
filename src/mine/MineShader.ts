@@ -20,7 +20,7 @@ vStoneWorldNormal = mat3(uMineHome) * objectNormal;
 `;
 
 export const MINE_FRAGMENT_COMMON = `
-/** How far cracks have run, their half width, whether there are any, and hairlines. */
+/** How far cracks have run, their half width, how much of them shows, and hairlines. */
 uniform vec4 uMineCrack;
 /** Grit at the lips and depth. */
 uniform vec2 uMineLip;
@@ -55,7 +55,7 @@ float mineNoise(vec3 p) {
 export const MINE_COLOR = `
 float mineHeight = 0.0;
 float mineDark = 0.0;
-if (uMineCrack.z > 0.5) {
+if (uMineCrack.z > 0.0) {
   float mineAway = vMineCrack.x;
   float mineBroad = mineNoise(vMinePoint * 7.0);
   float mineFine = mineNoise(vMinePoint * 46.0);
@@ -72,12 +72,12 @@ if (uMineCrack.z > 0.5) {
     float mineVein = abs(mineNoise(mineBent * 8.5 + 31.0) - 0.5) / 8.5;
     float mineReach = uMineCrack.w * mineAge * smoothstep(0.085, 0.012, mineAway) * smoothstep(0.35, 0.62, mineNoise(vMinePoint * 4.3 + 3.0));
     float mineHair = (1.0 - smoothstep(0.0, 0.0011 + minePixel, mineVein)) * mineReach * clamp(0.0016 / minePixel, 0.3, 1.0);
-    mineDark = max(mineLine, mineHair * 0.8);
+    mineDark = max(mineLine, mineHair * 0.8) * uMineCrack.z;
     // Crushed grit lies along the lips, thicker where the crack is wide.
     float mineLips = smoothstep(mineWidth * 4.5 + 0.004, mineWidth * 1.1, mineAway) * (1.0 - mineLine);
     float mineGrains = smoothstep(0.42, 0.72, mineNoise(vMinePoint * 150.0) * 0.6 + mineFine * 0.4);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uMineDust, mineLips * mineGrains * uMineLip.x * mineAge);
-    mineHeight = -(1.0 - smoothstep(0.0, mineWidth * 2.2 + 0.002, mineAway)) * mineWidth * 1.4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, uMineDust, mineLips * mineGrains * uMineLip.x * mineAge * uMineCrack.z);
+    mineHeight = -(1.0 - smoothstep(0.0, mineWidth * 2.2 + 0.002, mineAway)) * mineWidth * 1.4 * uMineCrack.z;
   }
 }
 for (int index = 0; index < ${MOST_MARKS}; index += 1) {

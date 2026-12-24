@@ -219,11 +219,10 @@ export class MineSound {
     this.crumbs(out, 0.08, 16, tone * 0.8, 0.28);
   }
 
-  /** A piece knocks against the ground or another one. */
-  public knock(material: string, volume: number, speed: number, pan: number): void {
+  /** A piece knocks against the ground or another one; `loud` runs from 0 to 1. */
+  public knock(material: string, volume: number, loud: number, pan: number): void {
     const { tone, ring } = miningLook(material);
-    const loud = Math.min(0.75, (speed / 4) * Math.min(1, 0.35 + Math.cbrt(volume)));
-    const out = this.voice(loud, 0.3, pan);
+    const out = this.voice(loud * 0.8, 0.3, pan);
     if (out === null) {
       return;
     }

@@ -1,15 +1,12 @@
 import { MINING_CONFIG, type SwungTool } from '../config/miningConfig';
+import { DEFAULT_PHASES } from '../mining/BreakPhases';
+import type { Impact } from '../mining/BreakAnimator';
+import { RUBBLE_CONFIG } from '../config/rubbleConfig';
 
 const GRAVITY = 9.81;
 const STEP = 1 / 480;
 /** Share of the way back at which the tool is driven forward. */
 const FAR_ENOUGH = 0.93;
-
-export interface Contact {
-  /** Speed of the head as it lands, in metres per second, and the energy behind it in joules. */
-  readonly speed: number;
-  readonly energy: number;
-}
 
 /**
  * A heavy head on a handle, turning about the grip. It is drawn back, driven
@@ -21,7 +18,11 @@ export class ToolSwing {
   private speed = 0;
   private left = 0;
 
-  public constructor(private readonly tool: SwungTool, private readonly hardness: number) {}
+  private readonly feel: SwungTool;
+
+  public constructor(private readonly tool: string, private readonly material: string) {
+    this.feel = MINING_CONFIG.tools[tool] as SwungTool;
+  }
 
   public get angle(): number {
     return this.turned;
@@ -37,8 +38,8 @@ export class ToolSwing {
   }
 
   /** Move on by some seconds; gives the contact when the head lands. */
-  public advance(elapsed: number): Contact | null {
-    let landed: Contact | null = null;
+  public advance(elapsed: number): Impact | null {
+    let landed: Impact | null = null;
     this.left += elapsed;
     while (this.left >= STEP) {
       this.left -= STEP;
@@ -47,22 +48,22 @@ export class ToolSwing {
     return landed;
   }
 
-  private step(): Contact | null {
-    const { handle, rest, draw, return: back, rebound, bite } = MINING_CONFIG.swing;
-    const { mass, torque, drawn } = this.tool;
+  private step(): Impact | null {
+    const { handle, rest, draw, return: back } = MINING_CONFIG.swing;
+    const { torque, drawn } = this.feel;
     if (this.phase === 'drive') {
-      const inertia = mass * handle * handle;
+      const inertia = RUBBLE_CONFIG.tools[this.tool].mass * handle * handle;
       this.speed -= (torque / inertia + (GRAVITY / handle) * Math.sin(this.turned)) * STEP;
       this.turned += this.speed * STEP;
       if (this.turned > 0) {
         return null;
       }
-      const speed = -this.speed * handle;
       // Hard rock throws the head back; soft rock lets it in and holds it.
-      this.speed *= -Math.min(0.6, rebound * this.hardness);
-      this.turned = -Math.min(0.06, bite / this.hardness ** 2) / handle;
+      const impact = DEFAULT_PHASES.contact(this.tool, this.material, -this.speed * handle);
+      this.speed *= -impact.rebound;
+      this.turned = -impact.bite / handle;
       this.phase = 'back';
-      return { speed, energy: 0.5 * mass * speed * speed };
+      return impact;
     }
     const [goal, pace] = this.phase === 'draw' ? [drawn, draw] : [rest, back];
     this.speed += ((goal - this.turned) * pace * pace - 2 * pace * this.speed) * STEP;

@@ -1,16 +1,22 @@
 import { MATERIAL_CONFIG } from '../config/materialConfig';
 import type { RockDamage, RockShard, Solid, Strike, StrikeResult } from '../mining/MiningTypes';
+import { breakSolid } from '../mining/breakSolid';
 import { NO_DAMAGE, strikeRock, workToBreak, yieldOf } from '../mining/strikeRock';
 
 /** One thing the player did, enough to do it again. */
-export type MineEvent = { readonly strike: Strike; readonly on: string } | { readonly collect: string };
+export type MineEvent = { readonly strike: Strike; readonly on: string } | { readonly collect: string } | { readonly loosen: string; readonly from: string };
 
 export interface MineEntry {
   readonly solid: Solid;
   readonly damage: RockDamage;
   /** Absent for rocks that are still whole. */
   readonly shard?: RockShard;
+  /** Pieces that have dropped off already. */
+  readonly loosened?: ReadonlySet<string>;
 }
+
+/** What a piece is worth, by material. */
+export type Worth = (piece: RockShard) => Tally;
 
 export type Tally = Readonly<Record<string, number>>;
 
@@ -39,6 +45,7 @@ export class MineLedger {
   private readonly entries = new Map<string, MineEntry>();
   /** Pieces no longer on the ground, kept for the export. */
   private readonly taken = new Map<string, RockShard>();
+  private readonly worths = new Map<string, Worth>();
   private readonly history: MineEvent[] = [];
   private won: Tally = {};
 
@@ -46,8 +53,11 @@ export class MineLedger {
     rocks.forEach((solid, key) => this.add(key, solid));
   }
 
-  /** Take on a whole rock. */
-  public add(key: string, solid: Solid): void {
+  /** Take on a whole rock, with what its pieces are worth when they bear ore. */
+  public add(key: string, solid: Solid, worth?: Worth): void {
+    if (worth !== undefined) {
+      this.worths.set(key, worth);
+    }
     this.entries.set(key, { solid, damage: NO_DAMAGE });
   }
 
@@ -85,7 +95,9 @@ export class MineLedger {
     if (entry === undefined) {
       return undefined;
     }
-    const result = strikeRock(entry.solid, entry.damage, strike, pieces);
+    const { loosened } = entry;
+    const struck = strikeRock(entry.solid, entry.damage, strike, pieces);
+    const result = loosened === undefined ? struck : { ...struck, shards: struck.shards?.filter(({ id }) => !loosened.has(id)) };
     if (result.glanced) {
       return result;
     }
@@ -105,6 +117,17 @@ export class MineLedger {
     return result;
   }
 
+  /** Let one of the pieces a rock is about to break into drop off early. */
+  public loosen(key: string, piece: RockShard): void {
+    const entry = this.entries.get(key);
+    if (entry === undefined || entry.loosened?.has(piece.id)) {
+      return;
+    }
+    this.history.push({ loosen: piece.id, from: key });
+    this.entries.set(key, { ...entry, loosened: new Set([...(entry.loosened ?? []), piece.id]) });
+    this.entries.set(pieceKey(rockOf(key), piece.id), { solid: piece, damage: NO_DAMAGE, shard: piece });
+  }
+
   /** Pick a piece up; gives what it was worth. */
   public collect(key: string): Tally | undefined {
     const shard = this.entries.get(key)?.shard;
@@ -114,7 +137,7 @@ export class MineLedger {
     this.history.push({ collect: key });
     this.entries.delete(key);
     this.taken.set(key, shard);
-    const worth = yieldOf(shard);
+    const worth = (this.worths.get(rockOf(key)) ?? yieldOf)(shard);
     this.won = added(this.won, worth);
     return worth;
   }
@@ -137,6 +160,9 @@ export function replay(rocks: ReadonlyMap<string, Solid>, events: readonly MineE
   for (const event of events) {
     if ('collect' in event) {
       ledger.collect(event.collect);
+    } else if ('loosen' in event) {
+      const { solid, damage } = ledger.entry(event.from)!;
+      ledger.loosen(event.from, breakSolid(solid, { damage }).find(({ id }) => id === event.loosen)!);
     } else {
       ledger.strike(event.on, event.strike);
     }

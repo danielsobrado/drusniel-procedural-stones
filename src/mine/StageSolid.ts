@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MINING_CONFIG, miningLook } from '../config/miningConfig';
-import type { Solid } from '../mining/MiningTypes';
+import type { CrackField } from '../mining/crackField';
+import type { Point, RockShard, Solid } from '../mining/MiningTypes';
 import { meshInPlace } from '../mining/ShardMesh';
 import { fingerprintMesh, type StoneMeshData } from '../world/stones/StoneGeometry';
 
@@ -95,6 +96,81 @@ export function solidFromStage(stone: THREE.Mesh, material: string, seed: number
 export interface CrackStreams {
   readonly distance: Float32Array;
   readonly arrival: Float32Array;
+}
+
+const PLACE = 1e4;
+/** Farther from a crack than anything drawn beside it. */
+const FAR = 1;
+
+/** The cracks of a rock on one of its pieces, so that nothing changes in the frame it comes apart. */
+export function rimCracks({ mesh, fresh, center }: RockShard, field: CrackField): CrackStreams {
+  const keyOf = (positions: Float32Array, vertex: number, [x, y, z]: Point): string =>
+    `${Math.round((positions[vertex * 3] + x) * PLACE)},${Math.round((positions[vertex * 3 + 1] + y) * PLACE)},${Math.round((positions[vertex * 3 + 2] + z) * PLACE)}`;
+  const lines = new Map<string, readonly [number, number]>();
+  field.distance.forEach((distance, vertex) => {
+    lines.set(keyOf(field.mesh.positions, vertex, [0, 0, 0]), [distance, field.arrival[vertex]]);
+  });
+  const distance = new Float32Array(fresh.length).fill(FAR);
+  const arrival = new Float32Array(fresh.length).fill(1);
+  fresh.forEach((value, vertex) => {
+    const found = value > 0.5 ? undefined : lines.get(keyOf(mesh.positions, vertex, center));
+    if (found !== undefined) {
+      [distance[vertex], arrival[vertex]] = found;
+    }
+  });
+  return { distance, arrival };
+}
+
+/** Clusters of crystals and lumps that stand on a rock, each given to the piece it grows on. */
+export function sharedCrystals(crystals: THREE.Mesh, pieces: readonly Pick<Solid, 'mesh' | 'origin'>[]): (THREE.BufferGeometry | undefined)[] {
+  const source = crystals.geometry as THREE.BufferGeometry;
+  const position = source.getAttribute('position');
+  const size = crystals.scale.x;
+  const corners = source.getIndex()?.array ?? Uint32Array.from({ length: position.count }, (_, at) => at);
+  const own: number[][] = pieces.map(() => []);
+  const skins = pieces.map(({ mesh: { positions }, origin = [0, 0, 0] }) => ({ positions, origin }));
+  const known = new Map<string, number>();
+  for (let at = 0; at < corners.length; at += 3) {
+    const middle = [0, 1, 2].map((axis) => ([0, 1, 2].reduce((sum, step) => sum + position.getComponent(corners[at + step], axis), 0) / 3) * size);
+    // Triangles of one cluster lie together, so a coarse cell stands for them all.
+    const key = middle.map((value) => Math.round(value / 0.12)).join();
+    let nearest = known.get(key);
+    if (nearest === undefined) {
+      let least = Infinity;
+      nearest = 0;
+      skins.forEach(({ positions, origin }, piece) => {
+        for (let vertex = 0; vertex < positions.length; vertex += 3) {
+          const far = (positions[vertex] + origin[0] - middle[0]) ** 2 + (positions[vertex + 1] + origin[1] - middle[1]) ** 2 + (positions[vertex + 2] + origin[2] - middle[2]) ** 2;
+          if (far < least) {
+            [least, nearest] = [far, piece];
+          }
+        }
+      });
+      known.set(key, nearest!);
+    }
+    own[nearest!].push(corners[at], corners[at + 1], corners[at + 2]);
+  }
+  return own.map((list) => {
+    if (list.length === 0) {
+      return undefined;
+    }
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(source.attributes) as [string, THREE.BufferAttribute][]) {
+      const scale = name === 'position' ? size : 1;
+      const values = new Float32Array(list.length * attribute.itemSize);
+      list.forEach((vertex, index) => {
+        for (let axis = 0; axis < attribute.itemSize; axis += 1) {
+          values[index * attribute.itemSize + axis] = attribute.getComponent(vertex, axis) * scale;
+        }
+      });
+      geometry.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize));
+    }
+    const plain = new Float32Array(list.length).fill(FAR);
+    geometry.setAttribute('crackDistance', new THREE.BufferAttribute(plain, 1));
+    geometry.setAttribute('crackArrival', new THREE.BufferAttribute(plain, 1));
+    geometry.computeBoundingSphere();
+    return geometry;
+  });
 }
 
 /** Colour of a broken face: the material's own, with a touch of the rock it came from. */

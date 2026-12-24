@@ -4,29 +4,33 @@ import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import { MATERIAL_CONFIG } from '../config/materialConfig';
 import { MINING_CONFIG, miningLook, type MiningBudget } from '../config/miningConfig';
 import type { RockBuilder } from '../library/three/RockBuilder';
+import { createBallisticAnimator } from '../mining/BallisticAnimator';
+import type { Blow, BreakAnimator, BreakContact, Impact, Obstacle, Pose, RunningBreak } from '../mining/BreakAnimator';
+import { DEFAULT_PHASES } from '../mining/BreakPhases';
 import type { CrackField } from '../mining/crackField';
 import type { RockShard, Strike } from '../mining/MiningTypes';
 import { meshVolume, strikeRock } from '../mining/strikeRock';
+import { withoutPiece } from '../mining/withoutPiece';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import type { BrokenRock } from './MineExport';
-import { counted, MineLedger, pieceKey, rockOf } from './MineLedger';
+import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
 import { MineMaterial } from './MineMaterial';
 import { MineParticles, type Spray } from './MineParticles';
-import { loadPhysics, MinePhysics } from './MinePhysics';
 import type { MineSettings } from './MineSettings';
 import type { MineSound } from './MineSound';
 import { MineTool } from './MineTool';
 import { PieceFeed } from './PieceFeed';
-import { hullCorners, solidFromStage, stageGeometry, type RockLook } from './StageSolid';
+import { rimCracks, sharedCrystals, solidFromStage, stageGeometry, type RockLook } from './StageSolid';
+import { ToolSwing } from './ToolSwing';
 
 const MOST_ELAPSED = 0.05;
 const ORIGIN = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
-/** Knocks heard in one frame. */
-const MOST_KNOCKS = 3;
 const TOOL_STAYS = 0.7;
 const KICK_FADE = 14;
 const HINT_EVERY = 1.6;
+/** Contacts shown in one frame, the hardest first. */
+const MOST_CONTACTS = 10;
 
 /** What the panel shows. */
 export interface MineView {
@@ -50,9 +54,17 @@ export interface MineStage {
   /** Moss that grows on the stones, placed in the stage's own space. */
   readonly growth: THREE.Group;
   heightAt(x: number, z: number): number;
+  /** Radius of the scene in metres. */
   readonly radius: number;
+  /** Homes, trees and whatever else stands about. */
+  readonly surroundings: readonly Obstacle[];
   readonly budget: MiningBudget;
   createMaterial(): StoneMaterial;
+  /** What the rocks are made of, and what their pieces are worth if they bear ore. */
+  readonly material: string;
+  worthOf(stone: THREE.Mesh): Worth | undefined;
+  /** Ore that stands on a stone, as a mesh of its own. */
+  crystalsOf(stone: THREE.Mesh): THREE.Mesh | undefined;
   /** Pixels a tap may wander. */
   readonly travel: number;
   readonly calm: boolean;
@@ -68,6 +80,7 @@ export interface MineReports {
 interface Rock extends BrokenRock {
   readonly key: string;
   readonly source: THREE.Mesh;
+  readonly crystals?: THREE.Mesh;
   readonly home: THREE.Matrix4;
   look: RockLook;
   readonly box: THREE.Box3;
@@ -90,9 +103,15 @@ interface Chunk {
   readonly pickup: boolean;
   /** Pieces and cracks on their way from the worker. */
   feed: PieceFeed | null;
+  /** Follows the physics. */
   loose: boolean;
   reach: number;
-  waiting: Strike | null;
+  /** A blow that has landed on rock whose pieces are still being worked out. */
+  waiting: Blow | null;
+  /** The cracks as they came, and the pieces that have dropped off since. */
+  field: CrackField | null;
+  readonly gone: RockShard[];
+  readonly extra?: THREE.Mesh;
   hull: THREE.LineSegments | null;
   readonly shard?: RockShard;
   readonly born: number;
@@ -115,9 +134,8 @@ interface Press {
 
 interface Flight {
   readonly chunk: Chunk;
-  readonly from: THREE.Vector3;
-  readonly wait: number;
-  age: number;
+  readonly speed: THREE.Vector3;
+  wait: number;
 }
 
 /** Mining on the stage: blows, cracks, pieces that fall, and pickups. The project is left as it is. */
@@ -133,13 +151,17 @@ export class MineMode {
   private readonly materials = new Set<MineMaterial>();
   private readonly shorn: { readonly attribute: THREE.BufferAttribute; readonly kept: Float32Array }[] = [];
   private ledger = new MineLedger();
-  private physics: MinePhysics | null = null;
-  private solidQueue: Rock[] = [];
+  private animator: BreakAnimator | null = null;
+  private rubble: RunningBreak | null = null;
+  private placing: Obstacle[] = [];
   private flights: Flight[] = [];
   private press: Press | null = null;
   private holding = false;
   private pointer = new THREE.Vector2();
-  private blow: { hit: Hit; time: number; landed: boolean; readonly tool: string } | null = null;
+  private swing: ToolSwing | null = null;
+  /** What a swung tool is about to land on. */
+  private aimed: Hit | null = null;
+  private windup = 0;
   private next: Hit | null = null;
   private toolLeft = 0;
   private biting = 0;
@@ -148,6 +170,8 @@ export class MineMode {
   private readonly kick = new THREE.Vector3();
   private readonly kicked = new THREE.Vector3();
   private exploded = 0;
+  /** Materials of rocks that have come apart, whose drawn cracks go. */
+  private readonly fading = new Set<MineMaterial>();
   private clock = 0;
   private lastHint = -HINT_EVERY;
   private lastTarget: string | null = null;
@@ -180,7 +204,7 @@ export class MineMode {
     const { scene, camera, renderer } = this.stage;
     const [first] = this.rocks.values();
     if (first !== undefined) {
-      const { solid, look } = solidFromStage(first.source, this.settings.material, 0);
+      const { solid, look } = solidFromStage(first.source, this.stage.material, 0);
       const crumb = { ...solid, mesh: { ...solid.mesh, indices: solid.mesh.indices.slice(0, 3) } };
       const material = this.newMaterial(first);
       const probe = new THREE.Mesh(stageGeometry(crumb, look), material.material);
@@ -195,23 +219,54 @@ export class MineMode {
   }
 
   private startPhysics(): void {
-    const { reach, leastReach } = MINING_CONFIG.physics;
-    void loadPhysics()
-      .then((rapier) => {
-        if (this.disposed || this.physics !== null) {
-          return;
-        }
-        this.physics = new MinePhysics(rapier, {
-          heightAt: (x, z) => this.stage.heightAt(x, z),
-          reach: Math.max(leastReach, this.stage.radius * reach)
-        });
-        this.solidQueue = [...this.rocks.values()];
-        this.wake();
-      })
+    if (this.animator !== null) {
+      this.begin();
+      return;
+    }
+    void import('../mining/physics')
+      .then(({ createRapierAnimator }) => createRapierAnimator())
       .catch((error: unknown) => {
-        console.error(error);
-        this.reports.onSay('The physics could not be loaded, so rocks will crack but not fall apart.');
+        console.error('The physics could not be loaded; pieces fly without it.', error);
+        return createBallisticAnimator();
+      })
+      .then((animator) => {
+        this.animator = animator;
+        this.begin();
       });
+  }
+
+  /** Lay the ground, then what stands on it a little at a time, so that no frame has to wait for all. */
+  private begin(): void {
+    if (this.disposed || this.animator === null || this.rubble !== null) {
+      return;
+    }
+    const { reach, least, cells } = MINING_CONFIG.ground;
+    const half = Math.max(least, this.stage.radius * reach);
+    const heights = new Float32Array((cells + 1) ** 2);
+    for (let column = 0; column <= cells; column += 1) {
+      for (let row = 0; row <= cells; row += 1) {
+        heights[column * (cells + 1) + row] = this.stage.heightAt((column / cells - 0.5) * 2 * half, (row / cells - 0.5) * 2 * half);
+      }
+    }
+    this.rubble = this.animator.begin({
+      shards: [],
+      surroundings: [{ id: 'ground', shape: { kind: 'field', columns: cells, rows: cells, size: [half * 2, half * 2], heights } }]
+    });
+    this.placing = [...[...this.rocks.values()].filter(({ cliff, source }) => !cliff && source.visible).map((rock) => this.obstacleOf(rock)), ...this.stage.surroundings];
+    this.wake();
+  }
+
+  /** A whole rock as something to fall against. */
+  private obstacleOf({ key, source, position, quaternion }: Rock): Obstacle {
+    const { x, y, z, w } = quaternion;
+    const geometry = source.geometry as THREE.BufferGeometry;
+    return {
+      id: rockId(key),
+      shape: { kind: 'mesh', positions: geometry.getAttribute('position').array, indices: geometry.getIndex()?.array },
+      pose: { position: position.toArray(), rotation: [x, y, z, w] },
+      scale: source.scale.toArray(),
+      material: this.stage.material
+    };
   }
 
   private survey(source: THREE.Mesh, key: string): void {
@@ -224,7 +279,7 @@ export class MineMode {
     const triangles = (source.geometry.getIndex()?.count ?? source.geometry.getAttribute('position').count) / 3;
     const { largest } = MINING_CONFIG;
     this.rocks.set(key, {
-      key, source, position, quaternion, box, breadth,
+      key, source, crystals: this.stage.crystalsOf(source), position, quaternion, box, breadth,
       home: new THREE.Matrix4().compose(position, quaternion, new THREE.Vector3(1, 1, 1)),
       look: { constants: {}, skin: [0.5, 0.5, 0.5] },
       cliff: breadth > largest.size || triangles > largest.triangles
@@ -244,7 +299,7 @@ export class MineMode {
       chunks: chunks.length,
       pieces: chunks.filter(({ shard }) => shard !== undefined).length,
       pickups: chunks.filter(({ pickup }) => pickup).length,
-      ready: this.physics !== null && this.solidQueue.length === 0,
+      ready: this.rubble !== null && this.placing.length === 0,
       waiting: chunks.some(({ waiting }) => waiting !== null)
     };
   }
@@ -261,10 +316,12 @@ export class MineMode {
     const before = this.settings;
     this.settings = settings;
     if (before.tool !== settings.tool) {
-      this.finishBlow();
+      this.swing = null;
+      this.aimed = null;
+      this.next = null;
       this.tool.choose(settings.tool);
     }
-    if (before.material !== settings.material || before.seed !== settings.seed) {
+    if (before.seed !== settings.seed) {
       this.reset();
     }
     if (before.hulls !== settings.hulls) {
@@ -274,7 +331,7 @@ export class MineMode {
   }
 
   private newMaterial(rock: Rock): MineMaterial {
-    const material = new MineMaterial(this.stage.createMaterial(), rock.home, this.settings.material);
+    const material = new MineMaterial(this.stage.createMaterial(), rock.home, this.stage.material);
     this.materials.add(material);
     return material;
   }
@@ -289,7 +346,7 @@ export class MineMode {
       this.aimAt(event);
       const single = event.isPrimary && event.button === 0;
       if (!single) {
-        this.release();
+        this.letGo();
       }
       this.press = single ? { id: event.pointerId, x: event.clientX, y: event.clientY, at: this.clock } : null;
       this.wake();
@@ -308,10 +365,10 @@ export class MineMode {
         this.aimAt(event);
         this.strikeAtPointer();
       }
-      this.release();
+      this.letGo();
     }, { signal });
-    canvas.addEventListener('pointercancel', () => this.release(), { signal });
-    window.addEventListener('blur', () => this.release(), { signal });
+    canvas.addEventListener('pointercancel', () => this.letGo(), { signal });
+    window.addEventListener('blur', () => this.letGo(), { signal });
     signal.addEventListener('abort', () => {
       controls.enabled = true;
     });
@@ -322,7 +379,7 @@ export class MineMode {
     this.pointer.set(((clientX - bounds.left) / bounds.width) * 2 - 1, 1 - ((clientY - bounds.top) / bounds.height) * 2);
   }
 
-  private release(): void {
+  private letGo(): void {
     this.press = null;
     this.next = null;
     if (this.holding) {
@@ -335,14 +392,14 @@ export class MineMode {
   /** What lies under the pointer, or under a point of the screen from -1 to 1. */
   private look(at: THREE.Vector2 = this.pointer): Hit | null {
     this.raycaster.setFromCamera(at, this.stage.camera);
-    const whole = [...this.rocks.values()].filter(({ source }) => source.visible).map(({ source }) => source);
-    const loose = [...this.chunks.values()].filter(({ mesh }) => mesh.visible);
-    const [found] = this.raycaster.intersectObjects([...whole, ...loose.map(({ mesh }) => mesh)], false);
+    const whole = [...this.rocks.values()].filter(({ source }) => source.visible).flatMap(({ source, crystals }) => [source, ...(crystals ? [crystals] : [])]);
+    const loose = [...this.chunks.values()];
+    const [found] = this.raycaster.intersectObjects([...whole, ...loose.flatMap(({ mesh, extra }) => [mesh, ...(extra ? [extra] : [])])], false);
     if (found === undefined || found.face == null) {
       return null;
     }
-    const chunk = loose.find(({ mesh }) => mesh === found.object);
-    const rock = chunk?.rock ?? [...this.rocks.values()].find(({ source }) => source === found.object)!;
+    const chunk = loose.find(({ mesh, extra }) => mesh === found.object || extra === found.object);
+    const rock = chunk?.rock ?? [...this.rocks.values()].find(({ source, crystals }) => source === found.object || crystals === found.object)!;
     const { position, quaternion } = chunk ?? rock;
     const back = quaternion.clone().invert();
     return {
@@ -385,28 +442,35 @@ export class MineMode {
       this.hint('Cliffs come next. The loose stones at the foot can be mined.');
       return;
     }
-    if (this.blow !== null && this.blow.tool === this.settings.tool) {
+    if (this.aimed !== null || this.swing?.ready === false) {
       this.next = hit;
       return;
     }
-    this.begin(hit);
+    this.start(hit);
   }
 
-  private begin(hit: Hit): void {
+  private start(hit: Hit): void {
     const chunk = this.chunkAt(hit.key);
     if (chunk === null) {
       return;
     }
     const { tool } = this.settings;
-    this.blow = { hit, time: -MINING_CONFIG.tools[tool].windup, landed: false, tool };
-    this.toolLeft = TOOL_STAYS;
+    const feel = MINING_CONFIG.tools[tool];
     this.next = null;
+    this.aimed = hit;
+    this.toolLeft = TOOL_STAYS;
+    if (feel.kind === 'swing') {
+      this.swing ??= new ToolSwing(tool, this.stage.material);
+      this.swing.begin();
+    } else {
+      this.windup = feel.windup;
+    }
     // The pieces depend on the first blow alone, so there is time until it lands.
     this.foresee(chunk, this.strikeOf(hit));
   }
 
   private strikeOf({ point, way }: Hit): Strike {
-    return { point: point.toArray(), direction: way.clone().normalize().toArray(), tool: this.settings.tool };
+    return { point: point.toArray(), direction: way.clone().normalize().toArray(), tool: this.settings.tool, force: MINING_CONFIG.tools[this.settings.tool].work };
   }
 
   private foresee(chunk: Chunk, strike: Strike): void {
@@ -431,10 +495,12 @@ export class MineMode {
     if (rock === undefined || rock.cliff || !rock.source.visible) {
       return null;
     }
-    const { solid, look } = solidFromStage(rock.source, this.settings.material, (this.settings.seed * 7919 + Number(key) * 104729 + 17) >>> 0);
+    const { solid, look } = solidFromStage(rock.source, this.stage.material, (this.settings.seed * 7919 + Number(key) * 104729 + 17) >>> 0);
     rock.look = look;
-    this.ledger.add(key, solid);
+    this.ledger.add(key, solid, this.stage.worthOf(rock.source));
+    const crystals = rock.crystals && sharedCrystals(rock.crystals, [solid])[0];
     const chunk = this.place({
+      crystals,
       key, rock,
       geometry: stageGeometry(solid, look),
       material: this.newMaterial(rock),
@@ -450,25 +516,28 @@ export class MineMode {
   }
 
   private hide(rock: Rock, hidden: boolean): void {
-    for (const object of [rock.source, ...this.stage.shadowsOf(rock.source)]) {
+    for (const object of [rock.source, ...(rock.crystals ? [rock.crystals] : []), ...this.stage.shadowsOf(rock.source)]) {
       object.visible = !hidden;
     }
   }
 
-  private place({ geometry, ...rest }: Omit<Chunk, 'mesh' | 'feed' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry }): Chunk {
+  private place({ geometry, crystals, ...rest }: Omit<Chunk, 'mesh' | 'extra' | 'feed' | 'field' | 'gone' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry; readonly crystals?: THREE.BufferGeometry }): Chunk {
     const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geometry, rest.material.material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.matrixAutoUpdate = false;
-    const chunk: Chunk = { ...rest, mesh, feed: null, loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
+    const extra = crystals && new THREE.Mesh(crystals, rest.material.material);
+    for (const part of extra === undefined ? [mesh] : [mesh, extra]) {
+      part.castShadow = true;
+      part.receiveShadow = true;
+      part.matrixAutoUpdate = false;
+      this.group.add(part);
+    }
+    const chunk: Chunk = { ...rest, mesh, extra, feed: null, field: null, gone: [], loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
     this.chunks.set(chunk.key, chunk);
-    this.group.add(mesh);
     this.pose(chunk);
     this.showHull(chunk);
     return chunk;
   }
 
-  private pose({ mesh, position, quaternion, origin, hull }: Chunk, scale = 1): void {
+  private pose({ mesh, extra, position, quaternion, origin, hull }: Chunk, scale = 1): void {
     mesh.matrix.makeRotationFromQuaternion(quaternion).scale(new THREE.Vector3(scale, scale, scale)).setPosition(position);
     if (hull !== null) {
       hull.matrix.copy(mesh.matrix);
@@ -476,16 +545,20 @@ export class MineMode {
     }
     mesh.matrix.multiply(new THREE.Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z));
     mesh.matrixWorldNeedsUpdate = true;
+    if (extra !== undefined) {
+      extra.matrix.copy(mesh.matrix);
+      extra.matrixWorldNeedsUpdate = true;
+    }
   }
 
-  private land(hit: Hit, tool: string): void {
+  private land(hit: Hit, tool: string, impact: Impact): void {
     const chunk = this.chunks.get(hit.key);
     const entry = this.ledger.entry(hit.key);
     if (chunk === undefined || entry === undefined || chunk.waiting !== null) {
       return;
     }
     const feel = MINING_CONFIG.tools[tool];
-    const strike = this.strikeOf(hit);
+    const blow: Blow = { strike: this.strikeOf(hit), impact };
     const point = this.toWorld(chunk, hit.point);
     const normal = hit.normal.clone().applyQuaternion(chunk.quaternion);
     const way = hit.way.clone().applyQuaternion(chunk.quaternion).normalize();
@@ -496,39 +569,87 @@ export class MineMode {
       this.hint(`${MATERIAL_CONFIG.tools[tool].label} is too weak for ${material.label.toLowerCase()}.`);
       return;
     }
-    this.foresee(chunk, strike);
-    this.blowEffects(chunk, tool, point, normal, way);
+    this.foresee(chunk, blow.strike);
+    this.blowEffects(chunk, tool, impact, point, normal, way);
+    if (chunk.loose) {
+      this.rubble?.strike(this.bodyOf(chunk), blow);
+    }
     const inRock = hit.point.clone().add(chunk.origin);
     if (tool === 'beam') {
       chunk.material.heat(inRock, 1);
     }
     chunk.material.mark(inRock, tool === 'beam' ? -feel.mark : feel.mark);
-    if (this.ledger.breaks(chunk.key, strike) && !(chunk.feed?.ready && this.physics !== null)) {
-      // The blow has landed; the rock gives way as soon as its pieces are there.
-      chunk.waiting = strike;
+    if (this.ledger.breaks(chunk.key, blow.strike) && !(chunk.feed?.ready && this.rubble !== null)) {
+      // The rock gives way as soon as its pieces are there.
+      chunk.waiting = blow;
     } else {
-      this.settle(chunk, strike);
+      this.settle(chunk, blow);
     }
   }
 
-  private settle(chunk: Chunk, strike: Strike): void {
+  /** Name of a chunk in the physics. */
+  private bodyOf({ key, shard }: Chunk): string {
+    return shard === undefined ? rockId(key) : key;
+  }
+
+  private settle(chunk: Chunk, blow: Blow): void {
     const before = this.ledger.progress(chunk.key);
-    const result = this.ledger.strike(chunk.key, strike, chunk.feed?.shards);
+    const result = this.ledger.strike(chunk.key, blow.strike, chunk.feed?.shards);
     chunk.waiting = null;
     if (result === undefined) {
       return;
     }
     if (result.shards !== undefined) {
-      this.shatter(chunk, result.shards, strike);
+      this.shatter(chunk, result.shards, blow);
       return;
     }
     const share = this.ledger.progress(chunk.key);
     if (Math.floor(share * 6) > Math.floor(before * 6)) {
-      this.sound.crack(this.settings.material, share, this.panOf(chunk.position));
+      this.sound.crack(this.stage.material, share, this.panOf(chunk.position));
       chunk.feed?.ask(result.damage);
+      this.spall(chunk, share, blow.strike);
     }
     chunk.reach = Math.min(1.05, 0.1 + share * MINING_CONFIG.cracks.lead);
     this.report();
+  }
+
+  /** Small pieces near the blows drop off a rock that still stands. */
+  private spall(chunk: Chunk, share: number, { point }: Strike): void {
+    const { from, most, share: small, near } = MINING_CONFIG.spalls;
+    const { feed, rock } = chunk;
+    if (share < from || chunk.shard !== undefined || chunk.loose || chunk.field === null || feed?.shards === undefined || this.rubble === null) {
+      return;
+    }
+    if (chunk.gone.length >= Math.ceil(most * ((share - from) / (1 - from)))) {
+      return;
+    }
+    const breadth = Math.cbrt(chunk.volume);
+    const [piece] = feed.shards
+      .filter((shard) => !chunk.gone.includes(shard) && shard.volume < chunk.volume * small && wayOut(shard) < 0.6)
+      .map((shard) => ({ shard, far: Math.hypot(shard.center[0] - point[0], shard.center[1] - point[1], shard.center[2] - point[2]) }))
+      .filter(({ far }) => far < near * breadth)
+      .sort((a, b) => a.far - b.far);
+    if (piece === undefined) {
+      return;
+    }
+    const { shard } = piece;
+    if (chunk.gone.length === 0) {
+      // From here on the rock is solid as its pieces, so that one can come out from between the others.
+      this.rubble.remove(rockId(rock.key));
+      this.rubble.add({ shards: feed.shards, held: true, name: pieceKey(rock.key, ''), pose: poseOfChunk(chunk), surroundings: this.near(rock) });
+    }
+    chunk.gone.push(shard);
+    this.ledger.loosen(chunk.key, shard);
+    this.crack(chunk, chunk.field);
+    const plain = chunk.material;
+    this.release(chunk, shard, shard.pickup ? this.newMaterial(rock).copyMarks(plain) : plain);
+    this.rubble.loosen([pieceKey(rock.key, shard.id)]);
+    this.powder(this.toWorld(chunk, new THREE.Vector3(...shard.center)), Math.cbrt(shard.volume), 2);
+  }
+
+  /** Cliffs are only made solid near a break, as they are too large to be so as a whole. */
+  private near(rock: Rock): Obstacle[] {
+    return [...this.rocks.values()].filter((other) => other.cliff && other !== rock).map((other) => this.obstacleOf(other));
   }
 
   private toWorld({ position, quaternion }: Chunk, point: THREE.Vector3): THREE.Vector3 {
@@ -541,28 +662,48 @@ export class MineMode {
 
   // Effects
 
-  private blowEffects(chunk: Chunk, tool: string, point: THREE.Vector3, normal: THREE.Vector3, way: THREE.Vector3): void {
+  private blowEffects(chunk: Chunk, tool: string, { speed, energy }: Impact, point: THREE.Vector3, normal: THREE.Vector3, way: THREE.Vector3): void {
     const feel = MINING_CONFIG.tools[tool];
-    const { push } = MATERIAL_CONFIG.tools[tool];
-    const look = miningLook(this.settings.material);
-    const share = this.ledger.progress(chunk.key);
-    const spray: Spray = { at: point, out: normal, speed: 2.1, spread: 0.75 };
-    this.particles.chip(feel.chips, spray, look.fresh, 0.009, 0.02);
-    this.particles.dust(feel.dust * look.dust, { ...spray, speed: 0.9 }, look.dustColor, { size: 0.16, hang: 1.1, alpha: 0.34, scatter: 0.03 });
-    this.particles.spark(feel.sparks * look.spark, { ...spray, speed: 4.2, spread: 0.9 });
+    const { material } = this.stage;
+    const look = miningLook(material);
+    // Counted for a hundred joules, or for each small bite of a steady tool.
+    const force = feel.kind === 'swing' ? energy / 100 : 1;
+    const fast = Math.max(1.2, speed * MINING_CONFIG.swing.chipSpeed);
+    const spray: Spray = { at: point, out: normal, speed: fast, spread: 0.7 };
+    this.particles.chip(feel.chips * force, spray, look.fresh, 0.009, 0.02);
+    this.particles.dust(feel.dust * force * look.dust, { ...spray, speed: fast * 0.3 }, look.dustColor, { size: 0.15, hang: 1.1, alpha: 0.32, scatter: 0.03 });
+    this.particles.spark(feel.sparks * force * look.spark, { ...spray, speed: fast * 1.4, spread: 0.9 });
     if (feel.kind === 'swing') {
-      this.sound.blow(tool, this.settings.material, share, this.panOf(point));
+      this.sound.blow(tool, material, this.ledger.progress(chunk.key), this.panOf(point));
     }
-    this.knock(way, feel.kick, feel.stop);
-    if (chunk.loose) {
-      this.physics?.push(chunk.key, way.clone().multiplyScalar(push * (feel.kind === 'steady' ? 0.05 : 0.35) * Math.min(1, 0.1 / chunk.volume)), point);
+    this.knock(way, feel.kick * force, feel.stop * Math.min(2, force));
+  }
+
+  private powder(at: THREE.Vector3, size: number, count: number): void {
+    const look = miningLook(this.stage.material);
+    this.particles.dust(count * look.dust, { at, out: UP, speed: 0.4, spread: 1 }, look.dustColor, { size: 0.1 + 0.35 * size, hang: 1.4, alpha: 0.26, scatter: size * 0.5 });
+  }
+
+  /** What a knock between pieces looks and sounds like, by the momentum behind it. */
+  private clatter({ id, point, speed, impulse, material = this.stage.material }: BreakContact, heard: boolean): void {
+    const { loudest, chips, dust } = MINING_CONFIG.knocks;
+    const at = new THREE.Vector3(...point);
+    const force = Math.min(4, (impulse / loudest) * 10);
+    const look = miningLook(material);
+    const volume = this.chunks.get(id)?.volume ?? 0.1;
+    if (heard) {
+      this.sound.knock(material, volume, Math.min(1, impulse / loudest) ** 0.6, this.panOf(at));
+    }
+    this.particles.dust(dust * force * look.dust, { at, out: UP, speed: 0.35 + speed * 0.15, spread: 1 }, look.dustColor, { size: 0.12 + 0.3 * Math.cbrt(volume), hang: 1.3, alpha: 0.24, scatter: 0.08 });
+    if (speed > 1) {
+      this.particles.chip(chips * force, { at, out: UP, speed: speed * 0.6, spread: 1 }, look.fresh, 0.013, 0.05);
     }
   }
 
   private glance(point: THREE.Vector3, normal: THREE.Vector3, way: THREE.Vector3): void {
     const off = way.clone().reflect(normal).normalize();
     this.particles.spark(22, { at: point, out: off, speed: 5.5, spread: 0.45 });
-    this.particles.dust(1, { at: point, out: off, speed: 0.6, spread: 0.5 }, miningLook(this.settings.material).dustColor, { size: 0.09, hang: 0.6, alpha: 0.2, scatter: 0.01 });
+    this.particles.dust(1, { at: point, out: off, speed: 0.6, spread: 0.5 }, miningLook(this.stage.material).dustColor, { size: 0.09, hang: 0.6, alpha: 0.2, scatter: 0.01 });
     this.sound.glance(this.panOf(point));
     this.knock(off, 0.006, 0);
   }
@@ -586,57 +727,45 @@ export class MineMode {
 
   // Breaking
 
-  private shatter(chunk: Chunk, shards: readonly RockShard[], strike: Strike): void {
-    const { rock } = chunk;
-    const { material, tool } = this.settings;
-    const look = miningLook(material);
+  private shatter(chunk: Chunk, shards: readonly RockShard[], blow: Blow): void {
+    const { rock, material } = chunk;
+    const look = miningLook(this.stage.material);
     const cfg = MINING_CONFIG.break;
-    const built = chunk.feed?.take() ?? [];
-    const point = this.toWorld(chunk, new THREE.Vector3(...strike.point));
-    const way = new THREE.Vector3(...strike.direction).applyQuaternion(chunk.quaternion).normalize();
-    const drift = this.physics?.velocityOf(chunk.key, new THREE.Vector3()) ?? new THREE.Vector3();
+    const point = this.toWorld(chunk, new THREE.Vector3(...blow.strike.point));
+    const way = new THREE.Vector3(...blow.strike.direction).applyQuaternion(chunk.quaternion).normalize();
     const breadth = Math.cbrt(chunk.volume);
-    this.drop(chunk);
-    this.physics?.remove(chunk.key);
+    const pose = poseOfChunk(chunk);
+    const name = pieceKey(rock.key, '');
     if (chunk.shard === undefined) {
       this.shear(rock);
     }
-    chunk.material.setCracks(0, 1, false);
-    const plain = chunk.material;
-    const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock).copyMarks(plain) : plain;
-    const push = MATERIAL_CONFIG.tools[tool].push * cfg.burst;
+    const all = chunk.feed?.shards ?? shards;
+    const built = chunk.feed?.take() ?? [];
+    const crystals = chunk.extra === undefined ? [] : sharedCrystals(chunk.extra, shards);
+    const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock).copyMarks(material) : material;
+    glowing.setCracks(material.reach, breadth);
+    if (chunk.gone.length > 0) {
+      this.rubble?.loosen({ name }, blow, pose);
+    } else {
+      this.rubble?.remove(this.bodyOf(chunk));
+      this.rubble?.add({ shards, blow, name, pose, surroundings: this.near(rock) });
+    }
     shards.forEach((shard, index) => {
-      const center = new THREE.Vector3(...shard.center);
-      const away = center.clone().sub(new THREE.Vector3(...strike.point));
-      const reach = away.length();
-      away.normalize().applyQuaternion(chunk.quaternion);
-      const position = this.toWorld(chunk, center).addScaledVector(away, cfg.gap);
-      const piece = this.place({
-        key: pieceKey(rockOf(chunk.key), shard.id),
-        rock,
-        geometry: built[index] ?? stageGeometry(shard, rock.look),
-        material: shard.pickup ? glowing : plain,
-        ownsMaterial: false,
-        origin: new THREE.Vector3(...shard.origin),
-        position,
-        quaternion: chunk.quaternion.clone(),
-        volume: shard.volume,
-        pickup: shard.pickup,
-        shard
-      });
-      const speed = push * Math.exp((-reach * cfg.falloff) / Math.max(breadth, 0.2)) * Math.min(1.5, 0.75 * Math.cbrt((0.06 * chunk.volume + 0.02) / shard.volume));
-      const velocity = away.multiplyScalar(1 - cfg.along).addScaledVector(way, cfg.along * 0.6).setY(Math.max(away.y * 0.5, -0.1) + cfg.lift).multiplyScalar(speed).add(drift);
-      const spin = velocity.clone().cross(UP).multiplyScalar(-1.1 / Math.max(0.25, Math.cbrt(shard.volume) * 2));
-      piece.loose = this.physics?.add(piece.key, {
-        hull: shard.hull, mass: shard.mass, position, quaternion: piece.quaternion, velocity, spin,
-        stuck: this.buried(shard, piece) > MINING_CONFIG.physics.stuck
-      }) ?? false;
-      this.particles.dust(cfg.dust * look.dust, { at: position, out: away, speed: 1.1, spread: 0.8 }, look.dustColor, { size: cfg.puff * Math.max(0.4, breadth), hang: cfg.hang, alpha: 0.4, scatter: Math.cbrt(shard.volume) * 0.6 });
-      this.particles.chip((cfg.chips / shards.length) * Math.min(1.5, 0.5 + breadth), { at: position, out: away.normalize(), speed: 2.2, spread: 1 }, look.fresh, 0.016 * Math.max(0.6, breadth), Math.cbrt(shard.volume) * 0.6);
+      this.release(chunk, shard, shard.pickup ? glowing : material, built[all.indexOf(shard)], crystals[index]);
+      const size = Math.cbrt(shard.volume);
+      const at = this.toWorld(chunk, new THREE.Vector3(...shard.center));
+      this.particles.dust(cfg.dust * look.dust, { at, out: UP, speed: 0.5, spread: 1 }, look.dustColor, { size: cfg.puff * Math.max(0.4, breadth), hang: cfg.hang, alpha: 0.34, scatter: size * 0.7 });
+      this.particles.chip((cfg.chips / shards.length) * Math.min(1.5, 0.5 + breadth), { at, out: UP, speed: 1.2, spread: 1 }, look.fresh, 0.014 * Math.max(0.6, breadth), size * 0.7);
     });
-    this.physics?.wakeAll();
-    this.particles.chip(cfg.chips * 0.3, { at: point, out: way.clone().negate(), speed: 3, spread: 0.8 }, look.fresh, 0.014, 0.05);
-    this.sound.shatter(material, chunk.volume, this.panOf(point));
+    built.forEach((geometry, index) => {
+      if (!shards.includes(all[index])) {
+        geometry.dispose();
+      }
+    });
+    this.fading.add(material).add(glowing);
+    this.drop(chunk);
+    this.particles.chip(cfg.chips * 0.3, { at: point, out: way.clone().negate(), speed: 2.6, spread: 0.8 }, look.fresh, 0.014, 0.05);
+    this.sound.shatter(this.stage.material, chunk.volume, this.panOf(point));
     this.knock(way, cfg.kick * Math.min(1.2, breadth), cfg.stop);
     if (chunk.shard === undefined) {
       this.undermine(rock);
@@ -647,43 +776,44 @@ export class MineMode {
     this.report();
   }
 
-  /** Share of a piece's height that is below the ground. */
-  private buried({ hull }: RockShard, chunk: Chunk): number {
-    const corner = new THREE.Vector3();
-    let [low, high] = [Infinity, -Infinity];
-    for (let at = 0; at < hull.length; at += 3) {
-      const { y } = this.toWorld(chunk, corner.set(hull[at], hull[at + 1], hull[at + 2]));
-      low = Math.min(low, y);
-      high = Math.max(high, y);
-    }
-    return (this.stage.heightAt(chunk.position.x, chunk.position.z) - low) / Math.max(high - low, 1e-3);
+  /** Draw a piece where it was in the chunk that lets go of it; the physics moves it from there. */
+  private release(chunk: Chunk, shard: RockShard, material: MineMaterial, geometry?: THREE.BufferGeometry, crystals?: THREE.BufferGeometry): void {
+    const piece = this.place({
+      key: pieceKey(chunk.rock.key, shard.id),
+      rock: chunk.rock,
+      geometry: geometry ?? stageGeometry(shard, chunk.rock.look, chunk.field === null ? undefined : rimCracks(shard, chunk.field)),
+      crystals,
+      material,
+      ownsMaterial: false,
+      origin: new THREE.Vector3(...shard.origin),
+      position: this.toWorld(chunk, new THREE.Vector3(...shard.center)),
+      quaternion: chunk.quaternion.clone(),
+      volume: shard.volume,
+      pickup: shard.pickup,
+      shard
+    });
+    piece.loose = true;
   }
 
   /** Let whole rocks fall that leaned on one that is gone. */
   private undermine(gone: Rock): void {
     for (const rock of this.rocks.values()) {
       const foot = rock.box.min.y;
-      if (rock === gone || rock.cliff || this.chunks.get(rock.key)?.loose || !rock.box.intersectsBox(gone.box)) {
+      if (rock === gone || rock.cliff || this.chunks.get(rock.key)?.loose || !rock.box.intersectsBox(gone.box) || rock.source.visible === false) {
         continue;
       }
       const { x, z } = rock.position;
-      const height = rock.box.max.y - foot;
-      if (foot < this.stage.heightAt(x, z) + height * 0.12) {
+      if (foot < this.stage.heightAt(x, z) + (rock.box.max.y - foot) * 0.12) {
         continue;
       }
       const chunk = this.chunkAt(rock.key);
-      const entry = this.ledger.entry(rock.key);
-      if (chunk === null || entry === undefined || this.physics === null) {
+      if (chunk === null || this.rubble === null) {
         continue;
       }
-      this.solidQueue = this.solidQueue.filter((other) => other !== rock);
-      this.physics.remove(rock.key);
+      this.placing = this.placing.filter(({ id }) => id !== rockId(rock.key));
       this.shear(rock);
-      chunk.loose = this.physics.add(rock.key, {
-        hull: hullCorners(entry.solid.mesh.positions),
-        mass: chunk.volume * MATERIAL_CONFIG.materials[entry.solid.material].density,
-        position: chunk.position, quaternion: chunk.quaternion, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), stuck: false
-      });
+      this.rubble.place({ ...this.obstacleOf(rock), motion: 'free', mass: chunk.volume * MATERIAL_CONFIG.materials[this.stage.material].density });
+      chunk.loose = true;
     }
   }
 
@@ -750,8 +880,8 @@ export class MineMode {
       return;
     }
     this.chunks.delete(key);
-    this.physics?.remove(key);
-    this.flights.push({ chunk, from: chunk.position.clone(), wait, age: -wait });
+    this.rubble?.remove(key);
+    this.flights.push({ chunk, speed: new THREE.Vector3(), wait });
     this.wake();
   }
 
@@ -765,28 +895,30 @@ export class MineMode {
     ready.forEach(({ key }, index) => this.collect(key, index * MINING_CONFIG.pickup.spread));
   }
 
+  /** Pickups are pulled to the player, faster and faster. */
   private fly(elapsed: number): void {
     const { camera } = this.stage;
-    const { fly } = MINING_CONFIG.pickup;
+    const { pull, drag } = MINING_CONFIG.pickup;
     const goal = new THREE.Vector3(0, -0.42, -0.9).applyQuaternion(camera.quaternion).add(camera.position);
     this.flights = this.flights.filter((flight) => {
-      const { chunk, from } = flight;
-      const starts = flight.age <= 0;
-      flight.age += elapsed;
-      if (flight.age <= 0) {
+      const { chunk, speed } = flight;
+      const starts = flight.wait >= 0;
+      flight.wait -= elapsed;
+      if (flight.wait > 0) {
         return true;
       }
       if (starts) {
+        speed.set(0, 2.2, 0);
         this.sound.pickup(this.row);
         this.row += 1;
       }
-      const share = Math.min(1, flight.age / fly);
-      const eased = share * share * (3 - 2 * share) * share;
-      chunk.position.lerpVectors(from, goal, eased);
-      chunk.position.y += Math.sin(Math.min(1, share * 1.3) * Math.PI) * 0.28 * (1 - eased);
+      const way = goal.clone().sub(chunk.position);
+      const far = way.length();
+      speed.addScaledVector(way.normalize(), pull * elapsed).multiplyScalar(Math.exp(-drag * elapsed));
+      chunk.position.addScaledVector(speed, elapsed);
       chunk.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, elapsed * 7));
-      this.pose(chunk, Math.max(0.02, 1 - eased * 0.93));
-      if (share < 1) {
+      this.pose(chunk, Math.min(1, Math.max(0.05, far / 2.2)));
+      if (far > Math.max(0.12, speed.length() * elapsed)) {
         return true;
       }
       this.drop(chunk);
@@ -812,7 +944,7 @@ export class MineMode {
     this.clock += real;
     this.stop = Math.max(0, this.stop - real);
     const time = this.stop > 0 ? 0 : real * this.settings.slow;
-    this.buildGround();
+    this.placeNext();
     this.work(real, time);
     this.feedChunks();
     this.simulate(real, time);
@@ -830,37 +962,23 @@ export class MineMode {
 
   private get idle(): boolean {
     return (
-      this.press === null && this.blow === null && this.flights.length === 0 && this.solidQueue.length === 0 &&
-      !this.tool.busy && !this.particles.busy && this.physics?.moving !== true && this.kicked.lengthSq() < 1e-10 &&
+      this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 &&
+      !this.tool.busy && !this.particles.busy && this.rubble?.settled !== false && this.kicked.lengthSq() < 1e-10 &&
       Math.abs(this.exploded - this.settings.explode) < 1e-3 &&
-      ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || Math.abs(reach - material.reach) > 1e-3)
+      ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || (!pickup && reach > material.reach + 1e-3))
     );
   }
 
-  /** Rocks that stand become solid one at a time, so that no frame has to wait for all. */
-  private buildGround(): void {
-    const rock = this.solidQueue.shift();
-    if (rock === undefined || this.physics === null) {
-      return;
+  private placeNext(): void {
+    const obstacle = this.placing.shift();
+    if (obstacle !== undefined && this.rubble?.pose(obstacle.id) === undefined) {
+      this.rubble?.place(obstacle);
     }
-    const chunk = this.chunks.get(rock.key);
-    if (!rock.source.visible && (chunk === undefined || chunk.loose)) {
-      return;
-    }
-    const { geometry, matrixWorld } = rock.source;
-    const position = geometry.getAttribute('position');
-    const placed = new Float32Array(position.count * 3);
-    const point = new THREE.Vector3();
-    for (let index = 0; index < position.count; index += 1) {
-      point.fromBufferAttribute(position, index).applyMatrix4(matrixWorld).toArray(placed, index * 3);
-    }
-    this.physics.addFixed(rock.key, placed, Uint32Array.from(geometry.getIndex()?.array ?? Array.from({ length: position.count }, (_, at) => at)));
   }
 
   private work(real: number, time: number): void {
     const { tool } = this.settings;
-    const feel = MINING_CONFIG.tools[tool];
-    const steady = feel.kind === 'steady';
+    const steady = MINING_CONFIG.tools[tool].kind === 'steady';
     if (this.press !== null && !this.holding && this.clock - this.press.at > MINING_CONFIG.hold && this.look() !== null) {
       this.holding = true;
       this.stage.controls.enabled = false;
@@ -868,18 +986,17 @@ export class MineMode {
     if (this.holding && this.press !== null) {
       if (steady) {
         this.grind(time, tool);
-      } else if (this.blow === null) {
+      } else if (this.aimed === null && this.next === null) {
         this.strikeAtPointer();
       }
     }
-    this.swing(time, feel.recoil, steady);
+    this.advanceSwing(time, tool);
     this.biting = Math.max(0, this.biting - real);
-    this.toolLeft = this.blow !== null || (this.holding && steady) ? TOOL_STAYS : this.toolLeft - real;
+    this.toolLeft = this.aimed !== null || (this.holding && steady) ? TOOL_STAYS : this.toolLeft - real;
     if (this.toolLeft <= 0) {
       this.tool.putAway();
     }
-    const at = this.blow === null ? null : this.blow.time < 0 ? this.blow.time / feel.windup : this.blow.time / feel.recoil;
-    this.tool.advance(Math.max(time, real * 0.15), at, steady && this.biting > 0);
+    this.tool.advance(Math.max(time, real * 0.15), this.swing?.angle ?? null, steady && this.biting > 0);
   }
 
   /** Drill and beam: many small blows for as long as they are held to the rock. */
@@ -889,55 +1006,56 @@ export class MineMode {
       if (hit !== null) {
         this.hit(hit);
       }
-      this.sound.work(tool, this.settings.material, false);
+      this.sound.work(tool, this.stage.material, false);
       return;
     }
     const chunk = this.chunkAt(hit.key);
     if (chunk === null) {
       return;
     }
-    this.tool.point(this.toWorld(chunk, hit.point), hit.normal.clone().applyQuaternion(chunk.quaternion), this.stage.camera);
-    this.sound.work(tool, this.settings.material, true);
+    this.point(chunk, hit);
+    this.sound.work(tool, this.stage.material, true);
     this.biting = 0.12;
     this.foresee(chunk, this.strikeOf(hit));
     this.steadyTime += time * MATERIAL_CONFIG.tools[tool].rate;
     // Blows missed in a long frame are made up for, within reason.
     for (let blows = Math.min(3, Math.floor(this.steadyTime)); blows > 0 && this.chunks.has(hit.key); blows -= 1) {
-      this.land(hit, tool);
+      this.land(hit, tool, DEFAULT_PHASES.contact(tool, this.stage.material));
     }
     this.steadyTime %= 1;
   }
 
-  private swing(time: number, recoil: number, steady: boolean): void {
-    const { blow } = this;
-    if (blow === null) {
-      return;
-    }
-    const chunk = this.chunks.get(blow.hit.key);
-    if (chunk !== undefined && !blow.landed) {
-      this.tool.point(this.toWorld(chunk, blow.hit.point), blow.hit.normal.clone().applyQuaternion(chunk.quaternion), this.stage.camera);
-    }
-    blow.time += time;
-    if (!blow.landed && blow.time >= 0) {
-      blow.landed = true;
-      blow.time = 0;
-      if (steady) {
-        this.biting = 0.12;
-      }
-      this.land(blow.hit, blow.tool);
-    }
-    // The next swing may begin a little before the last has quite come back.
-    if (blow.landed && blow.time >= recoil * (this.next === null ? 1 : 0.7)) {
-      this.finishBlow();
-    }
+  private point(chunk: Chunk, hit: Hit): void {
+    this.tool.point(this.toWorld(chunk, hit.point), hit.normal.clone().applyQuaternion(chunk.quaternion), this.stage.camera);
   }
 
-  private finishBlow(): void {
-    this.blow = null;
+  /** The tool moves by its own weight and drive; where it lands is where the blow is. */
+  private advanceSwing(time: number, tool: string): void {
+    const { aimed, swing } = this;
+    const chunk = aimed === null ? undefined : this.chunks.get(aimed.key);
+    if (aimed !== null && chunk !== undefined) {
+      this.point(chunk, aimed);
+    }
+    if (swing !== null) {
+      const impact = swing.advance(time);
+      if (impact !== null && aimed !== null) {
+        this.aimed = null;
+        this.land(aimed, tool, impact);
+      }
+    } else if (aimed !== null) {
+      this.windup -= time;
+      if (this.windup <= 0) {
+        this.aimed = null;
+        this.biting = 0.12;
+        this.land(aimed, tool, DEFAULT_PHASES.contact(tool, this.stage.material));
+      }
+    }
     const { next } = this;
-    this.next = null;
-    if (next !== null && (this.chunks.has(next.key) || this.rocks.get(next.key)?.source.visible)) {
-      this.begin(next);
+    if (next !== null && this.aimed === null && swing?.ready !== false) {
+      this.next = null;
+      if (this.chunks.has(next.key) || this.rocks.get(next.key)?.source.visible) {
+        this.start(next);
+      }
     }
   }
 
@@ -958,7 +1076,7 @@ export class MineMode {
         chunk.waiting = null;
         chunk.reach = chunk.material.reach;
         this.reports.onSay('This rock would not break. Try another break seed.');
-      } else if (chunk.waiting !== null && feed.ready && this.physics !== null) {
+      } else if (chunk.waiting !== null && feed.ready && this.rubble !== null) {
         this.settle(chunk, chunk.waiting);
       }
     }
@@ -969,34 +1087,32 @@ export class MineMode {
     if (entry === undefined) {
       return;
     }
-    if (!chunk.ownsMaterial && chunk.mesh.material === chunk.material.material) {
+    if (!chunk.ownsMaterial && chunk.field === null) {
       // Pieces share a material until one of them cracks.
       chunk.material = this.newMaterial(chunk.rock).copyMarks(chunk.material);
-      chunk.mesh.material = chunk.material.material;
+      for (const mesh of chunk.extra === undefined ? [chunk.mesh] : [chunk.mesh, chunk.extra]) {
+        mesh.material = chunk.material.material;
+      }
     }
+    chunk.field = field;
+    const { mesh, fresh, occlusion, distance, arrival } = chunk.gone.reduce(withoutPiece, field);
     chunk.mesh.geometry.dispose();
-    chunk.mesh.geometry = stageGeometry({ mesh: field.mesh, fresh: field.fresh, occlusion: field.occlusion, origin: entry.solid.origin, material: entry.solid.material }, chunk.rock.look, field);
-    chunk.material.setCracks(chunk.material.reach, Math.cbrt(chunk.volume), true);
+    chunk.mesh.geometry = stageGeometry({ mesh, fresh, occlusion, origin: entry.solid.origin, material: entry.solid.material }, chunk.rock.look, { distance, arrival });
+    chunk.material.setCracks(chunk.material.reach, Math.cbrt(chunk.volume));
   }
 
   private simulate(real: number, time: number): void {
     const away = this.settings.explode - this.exploded;
     this.exploded = Math.abs(away) < 1e-3 ? this.settings.explode : this.exploded + away * Math.min(1, real * 11);
-    if (this.physics !== null && this.exploded === 0) {
-      const knocks = [...this.physics.advance(time)].sort((a, b) => b.speed - a.speed).slice(0, MOST_KNOCKS);
-      const look = miningLook(this.settings.material);
-      for (const { key, speed } of knocks) {
-        const chunk = this.chunks.get(key);
-        if (chunk !== undefined) {
-          this.sound.knock(this.settings.material, chunk.volume, speed, this.panOf(chunk.position));
-          const foot = chunk.position.clone().setY(this.stage.heightAt(chunk.position.x, chunk.position.z) + 0.03);
-          this.particles.dust(Math.min(3, speed) * look.dust, { at: foot, out: UP, speed: 0.5, spread: 1 }, look.dustColor, { size: 0.12 + 0.3 * Math.cbrt(chunk.volume), hang: 1.3, alpha: 0.22, scatter: Math.cbrt(chunk.volume) * 0.6 });
-        }
-      }
+    if (this.rubble !== null && this.exploded === 0) {
+      const contacts = [...this.rubble.step(time)].sort((a, b) => b.impulse - a.impulse).slice(0, MOST_CONTACTS);
+      contacts.forEach((contact, index) => this.clatter(contact, index < MINING_CONFIG.knocks.heard));
     }
     this.chunks.forEach((chunk) => {
-      if (chunk.loose) {
-        this.physics?.pose(chunk.key, chunk.position, chunk.quaternion);
+      const pose = chunk.loose ? this.rubble?.pose(this.bodyOf(chunk)) : undefined;
+      if (pose !== undefined) {
+        chunk.position.set(...pose.position);
+        chunk.quaternion.set(...pose.rotation);
       }
       if (chunk.shard !== undefined && this.exploded > 0) {
         this.poseApart(chunk);
@@ -1018,20 +1134,25 @@ export class MineMode {
   }
 
   private finish(real: number, time: number): void {
-    const { run } = MINING_CONFIG.cracks;
     const { pulse } = MINING_CONFIG.pickup;
     const glow = 0.55 + 0.45 * Math.sin(this.clock * pulse * Math.PI);
     const glowing = new Set<MineMaterial>();
     this.chunks.forEach((chunk) => {
-      const { material, reach, feed, pickup } = chunk;
+      const { material, reach, field, pickup } = chunk;
       if (pickup) {
         glowing.add(material);
-      } else if (feed !== null && feed.cracked && material.reach !== reach) {
-        const step = (time / run) * Math.max(0.35, reach - material.reach);
-        material.setCracks(Math.min(reach, material.reach + step), Math.cbrt(chunk.volume), true);
+      } else if (field !== null && material.reach < reach) {
+        const breadth = Math.cbrt(chunk.volume);
+        material.setCracks(DEFAULT_PHASES.crack(material.reach, reach, time, breadth), breadth);
       }
     });
     glowing.forEach((material) => material.glow(glow));
+    this.fading.forEach((material) => {
+      material.fadeCracks(Math.exp(-time * 5));
+      if (material.cracks === 0) {
+        this.fading.delete(material);
+      }
+    });
     if (this.biting <= 0) {
       this.materials.forEach((material) => material.heat(null, Math.exp(-real * 2.2)));
     }
@@ -1066,6 +1187,8 @@ export class MineMode {
   private drop(chunk: Chunk): void {
     chunk.mesh.removeFromParent();
     chunk.mesh.geometry.dispose();
+    chunk.extra?.removeFromParent();
+    chunk.extra?.geometry.dispose();
     chunk.hull?.removeFromParent();
     chunk.hull?.geometry.dispose();
     chunk.hull = null;
@@ -1075,8 +1198,10 @@ export class MineMode {
   }
 
   private clear(): void {
-    this.release();
-    this.blow = null;
+    this.letGo();
+    this.aimed = null;
+    this.swing = null;
+    this.fading.clear();
     this.chunks.forEach((chunk) => this.drop(chunk));
     this.flights.forEach(({ chunk }) => this.drop(chunk));
     this.flights = [];
@@ -1088,9 +1213,9 @@ export class MineMode {
     });
     this.particles.clear();
     this.rocks.forEach((rock) => this.hide(rock, false));
-    this.physics?.dispose();
-    this.physics = null;
-    this.solidQueue = [];
+    this.rubble?.dispose();
+    this.rubble = null;
+    this.placing = [];
     this.steady();
   }
 
@@ -1123,4 +1248,23 @@ export class MineMode {
     this.hullLine.dispose();
     this.group.removeFromParent();
   }
+}
+
+const rockId = (key: string): string => `rock:${key}`;
+
+function poseOfChunk({ position, quaternion: { x, y, z, w } }: Chunk): Pose {
+  return { position: position.toArray(), rotation: [x, y, z, w] };
+}
+
+/** How steeply a piece lies on the rock behind it: 1 rests on top, -1 hangs below. */
+function wayOut({ mesh: { normals }, fresh }: RockShard): number {
+  const sum = new THREE.Vector3();
+  fresh.forEach((value, vertex) => {
+    if (value > 0.5) {
+      sum.x -= normals[vertex * 3];
+      sum.y -= normals[vertex * 3 + 1];
+      sum.z -= normals[vertex * 3 + 2];
+    }
+  });
+  return sum.normalize().y;
 }

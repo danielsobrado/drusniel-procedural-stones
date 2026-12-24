@@ -4,7 +4,6 @@ import { MINING_CONFIG } from '../config/miningConfig';
 /** Choices in the mining panel. They are a matter of the session, so projects leave them out. */
 export interface MineSettings {
   readonly tool: string;
-  readonly material: string;
   readonly seed: number;
   /** Speed of time, 1 for real time. */
   readonly slow: number;
@@ -14,7 +13,7 @@ export interface MineSettings {
   readonly volume: number;
 }
 
-/** The material a rock most likely is, by the texture it wears. */
+/** The material a plain rock most likely is, by the texture it wears. */
 export function guessMaterial(textureKey: string): string {
   const name = textureKey.toLowerCase();
   const { material } = MINING_CONFIG.guess.find(({ texture }) => name.includes(texture)) ?? MINING_CONFIG.guess[MINING_CONFIG.guess.length - 1];
@@ -35,7 +34,6 @@ export function normalizeMineSettings(raw: unknown): MineSettings {
   const { controls, sound } = MINING_CONFIG;
   return {
     tool: isToolKey(source.tool) ? source.tool : Object.keys(MATERIAL_CONFIG.tools)[0],
-    material: isMaterialKey(source.material) ? source.material : Object.keys(MATERIAL_CONFIG.materials)[0],
     seed: within(controls.seed, source.seed),
     slow: within(controls.slow, source.slow),
     explode: within(controls.explode, source.explode),

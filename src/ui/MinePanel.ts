@@ -64,11 +64,7 @@ export class MinePanel {
     this.card.id = 'mine-settings';
     this.card.setAttribute('aria-label', 'Mining settings');
     this.card.innerHTML = `
-      <label class="field choice-field"><span class="field-label">Material</span>
-        <select data-mine-material>${Object.entries(MATERIAL_CONFIG.materials)
-          .map(([key, { label }]) => `<option value="${key}">${escapeHtml(label)}</option>`)
-          .join('')}</select>
-      </label>
+      <p class="fact"><span>Material</span><output data-role="material"></output></p>
       <p class="fact"><span>Hardness</span><output data-role="hardness"></output></p>
       ${BARS.map(scrubField).join('')}
       <label class="field toggle-field"><span class="field-label">Sound</span><input class="switch" type="checkbox" role="switch" data-mine-switch="sound"></label>
@@ -105,11 +101,15 @@ export class MinePanel {
     for (const input of this.card.querySelectorAll<HTMLInputElement>('[data-mine-switch]')) {
       input.checked = settings[input.dataset.mineSwitch as 'sound' | 'hulls'];
     }
-    this.card.querySelector<HTMLSelectElement>('[data-mine-material]')!.value = settings.material;
-    const { hardness, tier } = MATERIAL_CONFIG.materials[settings.material];
-    const weakest = Object.values(MATERIAL_CONFIG.tools).filter((tool) => tool.tier >= tier).sort((a, b) => a.tier - b.tier)[0];
-    this.card.querySelector('[data-role="hardness"]')!.textContent = `${hardness.toFixed(2)} × granite, from ${weakest?.label.toLowerCase() ?? 'no tool'}`;
     this.dock.querySelector('[data-mine="settings"]')!.setAttribute('aria-expanded', String(!this.card.hidden));
+  }
+
+  /** Say what the rock is, which bears ore when its host is another material. */
+  public describe(host: string, material: string): void {
+    const { hardness, tier, label } = MATERIAL_CONFIG.materials[host];
+    const weakest = Object.values(MATERIAL_CONFIG.tools).filter((tool) => tool.tier >= tier).sort((a, b) => a.tier - b.tier)[0];
+    this.card.querySelector('[data-role="material"]')!.textContent = host === material ? label : `${label} with ${MATERIAL_CONFIG.materials[material].label.toLowerCase()}`;
+    this.card.querySelector('[data-role="hardness"]')!.textContent = `${hardness.toFixed(2)} × granite, from ${weakest?.label.toLowerCase() ?? 'no tool'}`;
   }
 
   public view({ tally, target, progress, pieces, pickups }: MineView): void {
@@ -186,9 +186,7 @@ export class MinePanel {
   }
 
   private pick({ target }: Event): void {
-    if (target instanceof HTMLSelectElement) {
-      this.callbacks.onChange({ material: target.value });
-    } else if (target instanceof HTMLInputElement && target.dataset.mineSwitch !== undefined) {
+    if (target instanceof HTMLInputElement && target.dataset.mineSwitch !== undefined) {
       this.callbacks.onChange({ [target.dataset.mineSwitch]: target.checked });
     }
   }

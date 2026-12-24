@@ -48,12 +48,23 @@ export class MineMaterial {
   }
 
   /** Cracks run up to this share of their way; `size` is the breadth of the rock. */
-  public setCracks(reach: number, size: number, shown: boolean): void {
-    this.uniforms.uMineCrack.value.set(reach, MINING_CONFIG.cracks.width * Math.sqrt(size), shown ? 1 : 0, MINING_CONFIG.cracks.hairlines);
+  public setCracks(reach: number, size: number): void {
+    this.uniforms.uMineCrack.value.set(reach, MINING_CONFIG.cracks.width * Math.sqrt(size), 1, MINING_CONFIG.cracks.hairlines);
   }
 
   public get reach(): number {
     return this.uniforms.uMineCrack.value.x;
+  }
+
+  /** Cracks have opened into gaps, so what was drawn of them goes. */
+  public fadeCracks(share: number): void {
+    const { value } = this.uniforms.uMineCrack;
+    value.z = value.z * share < 0.01 ? 0 : value.z * share;
+  }
+
+  /** How much of the cracks shows. */
+  public get cracks(): number {
+    return this.uniforms.uMineCrack.value.z;
   }
 
   /** Leave a bruise, or a burn for a radius below zero; the oldest one gives way. */

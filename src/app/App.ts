@@ -250,7 +250,8 @@ export class App {
       project: () => this.state.state,
       stones: () => this.stonesOnStage().filter(({ userData }) => userData.home === undefined && userData.worn !== true),
       radius: () => this.stageRadius,
-      createMaterial: () => createStoneMaterial(this.appearance(this.state.state), LAB_TEXTURES),
+      standing: () => this.stonesOnStage().filter(({ userData }) => userData.home !== undefined || userData.worn === true),
+      createMaterial: (material) => createStoneMaterial({ ...this.appearance(this.state.state), material }, LAB_TEXTURES),
       say: (message) => this.shell.toast(message),
       complain: (message) => this.shell.toast(message, 'error')
     });

@@ -5,9 +5,6 @@ const STEEL = { color: 0x8b9196, roughness: 0.36, metalness: 0.85 } as const;
 const WOOD = { color: 0x7a4f2b, roughness: 0.78, metalness: 0 } as const;
 const PAINT = { color: 0xc98a1e, roughness: 0.55, metalness: 0.1 } as const;
 const DARK = { color: 0x25282b, roughness: 0.6, metalness: 0.4 } as const;
-/** Angles of a swing in radians: drawn back, and rebounding. */
-const DRAWN = 1.25;
-const REBOUND = 0.32;
 const HANDLE = 0.78;
 const FADE = 7;
 
@@ -152,10 +149,10 @@ export class MineTool {
   }
 
   /**
-   * `swing` runs from -1 at the start of a blow through 0, where it lands, to 1
-   * when it has come back; `working` is for tools that bite for as long as they are held.
+   * `angle` is how far a swung tool is drawn back from where it lands, in radians;
+   * `working` is for tools that bite for as long as they are held.
    */
-  public advance(elapsed: number, swing: number | null, working: boolean): void {
+  public advance(elapsed: number, angle: number | null, working: boolean): void {
     this.size += (this.wanted - this.size) * Math.min(1, elapsed * FADE * (this.wanted > this.size ? 3 : 1));
     this.group.visible = this.size > 0.02 && this.shown !== null;
     if (!this.group.visible || this.shown === null) {
@@ -171,7 +168,7 @@ export class MineTool {
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
     if (MINING_CONFIG.tools[this.shown].kind === 'swing') {
-      this.pose(model, swing);
+      this.pose(model, angle ?? MINING_CONFIG.swing.rest);
     } else if (working) {
       this.roll += elapsed * 60;
       model.position.set(Math.sin(this.roll * 1.7) * 0.0015, Math.cos(this.roll * 2.3) * 0.0015, this.shown === 'drill' ? Math.abs(Math.sin(this.roll * 3)) * 0.012 : 0);
@@ -186,19 +183,8 @@ export class MineTool {
   }
 
   /** Turn a swung tool about the player's grip, a handle's length below its head. */
-  private pose(model: THREE.Group, swing: number | null): void {
-    const grip = -HANDLE * 0.92;
-    let angle = DRAWN * 0.35;
-    if (swing !== null) {
-      angle =
-        swing < 0
-          ? // Drawn back slowly, then driven in ever faster.
-            swing < -0.42
-            ? DRAWN * (0.35 + 0.65 * Math.sin(((swing + 1) / 0.58) * Math.PI * 0.5))
-            : DRAWN * (1 - (1 - -swing / 0.42) ** 2.4)
-          : REBOUND * Math.sin(Math.min(1, swing * 1.4) * Math.PI) + DRAWN * 0.35 * Math.max(0, swing * 1.6 - 0.6);
-    }
-    // About a level axis through the grip, so the head falls onto the rock in an arc.
+  private pose(model: THREE.Group, angle: number): void {
+    const grip = -MINING_CONFIG.swing.handle;
     model.position.set(0, grip * (1 - Math.cos(angle)), -grip * Math.sin(angle));
     model.rotation.x = angle;
   }

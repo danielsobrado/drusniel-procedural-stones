@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { ProjectState } from '../app/ProjectState';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { MATERIAL_CONFIG } from '../config/materialConfig';
@@ -7,12 +7,19 @@ import { MINING_CONFIG } from '../config/miningConfig';
 import type { LabRenderer } from '../engine/LabRenderer';
 import { OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { GLB_TYPE } from '../export/exporters';
+import { obstaclesNear } from '../library/three/obstacles';
 import { RockBuilder } from '../library/three/RockBuilder';
+import type { Obstacle } from '../mining/BreakAnimator';
+import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
+import { yieldOf } from '../mining/strikeRock';
+import { oreVolume } from '../mining/VeinField';
+import { meshInPlace } from '../mining/ShardMesh';
 import { resolveSurfaceTexture } from '../stones/RockTextures';
 import { LAB_TEXTURES } from '../stones/SurfaceMaps';
 import { MinePanel } from '../ui/MinePanel';
 import { downloadBlob } from '../utils/download';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
+import type { Worth } from './MineLedger';
 import { MineMode } from './MineMode';
 import { guessMaterial, normalizeMineSettings, type MineSettings } from './MineSettings';
 import { MineSound } from './MineSound';
@@ -23,18 +30,56 @@ export interface MineHost {
   project(): ProjectState;
   /** The rocks on stage. */
   stones(): readonly THREE.Mesh[];
+  /** Homes and trails, which broken rock falls against. */
+  standing(): readonly THREE.Mesh[];
   radius(): number;
-  createMaterial(): StoneMaterial;
+  /** The material of the stage for rock of this kind. */
+  createMaterial(material: MaterialSettings | null): StoneMaterial;
   say(message: string): void;
   complain(message: string): void;
+}
+
+/** What stands about, besides the rocks: homes, trails and the trunks of trees. */
+function surroundingsOf(renderer: LabRenderer, standing: readonly THREE.Mesh[], radius: number): Obstacle[] {
+  const { ground, trunks } = MINING_CONFIG;
+  const reach = Math.max(ground.least, radius * ground.reach);
+  const near = obstaclesNear(standing, { center: new THREE.Vector3(), radius: reach });
+  const root = new THREE.Vector4();
+  for (const child of renderer.cover.children) {
+    const roots = (child as THREE.Mesh).geometry?.getAttribute('sprigRoot') as THREE.BufferAttribute | undefined;
+    if (roots === undefined || !String(child.userData.shape).toLowerCase().endsWith('fir')) {
+      continue;
+    }
+    for (let index = 0; index < roots.count; index += 1) {
+      root.fromBufferAttribute(roots, index);
+      if (Math.hypot(root.x, root.z) < reach) {
+        const half = trunks.height / 2;
+        near.push({ id: `tree:${child.id}:${index}`, shape: { kind: 'capsule', half, radius: Math.max(0.05, root.w * trunks.radius) }, pose: { position: [root.x, root.y + half, root.z], rotation: [0, 0, 0, 1] } });
+      }
+    }
+  }
+  return near;
+}
+
+/** What the pieces of a stone are worth when ore runs through it. */
+function oreWorth(stone: THREE.Mesh, kind: MaterialSettings): Worth | undefined {
+  const { host, yield: worth } = MATERIAL_CONFIG.materials[kind.key];
+  const vein = stone.geometry.getAttribute('vein') as THREE.BufferAttribute | undefined;
+  if (host === undefined || vein === undefined) {
+    return undefined;
+  }
+  const origin = [vein.getX(0), vein.getY(0), vein.getZ(0)] as const;
+  return (piece) => {
+    const { volume, ore } = oreVolume(meshInPlace(piece), kind, origin);
+    const share = volume > 0 ? Math.min(1, ore / volume) : 0;
+    return { [host]: yieldOf(piece)[host] * (1 - share), [kind.key]: piece.volume * share * worth };
+  };
 }
 
 /** Mining as a way to look at the stage: its panel, its settings and what goes on for as long as it is open. */
 export class MineSession {
   private open = false;
   private settings: MineSettings = normalizeMineSettings({});
-  /** Texture the material was guessed from, so that a new rock gets a new guess. */
-  private guessed: string | null = null;
   private panel: MinePanel | null = null;
   private mode: MineMode | null = null;
   private builder: RockBuilder | null = null;
@@ -69,16 +114,18 @@ export class MineSession {
     const { renderer, viewport } = this.host;
     const state = this.host.project();
     const { textureKey, surface } = state;
-    if (this.guessed !== textureKey) {
-      this.guessed = textureKey;
-      this.settings = { ...this.settings, material: guessMaterial(textureKey) };
-    }
+    // Plain rock has fresh faces too, so it is taken for the material it looks like.
+    const kind = state.material ?? normalizeMaterial(guessMaterial(textureKey))!;
+    const { host = kind.key } = MATERIAL_CONFIG.materials[kind.key];
     this.settings = { ...this.settings, explode: 0 };
     this.panel?.show(this.settings);
+    this.panel?.describe(host, kind.key);
     this.builder ??= new RockBuilder(() => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }));
     renderer.setTurntable(false);
     const tier = renderer.qualityTier(surface.quality);
     const level = (['low', 'medium', 'high'] as const).find((key) => DRESSING_CONFIG.quality[key] === tier) ?? 'high';
+    const stones = this.host.stones();
+    const isOre = (stone: THREE.Mesh): boolean => (stone.geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
     const mode = new MineMode(
       {
         scene: renderer.scene,
@@ -86,15 +133,19 @@ export class MineSession {
         camera: renderer.camera,
         controls: renderer.controls,
         canvas: renderer.canvas,
-        stones: this.host.stones(),
+        stones: stones.filter((stone) => !isOre(stone)),
         shadowsOf: ({ geometry }) =>
           renderer.stoneGroup.children.filter((child) => child.name === OUTLINE_NAME && (child as THREE.Mesh).geometry === geometry),
         growth: renderer.growth,
         heightAt: (x, z) => renderer.floor.landAt(x, z),
         radius: this.host.radius(),
+        surroundings: surroundingsOf(renderer, this.host.standing(), this.host.radius()),
+        material: host,
+        worthOf: (stone) => oreWorth(stone, kind),
+        crystalsOf: ({ position }) => stones.find((other) => isOre(other) && other.position.equals(position)),
         budget: MINING_CONFIG.budget[level],
         createMaterial: () => {
-          const material = this.host.createMaterial();
+          const material = this.host.createMaterial(kind);
           material.wireframe = this.host.project().wireframe;
           return material;
         },
