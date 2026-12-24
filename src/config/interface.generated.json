@@ -4,7 +4,37 @@
     "snapshotLongEdge": 2400,
     "shareLink": 24000,
     "cameraViews": 8,
-    "randomSpread": 0.3
+    "randomSpread": 0.3,
+    "tapTravel": 8
+  },
+  "sources": {
+    "procedural": {
+      "label": "Fully procedural",
+      "note": "Grown from a seed"
+    },
+    "pieces": {
+      "label": "Scanned & sculpted",
+      "note": "Built from pieces"
+    }
+  },
+  "pieceScopes": {
+    "scene": "Whole scene",
+    "rock": "Rock by rock"
+  },
+  "pieceNotes": {
+    "field": "The stone field is always procedural. Choose Stone or Cluster to use pieces.",
+    "course": "The platform course is always procedural. Walk on the rock scene to see the pieces.",
+    "sculpt": "Pieces can be chosen again when you are done sculpting.",
+    "walk": "Choose Stone or Cluster to pick rocks one by one.",
+    "pick": "Tap a rock in the scene, or use the arrows below it."
+  },
+  "highlight": {
+    "picked": "#7fdcff",
+    "own": "#ffb84d",
+    "halo": "#071318",
+    "width": 3,
+    "ownWidth": 2,
+    "tint": 0.14
   },
   "tabs": [
     {
@@ -139,6 +169,15 @@
       "snowSlip": "Bare steep sides",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
+    },
+    "pieces": {
+      "seed": "Arrangement",
+      "cover": "Rock face cover",
+      "size": "Piece size",
+      "sink": "Sink into the rock",
+      "boulders": "Boulders",
+      "loose": "Loose rock at the foot",
+      "colour": "Colour of the scans"
     },
     "field": {
       "seed": "World seed",
@@ -278,6 +317,10 @@
         [
           "Reset a value",
           "Double-tap its bar"
+        ],
+        [
+          "Pick a rock",
+          "Tap it, with Rock by rock on under Shape"
         ]
       ]
     },
@@ -303,6 +346,10 @@
         [
           "Frame the stone",
           "F"
+        ],
+        [
+          "Pick a rock, let go of it",
+          "Click it, Esc"
         ],
         [
           "Swap A and B",

@@ -1,15 +1,13 @@
 import type { LabMode } from '../app/ProjectState';
-import {
-  CREDITS_CONFIG,
-  INTERFACE_CONFIG,
-  type InspectorTab,
-  type ModelCredit
-} from '../config/interfaceConfig';
+import { INTERFACE_CONFIG, type InspectorTab } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import type { RendererStats, ViewInsets } from '../engine/LabRenderer';
 import { escapeHtml } from '../utils/html';
+import { creditLines, creditsMarkup } from './credits';
 import { icon, isIconName, type IconName } from './icons';
 import { Sheet } from './Sheet';
+import { sourceSwitch } from './SourceSwitch';
+import type { SourceKind } from '../stones/RockSource';
 
 /** Matches the compact layouts in layout.css. */
 const COMPACT = '(max-width: 1023px), (max-height: 499px)';
@@ -96,27 +94,6 @@ function tabButton(id: string, label: string): string {
     </button>`;
 }
 
-function link(url: string, text: string): string {
-  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
-}
-
-function creditText({ title, author, url }: ModelCredit): string {
-  const { licence } = CREDITS_CONFIG;
-  return `${link(url, title)} by ${escapeHtml(author)}, ${link(licence.url, licence.label)}`;
-}
-
-function creditsMarkup(): string {
-  const works = [...new Map(Object.values(CREDITS_CONFIG.models).map((work) => [work.url, work])).values()];
-  return `
-    <h3>Rock models</h3>
-    <ul class="credit-list">${works.map((work) => `<li>${creditText(work)}</li>`).join('')}</ul>
-    <p class="group-note">${escapeHtml(CREDITS_CONFIG.changes)}</p>
-    <h3>Also used</h3>
-    <ul class="credit-list">${CREDITS_CONFIG.others
-      .map(({ label, by, licence }) => `<li>${escapeHtml(label)}: ${escapeHtml(by)} <small>${escapeHtml(licence)}</small></li>`)
-      .join('')}</ul>`;
-}
-
 function helpMarkup(): string {
   return INTERFACE_CONFIG.help
     .map(
@@ -193,7 +170,7 @@ export class Shell {
           <div class="panel" data-role="inspector"></div>
         </aside>
 
-        <div class="popover menu" id="lab-menu" popover>${MENU.map((rows) => `<div class="menu-section">${rows.map(menuRow).join('')}</div>`).join('')}</div>
+        <div class="popover menu" id="lab-menu" popover><div class="menu-section">${sourceSwitch()}</div>${MENU.map((rows) => `<div class="menu-section">${rows.map(menuRow).join('')}</div>`).join('')}</div>
         <div class="popover camera-menu" id="camera-menu" popover>
           <div class="menu-section">
             ${menuRow({ id: 'frame', label: 'Frame the stone', icon: 'frame' })}
@@ -231,7 +208,7 @@ export class Shell {
   }
 
   /** Clicks on `[data-<name>]` buttons, with the attribute's value. */
-  public onPick(name: 'mode' | 'view' | 'side' | 'bookmark', callback: (value: string) => void): void {
+  public onPick(name: 'mode' | 'view' | 'side' | 'bookmark' | 'source', callback: (value: string) => void): void {
     this.shell.addEventListener('click', (event) => {
       const value = (event.target as HTMLElement).closest<HTMLElement>(`[data-${name}]`)?.dataset[name];
       if (value !== undefined) {
@@ -273,6 +250,13 @@ export class Shell {
     this.shell.dataset.onStage = mode;
     for (const button of this.shell.querySelectorAll<HTMLElement>('[data-mode]')) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    }
+  }
+
+  /** Mark what rocks are made of, wherever that is offered. */
+  public setSource(kind: SourceKind): void {
+    for (const button of this.shell.querySelectorAll<HTMLElement>('[data-source]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.source === kind));
     }
   }
 
@@ -348,13 +332,12 @@ export class Shell {
     ].join(' · ');
   }
 
-  /** Name what is on stage, with the credit its licence asks for. */
-  public setObjectLabel(label: string, detail = '', modelKey: string | null = null): void {
-    const credit = modelKey === null ? undefined : CREDITS_CONFIG.models[modelKey];
+  /** Name what is on stage, with the credits its licences ask for. */
+  public setObjectLabel(label: string, detail = '', credits: readonly string[] = []): void {
     this.role('object-label').innerHTML = `
       <strong>${escapeHtml(label)}</strong>
       ${detail === '' ? '' : `<span>${escapeHtml(detail)}</span>`}
-      ${credit === undefined ? '' : `<small>${creditText(credit)}, changed</small>`}`;
+      ${creditLines(credits).join('')}`;
   }
 
   public toast(message: string, kind: 'info' | 'error' = 'info'): void {
@@ -395,8 +378,10 @@ export class Shell {
       return;
     }
     const command = target.closest<HTMLElement>('[data-command]')?.dataset.command;
-    if (command !== undefined) {
+    if (command !== undefined || target.closest('[data-source]') !== null) {
       target.closest<HTMLElement>('.menu')?.hidePopover();
+    }
+    if (command !== undefined) {
       this.commands.get(command)?.();
     }
   }

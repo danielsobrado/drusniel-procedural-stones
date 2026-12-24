@@ -1,6 +1,8 @@
 import creditsData from './credits.generated.json';
 import interfaceData from './interface.generated.json';
 
+import type { PieceScope, SourceKind } from '../stones/RockSource';
+
 export type InspectorTab = 'look' | 'shape' | 'surface' | 'floor' | 'light' | 'scene';
 
 export type StoneFamily = 'clipped' | 'fractured' | 'faceted' | 'formation' | 'model';
@@ -11,6 +13,16 @@ interface TabConfig {
   readonly stages?: readonly string[];
 }
 
+/** Colours and line widths in pixels of the outlines round rocks. */
+export interface HighlightStyle {
+  readonly picked: string;
+  readonly own: string;
+  readonly halo: string;
+  readonly width: number;
+  readonly ownWidth: number;
+  readonly tint: number;
+}
+
 interface InterfaceConfig {
   readonly starter: string;
   readonly limits: {
@@ -18,7 +30,12 @@ interface InterfaceConfig {
     readonly shareLink: number;
     readonly cameraViews: number;
     readonly randomSpread: number;
+    readonly tapTravel: number;
   };
+  readonly sources: Readonly<Record<SourceKind, { readonly label: string; readonly note: string }>>;
+  readonly pieceScopes: Readonly<Record<PieceScope, string>>;
+  readonly pieceNotes: Readonly<Record<'field' | 'course' | 'sculpt' | 'walk' | 'pick', string>>;
+  readonly highlight: HighlightStyle;
   readonly tabs: readonly TabConfig[];
   readonly stageFamilies: Readonly<Record<string, readonly StoneFamily[]>>;
   readonly palettes: Readonly<Record<string, string>>;
@@ -41,6 +58,12 @@ interface CreditsConfig {
   readonly licence: { readonly label: string; readonly url: string };
   readonly changes: string;
   readonly models: Readonly<Record<string, ModelCredit>>;
+  /** Scans behind the detail pieces, keyed as in pieces.yaml. */
+  readonly scans: {
+    readonly by: string;
+    readonly licence: { readonly label: string; readonly url: string };
+    readonly works: Readonly<Record<string, ModelCredit>>;
+  };
   readonly others: readonly {
     readonly label: string;
     readonly by: string;

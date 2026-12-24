@@ -366,3 +366,61 @@
 /* A seed has no more or less, so its bar shows no level. */
 .number-field .value-bar { background: var(--raised); }
 .number-field .value-bar::after, .number-field .value-base { display: none; }
+
+/* What rocks are made of */
+.source-switch { display: grid; grid-template-columns: 6fr 7fr; gap: 6px; }
+.panel > .source-switch { margin: 10px 12px 0; }
+
+.source-switch button {
+  display: grid;
+  gap: 1px;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 2px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--ink-soft);
+  line-height: 1.25;
+  text-align: center;
+}
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .panel > .source-switch { margin: 0 12px 8px; }
+  .menu:has(.source-switch) { width: 306px; }
+}
+
+.source-switch strong { font-weight: 620; }
+.source-switch small { color: var(--ink-faint); font-size: 11px; }
+.source-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.source-switch button[aria-pressed="true"] small { color: inherit; }
+
+/* Detail pieces */
+.piece-field { display: grid; gap: 10px; }
+.piece-field h4 { margin: 4px 0 6px; color: var(--ink-soft); font-size: var(--text); font-weight: 600; }
+.piece-field .tile-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+.piece-field .chip .icon { width: 16px; height: 16px; }
+.piece-field.is-changed > .piece-summary { color: var(--changed); }
+.piece-tile { gap: 1px; }
+.piece-tile .tile-picture { margin-bottom: 5px; }
+.piece-tile .tile-picture img { padding: 6px; object-fit: contain; }
+.tile-meta { color: var(--ink-faint); font-size: 11px; }
+
+.tile-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tile-check .icon { width: 14px; height: 14px; stroke-width: 2.6; }
+.tile[aria-pressed="true"] .tile-check { display: grid; }
+.piece-credits { display: grid; color: var(--ink-faint); }
+.piece-credits:empty { display: none; }

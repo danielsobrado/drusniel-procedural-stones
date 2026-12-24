@@ -27,9 +27,32 @@ models:
     author: VladNeko
     url: https://sketchfab.com/3d-models/ruined-rock-fence-75e2716c378e4a68bac3577303671921
 
+# Scans of the detail pieces, keyed as in pieces.yaml. No attribution required.
+scans:
+  by: Poly Haven
+  licence: { label: CC0 1.0, url: "https://creativecommons.org/publicdomain/zero/1.0/" }
+  works:
+    layeredFace: { title: rock_face_01, author: "Dario Barresi", url: "https://polyhaven.com/a/rock_face_01" }
+    beddedWall: { title: rock_face_02, author: "Dario Barresi, Rico Cilliers", url: "https://polyhaven.com/a/rock_face_02" }
+    blockWall: { title: namaqualand_cliff_01, author: "Jenelle van Heerden, Rico Cilliers", url: "https://polyhaven.com/a/namaqualand_cliff_01" }
+    crackedCliff: { title: namaqualand_cliff_02, author: "Dario Barresi, Rico Cilliers", url: "https://polyhaven.com/a/namaqualand_cliff_02" }
+    seaCliff: { title: coastal_cliff_02, author: "Rob Tuytel", url: "https://polyhaven.com/a/coastal_cliff_02" }
+    jaggedBoulder: { title: boulder_01, author: "Rico Cilliers", url: "https://polyhaven.com/a/boulder_01" }
+    splitBlocks: { title: namaqualand_boulder_02, author: "Greg Zaal, Rico Cilliers", url: "https://polyhaven.com/a/namaqualand_boulder_02" }
+    squareBlock: { title: namaqualand_boulder_03, author: "Dario Barresi, Jenelle van Heerden", url: "https://polyhaven.com/a/namaqualand_boulder_03" }
+    rustBoulder: { title: namaqualand_boulder_04, author: "Jenelle van Heerden", url: "https://polyhaven.com/a/namaqualand_boulder_04" }
+    longSlab: { title: namaqualand_boulder_05, author: "Dario Barresi, Jenelle van Heerden", url: "https://polyhaven.com/a/namaqualand_boulder_05" }
+    roundBoulder: { title: namaqualand_boulder_06, author: "Greg Zaal, Jenelle van Heerden", url: "https://polyhaven.com/a/namaqualand_boulder_06" }
+    perchedSlab: { title: coast_rocks_05, author: "Rob Tuytel", url: "https://polyhaven.com/a/coast_rocks_05" }
+    saddleRock: { title: moon_rock_04, author: "Greg Zaal, Jenelle van Heerden, Rico Cilliers", url: "https://polyhaven.com/a/moon_rock_04" }
+    leaningTooth: { title: moon_rock_05, author: "Greg Zaal, Jenelle van Heerden, Rico Cilliers", url: "https://polyhaven.com/a/moon_rock_05" }
+    wedgeStone: { title: rock_moss_set_01, author: "Kless Gyzen", url: "https://polyhaven.com/a/rock_moss_set_01" }
+    flatStone: { title: rock_moss_set_01, author: "Kless Gyzen", url: "https://polyhaven.com/a/rock_moss_set_01" }
+    chunkStone: { title: rock_moss_set_01, author: "Kless Gyzen", url: "https://polyhaven.com/a/rock_moss_set_01" }
+    brokenStone: { title: rock_07, author: "Jenelle van Heerden", url: "https://polyhaven.com/a/rock_07" }
+
 # No attribution required, listed with thanks.
 others:
-  - { label: Scanned rocks and cliffs, by: Poly Haven, licence: CC0 }
   - { label: Rock and ground scans, by: Poly Haven and ambientCG, licence: CC0 }
   - { label: Baked rock and ground surfaces, by: drusniel-procedural-textures, licence: Apache-2.0 }
   - { label: Skies, by: Poly Haven, licence: CC0 }

@@ -182,6 +182,26 @@
 .sculpt-tools { display: flex; padding: 4px; }
 .sculpt-tools .tab { height: 52px; }
 
+.rock-bar {
+  position: absolute;
+  z-index: 3;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+
+.rock-bar .icon-button { width: 44px; height: 44px; }
+.rock-bar .is-back .icon { transform: scaleX(-1); }
+.rock-name { display: grid; min-width: 148px; min-height: 44px; align-content: center; padding: 0 6px; border-radius: var(--radius); text-align: center; }
+.rock-name strong { font-size: var(--text-title); font-weight: 620; font-variant-numeric: tabular-nums; }
+.rock-name small { color: var(--ink-soft); font-size: var(--text-small); }
+.is-own .rock-name small { color: var(--changed); }
+
 [data-on-stage="walk"] .tool-rail,
 [data-on-stage="walk"] .stage-label { display: none; }
 
@@ -205,6 +225,7 @@
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 .toast[data-kind="error"] { background: var(--danger); }
 .is-sculpting .toast { bottom: 180px; }
+.viewport:has(.rock-bar:not([hidden])) ~ .toast { bottom: 80px; }
 
 /* A new scene is on its way */
 .viewport::after {
@@ -339,6 +360,13 @@
   }
 
   .toast { bottom: calc(var(--tabs-bar) + 14px); width: max-content; }
+  .viewport:has(.rock-bar:not([hidden])) ~ .toast { bottom: calc(var(--tabs-bar) + 74px); }
+
+  /* Above whatever covers the foot of the stage. */
+  .rock-bar { bottom: calc(var(--tabs-bar) + 10px); transition: bottom 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  [data-open="library"] .rock-bar,
+  [data-open="inspector"] .rock-bar { bottom: calc(var(--sheet-share, 0.46) * 100% + 10px); }
+  .is-sheet-dragging .rock-bar { transition: none; }
 }
 
 @media (max-width: 599px) {
@@ -391,7 +419,8 @@
   [data-open="inspector"] .tool-rail { right: calc(324px + var(--safe-right)); }
 
   .sheet-handle { display: none; }
-  .panel-tools { padding-top: 10px; }
+  .panel-tools, .library-sheet .panel { padding-top: 10px; }
+  .library-sheet .panel-tools { padding-top: 0; }
   .toast { bottom: 16px; }
 
   .sculpt-bar {
@@ -401,6 +430,10 @@
     transform: translateX(-50%);
   }
 
+  .rock-bar, [data-open="library"] .rock-bar, [data-open="inspector"] .rock-bar { bottom: 14px; }
+  .rock-bar { left: calc((100% + var(--side)) / 2); }
+  [data-open="library"] .rock-bar,
+  [data-open="inspector"] .rock-bar { left: calc((100% + var(--side) - 316px - var(--safe-right)) / 2); }
   .is-sculpting .stage-label { left: 12px; }
   .sculpt-tools .tab { height: 44px; }
 }

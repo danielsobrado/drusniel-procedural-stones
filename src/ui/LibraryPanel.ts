@@ -11,6 +11,7 @@ import { resolveWorlds } from '../stones/worlds';
 import { escapeHtml } from '../utils/html';
 import { STONE_ARCHETYPE_IDS } from '../world/stones/StoneRecipe';
 import { icon } from './icons';
+import { sourceSwitch } from './SourceSwitch';
 
 const THUMBNAILS = './thumbnails';
 
@@ -94,6 +95,7 @@ export class LibraryPanel {
   ) {
     const tags = [...new Set(STONE_PRESETS.flatMap((preset) => [...preset.tags]))].sort();
     host.innerHTML = `
+      ${sourceSwitch()}
       <div class="panel-tools">
         <label class="search-field">
           ${icon('search')}

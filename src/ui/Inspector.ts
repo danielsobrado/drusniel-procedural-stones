@@ -4,6 +4,9 @@ import type { InspectorTab } from '../config/interfaceConfig';
 import { STONE_STAGE_DEFINITIONS, type StoneStageKind } from '../stones/StoneStages';
 import { escapeHtml } from '../utils/html';
 import { icon } from './icons';
+import { withPieceToggled, type KitOwner } from '../app/PieceKits';
+import { PIECE_CONFIG } from '../config/pieceConfig';
+import { pieceField, syncPieceField, type KitAction } from './PieceTiles';
 import {
   controlGroups,
   isChanged,
@@ -12,7 +15,8 @@ import {
   type ChoiceControl,
   type Control,
   type ControlGroup,
-  type ControlValue
+  type ControlValue,
+  type PiecesControl
 } from './ParameterCatalog';
 import { scrubField, ScrubFields, syncScrubField } from './ScrubFields';
 import type { UiPreferences } from './UiPreferences';
@@ -24,6 +28,8 @@ export interface InspectorCallbacks {
   onResetGroup(group: ControlGroup): void;
   onRandomise(groups: readonly ControlGroup[]): void;
   onClearSculpt(): void;
+  /** Go back to the preset's kit, or let a rock follow the scene. */
+  onFollow(owner: KitOwner): void;
 }
 
 function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
@@ -79,6 +85,8 @@ function controlMarkup(control: Control): string {
           <span class="field-label">${escapeHtml(control.label)}</span>
           <input class="switch" type="checkbox" role="switch">
         </label>`;
+    case 'pieces':
+      return pieceField(control.id);
     default:
       return choiceMarkup(control);
   }
@@ -97,6 +105,7 @@ export class Inspector {
   public constructor(
     host: HTMLElement,
     private readonly project: () => ProjectState,
+    private readonly pickedRock: () => number | null,
     private readonly preferences: UiPreferences,
     private readonly callbacks: InspectorCallbacks
   ) {
@@ -163,18 +172,18 @@ export class Inspector {
   /** Groups of the open tab, or every group matching the search. */
   private visibleGroups(): ControlGroup[] {
     const { query } = this;
-    const groups = controlGroups(this.project());
+    const groups = controlGroups(this.project(), this.pickedRock());
     if (query === '') {
-      return groups.filter(({ tab }) => tab === this.tab);
+      return groups.filter(({ tab, searchOnly }) => tab === this.tab && searchOnly !== true);
     }
     const matches = (text: string): boolean => text.toLowerCase().includes(query);
     return groups
       .map((group) =>
         matches(group.label)
           ? group
-          : { ...group, controls: group.controls.filter(({ label }) => matches(label)) }
+          : { ...group, controls: group.controls.filter(({ label, words = '' }) => matches(`${label} ${words}`)) }
       )
-      .filter(({ controls }) => controls.length > 0);
+      .filter(({ label, controls }) => controls.length > 0 || matches(label));
   }
 
   private refresh(): void {
@@ -184,7 +193,7 @@ export class Inspector {
     );
     const layout = JSON.stringify([
       this.tab,
-      this.groups.map(({ id, controls }) => [id, controls.map((control) => control.id)])
+      this.groups.map(({ id, note, controls }) => [id, note, controls.map((control) => control.id)])
     ]);
     if (layout !== this.layout) {
       this.layout = layout;
@@ -286,6 +295,10 @@ export class Inspector {
       return;
     }
     field.classList.toggle('is-changed', isChanged(state, control));
+    if (control.type === 'pieces') {
+      syncPieceField(field, state, control.owner);
+      return;
+    }
     const value = control.read(state);
     if (control.type === 'chips' || control.type === 'swatches') {
       for (const chip of field.querySelectorAll<HTMLElement>('[data-option]')) {
@@ -327,6 +340,12 @@ export class Inspector {
       }
       return;
     }
+    const { piece, kit } = target.closest<HTMLElement>('[data-piece], [data-kit]')?.dataset ?? {};
+    const pieces = this.controls.get(target.closest<HTMLElement>('[data-field]')?.dataset.field ?? '');
+    if (pieces?.type === 'pieces') {
+      this.changeKit(pieces, piece, kit as KitAction | undefined);
+      return;
+    }
     const step = target.closest<HTMLElement>('[data-step]');
     if (step !== null) {
       this.step(step.dataset.for ?? '', Number(step.dataset.step));
@@ -341,6 +360,21 @@ export class Inspector {
     const group = this.groups.find((entry) => entry.id === id);
     if (action !== undefined && group !== undefined) {
       this.runGroupAction(action, group);
+    }
+  }
+
+  private changeKit(control: PiecesControl, piece?: string, action?: KitAction): void {
+    const { deal, owner } = control;
+    if (piece !== undefined) {
+      const kit = withPieceToggled(this.project().source, owner, piece);
+      this.callbacks.onChange(control, kit.join(), true);
+    } else if (action === 'shuffle') {
+      const { min, max } = deal.range;
+      this.callbacks.onChange(deal, min + Math.floor(Math.random() * (max - min + 1)), true);
+    } else if (action === 'all') {
+      this.callbacks.onChange(control, Object.keys(PIECE_CONFIG.pieces).join(), true);
+    } else if (action === 'follow') {
+      this.callbacks.onFollow(owner);
     }
   }
 
