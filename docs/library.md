@@ -519,7 +519,7 @@ const reloaded = generateRockScene({ ...recipe, mined: damage }); // the same cl
 | Shape | Sandstone, slate, granite and the like come out along the beds and joints of the whole cliff, which stay the same from blow to blow. Glassy and crumbling rock comes out in shells and wedges. |
 | Size | A blow frees as much as its work can cut loose: about 0.45 m³ of limestone or 0.25 m³ of granite with a pickaxe. Weaker blows add up in `strain`; `cracks` holds the lines to draw meanwhile, `CRACK_STRIDE` numbers each. |
 | Vertices | Away from the hole they stay the very same, and the new rock is joined to them without a gap. New faces have `fresh` 1, no moss or lichen, and `occlusion`, which darkens caves. |
-| Snow and moss | The layer over a chunk goes with it; `cover` is its volume. Loose stones and grown crystals that stood on it come along. |
+| Snow and moss | The layer over a chunk goes with it. Loose stones and grown crystals that stood on it come along. |
 | Support | After every blow the formation is weighed in cells of half a metre. A part falls when nothing joins it to the ground, or when a section bears too much for its material and 3.5 times what it bore before. An untouched formation never falls. |
 | Trails and homes | Their ground is protected and glances blows off; `{ free: true }` allows it. in the scene made from the recipe, `trails.trails` marks those that were cut as `broken`. |
 | Levels of detail | The damage is carried out on every level by itself, each on its own lattice. Distant levels show the same holes in fewer triangles. Take chunks from the nearest one. |
