@@ -16,6 +16,7 @@ import {
 } from '../config/rockTextureConfig';
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
+import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
@@ -200,6 +201,8 @@ export interface ProjectState {
   modelKey: string | null;
   /** What the rocks are made of, and the detail pieces chosen for them. */
   source: Mutable<RockSource>;
+  /** What the rocks are made of or bear as ore; null for plain rock. */
+  material: Mutable<MaterialSettings> | null;
   /** Size of a composed scene as a multiple of the authored one. */
   scene: Mutable<SceneSettings>;
   /** Trails up a formation, and the homes beside them. */
@@ -282,6 +285,7 @@ export function createDefaultProject(): ProjectState {
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
     source: normalizeRockSource({}),
+    material: null,
     scene: normalizeScene({}),
     paths: normalizePaths({}),
     levels: normalizeLevels(undefined),
@@ -496,6 +500,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);
   base.source = normalizeRockSource(raw.source);
+  base.material = normalizeMaterial(raw.material);
   base.scene = normalizeScene(raw.scene);
   base.paths = normalizePaths(raw.paths);
   base.levels = normalizeLevels(raw.levels);

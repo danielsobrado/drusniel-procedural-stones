@@ -13,6 +13,43 @@ export interface BreakStyle {
   readonly stretch: readonly [number, number, number];
 }
 
+/** How ore runs through its host. Lengths in metres. */
+export interface VeinHabit {
+  readonly spacing: number;
+  readonly sheets: number;
+  readonly web: number;
+  readonly nodules: number;
+  readonly dip: number;
+  readonly wander: number;
+}
+
+export const MINERAL_HABITS = ['grains', 'crystals', 'glass', 'cubes'] as const;
+export const GROWTH_KINDS = ['crystals', 'cubes', 'blades', 'nuggets'] as const;
+
+/** How a material looks on the skin and where it is broken open. */
+export interface MaterialLook {
+  readonly fresh: readonly [string, string, string];
+  readonly mix: Range;
+  readonly skin: string;
+  readonly cover: number;
+  readonly coat: number;
+  readonly stain: number;
+  readonly habit: (typeof MINERAL_HABITS)[number];
+  readonly grain: number;
+  readonly rough: number;
+  readonly metal: number;
+  readonly clear: number;
+  readonly sparkle: number;
+  readonly glow: number;
+}
+
+/** Pieces of ore that stand proud of the skin. */
+export interface OutcropHabit {
+  readonly kind: (typeof GROWTH_KINDS)[number];
+  readonly size: number;
+  readonly every: number;
+}
+
 /** A material that rock is made of; config/materials.yaml explains the fields. */
 export interface RockMaterial {
   readonly label: string;
@@ -27,6 +64,10 @@ export interface RockMaterial {
   readonly crumble: number;
   readonly yield: number;
   readonly host?: string;
+  /** Present for materials that sit in a host. */
+  readonly vein?: VeinHabit;
+  readonly look: MaterialLook;
+  readonly grows?: OutcropHabit;
 }
 
 export interface MiningTool {

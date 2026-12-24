@@ -16,6 +16,9 @@ worlds:
   - label: Volcanic
     description: Basalt columns and dark crystal rock.
     presets: [basalt-columns, mossy-basalt, umbral-crystal]
+  - label: Mining
+    description: Rock with ore in it, and boulders worth breaking open.
+    presets: [copper-outcrop, crystal-hollow, iron-foot, obsidian-field, blue-ice-block, ember-sands, quarry-granite, quarry-sandstone]
   - label: Painted
     description: Hand-painted rocks with bright edges and carved cracks.
     presets: [cracked-collection, painted-boulder, split-columns, blue-rock-pile, dusk-trio, walkable-terrace]

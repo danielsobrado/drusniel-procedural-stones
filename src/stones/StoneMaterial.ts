@@ -34,10 +34,11 @@ export function stoneMaterialSignature({
   debugView,
   maxSlope,
   rich,
-  sheets
+  sheets,
+  material
 }: StoneAppearance): string {
   const surface = stages.filter(({ kind, enabled }) => enabled && SURFACE_STAGES.has(kind));
-  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets]);
+  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material]);
 }
 
 export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {

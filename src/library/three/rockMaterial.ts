@@ -41,7 +41,7 @@ export function qualityTier(quality: RockQuality = LIBRARY_CONFIG.quality): Qual
  * `createRockGeometry`. It borrows its textures; dispose it separately.
  */
 export function createRockMaterial(recipe: unknown, options: RockMaterialOptions = {}): StoneMaterial {
-  const { archetype, model, look, stages, textureKey, formation } = normalizeRockRecipe(recipe);
+  const { archetype, model, look, stages, textureKey, formation, material } = normalizeRockRecipe(recipe);
   const { textures, quality, ground } = options;
   const texture = findStage(stages, 'texture');
   const scan = textures && resolveSurfaceTexture(stages, textureKey, textures);
@@ -56,7 +56,8 @@ export function createRockMaterial(recipe: unknown, options: RockMaterialOptions
       maxSlope: LAB_CONFIG.walk.maxSlope.default,
       sheets: model === null ? resolveSheeting(archetype, formation) : undefined,
       rich: qualityTier(quality).rich,
-      floor: ground
+      floor: ground,
+      material
     },
     {
       grain: textures?.texture(GRAIN_PATH) ?? generatedSurface().arm,

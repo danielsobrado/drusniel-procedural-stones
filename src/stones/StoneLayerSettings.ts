@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { FORMATION_CONFIG, isFormationId, torLayoutOf, type FormationControls } from '../config/formationConfig';
 import { torSheeting } from '../world/stones/formation/TorLayout';
+import { hostOf, materialOf, type MaterialSettings } from '../mining/MaterialSettings';
+import { veinShape } from '../mining/VeinField';
+import type { StoneOre } from '../world/stones/StoneOreShader';
 import type { StoneFormId } from './StoneForm';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
@@ -27,6 +30,8 @@ export interface LayerContext {
   /** Compile the finest surface layers. */
   readonly rich?: boolean;
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
+  /** What the rock is made of; plain rock when absent. */
+  readonly material?: MaterialSettings | null;
 }
 
 function reader(
@@ -102,6 +107,20 @@ export function resolveSheeting(
     : undefined;
 }
 
+export function resolveOre(settings: MaterialSettings | null | undefined): StoneOre | undefined {
+  if (settings === null || settings === undefined) {
+    return undefined;
+  }
+  const material = materialOf(settings);
+  const host = hostOf(material);
+  return {
+    look: material.look,
+    host: host === material ? undefined : host.look,
+    vein: veinShape(settings),
+    tarnish: settings.tarnish
+  };
+}
+
 /** Translate the enabled stages into shader layers. */
 export function resolveStoneLayers(
   stages: readonly StoneStage[],
@@ -169,6 +188,7 @@ export function resolveStoneLayers(
       color: new THREE.Color().setHSL(ice('hue') / 360, 0.75, 0.42)
     },
     dust: dust && { amount: dust('amount'), coverage: dust('coverage') },
-    snow: resolveSnow(stages)
+    snow: resolveSnow(stages),
+    ore: resolveOre(context.material)
   };
 }

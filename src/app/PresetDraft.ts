@@ -5,6 +5,7 @@ import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
 import { normalizeLevels } from '../stones/DetailLevels';
 import { normalizePaths } from '../settlement/PathSettings';
+import { normalizeMaterial } from '../mining/MaterialSettings';
 import { normalizeScene } from '../stones/SceneSize';
 import { normalizeRockSource } from '../stones/RockSource';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -82,6 +83,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
   Object.assign(draft.cluster, preset.cluster);
+  draft.material = normalizeMaterial(preset.material);
   draft.scene = normalizeScene(preset.scene);
   draft.paths = normalizePaths(preset.paths);
   if (preset.levels !== undefined) {
