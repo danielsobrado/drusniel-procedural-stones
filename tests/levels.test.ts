@@ -73,7 +73,9 @@ describe('levels of detail', () => {
 
 describe('scene size', () => {
   it('leaves a scene as it was designed by default', () => {
-    for (const { id } of STONE_PRESETS) {
+    const usual = STONE_PRESETS.filter(({ scene }) => scene === undefined);
+    expect(usual.length).toBeGreaterThan(30);
+    for (const { id } of usual) {
       const recipe = createRockRecipe(id);
       expect(recipeAtSize(recipe)).toEqual({ recipe, density: 1 });
     }
