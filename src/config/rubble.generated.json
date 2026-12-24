@@ -35,31 +35,31 @@
   "styles": {
     "blocks": {
       "friction": 0.62,
-      "burst": 1.5
+      "burst": 2.3
     },
     "slabs": {
       "friction": 0.48,
-      "burst": 1.7
+      "burst": 2.6
     },
     "crumble": {
       "friction": 0.6,
-      "burst": 1.8
+      "burst": 2.7
     },
     "columns": {
       "friction": 0.5,
-      "burst": 1.3
+      "burst": 2.1
     },
     "shards": {
       "friction": 0.38,
-      "burst": 3.4
+      "burst": 4
     },
     "flakes": {
       "friction": 0.42,
-      "burst": 2.4
+      "burst": 3.2
     },
     "cubes": {
       "friction": 0.5,
-      "burst": 1.6
+      "burst": 2.4
     }
   },
   "flour": {

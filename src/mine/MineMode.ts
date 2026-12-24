@@ -745,6 +745,7 @@ export class MineMode {
       this.shear(rock);
     }
     const all = chunk.feed?.shards ?? shards;
+    const middle = chunk.position.clone().addScaledVector(UP, chunk.shard === undefined ? breadth * 0.3 : 0);
     const built = chunk.feed?.take() ?? [];
     const crystals = chunk.extra === undefined ? [] : sharedCrystals(chunk.extra, shards);
     const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock).copyMarks(material) : material;
@@ -759,7 +760,10 @@ export class MineMode {
       this.release(chunk, shard, shard.pickup ? glowing : material, built[all.indexOf(shard)], crystals[index]);
       const size = Math.cbrt(shard.volume);
       const at = this.toWorld(chunk, new THREE.Vector3(...shard.center));
-      this.particles.dust(cfg.dust * look.dust, { at, out: UP, speed: 0.5, spread: 1 }, look.dustColor, { size: cfg.puff * Math.max(0.4, breadth), hang: cfg.hang, alpha: 0.34, scatter: size * 0.7 });
+      // Out of the gaps and up, or it would hang unseen inside the pile.
+      const out = at.clone().sub(middle).normalize().addScaledVector(UP, 0.7).normalize();
+      at.addScaledVector(out, size * 0.75);
+      this.particles.dust(cfg.dust * look.dust, { at, out, speed: 1.1, spread: 0.7 }, look.dustColor, { size: cfg.puff * Math.max(0.4, breadth), hang: cfg.hang, alpha: 0.34, scatter: size * 0.7 });
       this.particles.chip((cfg.chips / shards.length) * Math.min(1.5, 0.5 + breadth), { at, out: UP, speed: 1.2, spread: 1 }, look.fresh, 0.014 * Math.max(0.6, breadth), size * 0.7);
     });
     built.forEach((geometry, index) => {

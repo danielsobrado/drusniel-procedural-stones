@@ -31,13 +31,13 @@ break:
 # Broken faces on each other, by the way a material breaks. `burst` is the speed at which
 # the outer pieces part by the strain the rock held: a slump for most, while glassy rock flies apart.
 styles:
-  blocks: { friction: 0.62, burst: 1.5 }
-  slabs: { friction: 0.48, burst: 1.7 }
-  crumble: { friction: 0.6, burst: 1.8 }
-  columns: { friction: 0.5, burst: 1.3 }
-  shards: { friction: 0.38, burst: 3.4 }
-  flakes: { friction: 0.42, burst: 2.4 }
-  cubes: { friction: 0.5, burst: 1.6 }
+  blocks: { friction: 0.62, burst: 2.3 }
+  slabs: { friction: 0.48, burst: 2.6 }
+  crumble: { friction: 0.6, burst: 2.7 }
+  columns: { friction: 0.5, burst: 2.1 }
+  shards: { friction: 0.38, burst: 4 }
+  flakes: { friction: 0.42, burst: 3.2 }
+  cubes: { friction: 0.5, burst: 2.4 }
 
 # Rock flour lets pieces slip off each other: share of the friction right after the break, and seconds until it is all back.
 flour: { friction: 0.3, time: 1.6 }

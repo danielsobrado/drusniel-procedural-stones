@@ -113,7 +113,7 @@ describe('break under physics', () => {
   it('moves small pieces and hardly stirs heavy ones', () => {
     const speeds = DEFAULT_PHASES.part(broken.granite, strike, DEFAULT_PHASES.contact('pickaxe', 'granite')).map((speed) => Math.hypot(...speed));
     const heaviest = broken.granite.reduce((best, { mass }, at) => (mass > broken.granite[best].mass ? at : best), 0);
-    expect(speeds[heaviest]).toBeLessThan(0.8);
+    expect(speeds[heaviest]).toBeLessThan(1);
     expect(Math.max(...speeds)).toBeLessThanOrEqual(RUBBLE_CONFIG.break.fastest);
     expect(Math.max(...speeds)).toBeGreaterThan(speeds[heaviest] * 1.5);
   });
@@ -152,7 +152,7 @@ describe('uneven ground', () => {
     const { time } = rest(running, 9, () => {
       const next = shards.map(({ id }) => running.pose(`a:${id}`)!.position[1]);
       // Nothing is thrown up; a small piece may hop.
-      next.forEach((y, at) => expect((y - heights[at]) / FRAME).toBeLessThan(shards[at].volume > 0.05 ? 1.6 : 4));
+      next.forEach((y, at) => expect((y - heights[at]) / FRAME).toBeLessThan(shards[at].volume > 0.05 ? 2 : 4));
       heights = next;
     });
     expect(time).toBeLessThan(8.5);
