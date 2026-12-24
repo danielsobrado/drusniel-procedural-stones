@@ -182,6 +182,25 @@ describe('bites out of formations', () => {
     expect(next.damage.cuts.length).toBeGreaterThanOrEqual(damage.cuts.length);
   }, 60_000);
 
+  it('takes the crystals off with the rock they stand on', () => {
+    const scene = sceneOf('copper-outcrop', 0.4);
+    const mined = mine(scene, 'limestone');
+    const grown = scene.parts.flatMap(({ material }, index) => (material?.solid === true ? [index] : []));
+    expect(grown.length).toBeGreaterThan(0);
+    let gone = 0;
+    for (let turn = 0; turn < 16; turn += 1) {
+      const strike = surfaceAt(mined.distance, 0.8 + (turn % 4) * 0.4, turn * 0.55, 34);
+      const change = strike && mined.bite(strike).change;
+      for (const { piece, patch, gone: off } of change?.pieces ?? []) {
+        gone += off?.length ?? 0;
+        // Crystals are no rock, so nothing is cut into them.
+        expect(grown.includes(piece) && patch !== undefined).toBe(false);
+      }
+    }
+    expect(gone).toBeGreaterThan(0);
+    expect(mined.pieces(scene.parts).filter(({ fresh }) => fresh !== undefined).every(({ material }) => material?.key === 'copper' && !material.solid)).toBe(true);
+  }, 120_000);
+
   it('breaks its pieces further like any other rock', () => {
     const mined = mine(sceneOf('spire-group'), 'limestone');
     const { chunk } = mined.bite(surfaceAt(mined.distance, 1.3, 0.1)!);

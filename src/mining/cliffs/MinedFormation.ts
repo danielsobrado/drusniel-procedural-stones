@@ -64,8 +64,6 @@ export interface FormationBiteResult {
   readonly chunk?: FormationChunk;
   /** Parts that lost their hold, in the order in which they come down. */
   readonly falls: readonly FormationChunk[];
-  /** Snow and moss that came off, in cubic metres. */
-  readonly cover: number;
   readonly change?: FormationChange;
   /** Stretches of the cracks round the chunk, on the rock as it was before; `CRACK_STRIDE` numbers each. */
   readonly cracks?: Float32Array;
@@ -155,9 +153,9 @@ export class MinedFormation {
       dip: wind === undefined ? [0, 0] : [wind.dipX, wind.dipZ]
     };
     const { finest, most, mantle: mantleParts } = CLIFF_CONFIG.lattice;
-    all.forEach(({ grid, place, mesh }, index) => {
+    all.forEach(({ grid, place, mesh, grown }, index) => {
       const mantle = grid?.mantle;
-      if (place !== undefined && grid !== undefined) {
+      if (place !== undefined && grid !== undefined && grown !== true) {
         const field = mantle === undefined ? this.solids.bodies[place].field : this.solids.mantle(mantle, place);
         const parts = Math.min(mantle === undefined ? most : mantleParts, Math.max(1, Math.round(grid.cell / finest)));
         this.bodies.push({ solid: new LatticeSolid(field, grid, mesh, parts), piece: index, mantle: mantle !== undefined });
@@ -277,7 +275,7 @@ export class MinedFormation {
   /** Land a blow. `open` lets it go through trails and homes. */
   public bite(strike: Strike, open = false): FormationBiteResult {
     const { chunk: { size: [least, most] } } = CLIFF_CONFIG;
-    const still = (refused: FormationBiteResult['refused'], strain = 0): FormationBiteResult => ({ damage: this.damage, refused, strain, falls: [], cover: 0 });
+    const still = (refused: FormationBiteResult['refused'], strain = 0): FormationBiteResult => ({ damage: this.damage, refused, strain, falls: [] });
     const material = MATERIAL_CONFIG.materials[this.material];
     const tool = MATERIAL_CONFIG.tools[strike.tool];
     if (material === undefined || tool === undefined) {
@@ -324,7 +322,6 @@ export class MinedFormation {
     }
     note(taken);
     const falls: FormationChunk[] = [];
-    let { cover } = taken;
     for (let round = 0; round < MOST_FALLS; round += 1) {
       const fall = this.weighed().next(this.boxes, material.density, material.hardness);
       if (fall === undefined || (!open && this.carriesTrail(fall))) {
@@ -335,7 +332,6 @@ export class MinedFormation {
         break;
       }
       note(down);
-      cover += down.cover;
       if (down.chunk.shards.length > 0) {
         falls.push(down.chunk);
       }
@@ -346,7 +342,6 @@ export class MinedFormation {
       cracks,
       chunk: { ...taken.chunk, strike: { ...strike, facing: bite.facing } },
       falls,
-      cover,
       change: { ...this.changeOf([...touched].sort((a, b) => a - b)), min: min as unknown as Point, max: max as unknown as Point }
     };
   }
@@ -392,7 +387,7 @@ export class MinedFormation {
     return open ? shape : this.guarded(shape);
   }
 
-  private apply(cut: Cut, open: boolean, wanted: boolean): { readonly chunk: FormationChunk; readonly cover: number; readonly touched: ReadonlySet<number>; readonly box: Cutter } | undefined {
+  private apply(cut: Cut, open: boolean, wanted: boolean): { readonly chunk: FormationChunk; readonly touched: ReadonlySet<number>; readonly box: Cutter } | undefined {
     const cutter = this.cutterOf(cut, open);
     const overlaps = (solid: LatticeSolid, box: Cutter): boolean => solid.overlaps(box.min, box.max);
     const near = this.minable.filter(({ solid }) => overlaps(solid, cutter));
@@ -441,7 +436,6 @@ export class MinedFormation {
       this.heapsIn(cutter, `${name}`, cut, undefined, touched);
     }
     // A layer goes with the rock under it, also where it lies a little above.
-    let cover = 0;
     const over: Cutter = {
       min: [cutter.min[0] - OVERLAP, cutter.min[1] - OVERLAP, cutter.min[2] - OVERLAP],
       max: [cutter.max[0] + OVERLAP, cutter.max[1] + 0.8, cutter.max[2] + OVERLAP],
@@ -452,14 +446,13 @@ export class MinedFormation {
         const triangles = body.solid.take(over);
         if (triangles.length > 0) {
           touched.add(body.piece);
-          cover += wanted ? meshVolume(cellMesh(body.solid, triangles, this.material, this.seed).mesh) : 0;
         }
       }
     }
     this.cuts = [...this.cuts, open && cut.open !== true ? { ...cut, open: true } : cut];
     this.boxes.push({ min: cutter.min, max: cutter.max });
     this.support?.cut(cutter);
-    return { chunk: { shards, volume }, cover, touched, box: cutter };
+    return { chunk: { shards, volume }, touched, box: cutter };
   }
 
   private shardsOf(mesh: StoneMeshData, fresh: Float32Array, id: string, cut: Cut, occlusion?: Float32Array): RockShard[] {
