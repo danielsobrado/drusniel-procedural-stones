@@ -545,6 +545,42 @@ const result = await mine.bite(strike); // answered in order; `mine.close()` whe
 
 Ask when the swing starts, and the chunk is ready when the tool lands.
 
+## Ice caves
+
+The formation `ice-cave` is a hollow that is seen from within: a tunnel melted through a glacier, with its mouth
+at the far end (-z), a stream at height 0, and icicles, spires and fallen blocks as loose bodies. Its controls start
+with `cave` (`caveLength`, `caveMouth`, `cavePillars`, `caveSnow`, ...); all are 0 on other formations. Presets:
+`blue-tunnel`, `crystal-skylight`, `dirty-ice-gallery`, `pillared-ice-hall`, `snowy-ice-hall`, `flooded-ice-tunnel`.
+
+```ts
+import * as THREE from 'three';
+import { createRockRecipe, generateRockScene } from '@drusniel/procedural-stone';
+import { CaveView, createRockGeometry, CAVE_LOOK } from '@drusniel/procedural-stone/three';
+
+const cave = generateRockScene(createRockRecipe('blue-tunnel'));
+const view = new CaveView();
+view.show(cave.cave);                       // ground, stones, stream, sky and the light in the ice
+view.setLook(CAVE_LOOK, 186, 3);            // colours of the hour, bearing and height of the sun
+const ice = view.freeze(new THREE.MeshStandardMaterial());
+scene.add(view.group, ...cave.parts.map((part) => new THREE.Mesh(createRockGeometry(part), ice)));
+
+// Every frame
+view.confine(camera.position, target);      // keeps a camera out of walls and ground
+view.flare(camera);                         // glare of a sun that looks past an edge
+view.advance(seconds);
+```
+
+- `cave.light` is a coarse volume of 4 bytes per point: distance to the ice, ice towards the sky, and how open a point
+  lies to the mouth and to a hole in the roof. Ice, ground, water and stones all read it.
+- `CaveView.show(scene, quality)` and `setQuality(quality)` take a tier of `config/caves.yaml`. Low draws about
+  105,000 to 140,000 triangles and no mirrored picture; high mirrors the cave in the stream, which draws it twice.
+- `view.solids(pitch, parts)` gives ground, stones and water as plain geometry for collision.
+- Mining works through `biteFormation`. A blow on an icicle, spire or block snaps it off by itself, which a damage
+  keeps as a cut of the kind `snap`. Call `view.dig(change)` with the box of a change, so that light and camera
+  follow the hole.
+- The Lab exports ice, ground, stones and water at every level, one `name-colonly` mesh to walk on, and on request
+  the light of the cave baked into the vertex colours with an unlit material.
+
 ## Workers
 
 ```ts
@@ -607,4 +643,5 @@ only when the format does.
   between copies, but each part is still a draw call.
 - Fronds and cover are drawn at the nearest level only.
 - Ground blending bakes a height map per rock and needs a ground colour map.
+- `createRock` shows a cave with the ordinary stone material; use `CaveView` for clear ice.
 - Large formations take seconds to build on a slow machine. Use a worker.
