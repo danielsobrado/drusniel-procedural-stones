@@ -16,6 +16,9 @@ function randomValue(control: Control, start: ProjectState, random: () => number
   if ('options' in control) {
     return control.options[Math.floor(random() * control.options.length)].id;
   }
+  if (!('range' in control)) {
+    return undefined;
+  }
   const { range } = control;
   if (control.optional === true && control.read(start) === range.default) {
     return undefined;

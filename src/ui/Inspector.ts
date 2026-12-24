@@ -6,7 +6,8 @@ import { escapeHtml } from '../utils/html';
 import { icon } from './icons';
 import { withPieceToggled, type KitOwner } from '../app/PieceKits';
 import { PIECE_CONFIG } from '../config/pieceConfig';
-import { materialField } from './MaterialTiles';
+import type { TexturedPart, TextureMap } from '../config/materialConfig';
+import { chooseShelfGroup, imagesField, materialField, searchShelf, syncImagesField, syncMaterialField } from './MaterialTiles';
 import { pieceField, syncPieceField, type KitAction } from './PieceTiles';
 import {
   controlGroups,
@@ -32,6 +33,8 @@ export interface InspectorCallbacks {
   onClearSculpt(): void;
   /** Go back to the preset's kit, or let a rock follow the scene. */
   onFollow(owner: KitOwner): void;
+  /** Files given to a part of the material in use. */
+  onImages(part: TexturedPart, files: readonly File[]): void;
 }
 
 function choiceMarkup({ id, type, label, options }: ChoiceControl): string {
@@ -95,6 +98,17 @@ function controlMarkup(control: Control): string {
         </label>`;
     case 'pieces':
       return pieceField(control.id);
+    case 'color':
+    case 'text': {
+      const { id, type, label } = control;
+      return `
+        <label class="field ${type}-field" data-field="${id}">
+          <span class="field-label">${escapeHtml(label)}</span>
+          ${type === 'color' ? '<output></output><input type="color">' : `<input type="text" maxlength="${control.most}" enterkeyhint="done" autocomplete="off">`}
+        </label>`;
+    }
+    case 'images':
+      return imagesField(control.id, control.label, control.part);
     default:
       return choiceMarkup(control);
   }
@@ -158,6 +172,23 @@ export class Inspector {
       this.body.scrollTop = 0;
     });
     this.body.addEventListener('change', (event) => this.handleChange(event));
+    this.body.addEventListener('input', (event) => this.handleInput(event));
+    this.body.addEventListener('dragover', (event) => {
+      const field = (event.target as HTMLElement).closest('.images-field');
+      if (field !== null) {
+        event.preventDefault();
+        field.classList.add('is-dropping');
+      }
+    });
+    this.body.addEventListener('dragleave', (event) => (event.target as HTMLElement).closest('.images-field')?.classList.remove('is-dropping'));
+    this.body.addEventListener('drop', (event) => {
+      const field = (event.target as HTMLElement).closest<HTMLElement>('.images-field');
+      if (field !== null) {
+        event.preventDefault();
+        field.classList.remove('is-dropping');
+        this.giveImages(field, event.dataTransfer?.files);
+      }
+    });
     host.addEventListener('click', (event) => this.handleClick(event));
   }
 
@@ -265,12 +296,12 @@ export class Inspector {
   }
 
   /** Stages open one at a time; other groups fold on their own. */
-  private isOpen({ id, stage }: ControlGroup): boolean {
+  private isOpen({ id, stage, folded = false }: ControlGroup): boolean {
     if (this.query !== '') {
       return true;
     }
     return stage === undefined
-      ? !this.preferences.folded.has(id)
+      ? this.preferences.folded.has(id) === folded
       : this.project().selectedStageKind === stage;
   }
 
@@ -335,8 +366,27 @@ export class Inspector {
       syncPieceField(field, state, control.owner);
       return;
     }
+    if (control.type === 'materials') {
+      syncMaterialField(field, state);
+      return;
+    }
+    if (control.type === 'images') {
+      syncImagesField(field, control.label, state.material?.own?.textures?.[control.part]);
+      return;
+    }
     const value = control.read(state);
-    if (control.type === 'chips' || control.type === 'swatches' || control.type === 'materials') {
+    if (control.type === 'color' || control.type === 'text') {
+      const input = field.querySelector('input') as HTMLInputElement;
+      if (control.type === 'color' || document.activeElement !== input) {
+        input.value = value as string;
+      }
+      const output = field.querySelector('output');
+      if (output !== null) {
+        output.textContent = value as string;
+      }
+      return;
+    }
+    if (control.type === 'chips' || control.type === 'swatches') {
       for (const chip of field.querySelectorAll<HTMLElement>('[data-option]')) {
         chip.setAttribute('aria-checked', String(chip.dataset.option === value));
       }
@@ -356,8 +406,23 @@ export class Inspector {
       this.callbacks.onToggleStage(target.dataset.stage as StoneStageKind, target.checked);
       return;
     }
-    const id = target.closest<HTMLElement>('[data-field]')?.dataset.field;
+    const field = target.closest<HTMLElement>('[data-field]');
+    const id = field?.dataset.field;
     const control = id === undefined ? undefined : this.controls.get(id);
+    if (control?.type === 'images' && field !== null) {
+      if (target instanceof HTMLInputElement) {
+        this.giveImages(field, target.files);
+        target.value = '';
+      } else if (target instanceof HTMLSelectElement) {
+        this.changeMaps(control, target.dataset.map as TextureMap, target.value as TextureMap);
+      }
+      return;
+    }
+    if ((control?.type === 'color' || control?.type === 'text') && target instanceof HTMLInputElement) {
+      this.callbacks.onChange(control, target.value, true);
+      this.sync();
+      return;
+    }
     if (control?.type === 'select' && target instanceof HTMLSelectElement) {
       this.callbacks.onChange(control, target.value, true);
     } else if (control?.type === 'toggle' && target instanceof HTMLInputElement) {
@@ -365,8 +430,57 @@ export class Inspector {
     }
   }
 
+  private handleInput({ target }: Event): void {
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    if (target.dataset.shelf !== undefined) {
+      searchShelf(target.value);
+      this.sync();
+      return;
+    }
+    const control = this.controls.get(target.closest<HTMLElement>('[data-field]')?.dataset.field ?? '');
+    if (control?.type === 'color') {
+      this.callbacks.onChange(control, target.value, false);
+      this.sync();
+    }
+  }
+
+  private giveImages(field: HTMLElement, files: FileList | null | undefined): void {
+    const pictures = [...(files ?? [])];
+    if (pictures.length > 0) {
+      this.callbacks.onImages(field.dataset.part as TexturedPart, pictures);
+    }
+  }
+
+  /** Say that an image is another map, which trades places with the one that was; or take it away. */
+  private changeMaps(control: Control, from: TextureMap, to?: TextureMap): void {
+    const maps = JSON.parse(control.read(this.project()) as string) as Partial<Record<TextureMap, string>>;
+    const image = maps[from];
+    delete maps[from];
+    const traded = to === undefined ? maps : { ...maps, ...(maps[to] !== undefined && { [from]: maps[to] }), [to]: image };
+    this.callbacks.onChange(control, JSON.stringify(traded), true);
+  }
+
   private handleClick(event: Event): void {
     const target = event.target as HTMLElement;
+    const { shelfGroup, removeMap } = target.closest<HTMLElement>('[data-shelf-group], [data-remove-map]')?.dataset ?? {};
+    if (shelfGroup !== undefined) {
+      chooseShelfGroup(shelfGroup);
+      const search = this.body.querySelector<HTMLInputElement>('[data-shelf="search"]');
+      if (search !== null) {
+        search.value = '';
+      }
+      this.sync();
+      return;
+    }
+    if (removeMap !== undefined) {
+      const control = this.controls.get(target.closest<HTMLElement>('[data-field]')?.dataset.field ?? '');
+      if (control !== undefined) {
+        this.changeMaps(control, removeMap as TextureMap);
+      }
+      return;
+    }
     const option = target.closest<HTMLElement>('[data-option]');
     if (option !== null) {
       const id = option.closest<HTMLElement>('[data-field]')?.dataset.field ?? '';

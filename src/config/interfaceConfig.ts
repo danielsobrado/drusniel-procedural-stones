@@ -3,7 +3,7 @@ import interfaceData from './interface.generated.json';
 
 import type { PieceScope, SourceKind } from '../stones/RockSource';
 
-export type InspectorTab = 'look' | 'shape' | 'surface' | 'floor' | 'light' | 'scene';
+export type InspectorTab = 'look' | 'shape' | 'surface' | 'material' | 'floor' | 'light' | 'scene';
 
 export type StoneFamily = 'clipped' | 'fractured' | 'faceted' | 'formation' | 'model';
 
@@ -29,6 +29,7 @@ interface InterfaceConfig {
     readonly snapshotLongEdge: number;
     readonly shareLink: number;
     readonly cameraViews: number;
+    readonly ownMaterials: number;
     readonly randomSpread: number;
     readonly tapTravel: number;
   };

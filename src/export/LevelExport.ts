@@ -7,7 +7,7 @@ import type { LevelSpec } from '../stones/DetailLevels';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import { writeGlb } from './exporters';
 import { lodPlugin } from './LodExtension';
-import { createExportSkin, type ExportSkin } from './TexturedStoneExport';
+import { createExportSkin, type ExportSkin, type ExportTextures } from './TexturedStoneExport';
 
 /** The stones of a scene at one level of detail, placed in the scene's own space. */
 export interface ExportLevel extends LevelSpec {
@@ -29,6 +29,8 @@ export interface LevelExportOptions {
   /** Join the stones of a level into one mesh. */
   readonly joined: boolean;
   readonly surface?: StoneSurfaceTexture;
+  /** Images of the material's own, which stand in for the scan. */
+  readonly own?: ExportTextures;
   /** Trails and homes, written as empty nodes. */
   readonly places?: TrailPlan;
 }
@@ -149,12 +151,12 @@ function disposeNode(root: THREE.Object3D): void {
 /** Write levels as binary glTF: all in one file with MSFT_lod and `_LODn` names, or a file each. */
 export async function exportLevels(
   levels: readonly ExportLevel[],
-  { name, layout, collision, joined, surface, places }: LevelExportOptions
+  { name, layout, collision, joined, surface, own, places }: LevelExportOptions
 ): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
   }
-  const skin = createExportSkin(surface);
+  const skin = createExportSkin(surface, own);
   const ghost = new THREE.MeshStandardMaterial();
   ghost.name = 'collision';
   const single = levels.length === 1;

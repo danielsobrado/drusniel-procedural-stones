@@ -879,9 +879,9 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#5f6b3c",
-          "#93a04f",
-          "#23281c"
+          "#5c6148",
+          "#8b9160",
+          "#24261f"
         ],
         "mix": [
           0.4,
@@ -1038,8 +1038,8 @@
         "chips": 0.55,
         "pattern": {
           "kind": "stones",
-          "size": 0.1,
-          "amount": 0.12,
+          "size": 0.2,
+          "amount": 0.1,
           "wander": 0.6,
           "dip": 0,
           "spread": 0.3,
@@ -1115,15 +1115,15 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#c9c2b6",
-          "#ddd8ce",
-          "#9c948a"
+          "#d8d1c4",
+          "#ebe6db",
+          "#aca498"
         ],
         "mix": [
           0.3,
           0.1
         ],
-        "skin": "#b7afa2",
+        "skin": "#cbc3b5",
         "cover": 0.3,
         "coat": 1,
         "stain": 0,
@@ -1137,13 +1137,13 @@
         "chips": 0.5,
         "pattern": {
           "kind": "pores",
-          "size": 0.035,
+          "size": 0.085,
           "amount": 1,
           "wander": 0.5,
           "dip": 0,
           "spread": 0.3,
           "upright": 0,
-          "color": "#6a6258",
+          "color": "#4f4840",
           "glow": 0
         }
       }
@@ -1214,20 +1214,20 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#b5523c",
-          "#d98d72",
-          "#2a2523"
+          "#a85a48",
+          "#dcc4b6",
+          "#241f1e"
         ],
         "mix": [
           0.3,
-          0.2
+          0.22
         ],
         "skin": "#8d5546",
         "cover": 0.25,
         "coat": 1,
         "stain": 0,
         "habit": "grains",
-        "grain": 0.02,
+        "grain": 0.034,
         "rough": 0.55,
         "metal": 0,
         "clear": 0,
@@ -1274,8 +1274,8 @@
         "chips": 0.5,
         "pattern": {
           "kind": "stones",
-          "size": 0.13,
-          "amount": 0.85,
+          "size": 0.24,
+          "amount": 0.9,
           "wander": 0.4,
           "dip": 0,
           "spread": 0.3,
@@ -1302,15 +1302,15 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#4b2a24",
-          "#6b3a2d",
-          "#2a1a18"
+          "#7a4334",
+          "#94543f",
+          "#4a2a24"
         ],
         "mix": [
           0.35,
           0.2
         ],
-        "skin": "#3f2925",
+        "skin": "#6a4539",
         "cover": 0.3,
         "coat": 1,
         "stain": 0,
@@ -1324,13 +1324,13 @@
         "chips": 0.6,
         "pattern": {
           "kind": "pores",
-          "size": 0.055,
+          "size": 0.13,
           "amount": 1,
           "wander": 0.6,
           "dip": 0,
           "spread": 0.3,
           "upright": 0,
-          "color": "#150e0d",
+          "color": "#241513",
           "glow": 0
         }
       }
@@ -1352,9 +1352,9 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#e3c8ae",
-          "#f1dfca",
-          "#c79f86"
+          "#e9b9a0",
+          "#f6dcc8",
+          "#d08d78"
         ],
         "mix": [
           0.35,
@@ -1373,10 +1373,10 @@
         "glow": 0,
         "chips": 0.45,
         "pattern": {
-          "kind": "rings",
-          "size": 0.022,
-          "amount": 0.85,
-          "wander": 0.35,
+          "kind": "pores",
+          "size": 0.11,
+          "amount": 0.9,
+          "wander": 0.2,
           "dip": 0,
           "spread": 0.2,
           "upright": 0,
@@ -1402,9 +1402,9 @@
       "yield": 10,
       "look": {
         "fresh": [
-          "#a8674a",
-          "#b87a5a",
-          "#8f523a"
+          "#a97a5c",
+          "#b98d6e",
+          "#8f644a"
         ],
         "mix": [
           0.3,
@@ -1716,8 +1716,8 @@
         "chips": 0.6,
         "pattern": {
           "kind": "pores",
-          "size": 0.09,
-          "amount": 0.75,
+          "size": 0.17,
+          "amount": 0.85,
           "wander": 0.9,
           "dip": 0,
           "spread": 0.3,
@@ -1744,9 +1744,9 @@
       "yield": 18,
       "look": {
         "fresh": [
-          "#121214",
-          "#2b2c30",
-          "#050506"
+          "#17181b",
+          "#3a3c42",
+          "#08080a"
         ],
         "mix": [
           0.3,
@@ -1761,7 +1761,7 @@
         "rough": 0.2,
         "metal": 0,
         "clear": 0,
-        "sparkle": 0.35,
+        "sparkle": 0.6,
         "glow": 0,
         "pattern": {
           "kind": "beds",
@@ -2001,10 +2001,10 @@
       "crumble": 0.05,
       "yield": 4,
       "vein": {
-        "spacing": 0.42,
+        "spacing": 0.4,
         "sheets": 0,
         "web": 0,
-        "nodules": 0.075,
+        "nodules": 0.13,
         "dip": 0,
         "wander": 0.4
       },
@@ -2032,8 +2032,8 @@
       },
       "grows": {
         "kind": "cubes",
-        "size": 0.09,
-        "every": 0.26
+        "size": 0.12,
+        "every": 0.22
       }
     },
     "jade": {
@@ -2053,9 +2053,9 @@
       "yield": 8,
       "look": {
         "fresh": [
-          "#4f8f62",
-          "#9cc79b",
-          "#1f5238"
+          "#567f62",
+          "#93b392",
+          "#2a4f3b"
         ],
         "mix": [
           0.35,
@@ -2075,8 +2075,8 @@
         "chips": 0.4,
         "pattern": {
           "kind": "wisps",
-          "size": 0.3,
-          "amount": 0.6,
+          "size": 0.55,
+          "amount": 0.45,
           "wander": 1,
           "dip": 20,
           "spread": 0.3,
@@ -2167,9 +2167,9 @@
       "yield": 10,
       "look": {
         "fresh": [
-          "#128a58",
-          "#3fc48a",
-          "#06472f"
+          "#1c7a55",
+          "#4fae83",
+          "#0b4632"
         ],
         "mix": [
           0.3,
@@ -2189,11 +2189,11 @@
         "chips": 0.3,
         "pattern": {
           "kind": "rings",
-          "size": 0.018,
+          "size": 0.026,
           "amount": 0.95,
           "wander": 0.5,
           "dip": 0,
-          "spread": 0.3,
+          "spread": 0.5,
           "upright": 0,
           "color": "#033826",
           "glow": 0
@@ -2269,9 +2269,9 @@
       "yield": 10,
       "look": {
         "fresh": [
-          "#a5623a",
-          "#d6a46e",
-          "#5e3324"
+          "#9a6a4c",
+          "#c9a584",
+          "#5d3a2c"
         ],
         "mix": [
           0.35,
@@ -2292,7 +2292,7 @@
         "pattern": {
           "kind": "rings",
           "size": 0.024,
-          "amount": 0.95,
+          "amount": 0.8,
           "wander": 0.25,
           "dip": 0,
           "spread": 0.95,
@@ -2341,7 +2341,7 @@
         "chips": 0.5,
         "pattern": {
           "kind": "bones",
-          "size": 0.2,
+          "size": 0.5,
           "amount": 1,
           "wander": 0.4,
           "dip": 0,
@@ -2390,14 +2390,14 @@
         "glow": 0,
         "pattern": {
           "kind": "wisps",
-          "size": 0.36,
+          "size": 0.42,
           "amount": 1,
-          "wander": 0.8,
+          "wander": 0.35,
           "dip": 60,
           "spread": 0.3,
           "upright": 0,
           "color": "#ff5a12",
-          "glow": 2.4
+          "glow": 1.1
         }
       }
     },

@@ -21,7 +21,13 @@ import {
 import { loadPieces, piecesOf, readyPieces } from '../stones/DetailPieces';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
 import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
-import { labGrainTexture, LAB_TEXTURES, surfaceMaps } from '../stones/SurfaceMaps';
+import { labGrainTexture, surfaceMaps } from '../stones/SurfaceMaps';
+import { MATERIAL_IMAGES } from '../stones/MaterialImages';
+import { imagesOf, materialFromJson, materialToJson } from '../mining/OwnMaterials';
+import type { TexturedPart, TextureMap } from '../config/materialConfig';
+import { addMaterial, copyMaterial, deleteMaterial, editTextures, guessMap, restoreMaterial } from './MaterialShelf';
+import { MATERIAL_COMMANDS } from '../ui/MaterialControls';
+import { followShelf } from '../ui/MaterialTiles';
 import { STONE_PRESETS } from '../stones/presets';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
@@ -198,6 +204,7 @@ export class App {
   });
   private material: StoneMaterial;
   private materialSignature: string;
+  private missingImages = '';
   private rebuildFrame = 0;
   private fieldRebuildTimer: number | null = null;
   private panelFrame = 0;
@@ -228,7 +235,7 @@ export class App {
 
     const appearance = this.appearance(this.state.state);
     this.materialSignature = stoneMaterialSignature(appearance);
-    this.material = createStoneMaterial(appearance, LAB_TEXTURES);
+    this.material = createStoneMaterial(appearance, MATERIAL_IMAGES);
     this.sculptor = new SculptController(
       this.renderer.canvas,
       this.renderer.camera,
@@ -291,7 +298,8 @@ export class App {
         onFollow: (owner) =>
           this.state.update('stone', (draft) =>
             owner === null ? choosePieces(draft, null, []) : followScene(draft, owner)
-          )
+          ),
+        onImages: (part, files) => void this.takeImages(part, files)
       }
     );
     this.levelView = new LevelView(
@@ -539,7 +547,7 @@ export class App {
     const appearance = this.appearance(state);
     return stoneMaterialSignature(appearance) === this.materialSignature
       ? this.material
-      : createStoneMaterial(appearance, LAB_TEXTURES);
+      : createStoneMaterial(appearance, MATERIAL_IMAGES);
   }
 
   private adoptMaterial(material: StoneMaterial, state: ProjectState): void {
@@ -633,6 +641,18 @@ export class App {
     );
   }
 
+  /** Say once that images of a shared material are not here. */
+  private tellMissing(names: readonly string[]): void {
+    const key = names.join();
+    if (key !== this.missingImages) {
+      this.missingImages = key;
+      this.inspector.render();
+      if (names.length > 0) {
+        this.shell.toast('This material wears images that are not on this device. It is shown without them.');
+      }
+    }
+  }
+
   private open(): void {
     this.renderer.start();
     this.opened();
@@ -653,11 +673,16 @@ export class App {
     this.stagings += 1;
     const turn = this.stagings;
     this.staging = true;
+    const images = imagesOf(state.material?.own ?? {});
+    if (images.length > 0) {
+      await MATERIAL_IMAGES.load(images);
+      this.tellMissing(MATERIAL_IMAGES.missing(images));
+    }
     const material = this.materialFor(state);
     // Asking for a look's textures starts loading them.
     void [...this.texturesFor(state)];
     await Promise.all([
-      LAB_TEXTURES.ready(),
+      MATERIAL_IMAGES.ready(),
       this.renderer.skyReady(state.surface.sky)
     ]);
     if (this.shown === null || material !== this.material) {
@@ -1140,7 +1165,7 @@ export class App {
       config,
       state.field.rollingHeight,
       {
-        surfaceTexture: resolveSurfaceTexture(state.stages, state.textureKey, LAB_TEXTURES),
+        surfaceTexture: resolveSurfaceTexture(state.stages, state.textureKey, MATERIAL_IMAGES),
         layers: resolveStoneLayers(state.stages, { ...this.appearance(state), floor: undefined })
       }
     );
@@ -1200,9 +1225,9 @@ export class App {
     this.shell.onCommand('redo', () => this.state.redo());
     this.shell.onCommand('open-project', () => this.shell.elements.projectInput.click());
     this.shell.onCommand('save-project', () => {
-      downloadJson(this.state.state, 'procedural-stone-lab.json');
-      this.shell.toast('Project saved.');
+      void this.saveProject();
     });
+    this.bindMaterials();
     this.shell.onCommand('save-preset', () => this.savePresetFile());
     this.shell.onCommand('start-over', () => {
       this.state.replaceProject(createStarterProject());
@@ -1266,6 +1291,111 @@ export class App {
       });
     });
     this.bindCamera();
+  }
+
+  private bindMaterials(): void {
+    const { add, copy, open, save, restore, remove } = MATERIAL_COMMANDS;
+    const change = (mutate: (draft: ProjectState) => void): void => {
+      try {
+        this.state.update('stages', mutate);
+        followShelf();
+        this.inspector.render();
+      } catch (error) {
+        this.shell.toast(error instanceof Error ? error.message : 'The material could not be changed.', 'error');
+      }
+    };
+    this.shell.onCommand(add, () => change((draft) => copyMaterial(draft, 'My material')));
+    this.shell.onCommand(copy, () => change((draft) => copyMaterial(draft)));
+    this.shell.onCommand(restore, () => change(restoreMaterial));
+    this.shell.onCommand(remove, () => {
+      change(deleteMaterial);
+      this.shell.toast('Material deleted. Undo brings it back.');
+    });
+    this.shell.onCommand(save, () => void this.saveMaterial());
+    this.shell.onCommand(open, () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.addEventListener('change', () => {
+        const [file] = input.files ?? [];
+        if (file !== undefined) {
+          void this.openMaterialFile(file, change);
+        }
+      });
+      input.click();
+    });
+    const inUse = this.state.state.materials.flatMap(imagesOf);
+    void MATERIAL_IMAGES.sweep(new Set(inUse)).catch(() => undefined);
+  }
+
+  private async saveMaterial(): Promise<void> {
+    const own = this.state.state.material?.own;
+    if (own !== undefined) {
+      const name = own.label.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-') || own.key;
+      downloadJson(materialToJson(own, await MATERIAL_IMAGES.embed(imagesOf(own))), `${name}.material.json`);
+      this.shell.toast('Material exported, with its images.');
+    }
+  }
+
+  private async openMaterialFile(file: File, change: (mutate: (draft: ProjectState) => void) => void): Promise<void> {
+    try {
+      const { material, images } = materialFromJson(await this.withImages(JSON.parse(await readFileAsText(file))));
+      change((draft) => addMaterial(draft, material));
+      const missing = imagesOf(material).filter((name) => !Object.hasOwn(images, name));
+      this.shell.toast(missing.length === 0 ? `Added ${material.label}.` : `Added ${material.label}. ${missing.length} of its images are not in the file.`);
+    } catch (error) {
+      console.error(error);
+      this.shell.toast(error instanceof TypeError ? error.message : `${file.name} is not a material file.`, 'error');
+    }
+  }
+
+  /** Take in the images embedded in a file, and call them by the names they have here. */
+  private async withImages(raw: unknown): Promise<unknown> {
+    const { images, ...rest } = raw as { readonly images?: Record<string, string> };
+    if (images === undefined) {
+      return raw;
+    }
+    const names = await MATERIAL_IMAGES.accept(images);
+    // What is on stage may have been made without them.
+    this.materialSignature = '';
+    this.missingImages = '';
+    let text = JSON.stringify(rest);
+    for (const [from, to] of names) {
+      text = text.replaceAll(JSON.stringify(from), JSON.stringify(to));
+    }
+    return { ...(JSON.parse(text) as object), images: Object.fromEntries([...names.values()].map((name) => [name, ''])) };
+  }
+
+  /** Put pictures on a part of the material, each as the map that its name tells. */
+  private async takeImages(part: TexturedPart, files: readonly File[]): Promise<void> {
+    this.shell.setBusy(true);
+    try {
+      const added: Partial<Record<TextureMap, string>> = {};
+      let flip: boolean | undefined;
+      for (const file of files) {
+        const { map, flipNormal } = guessMap(file.name);
+        added[map] = await MATERIAL_IMAGES.add(file);
+        flip = map === 'normal' ? flipNormal : flip;
+      }
+      this.materialSignature = '';
+      this.missingImages = '';
+      this.state.update('stages', (draft) =>
+        editTextures(draft, part, (worn) => ({ ...worn, maps: { ...worn.maps, ...added }, flipNormal: flip ?? worn.flipNormal }))
+      );
+      followShelf();
+      this.scheduleRebuild();
+    } catch (error) {
+      this.shell.toast(error instanceof Error ? error.message : 'The pictures could not be used.', 'error');
+    } finally {
+      this.shell.setBusy(this.builder.busy);
+    }
+  }
+
+  private async saveProject(): Promise<void> {
+    const { state } = this.state;
+    const images = await MATERIAL_IMAGES.embed(state.materials.flatMap(imagesOf));
+    downloadJson(Object.keys(images).length === 0 ? state : { ...state, images }, 'procedural-stone-lab.json');
+    this.shell.toast('Project saved.');
   }
 
   private bindCamera(): void {
@@ -1335,7 +1465,11 @@ export class App {
         await navigator.share({ title: LAB_CONFIG.app.name, url });
       } else {
         await navigator.clipboard.writeText(url);
-        this.shell.toast('Link copied. It opens this exact stone and view.');
+        this.shell.toast(
+          imagesOf(this.state.state.material?.own ?? {}).length === 0
+            ? 'Link copied. It opens this exact stone and view.'
+            : 'Link copied. Your images stay here, so it opens without them. A saved project takes them along.'
+        );
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
@@ -1444,7 +1578,7 @@ export class App {
 
   private async openProjectFile(file: File): Promise<void> {
     try {
-      const raw = JSON.parse(await readFileAsText(file)) as unknown;
+      const raw = await this.withImages(JSON.parse(await readFileAsText(file)));
       this.state.replaceProject(raw);
       this.shell.toast(`Opened ${file.name}.`);
     } catch (error) {
@@ -1615,7 +1749,8 @@ export class App {
         ...options,
         name,
         places: this.trails,
-        surface: resolveSurfaceTexture(state.stages, state.textureKey, LAB_TEXTURES)
+        own: MATERIAL_IMAGES.exportOf(state.material),
+        surface: resolveSurfaceTexture(state.stages, state.textureKey, MATERIAL_IMAGES)
       });
       if (files.length === 1) {
         downloadBlob(new Blob([files[0].data], { type: GLB_TYPE }), files[0].name);
@@ -1644,11 +1779,12 @@ export class App {
     try {
       const meshes = this.renderer.collectExportMeshes();
       const filename = `stone-lab-${mode}.glb`;
-      const surface = resolveSurfaceTexture(stages, textureKey, LAB_TEXTURES);
-      if (surface === undefined) {
+      const surface = resolveSurfaceTexture(stages, textureKey, MATERIAL_IMAGES);
+      const own = mode === 'field' ? undefined : MATERIAL_IMAGES.exportOf(state.material);
+      if (surface === undefined && own === undefined) {
         await exportGlb(meshes, filename);
       } else {
-        const textured = createTexturedExport(meshes, surface);
+        const textured = createTexturedExport(meshes, surface, own);
         try {
           await exportGlb(textured.meshes, filename);
         } finally {

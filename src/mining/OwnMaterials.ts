@@ -184,6 +184,7 @@ export function checkMaterial(raw: unknown): OwnMaterial {
   const names = Object.keys(ranges.break).filter((name) => name !== 'fewest' && name !== 'most');
   const material = {
     key,
+    ...(typeof source.origin === 'string' && Object.keys(materials).includes(source.origin) && { origin: source.origin }),
     label,
     group: read.one(source.group, Object.keys(groups), 'group'),
     ...(bears && { host }),
@@ -228,6 +229,7 @@ export function defineMaterial(key: string, { from = 'granite', look = {}, vein,
       ? []
       : TEXTURED_PARTS.map((part) => [part, overlay(base.textures?.[part], textures?.[part], PLAIN_TEXTURES)] as const).filter(([, value]) => value !== undefined);
   return checkMaterial({
+    origin: from,
     ...base,
     label: key,
     ...rest,

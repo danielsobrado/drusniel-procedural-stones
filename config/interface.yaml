@@ -10,6 +10,8 @@ limits:
   # Characters of project data a link may hold before messengers cut it off.
   shareLink: 24000
   cameraViews: 8
+  # Materials of its own that a project holds.
+  ownMaterials: 40
   # Share of a control's range that Randomise may move a value by.
   randomSpread: 0.3
   # Pixels a press may wander and still pick the rock under it.
@@ -44,6 +46,7 @@ tabs:
   - { id: look, label: Look }
   - { id: shape, label: Shape, stages: [shape, cuts, chips, indentation, fracture-relief, facets, strata, fissures] }
   - { id: surface, label: Surface }
+  - { id: material, label: Material }
   - { id: floor, label: Floor }
   - { id: light, label: Light }
   - { id: scene, label: Scene }

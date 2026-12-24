@@ -4,6 +4,7 @@
     "snapshotLongEdge": 2400,
     "shareLink": 24000,
     "cameraViews": 8,
+    "ownMaterials": 40,
     "randomSpread": 0.3,
     "tapTravel": 8
   },
@@ -58,6 +59,10 @@
     {
       "id": "surface",
       "label": "Surface"
+    },
+    {
+      "id": "material",
+      "label": "Material"
     },
     {
       "id": "floor",

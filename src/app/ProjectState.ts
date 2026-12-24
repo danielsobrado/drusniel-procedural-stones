@@ -16,7 +16,9 @@ import {
 } from '../config/rockTextureConfig';
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
+import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
+import { checkMaterial } from '../mining/OwnMaterials';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
@@ -203,6 +205,8 @@ export interface ProjectState {
   source: Mutable<RockSource>;
   /** What the rocks are made of or bear as ore; null for plain rock. */
   material: Mutable<MaterialSettings> | null;
+  /** Materials of the project's own, to choose from beside the built-in ones. */
+  materials: OwnMaterial[];
   /** Size of a composed scene as a multiple of the authored one. */
   scene: Mutable<SceneSettings>;
   /** Trails up a formation, and the homes beside them. */
@@ -286,6 +290,7 @@ export function createDefaultProject(): ProjectState {
     modelKey: null,
     source: normalizeRockSource({}),
     material: null,
+    materials: [],
     scene: normalizeScene({}),
     paths: normalizePaths({}),
     levels: normalizeLevels(undefined),
@@ -412,6 +417,29 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Own materials are listed once each; the one in use carries a copy, which follows the list. */
+function normalizeMaterials(base: ProjectState, raw: Record<string, unknown>): void {
+  const settings = isRecord(raw.material) ? raw.material : {};
+  const listed = Array.isArray(raw.materials) ? raw.materials : [];
+  const { ownMaterials } = INTERFACE_CONFIG.limits;
+  for (const entry of [...listed, settings.own]) {
+    try {
+      const material = checkMaterial(entry);
+      if (base.materials.length < ownMaterials && base.materials.every(({ key }) => key !== material.key)) {
+        base.materials.push(material);
+      }
+    } catch {
+      // A material that cannot be read is left out, like any other setting.
+    }
+  }
+  const key = isRecord(raw.material) ? settings.key : raw.material;
+  const own = base.materials.find((material) => material.key === key);
+  base.material = isMaterialKey(key) || own !== undefined ? normalizeMaterial({ ...settings, key, own }) : null;
+  if (own === undefined && base.material?.own !== undefined) {
+    base.material = null;
+  }
+}
+
 /** Whether a composed scene is on stage, and not a single stone, a field or a walking course. */
 export function hasSceneSize({ mode, arena }: ProjectState): boolean {
   return mode === 'cluster' || (mode === 'walk' && arena.place === 'scene');
@@ -500,7 +528,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);
   base.source = normalizeRockSource(raw.source);
-  base.material = normalizeMaterial(raw.material);
+  normalizeMaterials(base, raw);
   base.scene = normalizeScene(raw.scene);
   base.paths = normalizePaths(raw.paths);
   base.levels = normalizeLevels(raw.levels);

@@ -135,6 +135,8 @@ export interface RockMaterial {
 /** A material that a host brings along, under a key of its own. */
 export interface OwnMaterial extends RockMaterial {
   readonly key: string;
+  /** Built-in material it was made from, to go back to. */
+  readonly origin?: string;
 }
 
 /** Least, most and usual value of a number in a material, with the step and the label that an editor gives it. */

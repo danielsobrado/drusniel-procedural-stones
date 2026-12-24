@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { PartTextures, TextureMap } from '../config/materialConfig';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
@@ -133,6 +134,76 @@ function bakeDetailMap(surface: StoneSurfaceTexture): THREE.CanvasTexture {
   return texture;
 }
 
+/** A material's own images, to write into a model as they are. */
+export interface ExportTextures extends PartTextures {
+  readonly images: Readonly<Partial<Record<TextureMap, ImageBitmap>>>;
+}
+
+type Write = (pixels: Uint8ClampedArray, at: number) => void;
+
+/** A copy of an image on a canvas, or a plain one, with every pixel changed. */
+function redraw(image: ImageBitmap | undefined, size: readonly [number, number], write: Write, colorSpace: THREE.ColorSpace, turn: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = size;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, ...size);
+  if (image !== undefined) {
+    context.drawImage(image, 0, 0, ...size);
+  }
+  const pixels = context.getImageData(0, 0, ...size);
+  for (let at = 0; at < pixels.data.length; at += 4) {
+    write(pixels.data, at);
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = colorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.rotation = turn;
+  return texture;
+}
+
+/** Material whose maps are the host's own images; tint and contrast are baked in, as glTF has neither. */
+function ownMaterial({ images, tint, brightness, contrast, normal, flipNormal, glow, turn }: ExportTextures, plain: THREE.MeshStandardMaterialParameters): { readonly material: THREE.MeshStandardMaterial; readonly maps: readonly THREE.Texture[] } {
+  const first = Object.values(images)[0] as ImageBitmap;
+  const size = [first.width, first.height] as const;
+  const angle = (turn * Math.PI) / 180;
+  const tone = new THREE.Color(tint).multiplyScalar(brightness).convertLinearToSRGB().toArray();
+  const data = (image: ImageBitmap | undefined, write: Write = () => undefined): THREE.CanvasTexture => redraw(image, size, write, THREE.NoColorSpace, angle);
+  const map = images.color && redraw(images.color, size, (pixels, at) => {
+    for (let channel = 0; channel < 3; channel += 1) {
+      pixels[at + channel] = (128 + (pixels[at + channel] - 128) * contrast) * tone[channel];
+    }
+  }, THREE.SRGBColorSpace, angle);
+  const normalMap = images.normal && data(images.normal, (pixels, at) => {
+    pixels[at + 1] = flipNormal ? 255 - pixels[at + 1] : pixels[at + 1];
+  });
+  // glTF wants occlusion, roughness and metalness in one image.
+  const separate = { occlusion: images.occlusion, roughness: images.roughness, metalness: images.metalness };
+  let arm = images.arm && data(images.arm);
+  if (arm === undefined && Object.values(separate).some((image) => image !== undefined)) {
+    const read = (image: ImageBitmap | undefined): Uint8ClampedArray | undefined =>
+      image && (data(image).image as HTMLCanvasElement).getContext('2d')?.getImageData(0, 0, ...size).data;
+    const [occlusion, roughness, metalness] = Object.values(separate).map(read);
+    arm = data(undefined, (pixels, at) => {
+      pixels[at] = occlusion?.[at] ?? 255;
+      pixels[at + 1] = roughness?.[at] ?? Math.round(ROUGHNESS * 255);
+      pixels[at + 2] = metalness?.[at] ?? 0;
+    });
+  }
+  const light = images.glow && redraw(images.glow, size, () => undefined, THREE.SRGBColorSpace, angle);
+  const material = new THREE.MeshStandardMaterial({
+    ...plain,
+    // The picture has the colour of the rock already.
+    vertexColors: map === undefined,
+    ...(map && { map }),
+    ...(normalMap && { normalMap, normalScale: new THREE.Vector2(normal, normal) }),
+    ...(arm && { aoMap: arm, roughnessMap: arm, metalnessMap: arm, roughness: 1, metalness: 1 }),
+    ...(light && { emissiveMap: light, emissive: new THREE.Color('#ffffff'), emissiveIntensity: glow })
+  });
+  return { material, maps: [map, normalMap, arm, light].filter((texture) => texture !== undefined) };
+}
+
 /** How stones are written for viewers without the Lab's shader. */
 export interface ExportSkin {
   /** One material for every stone and level, so that its textures are written once. */
@@ -142,9 +213,20 @@ export interface ExportSkin {
   dispose(): void;
 }
 
-/** Vertex colours, over the scan when the stones show one. */
-export function createExportSkin(surface: StoneSurfaceTexture | undefined): ExportSkin {
+/** The material's own images, or vertex colours, over the scan when the stones show one. */
+export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?: ExportTextures): ExportSkin {
   const plain = { vertexColors: true, roughness: ROUGHNESS, metalness: 0 };
+  if (own !== undefined) {
+    const { material, maps } = ownMaterial(own, plain);
+    return {
+      material,
+      geometry: ({ geometry, scale }) => projectGeometry(geometry, scale.x, own.size),
+      dispose: () => {
+        material.dispose();
+        maps.forEach((texture) => texture.dispose());
+      }
+    };
+  }
   if (surface === undefined) {
     const material = new THREE.MeshStandardMaterial(plain);
     return {
@@ -184,9 +266,10 @@ export interface TexturedExport {
 /** Copy stones into meshes any glTF viewer can texture without the Lab shader. */
 export function createTexturedExport(
   sources: readonly THREE.Mesh[],
-  surface: StoneSurfaceTexture
+  surface: StoneSurfaceTexture | undefined,
+  own?: ExportTextures
 ): TexturedExport {
-  const skin = createExportSkin(surface);
+  const skin = createExportSkin(surface, own);
   const meshes = sources.map((source) => {
     const mesh = new THREE.Mesh(skin.geometry(source), skin.material);
     mesh.name = source.name;

@@ -21,6 +21,15 @@ function isShaped({ archetype, modelKey }: ProjectState, kind: StoneStageKind): 
     : !SHADER_STAGES.has(kind);
 }
 
+/** What shapes the pieces of ore on the rock; the look of a material is the shader's alone. */
+function shapedMaterial(material: ProjectState['material']): unknown {
+  if (material?.own === undefined) {
+    return material;
+  }
+  const { look, label, textures, ...shape } = material.own;
+  return { ...material, own: shape };
+}
+
 /** Identity of the meshes a project asks for, whatever their material. */
 export function geometryKey(state: ProjectState, detail: number): string {
   const { mode, archetype, seed, quality, scale, paletteKey, valueScale, modelKey } = state;
@@ -35,7 +44,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
     isFormationId(archetype) && state.paths.count > 0 && [{ ...state.paths, lights: 0, villagers: 0 }, state.floor.key],
     detail,
     state.source.kind === 'pieces' && state.source,
-    state.material,
+    shapedMaterial(state.material),
     [stageSize(state), state.levels[0].detail],
     mode === 'walk' && [state.walk, state.arena]
   ]);
