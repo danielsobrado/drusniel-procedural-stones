@@ -40,7 +40,7 @@ export interface CaveControls {
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
 const PROFILE: readonly (readonly [number, number, number])[] = [
-  [-0.2, 1.4, 0.95], [0, 0.66, 0.56], [0.07, 0.6, 0.52], [0.15, 0.84, 0.7], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
+  [-0.2, 1.4, 0.95], [0, 0.66, 0.62], [0.07, 0.6, 0.57], [0.15, 0.84, 0.7], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
   [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1, 0.34, 0.36], [1.2, 0.1, 0.1]
 ];
 
@@ -115,11 +115,11 @@ const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz:
 
 /** Side rooms, by share of the length, side, how far out, height and radii. */
 const ROOMS = [
-  [0.41, 1, 1.35, 0.26, 1.9, 1.5, 1.35], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+  [0.535, 1, 1.66, 0.26, 1.9, 1.5, 1.7], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
-  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.5, 1, 0.86, 0.35, 0.6, 2.6, 0.62], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.4, 1, 0.92, 0.35, 0.6, 2.6, 0.62], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
 ] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
@@ -146,6 +146,8 @@ interface Cone {
 export class CaveShape {
   public readonly half: number;
   private readonly rooms: readonly Bulb[];
+  /** Ways through the wall into the rooms. */
+  private readonly doors: readonly Bulb[];
   private readonly masses: readonly Bulb[];
   private readonly columns: readonly Pillar[];
   private readonly cones: readonly Cone[];
@@ -165,6 +167,10 @@ export class CaveShape {
       return { x: this.middle(z) + side * half * out, y: tall * up, z, rx: (rx * width) / 10, ry: (ry * height) / 4.6, rz: (rz * length) / 26 };
     };
     this.rooms = ROOMS.slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
+    this.doors = this.rooms.map(({ x, y, z, rx }) => {
+      const wallAt = this.middle(z) + Math.sign(x - this.middle(z)) * this.section(z)[0];
+      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.27 * height, rz: 0.72 };
+    });
     this.masses = MASSES.slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
     this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
       const z = -this.half + t * length + jitter(index, 21);
@@ -235,7 +241,12 @@ export class CaveShape {
     const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
     // Thinner to the right, where more daylight comes through.
     const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
-    const top = height + Math.max(0.3 * roof, roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof);
+    const over = height + Math.max(0.3 * roof, roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof);
+    // Little ice is left over the rooms, which fill with daylight.
+    const top = this.rooms.reduce((least, room) => {
+      const away = Math.hypot((x - room.x) / room.rx, (z - room.z) / room.rz);
+      return away > 2 ? least : Math.min(least, room.y + room.ry + 0.55 + Math.max(0, away - 0.75) ** 2 * 5);
+    }, over);
     const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
     const front = -this.half - z + y * 0.16 - swell * 0.7;
     return Math.max((y - top) * 0.92, side, front, z - this.half - roof);
@@ -253,6 +264,9 @@ export class CaveShape {
     let air = k1 < 1e-6 ? -Math.min(half, up) : (k0 * (k0 - 1)) / k1;
     for (const room of this.rooms) {
       air = smoothMin(air, bulbDistance(room, x, y, z), 0.5);
+    }
+    for (const door of this.doors) {
+      air = smoothMin(air, bulbDistance(door, x, y, z), 0.35);
     }
     if (this.shaft.radius > 0) {
       const wander = (fieldNoise(x * 0.5, y * 0.6, z * 0.5, this.seed + 81) - 0.5) * 0.9;
@@ -316,7 +330,11 @@ export class CaveShape {
     const { seed } = this;
     // The broadest hollows sweep across the vault at an angle.
     const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
-    const cup = cups((s + a * 0.2) / scallopSize, a / (scallopSize * 1.25), seed + 2);
+    // Large cups in some stretches and small ones in others.
+    const small = cups((s + a * 0.2) / (scallopSize * 0.8), a / scallopSize, seed + 2);
+    const large = cups((s - a * 0.1) / (scallopSize * 1.7), (a + s * 0.2) / (scallopSize * 2), seed + 12) * 1.25;
+    const size = smooth(clamp01((fieldNoise(s * 0.42 + 7, a * 0.42, 4.5, seed + 13) - 0.4) * 5));
+    const cup = small + (large - small) * size;
     const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
     // A few long ribs, each sweeping round the vault at its own slant and dying out.
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);

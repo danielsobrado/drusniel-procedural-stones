@@ -141,19 +141,74 @@ export function createIceStructure(seed = 5): THREE.DataTexture {
   return finished(data, SIZE);
 }
 
+/**
+ * Wisps that swirl through the ice: bundles of fine threads (red) that follow the bends of old flow, and
+ * the soft ribbons they lie in (green).
+ */
+export function createIceWisps(seed = 21): THREE.DataTexture {
+  const random = StoneRandom.fromSeed(seed);
+  const [coarse, middling] = [tiled(seed + 1, 4), tiled(seed + 2, 9)];
+  const stream = (x: number, y: number): number => coarse((x / SIZE) * 4, (y / SIZE) * 4) + middling((x / SIZE) * 9, (y / SIZE) * 9) * 0.28;
+  const [threads, ribbons] = [new Layer(), new Layer()];
+  for (let bundle = 0; bundle < 74; bundle += 1) {
+    const [bx, by] = [random.range(0, SIZE), random.range(0, SIZE)];
+    const bright = random.range(0.3, 1);
+    const wide = 6 + random.range(0, 1) ** 2 * 44;
+    const many = 3 + Math.floor(random.range(0, 1) ** 1.6 * 15);
+    const fan = random.signed(0.35);
+    const length = random.range(110, 560);
+    for (let strand = 0; strand < many; strand += 1) {
+      const part = random.signed(0.5);
+      let [x, y] = [bx + part * wide, by + random.signed(wide * 0.5)];
+      const long = length * random.range(0.35, 1);
+      const shade = bright * random.range(0.25, 1);
+      const width = random.range(0.5, 1.15);
+      const own = part * fan + random.signed(0.05);
+      let pause = 0;
+      for (let far = 0; far < long; far += 0.8) {
+        // Threads run along the contours of the noise, so they curl instead of combing one way.
+        const slopeX = stream(x + 2, y) - stream(x - 2, y);
+        const slopeY = stream(x, y + 2) - stream(x, y - 2);
+        const heading = Math.atan2(-slopeX, slopeY) + own * (far / long);
+        x += Math.cos(heading) * 0.8;
+        y += Math.sin(heading) * 0.8;
+        pause -= 0.8;
+        if (random.range(0, 1) < 0.006) {
+          pause = random.range(4, 26);
+        }
+        const share = far / long;
+        const level = shade * Math.sin(Math.PI * Math.min(1, share + 0.02)) ** 0.6;
+        if (pause <= 0) {
+          threads.dot(x, y, width * (1.1 - 0.5 * share), level);
+        }
+        if (strand < 2 && Math.floor(far / 0.8) % 7 === 0) {
+          ribbons.dot(x, y, 5 + wide * 0.22, level * 0.34);
+        }
+      }
+    }
+  }
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let at = 0; at < SIZE * SIZE; at += 1) {
+    data[at * 4] = Math.min(1, threads.values[at]) * 255;
+    data[at * 4 + 1] = Math.min(1, ribbons.values[at]) * 255;
+    data[at * 4 + 3] = 255;
+  }
+  return finished(data, SIZE);
+}
+
 /** Small melt cups as a slope (red, green), their height (blue) and speckles (alpha). */
 export function createRippleMap(seed = 9): THREE.DataTexture {
   const random = StoneRandom.fromSeed(seed);
   const cells = 13;
-  const points = Array.from({ length: cells * cells }, () => [random.range(0.1, 0.9), random.range(0.1, 0.9), random.range(0.7, 1.2)] as const);
+  const points = Array.from({ length: cells * cells }, () => [random.range(0.1, 0.9), random.range(0.1, 0.9), random.range(0.45, 2.1)] as const);
   const height = new Float32Array(RIPPLE_SIZE * RIPPLE_SIZE);
   const sway = tiled(seed + 3, 7);
   const speck = tiled(seed + 4, 128);
   for (let y = 0; y < RIPPLE_SIZE; y += 1) {
     for (let x = 0; x < RIPPLE_SIZE; x += 1) {
       const [px, py] = [(x / RIPPLE_SIZE) * 7, (y / RIPPLE_SIZE) * 7];
-      const u = (x / RIPPLE_SIZE) * cells + (sway(px, py) - 0.5) * 1.3;
-      const v = (y / RIPPLE_SIZE) * cells + (sway(py + 3, px + 1) - 0.5) * 1.3;
+      const u = (x / RIPPLE_SIZE) * cells + (sway(px, py) - 0.5) * 2.4;
+      const v = (y / RIPPLE_SIZE) * cells + (sway(py + 3, px + 1) - 0.5) * 2.4;
       const [iu, iv] = [Math.floor(u), Math.floor(v)];
       let least = 9;
       for (let dv = -1; dv <= 1; dv += 1) {

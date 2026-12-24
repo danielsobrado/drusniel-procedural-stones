@@ -5,7 +5,7 @@ import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
 import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, SNOW_LIGHT } from './caveShader';
-import { createIceStructure, createRippleMap } from './iceTextures';
+import { createIceStructure, createIceWisps, createRippleMap } from './iceTextures';
 
 type Colour = readonly [number, number, number];
 
@@ -176,15 +176,15 @@ void main() {
   mirror = min(mirror, vec3(6.0));
   color = mix(color, mirror, clamp(bounce * 1.25 + 0.05, 0.0, 0.96));
   // The sun leaves a long broken path on the waves.
-  vec2 aside = vec2(dot(back.xz, vec2(uCaveSun.z, -uCaveSun.x)) * 9.0, (back.y - uCaveSun.y) * 3.1);
+  vec2 aside = vec2(dot(back.xz, vec2(uCaveSun.z, -uCaveSun.x)) * 9.0, (back.y - uCaveSun.y) * 2.2);
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
   if (uCaveFrozen > 0.0) {
     float dusting = smoothstep(0.6, 0.66, caveNoise(p * vec2(0.6, 0.9) + 3.0) * 0.58 + caveNoise(p * 3.7) * 0.24 + caveNoise(p * 17.0) * 0.18 + 0.2 * smoothstep(0.12, 0.0, deep));
     color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
   }
-  color += uCaveSunColor * sun * path_ * (0.05 + 1.1 * glint) * (0.35 + bounce) * (1.0 - 0.8 * uCaveFrozen);
-  float edge = smoothstep(0.002, 0.018, deep);
+  color += uCaveSunColor * sun * path_ * (0.1 + 2.6 * glint) * (0.4 + bounce) * (1.0 - 0.8 * uCaveFrozen);
+  float edge = smoothstep(0.0, 0.05, deep + (caveNoise(p * 26.0) - 0.5) * 0.02);
   gl_FragColor = vec4(caveMist(color, cameraPosition, vWorld), edge);
   ${OUT}
 }
@@ -197,6 +197,34 @@ function stoneForm(form: number): THREE.BufferGeometry {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setIndex(indices);
   return geometry;
+}
+
+/** Glare and rays of a sun that looks past an edge. */
+function buildBurst(): THREE.Mesh {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Vector3() }, uShown: { value: 0 } },
+    vertexShader: 'varying vec2 vPlace;\nvoid main() {\n  vPlace = position.xy / 13.0;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}',
+    fragmentShader: `
+uniform vec3 uColor;
+uniform float uShown;
+varying vec2 vPlace;
+void main() {
+  float away = length(vPlace);
+  float turn = atan(vPlace.y, vPlace.x) + 0.2;
+  float rays = pow(abs(cos(turn * 7.0)), 60.0) * (0.55 + 0.45 * cos(turn * 3.0 + 1.0)) + 0.35 * pow(abs(cos(turn * 7.0 + 1.1)), 90.0);
+  float light = 0.55 * exp(-away * away * 900.0) + 0.09 * exp(-away * 15.0) + rays * 0.3 * exp(-away * 11.0);
+  gl_FragColor = vec4(uColor * light * smoothstep(1.0, 0.6, away) * uShown, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`,
+    blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), material);
+  mesh.name = `${CAVE_NAME}-burst`;
+  mesh.renderOrder = 20;
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 /** A small storm lantern that stands on the bank. */
@@ -234,6 +262,8 @@ export class CaveView {
   public readonly sunDirection = new THREE.Vector3(0, 0.1, -1);
   private structure: THREE.DataTexture | undefined;
   private ripple: THREE.DataTexture | undefined;
+  private wisps: THREE.DataTexture | undefined;
+  private readonly burst = buildBurst();
   private readonly lantern = buildLantern();
   private volume: THREE.Data3DTexture | undefined;
   private water: THREE.Mesh | undefined;
@@ -257,6 +287,7 @@ export class CaveView {
       uCaveTime: { value: 0 },
       uIceStructure: { value: null },
       uIceRipple: { value: null },
+      uIceWisps: { value: null },
       uIceInside: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceSkin: { value: new THREE.Vector4(1, 1, 1, 2.6) },
       uIceSteps: { value: 6 },
@@ -279,6 +310,8 @@ export class CaveView {
     this.floor = new CaveFloor(cave);
     this.structure ??= createIceStructure();
     this.ripple ??= createRippleMap();
+    this.wisps ??= createIceWisps();
+    this.group.add(this.burst);
     this.volume = new THREE.Data3DTexture(data as Uint8Array<ArrayBuffer>, ...count);
     this.volume.minFilter = THREE.LinearFilter;
     this.volume.magFilter = THREE.LinearFilter;
@@ -293,6 +326,7 @@ export class CaveView {
     uniforms.uCaveOpen.value.set(-half, tall);
     uniforms.uIceStructure.value = this.structure;
     uniforms.uIceRipple.value = this.ripple;
+    uniforms.uIceWisps.value = this.wisps;
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveMouthAt.value = cave.middle(-half);
@@ -352,6 +386,34 @@ export class CaveView {
     }
   }
 
+  /** Let the sun flare in the lens as far as its disc shows past the ice. */
+  public flare(camera: THREE.PerspectiveCamera): void {
+    const { cave, burst, sunDirection } = this;
+    if (cave === undefined) {
+      return;
+    }
+    const across = new THREE.Vector3(sunDirection.z, 0, -sunDirection.x).normalize();
+    const up = new THREE.Vector3().crossVectors(sunDirection, across);
+    const tries = 13;
+    let seen = 0;
+    for (let index = 0; index < tries; index += 1) {
+      const reach = 0.014 * Math.sqrt((index + 0.5) / tries);
+      const way = sunDirection.clone().addScaledVector(across, Math.cos(index * 2.4) * reach).addScaledVector(up, Math.sin(index * 2.4) * reach).normalize();
+      const place = camera.position.clone();
+      let open = true;
+      for (let step = 0; step < 48 && open && place.z > -cave.half - 1.5; step += 1) {
+        const room = cave.ice(place.x, place.y, place.z);
+        open = room > 0.015 && place.y < 40;
+        place.addScaledVector(way, Math.max(0.05, room * 0.8));
+      }
+      seen += open ? 1 : 0;
+    }
+    burst.visible = seen > 0;
+    (burst.material as THREE.ShaderMaterial).uniforms.uShown.value = seen / tries;
+    burst.position.copy(camera.position).addScaledVector(sunDirection, 50);
+    burst.quaternion.copy(camera.quaternion);
+  }
+
   /** Height of the ground inside. */
   public groundAt(x: number, z: number): number {
     return this.floor?.height(x, z) ?? 0;
@@ -371,6 +433,7 @@ export class CaveView {
     const { uniforms } = this;
     uniforms.uCaveSunColor.value.set(...sky.sun).multiplyScalar(strength);
     uniforms.uCaveZenith.value.set(...sky.zenith);
+    (this.burst.material as THREE.ShaderMaterial).uniforms.uColor.value.set(...sky.sun).multiplyScalar(strength);
     uniforms.uCaveHorizon.value.set(...sky.horizon);
     uniforms.uCaveGlow.value.set(...sky.glow);
     uniforms.uCaveRoof.value.set(...sky.roof);
@@ -420,7 +483,7 @@ export class CaveView {
 
   public dispose(): void {
     this.clear();
-    [this.structure, this.ripple, this.mirrorTarget].forEach((one) => one?.dispose());
+    [this.structure, this.ripple, this.wisps, this.mirrorTarget].forEach((one) => one?.dispose());
   }
 
   private clear(): void {
@@ -556,6 +619,8 @@ export class CaveView {
     const steps = uIceSteps.value;
     uClip.value = 0;
     uIceSteps.value = Math.min(steps, 3);
+    const flaring = this.burst.visible;
+    this.burst.visible = false;
     water.visible = false;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
@@ -567,6 +632,7 @@ export class CaveView {
     renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = shadows;
     water.visible = true;
+    this.burst.visible = flaring;
     uClip.value = -100;
     uIceSteps.value = steps;
   };

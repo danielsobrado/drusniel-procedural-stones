@@ -1040,6 +1040,7 @@ export class LabRenderer {
       this.cave.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
       this.cave.confine(this.camera.position, this.controls.target);
       this.camera.lookAt(this.controls.target);
+      this.cave.flare(this.camera);
     }
     if (this.world !== null) {
       this.world.system.update(this.camera.position, performance.now() + 6);

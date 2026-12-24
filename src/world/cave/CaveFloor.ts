@@ -27,13 +27,15 @@ export class CaveFloor {
     const [half] = this.cave.section(z);
     const sway = Math.sin(z * 0.37 + 0.9) * 0.5 + Math.sin(z * 0.83) * 0.16;
     const wide = stream * width * 0.24 * (1 + 0.22 * Math.sin(z * 0.52 + 2));
-    return [this.cave.middle(z) + half * 0.12 + sway, wide];
+    return [this.cave.middle(z) + half * 0.03 + sway, wide];
   }
 
   public height(x: number, z: number): number {
     const { seed, controls: { stream, snow, steps } } = this.cave;
     const [middle, half] = this.stream(z);
-    const away = Math.abs(x - middle) - half;
+    // The shore runs in and out, with small bars of gravel.
+    const shore = (fieldNoise(x * 0.5, 8, z * 0.75, seed + 204) - 0.5) * 1.5 + (fieldNoise(x * 1.6, 8, z * 1.9, seed + 205) - 0.5) * 0.7;
+    const away = Math.abs(x - middle) - half + shore;
     const rough = (fieldNoise(x * 0.7, 3, z * 0.7, seed + 201) - 0.5) * 0.16 + (fieldNoise(x * 2.3, 3, z * 2.3, seed + 202) - 0.5) * 0.07;
     const outside = clamp01((-z - this.cave.half - 1) / 8);
     const bank = stream > 0 ? smooth(clamp01((away + 0.5) / 2.6)) * 0.42 * (1 - outside * 0.75) : 0.12;
