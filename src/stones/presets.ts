@@ -71,6 +71,11 @@ const JOINTED_CLIFF = {
   bridge: 0.7
 } as const satisfies StonePreset['source'];
 
+/** Whole blocks for painted looks, which the patchy colour of a scan would spoil. */
+const SMOOTH_BLOCKS = {
+  pieces: ['squareBlock', 'rustBoulder', 'splitBlocks', 'longSlab'], colour: 0.1
+} as const satisfies StonePreset['source'];
+
 export const STONE_PRESETS: readonly StonePreset[] = [
   {
     id: 'cracked-collection',
@@ -82,7 +87,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
-    source: { pieces: ['squareBlock', 'rustBoulder', 'splitBlocks', 'longSlab'], colour: 0.1 },
+    source: SMOOTH_BLOCKS,
     cluster: { seed: 21, budget: 24, radius: 6, aspect: 0.85, tiers: 4, tierRatio: 0.52, spacing: 0.05 },
     environment: 'gallery',
     floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5, occlusion: 1 },
@@ -109,6 +114,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'brown',
     mode: 'single',
+    source: SMOOTH_BLOCKS,
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.16 },
     seed: 7,
@@ -128,6 +134,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
+    source: SMOOTH_BLOCKS,
     cluster: { seed: 9, budget: 16, radius: 8.5, aspect: 0.65, tiers: 4, tierRatio: 0.45, spacing: 0.6 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.1 },
@@ -151,6 +158,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     backdrop: 'ice',
     environment: 'gallery',
     mode: 'cluster',
+    source: SMOOTH_BLOCKS,
     cluster: { seed: 24, budget: 14, radius: 6, aspect: 0.9, tiers: 4, tierRatio: 0.6, spacing: 0.05 },
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 1.5, occlusion: 0.9 },
     seed: 9,
@@ -170,6 +178,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'charcoal',
     mode: 'cluster',
+    source: SMOOTH_BLOCKS,
     cluster: { seed: 2, budget: 4, radius: 6, aspect: 1, tiers: 3, tierRatio: 0.62, spacing: -0.12 },
     environment: 'gallery',
     floor: { key: 'plain', apron: 'plain', relief: 0, berm: 0, variation: 0, brightness: 0.09 },

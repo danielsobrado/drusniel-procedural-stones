@@ -37,6 +37,8 @@ export interface PreparedFormation {
 const GAIN = [0.55, 1.6] as const;
 /** Size of the cells of snow on far scenery, relative to the near ones. */
 const DISTANT_CELL = 2.5;
+/** Power of the growth of a coarser core that snow and moss follow; rock would pierce larger cells. */
+const MANTLE_GROWTH = 0.25;
 const SMOOTH_CORE = Math.cos(Math.PI / 3);
 
 /** Everything about a formation that no kit changes. */
@@ -145,7 +147,7 @@ export function buildPieceFormation(
     const mantles = (rocks: readonly FormationPiece[]): FormationPiece[] =>
       (['moss', 'snow'] as const).flatMap((kind) => {
         const layer = drape(
-          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, growth * (body.distant ? DISTANT_CELL : 1)
+          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, growth ** MANTLE_GROWTH * (body.distant ? DISTANT_CELL : 1)
         );
         return layer === undefined ? [] : [{ part: 'block' as const, place, mesh: dressMantle(kind, layer, { index, seed, height }) }];
       });
