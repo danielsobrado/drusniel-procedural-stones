@@ -49,13 +49,13 @@ vec3 caveSky(vec3 d) {
   float bearing = dot(across, normalize(uCaveSun.xz));
   float up = max(d.y, 0.0);
   float near = max(dot(d, uCaveSun), 0.0);
-  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 7.0) * 0.85);
-  vec3 sky = mix(low, uCaveZenith, 1.0 - exp(-up * 5.5));
+  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 40.0) * 0.8);
+  vec3 sky = mix(low, uCaveZenith, 1.0 - exp(-up * 7.0));
   // Thin streaks of cloud catch the low light.
   vec2 cloud = d.xz / (up + 0.09);
   float streak = caveNoise(cloud * vec2(0.5, 1.7)) * 0.6 + caveNoise(cloud * vec2(1.4, 4.3) + 7.0) * 0.4;
   sky = mix(sky, low * 1.25 + uCaveGlow * 0.15, smoothstep(0.52, 0.82, streak) * smoothstep(0.015, 0.08, up) * smoothstep(0.7, 0.15, up) * 0.5);
-  sky += uCaveGlow * (pow(near, 24.0) * 0.7 + pow(near, 180.0) * 1.6);
+  sky += uCaveGlow * (pow(near, 60.0) * 0.55 + pow(near, 500.0) * 2.4);
   sky += uCaveSunColor * smoothstep(0.99965, 0.99985, near) * 6.0;
   if (uCaveAir.y > 0.0 && up > 0.0) {
     vec2 star = vec2(atan(d.x, d.z) * 90.0, d.y * 110.0);
@@ -200,7 +200,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   vec4 cup = texture2D(uIceRipple, wall / 2.6);
   vec4 fine = texture2D(uIceRipple, wall / 0.83 + 0.37);
   float close = 1.0 / (1.0 + far * 0.12);
-  vec2 slope = (cup.xy - 0.5) * 0.75 + (fine.xy - 0.5) * 0.6 * close;
+  vec2 slope = (cup.xy - 0.5) * 0.95 + (fine.xy - 0.5) * 0.28 * close;
   vec3 n = normalize(face - (round * slope.x + along * slope.y) * (1.0 - 0.5 * fresh));
   float facing = max(dot(n, -view), 0.02);
 
@@ -230,7 +230,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     glow += (uCaveMouth * at.z * 1.3 + uCaveRoof * at.w * 0.9) * caveThrough(0.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
     float cloud = smoothstep(0.35, 0.8, inside.a * 0.55 + other.a * 0.45);
-    float fibre = (inside.r * inside.r * 1.5 + other.r * 0.45 * (1.0 - share)) * uIceInside.x;
+    float fibre = (inside.r * inside.r * 1.5 + other.r * 0.12) * uIceInside.x;
     float sheet = max(inside.g, other.g * 0.6) * uIceInside.y;
     float bubble = inside.b * uIceInside.z * (1.0 - share);
     float dense = clamp(0.07 + cloud * uIceInside.w * 0.26 + fibre * 0.62 + sheet * 0.6 + bubble * 0.75, 0.0, 0.92);
@@ -282,7 +282,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
   // The opening as a broad light, seen in every wet cup.
   float sheen = max(dot(back, toMouth), 0.0);
-  light += (uCaveMouth * 0.55 * pow(sheen, 14.0) + (uCaveGlow * 0.9 + uCaveMouth * 1.2) * pow(sheen, 90.0) * 1.5) * sqrt(here.z) * wet * (0.12 + bounce);
+  light += (uCaveMouth * 0.55 * pow(sheen, 10.0) + (uCaveGlow * 1.6 + uCaveMouth) * pow(sheen, 60.0) * 2.2) * sqrt(here.z) * wet * (0.16 + bounce);
   light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);

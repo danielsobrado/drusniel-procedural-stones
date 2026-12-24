@@ -112,12 +112,12 @@ export function createIceStructure(seed = 5): THREE.DataTexture {
     }
   }
 
-  const octaves = [4, 9, 19, 41].map((period, index) => [tiled(seed + 11 + index, period), period, 0.5 ** index] as const);
+  const octaves = [4, 9, 17].map((period, index) => [tiled(seed + 11 + index, period), period, 0.42 ** index] as const);
   const data = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) {
       const at = x + y * SIZE;
-      const cloud = octaves.reduce((sum, [noise, period, share]) => sum + noise((x / SIZE) * period, (y / SIZE) * period) * share, 0) / 1.875;
+      const cloud = octaves.reduce((sum, [noise, period, share]) => sum + noise((x / SIZE) * period, (y / SIZE) * period) * share, 0) / 1.5964;
       data[at * 4] = Math.min(1, fibres.values[at] * 0.8) * 255;
       data[at * 4 + 1] = Math.min(1, sheets.values[at]) * 255;
       data[at * 4 + 2] = Math.min(1, bubbles.values[at]) * 255;

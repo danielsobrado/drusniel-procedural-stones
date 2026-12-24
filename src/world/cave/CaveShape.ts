@@ -174,7 +174,7 @@ export class CaveShape {
     const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
     // Thinner to the right, where more daylight comes through.
     const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
-    const top = height + roof * (0.5 + 1.1 * swell - 0.42 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
+    const top = height + roof * (0.5 + 1.1 * swell - 0.6 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
     const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
     const front = -this.half - z + y * 0.16 - swell * 0.7;
     return Math.max((y - top) * 0.92, side, front, z - this.half - roof);
@@ -223,11 +223,12 @@ export class CaveShape {
     const { scallopSize, scallopDepth, ribs, layers } = this.controls;
     const [s, a] = this.wall(x, y, z);
     const { seed } = this;
-    const broad = cups(s / 3.3, a / 4.6, seed + 1);
+    // The broadest hollows sweep across the vault at an angle.
+    const broad = cups((s + a * 0.42) / 3.1, (a - s * 0.3) / 5.2, seed + 1);
     const cup = cups(s / scallopSize, a / (scallopSize * 1.7), seed + 2);
     const small = cups(s / (scallopSize * 0.42), a / (scallopSize * 0.6), seed + 3);
     const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
-    const hoop = hoops(s / 0.62, seed + 4);
+    const hoop = hoops((s - a * 0.16) / 0.62, seed + 4);
     const swept = smooth(clamp01((patch - 0.32) * 3.4));
     const low = smooth(clamp01((1.5 - y) / 1));
     let back =

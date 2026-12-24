@@ -146,7 +146,7 @@ void main() {
   vec2 b = texture2D(uIceRipple, (p + bend * 0.2).yx * vec2(0.83, 0.52) + vec2(t * 0.06, 0.0)).yx - 0.5;
   vec2 c = texture2D(uIceRipple, p * vec2(1.7, 2.6) + vec2(0.1, t * 0.11)).xy - 0.5;
   float rough = 0.55 + 0.9 * caveNoise(p * vec2(0.8, 0.45) + 4.0);
-  vec2 wave = (a * vec2(0.1, 0.2) + b * vec2(0.06, 0.13) + c * vec2(0.05, 0.09)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
+  vec2 wave = (a * vec2(0.12, 0.34) + b * vec2(0.08, 0.2) + c * vec2(0.05, 0.12)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
   vec3 n = normalize(vec3(wave.x, 1.0, wave.y));
   float bounce = 0.02 + 0.98 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
 
