@@ -235,7 +235,7 @@ export class CaveShape {
     const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
     // Thinner to the right, where more daylight comes through.
     const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
-    const top = height + roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
+    const top = height + Math.max(0.3 * roof, roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof);
     const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
     const front = -this.half - z + y * 0.16 - swell * 0.7;
     return Math.max((y - top) * 0.92, side, front, z - this.half - roof);
@@ -335,7 +335,7 @@ export class CaveShape {
       const part = bed - at;
       const hard = hash(at, 7, seed) - 0.45;
       const edge = Math.min(part, 1 - part) * 2;
-      back -= low * layers * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
+      back -= low * (1 - 0.8 * still) * Math.min(1.35, layers) * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
     }
     return back;
   }

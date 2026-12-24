@@ -31,7 +31,7 @@ export class CaveFloor {
   }
 
   public height(x: number, z: number): number {
-    const { seed, controls: { stream, snow } } = this.cave;
+    const { seed, controls: { stream, snow, steps } } = this.cave;
     const [middle, half] = this.stream(z);
     const away = Math.abs(x - middle) - half;
     const rough = (fieldNoise(x * 0.7, 3, z * 0.7, seed + 201) - 0.5) * 0.16 + (fieldNoise(x * 2.3, 3, z * 2.3, seed + 202) - 0.5) * 0.07;
@@ -40,7 +40,10 @@ export class CaveFloor {
     const bed = stream > 0 ? -0.2 * (1 - smooth(clamp01((away + 0.9) / 1.2))) : 0;
     // Snow lies deeper towards the walls, in soft drifts.
     const drift = snow * smooth(clamp01((away + 0.2) / 1.6)) * (0.1 + 0.34 * fieldNoise(x * 0.42, 6, z * 0.42, seed + 203));
-    return this.cave.lift(z) + bank + bed + drift + rough * (0.6 + 0.4 * clamp01(away + 0.5)) * (1 - 0.7 * snow);
+    // The ground stays under the steps.
+    const lift = this.cave.lift(z);
+    const under = lift === 0 ? 0 : 0.62 * (1 - smooth(clamp01((Math.abs(x - this.cave.middle(z)) - 1.05) / 0.5))) * smooth(clamp01((z - this.cave.stairs + 0.52 * steps + 0.6) / 0.8));
+    return lift - under + bank + bed + drift + rough * (0.6 + 0.4 * clamp01(away + 0.5)) * (1 - 0.7 * snow);
   }
 
   public stones(): readonly CaveStone[] {
