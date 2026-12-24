@@ -132,6 +132,8 @@ export class RockHighlight {
     this.screen.material.uniforms.uPixel.value.set(1 / x, 1 / y).multiplyScalar(renderer.getPixelRatio());
     renderer.getClearColor(this.clearColor);
     const before = { alpha: renderer.getClearAlpha(), autoClear: renderer.autoClear };
+    // The frame's counts keep describing the scene, with the outlines added.
+    renderer.info.autoReset = false;
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(this.target);
     renderer.render(this.masks, camera);
@@ -139,6 +141,7 @@ export class RockHighlight {
     renderer.autoClear = false;
     renderer.render(this.screen, this.flatCamera);
     renderer.autoClear = before.autoClear;
+    renderer.info.autoReset = true;
     renderer.setClearColor(this.clearColor, before.alpha);
   }
 
