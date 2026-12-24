@@ -35,7 +35,7 @@ const OVERLAPS = 1.6;
 /** Farthest that a net may miss the rock, and the depth of rock it needs below. */
 const OFF_ROCK = 0.1;
 const FIRM = 0.32;
-const HELD = 0.8;
+const HELD = 0.4;
 const UNLAID = -9;
 /** Whole stones round slim rock: their width and height relative to it, and their level. */
 const CAP_ROOM = 1.1;
@@ -85,6 +85,8 @@ interface Patch {
   readonly cells: Float64Array;
   /** Normal of the rough shape per vertex. */
   readonly feet: Float32Array;
+  /** 1 for vertices that cannot leave reserved space. */
+  readonly barred: Uint8Array;
   readonly area: number;
   /** Finest level that was bent. */
   readonly first: number;
@@ -191,10 +193,10 @@ function spanAt(prepared: PreparedBody, { point, normal }: SurfaceSpot, directio
   return runOf(prepared, inside, direction, 1) + runOf(prepared, inside, direction, -1);
 }
 
-/** Whether a net has found rock at a point that is thick enough to carry a piece. */
+/** Whether a net has found rock at a point that is thick enough to carry a piece, so that the core shows behind it. */
 function isFirm({ surface }: PreparedBody, point: Point, [nx, ny, nz]: Point): boolean {
   const [x, y, z] = point;
-  return Math.abs(surface.offset(point)) < OFF_ROCK && surface.distance(x - nx * FIRM, y - ny * FIRM, z - nz * FIRM) < 0;
+  return Math.abs(surface.offset(point)) < OFF_ROCK && surface.distance(x - nx * FIRM, y - ny * FIRM, z - nz * FIRM) < -PIECE_CONFIG.laying.inset;
 }
 
 /** Rows and columns of a net that keep its steps near the wanted length. */
@@ -235,6 +237,7 @@ function layPatch(prepared: PreparedBody, net: SurfaceNet, section: Section, { w
   const rise = new Float32Array(count);
   const cells = new Float64Array(count).fill(-1);
   const feet = new Float32Array(count * 3);
+  const barred = new Uint8Array(count);
   const natural = shape.size[1];
   const middle = new Set<number>();
   const edge = Math.min(to - from, natural) * border;
@@ -271,14 +274,17 @@ function layPatch(prepared: PreparedBody, net: SurfaceNet, section: Section, { w
     }
     const foot: Point = [fx, fy, fz];
     const normal = unit([nx, ny, nz]);
-    const inner = smoothstep(Math.min(rim[vertex], px - from, to - px), 0, edge);
+    // Pieces dive into the core at their borders and where the rock grows too thin for them.
+    const inner = smoothstep(Math.min(rim[vertex], px - from, to - px), 0, edge) * smoothstep(held, HELD, 1);
     let stand = base + relief[vertex] * deep;
     // Relief stays out of openings and corners that have no room for it.
     const most = clear * (clear < room * 0.9 ? 0.35 : 0.9);
     stand = stand > most * 0.6 ? Math.min(stand, most * (0.6 + 0.4 * Math.min(1, (stand - most * 0.6) / Math.max(most, 0.01)))) : stand;
     stand = sunk + (stand - sunk) * inner;
     if (reserved !== undefined) {
-      stand = clearOf(reserved, foot, normal, stand, sunk);
+      const height = clearOf(reserved, foot, normal, stand, sunk);
+      barred[vertex] = height === undefined ? 1 : 0;
+      stand = height ?? sunk;
     }
     feet.set(normal, vertex * 3);
     rise[vertex] = stand;
@@ -292,7 +298,7 @@ function layPatch(prepared: PreparedBody, net: SurfaceNet, section: Section, { w
     positions[vertex * 3 + 1] = foot[1] + normal[1] * stand;
     positions[vertex * 3 + 2] = foot[2] + normal[2] * stand;
   }
-  return { section, positions, normals: finestNormals(positions, front.from[first].levels, (level) => oriented(level, mirror)), rise, cells, feet, area: width * height, first, stretch: Math.max(width / (to - from), height / natural), middle };
+  return { section, positions, normals: finestNormals(positions, front.from[first].levels, (level) => oriented(level, mirror)), rise, cells, feet, barred, area: width * height, first, stretch: Math.max(width / (to - from), height / natural), middle };
 }
 
 /** Weight of the knot `side` steps from the nearest one, for a point `offset` past it. */
@@ -300,8 +306,8 @@ function splineWeight(offset: number, side: number): number {
   return side === 0 ? 0.75 - offset * offset : 0.5 * (0.5 + side * offset) ** 2;
 }
 
-/** The height over a foot at which a point stays out of reserved space, `sunk` at the least. */
-function clearOf(reserved: ReservedSpace, foot: Point, normal: Point, wanted: number, sunk: number): number {
+/** The height over a foot, `sunk` or more, at which a point stays out of reserved space, if there is one. */
+function clearOf(reserved: ReservedSpace, foot: Point, normal: Point, wanted: number, sunk: number): number | undefined {
   let stand = wanted;
   for (let step = 0; step < CLEARING_STEPS; step += 1) {
     const away = reserved(foot[0] + normal[0] * stand, foot[1] + normal[1] * stand, foot[2] + normal[2] * stand);
@@ -310,10 +316,10 @@ function clearOf(reserved: ReservedSpace, foot: Point, normal: Point, wanted: nu
     }
     stand += away;
     if (stand <= sunk) {
-      return sunk;
+      return undefined;
     }
   }
-  return sunk;
+  return undefined;
 }
 
 /** Triangles of a level, turned round for a mirrored piece. */
@@ -365,7 +371,7 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
   const capWith = ({ point, normal }: SurfaceSpot, thick: number, stream: StoneRandom): number => {
     const reach = Math.max(thick, face.thinnest / 2) * CAP_ROOM;
     const middle: Point = [point[0] - normal[0] * thick, point[1] - normal[1] * thick, point[2] - normal[2] * thick];
-    if (stones.length > 0) {
+    if (stones.length > 0 && prepared.surface.distance(middle[0], middle[1] - reach, middle[2]) < 0) {
       const shape = stones[stream.integer(0, stones.length - 1)];
       const wide = (reach * 2) / Math.max(shape.size[0], shape.size[2]);
       const high = Math.min(wide * CAP_TALL, (reach * 2 * CAP_TALL) / shape.size[1]);
@@ -422,7 +428,12 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
       const own = life[axis] / side;
       return Math.min(axis === 0 || !level ? bend : Infinity, side * Math.min(even * face.stretch, Math.max(even / face.stretch, own)));
     });
-    if (thick < face.thinnest || !isFirm(prepared, spot.point, spot.normal)) {
+    if (!isFirm(prepared, spot.point, spot.normal) && thick >= face.thinnest) {
+      covered[index] = 1;
+      done += 1;
+      continue;
+    }
+    if (thick < face.thinnest) {
       done += capWith(spot, thick, stream);
       continue;
     }
@@ -475,7 +486,7 @@ function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget
     }
   });
 
-  const kept = patches.map(({ section, positions, rise, cells, feet, stretch, first }, patch) => {
+  const kept = patches.map(({ section, positions, rise, cells, feet, barred, stretch, first }, patch) => {
     const { front, mirror, from, to } = section;
     const reachOf = front.edges.slice(first);
     const hidden = new Uint8Array(rise.length);
@@ -506,7 +517,7 @@ function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget
       const triangles: number[] = [];
       for (let at = 0; at < turned.length; at += 3) {
         const [a, b, c] = [turned[at], turned[at + 1], turned[at + 2]];
-        if (torn(positions, a, b, c, longest) || turnedOver(positions, feet, a, b, c)) {
+        if (barred[a] || barred[b] || barred[c] || torn(positions, a, b, c, longest) || turnedOver(positions, feet, a, b, c)) {
           continue;
         }
         if (inside(a) && inside(b) && inside(c) && !(hidden[a] && hidden[b] && hidden[c])) {

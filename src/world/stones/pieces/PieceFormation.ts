@@ -150,7 +150,7 @@ export function buildPieceFormation(
       ...finish(
         [
           ...faces,
-          ...clear(standWithin(boulders, allowed('boulder')))
+          ...clear(standWithin(largest(boulders, allowed('boulder')), allowed('boulder')))
         ],
         part,
         surroundings

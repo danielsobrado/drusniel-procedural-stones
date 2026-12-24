@@ -49,13 +49,13 @@ laying:
   inset: 0.09
   floor: 0.12
   # Triangles of a whole scene at detail 1, by what they are spent on.
-  budget: { face: 310000, boulder: 45000, loose: 45000 }
+  budget: { face: 285000, boulder: 45000, loose: 45000 }
   # Far scenery needs this share of the triangles per square metre.
   distantShare: 0.12
   face:
     # Largest patch relative to the width of the face it lies on, and its smallest side.
     around: 2.4
-    least: 1.8
+    least: 2.3
     # Unequal scaling, uneven size and tilt of the beds in degrees.
     stretch: 1.35
     vary: [0.8, 1.2]
