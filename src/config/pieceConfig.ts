@@ -34,7 +34,10 @@ export interface LayingConfig {
     readonly relief: number;
     readonly mostRelief: number;
     readonly leastRelief: number;
+    readonly topRelief: number;
+    readonly thinnest: number;
     readonly border: number;
+    readonly distantSize: number;
     readonly window: number;
     readonly room: number;
   };

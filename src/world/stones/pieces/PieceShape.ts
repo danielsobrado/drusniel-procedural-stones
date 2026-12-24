@@ -7,6 +7,8 @@ const REAR = -0.15;
 /** Cells along the longest side in which the outline of a piece is traced. */
 const OUTLINE_CELLS = 56;
 const QUANTILES = 64;
+const COMMON_EDGES = 0.98;
+const EDGE_ROOM = 1.7;
 
 /** A piece at its size in life, measured for laying. Lengths are in metres. */
 export interface PieceShape {
@@ -34,6 +36,8 @@ export interface PieceFront {
   readonly relief: Float32Array;
   /** Distance to the outline, seen from the front. */
   readonly rim: Float32Array;
+  /** Edge length per level that few triangles exceed. */
+  readonly edges: readonly number[];
   /** Relief below which a share of the vertices lies. */
   readonly reliefAt: (share: number) => number;
 }
@@ -187,6 +191,15 @@ function leaningPlane(positions: Float32Array, vertices: readonly number[]): [nu
   return [a, b, mz - a * mx - b * my];
 }
 
+/** Length that all but the longest edges of a level stay under, with room for relief. */
+function longEdge(positions: Float32Array, level: Uint16Array): number {
+  const lengths = Array.from({ length: Math.floor(level.length / 3) }, (_, face) => {
+    const [a, b] = [level[face * 3] * 3, level[face * 3 + 1] * 3];
+    return Math.hypot(positions[a] - positions[b], positions[a + 1] - positions[b + 1], positions[a + 2] - positions[b + 2]);
+  }).sort((one, two) => one - two);
+  return lengths[Math.floor(lengths.length * COMMON_EDGES)] * EDGE_ROOM;
+}
+
 /** Read the front of a piece as relief that can be laid over other rock. */
 export function frontOf(shape: PieceShape): PieceFront {
   const { positions } = shape;
@@ -210,5 +223,5 @@ export function frontOf(shape: PieceShape): PieceFront {
   const steps = Array.from({ length: QUANTILES + 1 }, (_, step) =>
     sorted[Math.min(sorted.length - 1, Math.floor((step / QUANTILES) * sorted.length))]
   );
-  return { shape, levels, used, relief, rim, reliefAt: (share) => steps[Math.round(Math.min(1, Math.max(0, share)) * QUANTILES)] };
+  return { shape, levels, edges: levels.map((level) => longEdge(positions, level)), used, relief, rim, reliefAt: (share) => steps[Math.round(Math.min(1, Math.max(0, share)) * QUANTILES)] };
 }

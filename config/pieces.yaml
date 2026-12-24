@@ -45,7 +45,7 @@ surface:
 laying:
   # Spacing at which the rough shape is read, how far the visible core stands
   # back behind it, and the height below which rock runs straight into the ground.
-  pitch: 0.36
+  pitch: 0.28
   inset: 0.09
   floor: 0.12
   # Triangles of a whole scene at detail 1, by what they are spent on.
@@ -65,8 +65,14 @@ laying:
     relief: 1.15
     mostRelief: 0.5
     leastRelief: 0.2
+    # Share of the relief that tops keep, so that people can walk on them.
+    topRelief: 0.5
+    # Tips thinner than twice this stay bare.
+    thinnest: 0.3
     # Width of the border that sinks into the rock, as a share of the patch.
-    border: 0.17
+    border: 0.12
+    # How much larger than life pieces may be on far scenery.
+    distantSize: 2
     # Wide pieces are laid in windows of about this many heights.
     window: 1.5
     # How far in front of a face the way must be clear.

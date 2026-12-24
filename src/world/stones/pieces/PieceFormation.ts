@@ -1,7 +1,8 @@
 import type { FormationControls, FormationId } from '../../../config/formationConfig';
 import { PIECE_CONFIG, type PieceRole } from '../../../config/pieceConfig';
 import { splitCreases } from '../formation/CreaseNormals';
-import { dress, planFormationCore, type Formation, type FormationCore, type FormationPiece, type NearbyRock, type Surroundings } from '../formation/FormationMesh';
+import { dress, dressMantle, planFormationCore, type Formation, type FormationCore, type FormationPiece, type NearbyRock, type Surroundings } from '../formation/FormationMesh';
+import { drape } from './Drape';
 import { hashStoneCell } from '../StoneRandom';
 import type { StoneMeshData } from '../StoneGeometry';
 import { cladBody, levelsWithin, prepareBodies, type PreparedBody } from './Cladding';
@@ -32,6 +33,10 @@ export interface PreparedFormation {
   readonly seed: number;
 }
 
+/** Patches of light and dark that a scan may add, relative to its mean. */
+const GAIN = [0.55, 1.6] as const;
+/** Size of the cells of snow on far scenery, relative to the near ones. */
+const DISTANT_CELL = 2.5;
 const SMOOTH_CORE = Math.cos(Math.PI / 3);
 
 /** Everything about a formation that no kit changes. */
@@ -50,7 +55,8 @@ export function dressLaid(mesh: LaidMesh, part: FormationPiece['part'], around: 
     scanGains: gains.map((gain, at) => {
       const first = at - (at % 3);
       const light = gains[first] * 0.3 + gains[first + 1] * 0.59 + gains[first + 2] * 0.11;
-      return 1 + (light + (gain - light) * pattern - 1) * pattern;
+      const mixed = 1 + (light + (gain - light) * pattern - 1) * pattern;
+      return colour > 0.5 ? mixed : Math.min(GAIN[1], Math.max(GAIN[0], mixed));
     }),
     scanColors: colors,
     scanShare: Math.max(0, colour * 2 - 1)
@@ -131,8 +137,15 @@ export function buildPieceFormation(
       reserved === undefined ? laid : laid.filter(({ positions }) => !intrudes(positions, reserved));
     const finish = (laid: readonly LaidPiece[], as: FormationPiece['part'], settings: Surroundings): FormationPiece[] =>
       joinPieces(laid).map((mesh) => ({ part: as, place, mesh: dressLaid(mesh, as, settings, colour) }));
+    const mantles = (rocks: readonly FormationPiece[]): FormationPiece[] =>
+      (['moss', 'snow'] as const).flatMap((kind) => {
+        const layer = drape(
+          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, body.distant ? DISTANT_CELL : 1
+        );
+        return layer === undefined ? [] : [{ part: 'block' as const, place, mesh: dressMantle(kind, layer, { index, seed, height }) }];
+      });
     const scree = (budget.loose * detail * mine.length) / Math.max(1, lying.length);
-    return [
+    const rocks = [
       ...(hidden.indices.length > 0 ? [{ part, place, mesh: dress(hidden, part, surroundings) }] : []),
       ...finish(
         [
@@ -144,6 +157,7 @@ export function buildPieceFormation(
       ),
       ...finish(clear(standWithin(largest(loose, scree), scree)), 'rubble', { ...surroundings, wind: undefined })
     ];
+    return [...rocks, ...mantles(rocks)];
   });
   return {
     pieces,

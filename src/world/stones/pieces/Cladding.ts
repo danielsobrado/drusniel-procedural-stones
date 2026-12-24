@@ -73,6 +73,8 @@ interface Patch {
   readonly rise: Float32Array;
   readonly cells: Float64Array;
   readonly area: number;
+  /** Size relative to life along the side that is scaled up more. */
+  readonly stretch: number;
   /** Cells of the surface that the patch covers in full. */
   readonly middle: ReadonlySet<number>;
 }
@@ -259,7 +261,7 @@ function layPatch(prepared: PreparedBody, net: SurfaceNet, section: Section, { w
     positions[vertex * 3 + 1] = foot[1] + normal[1] * stand;
     positions[vertex * 3 + 2] = foot[2] + normal[2] * stand;
   }
-  return { section, positions, normals: finestNormals(positions, front.levels.map((level) => oriented(level, mirror))), rise, cells, area: width * height, middle };
+  return { section, positions, normals: finestNormals(positions, front.levels.map((level) => oriented(level, mirror))), rise, cells, area: width * height, stretch: Math.max(width / (to - from), height / natural), middle };
 }
 
 /** The height over a foot at which a point stays out of reserved space, `sunk` at the least. */
@@ -356,15 +358,21 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
 
     const vary = stream.range(face.vary[0], face.vary[1]);
     const most = [aside, heading].map((direction) => Math.max(face.least, spanAt(prepared, spot, direction) * face.around));
-    const life = natural.map((side, axis) => Math.min(side * wish.size, most[axis]) * vary);
+    const life = natural.map((side, axis) => Math.min(side * wish.size * (prepared.body.distant ? face.distantSize : 1), most[axis]) * vary);
     const even = Math.sqrt((life[0] / natural[0]) * (life[1] / natural[1]));
     const [width, tall] = natural.map((side, axis) => {
       const own = life[axis] / side;
       return side * Math.min(even * face.stretch, Math.max(even / face.stretch, own));
     });
     const thick = runOf(prepared, spot.point, spot.normal, -1) / 2;
+    if (thick < face.thinnest) {
+      covered[index] = 1;
+      done += 1;
+      continue;
+    }
     const [low, high] = [front.reliefAt(wish.sink * 0.5), front.reliefAt(0.98)];
-    const deep = Math.min(even * face.relief, Math.max(face.leastRelief, thick * face.mostRelief) / Math.max(high - low, 0.01));
+    const calm = level ? 1 : face.topRelief;
+    const deep = calm * Math.min(even * face.relief, Math.max(face.leastRelief, thick * face.mostRelief) / Math.max(high - low, 0.01));
 
     const net = walkSurface(surface, spot.point, heading, netOf(width / 2), netOf(tall / 2), level);
     patches.push(layPatch(prepared, net, section, { width, height: tall, deep, base: -low * deep }, wish.reserved));
@@ -408,8 +416,9 @@ function trimPatches({ around, core, surface }: PreparedBody, patches: readonly 
     }
   });
 
-  const kept = patches.map(({ section, positions, rise, cells }, patch) => {
+  const kept = patches.map(({ section, positions, rise, cells, stretch }, patch) => {
     const { front, mirror, from, to } = section;
+    const reachOf = front.edges;
     const hidden = new Uint8Array(rise.length);
     const seams = new Float32Array(rise.length);
     for (const vertex of front.used) {
@@ -432,11 +441,15 @@ function trimPatches({ around, core, surface }: PreparedBody, patches: readonly 
       const px = front.shape.positions[vertex * 3];
       return px >= from && px <= to;
     };
-    const levels = front.levels.map((level) => {
+    const levels = front.levels.map((level, step) => {
+      const longest = stretch * reachOf[step];
       const turned = oriented(level, mirror);
       const triangles: number[] = [];
       for (let at = 0; at < turned.length; at += 3) {
         const [a, b, c] = [turned[at], turned[at + 1], turned[at + 2]];
+        if (torn(positions, a, b, c, longest)) {
+          continue;
+        }
         if (inside(a) && inside(b) && inside(c) && !(hidden[a] && hidden[b] && hidden[c])) {
           triangles.push(a, b, c);
         }
@@ -458,6 +471,13 @@ function trimPatches({ around, core, surface }: PreparedBody, patches: readonly 
     indices: kept[patch].levels[chosen[patch]]
   }));
   return { faces, core: coreInSight(core, surface, heights) };
+}
+
+/** Whether bending pulled a triangle apart, as it does where a piece folds over itself. */
+function torn(positions: Float32Array, a: number, b: number, c: number, longest: number): boolean {
+  const apart = (from: number, to: number): number =>
+    Math.hypot(positions[from * 3] - positions[to * 3], positions[from * 3 + 1] - positions[to * 3 + 1], positions[from * 3 + 2] - positions[to * 3 + 2]);
+  return apart(a, b) > longest || apart(b, c) > longest || apart(c, a) > longest;
 }
 
 /** Triangles of the rough shape that no piece rises over. */

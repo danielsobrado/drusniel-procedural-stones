@@ -353,6 +353,14 @@ function meshMantle<Part>(
   }
 }
 
+/** Give a layer of moss or snow its streams, marked so that the material knows it. */
+export function dressMantle(kind: MantleKind, mesh: CreasedMesh, around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>): StoneMeshData {
+  return {
+    ...dress(mesh, 'block', { ...around, moss: 0, openGround: true, bedding: FALLEN }),
+    mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
+  };
+}
+
 /** Every moss and snow layer that the controls ask for. */
 function layMantles<Part>(
   bodies: readonly RockBody<Part>[], around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>, controls: FormationControls
@@ -368,10 +376,7 @@ function layMantles<Part>(
       .map(({ place, mesh }) => ({
         part: 'block' as const,
         place,
-        mesh: {
-          ...dress(mesh, 'block', { ...around, moss: 0, openGround: true, bedding: FALLEN }),
-          mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
-        }
+        mesh: dressMantle(kind, mesh, around)
       }))
   );
 }
