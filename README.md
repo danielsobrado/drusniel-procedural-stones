@@ -4,6 +4,8 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 **Live demo:** [danielsobrado.github.io/drusniel-procedural-stones](https://danielsobrado.github.io/drusniel-procedural-stones/)
 
+**Gallery:** [the V0.8 scenes at full size](docs/gallery/v0-8/README.md), procedural and scanned side by side.
+
 **npm library:** [`@drusniel/procedural-stone`](#use-the-rocks-in-your-own-game), renderer-neutral geometry with an optional Three.js entry.
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.

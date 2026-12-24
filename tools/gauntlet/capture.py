@@ -14,6 +14,8 @@ for a in('az','el','dist','fov'):p.add_argument('--'+a,type=float)
 p.add_argument('--size',default='960x720');p.add_argument('--ui',action='store_true');p.add_argument('--mobile',action='store_true')
 p.add_argument('--wait',type=int,default=2500);p.add_argument('--views',type=int,default=1)
 a=p.parse_args();w,h=map(int,a.size.split('x'))
+# Scenes load in a small window; only the wanted frame is drawn at full size.
+load=1 if a.ui else max(1,w/640)
 CSS="body *{visibility:hidden!important}canvas{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:99999}"
 SNAP="""(o)=>{const r=window.stoneLab.renderer,c=r.camera,t=r.controls.target;r.renderer.setAnimationLoop(null);
  if(!o.ui){r.renderer.setPixelRatio(1);r.renderer.setSize(o.w,o.h,false);c.aspect=o.w/o.h;}
@@ -25,7 +27,7 @@ SNAP="""(o)=>{const r=window.stoneLab.renderer,c=r.camera,t=r.controls.target;r.
 async def main():
   async with async_playwright() as pw:
     b=await pw.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-    c=await b.new_context(viewport={'width':w,'height':h},**({'is_mobile':True,'has_touch':True} if a.mobile else {}))
+    c=await b.new_context(viewport={'width':round(w/load),'height':round(h/load)},**({'is_mobile':True,'has_touch':True} if a.mobile else {}))
     g=await c.new_page()
     g.on('console',lambda m:print('CONSOLE',m.text[:500]) if m.type in('error','warning') and 'GPU stall' not in m.text else None);g.on('pageerror',lambda e:print('PAGEERROR',str(e)[:600]))
     if a.state: await g.add_init_script("localStorage.setItem('procedural-stone-lab.project.v1',"+json.dumps(open(a.state).read())+")")

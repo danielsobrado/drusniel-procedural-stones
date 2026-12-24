@@ -6,16 +6,44 @@
 Needs a running dev server. Pictures that exist are kept unless --force is given,
 so an interrupted run carries on where it stopped.
 """
-import argparse, pathlib, subprocess, sys, tempfile
+import argparse, base64, io, pathlib, time
 import yaml
 from PIL import Image
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CAPTURE = pathlib.Path(__file__).with_name('capture.py')
 SOURCES = {'procedural': 'Fully procedural', 'pieces': 'Scanned & sculpted'}
 QUALITY = 84
-SETUP = ("lab.state.update('source',d=>{{d.source={{...d.source,kind:'{kind}'}}}});"
-         "lab.state.update('surface',d=>{{d.surface.figure=false;d.surface.quality='high'}})")
+WINDOW = {'width': 640, 'height': 360}
+LOAD_TIMEOUT, SCENE_TIMEOUT = 120_000, 900_000
+SCENES_PER_BROWSER = 8
+SOFTWARE_GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+SLOW_LOOP = """() => {
+  const stage = window.stoneLab.renderer;
+  stage.renderer.setPixelRatio(1);
+  stage.renderer.setAnimationLoop(null);
+  setInterval(() => stage.tick(performance.now()), 1000);
+}"""
+SHOW = """([preset, kind]) => {
+  const { state } = window.stoneLab;
+  document.querySelector(`[data-preset="${preset}"]`).click();
+  state.update('source', (draft) => { draft.source = { ...draft.source, kind }; });
+  state.update('surface', (draft) => { draft.surface.figure = false; draft.surface.quality = 'high'; });
+}"""
+FRAME = """({ large, small }) => {
+  const { renderer, camera } = window.stoneLab.renderer;
+  const size = ({ width, height }) => {
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  };
+  size(large);
+  window.stoneLab.renderer.tick(performance.now());
+  window.stoneLab.renderer.tick(performance.now() + 16);
+  const picture = renderer.domElement.toDataURL('image/png');
+  size(small);
+  return picture;
+}"""
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument('port')
@@ -33,25 +61,44 @@ def picture(preset, kind):
     return folder / f'{preset}--{kind}.jpg'
 
 
-def render(preset, kind):
-    target = picture(preset, kind)
-    if target.exists() and not options.force:
-        return
-    with tempfile.TemporaryDirectory() as scratch:
-        shot = pathlib.Path(scratch) / 'shot.png'
-        result = subprocess.run(
-            [sys.executable, str(CAPTURE), options.port, str(shot), '--preset', preset, '--size', options.size,
-             '--wait', '9000', '--js', SETUP.format(kind=kind)], capture_output=True, text=True, timeout=600)
-        if not shot.exists():
-            print(f'FAILED {target.name}: {(result.stderr or result.stdout)[-300:]}', flush=True)
-            return
-        Image.open(shot).convert('RGB').save(target, quality=QUALITY)
-    print(target.name, f'{target.stat().st_size // 1024} KB', flush=True)
+class Stage:
+    """One open Lab that shows scene after scene; it waits small and slowly, and draws only the kept frame large."""
+
+    def __init__(self, browser):
+        self.view = browser.new_page(viewport=WINDOW)
+        self.view.goto(f'http://localhost:{options.port}/')
+        self.view.wait_for_function('window.stoneLab', timeout=LOAD_TIMEOUT)
+        self.view.evaluate(SLOW_LOOP, WINDOW)
+
+    def shoot(self, preset, kind):
+        self.view.evaluate(SHOW, [preset, kind])
+        self.view.wait_for_timeout(1500)
+        self.view.wait_for_function('window.stoneLab.settled', timeout=SCENE_TIMEOUT)
+        width, height = map(int, options.size.split('x'))
+        data = self.view.evaluate(FRAME, {'large': {'width': width, 'height': height}, 'small': WINDOW})
+        return Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).convert('RGB')
+
+
+def render_all(names):
+    wanted = [(name, kind) for name in names for kind in SOURCES if options.force or not picture(name, kind).exists()]
+    with sync_playwright() as playwright:
+        for start in range(0, len(wanted), SCENES_PER_BROWSER):
+            browser = playwright.chromium.launch(args=SOFTWARE_GL)
+            try:
+                stage = Stage(browser)
+                for name, kind in wanted[start:start + SCENES_PER_BROWSER]:
+                    began = time.time()
+                    stage.shoot(name, kind).save(picture(name, kind), quality=QUALITY)
+                    print(picture(name, kind).name, f'{time.time() - began:.0f} s', flush=True)
+            except PlaywrightError as error:
+                print(f'FAILED {name} {kind}: {str(error)[:300]}', flush=True)
+            browser.close()
+            page()
 
 
 def page():
     lines = [f'# Gallery {options.version}', '',
-             'Every scene at full size, once from the generators alone and once from scanned and sculpted pieces.',
+             'Scenes at full size, once from the generators alone and once from scanned and sculpted pieces.',
              'Click a picture to open it. Made with `tools/gauntlet/gallery.py`.']
     for world in worlds:
         rows = []
@@ -65,7 +112,5 @@ def page():
     (folder / 'README.md').write_text('\n'.join(lines) + '\n')
 
 
-for name in options.only or dict.fromkeys(preset for world in worlds for preset in world['presets']):
-    for source in SOURCES:
-        render(name, source)
+render_all(options.only or list(dict.fromkeys(preset for world in worlds for preset in world['presets'])))
 page()
