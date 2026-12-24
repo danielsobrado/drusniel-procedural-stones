@@ -1020,6 +1020,108 @@
       "step": 0.01,
       "default": 0
     },
+    "caveLength": {
+      "min": 0,
+      "max": 60,
+      "step": 0.5,
+      "default": 0
+    },
+    "caveWidth": {
+      "min": 0,
+      "max": 20,
+      "step": 0.1,
+      "default": 0
+    },
+    "caveBend": {
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveChambers": {
+      "min": 0,
+      "max": 4,
+      "step": 1,
+      "default": 0
+    },
+    "caveMouth": {
+      "min": 0,
+      "max": 16,
+      "step": 0.1,
+      "default": 0
+    },
+    "caveSkylight": {
+      "min": 0,
+      "max": 6,
+      "step": 0.1,
+      "default": 0
+    },
+    "caveScallops": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveScallopDepth": {
+      "min": 0,
+      "max": 0.6,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveRibs": {
+      "min": 0,
+      "max": 0.6,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveLayers": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveIcicles": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "cavePillars": {
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "default": 0
+    },
+    "caveBulges": {
+      "min": 0,
+      "max": 4,
+      "step": 1,
+      "default": 0
+    },
+    "caveBlocks": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveRoof": {
+      "min": 0,
+      "max": 12,
+      "step": 0.1,
+      "default": 0
+    },
+    "caveStream": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveStones": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,
@@ -1717,6 +1819,74 @@
       "max": 20000,
       "step": 500,
       "default": 6000
+    }
+  },
+  "cave": {
+    "fibres": {
+      "min": 0,
+      "max": 2.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "fractures": {
+      "min": 0,
+      "max": 2.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "bubbles": {
+      "min": 0,
+      "max": 2.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "cloud": {
+      "min": 0,
+      "max": 2.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "dirt": {
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "frost": {
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 0.6
+    },
+    "wet": {
+      "min": 0,
+      "max": 1.5,
+      "step": 0.01,
+      "default": 1
+    },
+    "size": {
+      "min": 0.6,
+      "max": 6,
+      "step": 0.05,
+      "default": 2.2
+    },
+    "depth": {
+      "min": 0.2,
+      "max": 3,
+      "step": 0.01,
+      "default": 1
+    },
+    "lamp": {
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 0
+    },
+    "mist": {
+      "min": 0,
+      "max": 0.06,
+      "step": 0.001,
+      "default": 0.004
     }
   },
   "paths": {

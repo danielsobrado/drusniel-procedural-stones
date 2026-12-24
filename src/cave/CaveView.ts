@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CaveFloor, type CaveStone } from '../world/cave/CaveFloor';
-import type { CaveLight } from '../world/cave/CaveLight';
-import type { CaveShape } from '../world/cave/CaveShape';
-import { fieldNoise } from '../world/stones/formation/FieldNoise';
+import { stoneBody } from '../world/cave/CaveBodies';
+import type { CaveScene } from '../world/cave/CaveFormation';
+import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON } from './caveShader';
 import { createIceStructure, createRippleMap } from './iceTextures';
 
@@ -48,6 +47,10 @@ export interface CaveQuality {
 /** Red dies first in ice, blue last; per metre at depth 1. */
 const ABSORB: Colour = [0.95, 0.175, 0.07];
 const FORMS = 6;
+export const CAVE_NAME = 'ice-cave';
+/** Nearest that a camera comes to ice or ground, and how far out of the mouth it may go. */
+const WALL_CLEARANCE = 0.25;
+const OUTSIDE_REACH = 9;
 const WORLD_VERTEX = `
 varying vec3 vWorld;
 varying vec3 vFacing;
@@ -186,36 +189,12 @@ void main() {
 }
 `;
 
-function stoneForm(index: number): THREE.BufferGeometry {
-  const ball = new THREE.IcosahedronGeometry(1, 9);
-  ball.deleteAttribute('uv');
-  ball.deleteAttribute('normal');
-  const geometry = mergeVertices(ball, 1e-4);
-  const place = geometry.getAttribute('position');
-  const point = new THREE.Vector3();
-  const seed = 400 + index * 13;
-  const cuts = Array.from({ length: 9 }, (_, cut) => {
-    const [u, v] = [fieldNoise(cut * 3.7, index * 5.1, 0.5, seed), fieldNoise(cut * 2.3, index * 7.7, 3.5, seed + 1)];
-    const [turn, up] = [u * 12.6, (v - 0.4) * 2];
-    const ring = Math.sqrt(Math.max(0.05, 1 - Math.min(1, up * up)));
-    return { normal: new THREE.Vector3(Math.cos(turn) * ring, up, Math.sin(turn) * ring).normalize(), reach: 0.62 + 0.26 * fieldNoise(cut * 5.3, index, 7.5, seed + 2) };
-  });
-  const squash = [0.62 + 0.16 * (index % 3), 0.78 + 0.08 * (index % 4)];
-  for (let vertex = 0; vertex < place.count; vertex += 1) {
-    point.fromBufferAttribute(place, vertex);
-    let reach = 1;
-    for (const { normal, reach: far } of cuts) {
-      const toward = point.dot(normal);
-      if (toward > 0) {
-        const flat = far / toward;
-        const blend = Math.max(0.2 - Math.abs(reach - flat), 0) / 0.2;
-        reach = Math.min(reach, flat) - blend * blend * 0.05;
-      }
-    }
-    reach *= 1 + (fieldNoise(point.x * 2.2 + 5, point.y * 2.2, point.z * 2.2, seed) - 0.5) * 0.2 + (fieldNoise(point.x * 7, point.y * 7, point.z * 7, seed + 3) - 0.5) * 0.05;
-    place.setXYZ(vertex, point.x * reach, point.y * reach * squash[0], point.z * reach * squash[1]);
-  }
-  geometry.computeVertexNormals();
+function stoneForm(form: number): THREE.BufferGeometry {
+  const { positions, normals, indices } = stoneBody(form, false);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
   return geometry;
 }
 
@@ -229,49 +208,121 @@ export class CaveView {
   public readonly group = new THREE.Group();
   public readonly uniforms: Record<string, THREE.IUniform>;
   public readonly sunDirection = new THREE.Vector3(0, 0.1, -1);
-  private readonly structure = createIceStructure();
-  private readonly ripple = createRippleMap();
-  private readonly volume: THREE.Data3DTexture;
-  private readonly water: THREE.Mesh;
+  private structure: THREE.DataTexture | undefined;
+  private ripple: THREE.DataTexture | undefined;
+  private volume: THREE.Data3DTexture | undefined;
+  private water: THREE.Mesh | undefined;
+  private cave: CaveShape | undefined;
+  private floor: CaveFloor | undefined;
   private readonly mirrorTarget = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
   private readonly mirrorCamera = new THREE.PerspectiveCamera();
   private mirrorShare = 0;
-  private readonly owned: { dispose(): void }[] = [];
+  private owned: { dispose(): void }[] = [];
 
-  public constructor(cave: CaveShape, light: CaveLight) {
-    const { count, min, size, data } = light;
-    this.volume = new THREE.Data3DTexture(data as Uint8Array<ArrayBuffer>, ...count);
-    this.volume.minFilter = THREE.LinearFilter;
-    this.volume.magFilter = THREE.LinearFilter;
-    this.volume.needsUpdate = true;
+  public constructor() {
     const colour = (): THREE.IUniform<THREE.Vector3> => ({ value: new THREE.Vector3() });
-    const { controls, half } = cave;
-    const pitch = size.map((length, axis) => length / (count[axis] - 1));
-    const tall = controls.height;
     this.uniforms = {
-      uCave: { value: this.volume },
-      uCaveMin: { value: new THREE.Vector3(...min).sub(new THREE.Vector3(...pitch).multiplyScalar(0.5)) },
-      uCaveSize: { value: new THREE.Vector3(...size).add(new THREE.Vector3(...pitch)) },
-      uCaveOpen: { value: new THREE.Vector2(-half, tall) },
+      uCave: { value: null }, uCaveMin: colour(), uCaveSize: colour(), uCaveOpen: { value: new THREE.Vector2() },
       uCaveSun: { value: this.sunDirection },
       uCaveSunColor: colour(), uCaveZenith: colour(), uCaveHorizon: colour(), uCaveGlow: colour(),
       uCaveRoof: colour(), uCaveMouth: colour(), uCaveAbsorb: colour(),
-      uCaveLamp: { value: new THREE.Vector4(cave.middle(half * 0.1) - 1.6, 1.1, half * 0.12, 0) },
+      uCaveLamp: { value: new THREE.Vector4() },
       uCaveLampColor: { value: new THREE.Vector3(1, 0.5, 0.17) },
       uCaveAir: { value: new THREE.Vector2() },
       uCaveTime: { value: 0 },
-      uIceStructure: { value: this.structure },
-      uIceRipple: { value: this.ripple },
-      uIceWall: { value: new THREE.Vector4(controls.bend, half, (controls.width / 2 + tall) * 0.52, tall) },
+      uIceStructure: { value: null },
+      uIceRipple: { value: null },
+      uIceWall: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceInside: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceSkin: { value: new THREE.Vector4(1, 1, 1, 2.6) },
       uIceSteps: { value: 6 },
       uClip: { value: -100 }
     };
-    this.group.name = 'ice-cave';
-    this.group.add(this.buildSky(), this.buildFloor(cave), ...this.buildStones(cave));
-    this.water = this.buildWater(cave);
-    this.group.add(this.water);
+    this.group.name = CAVE_NAME;
+  }
+
+  /** The cave on stage; none leaves the stage as it was. */
+  public show(scene: CaveScene | undefined): void {
+    this.clear();
+    if (scene === undefined) {
+      return;
+    }
+    const { controls, seed, light: { count, min, size, data } } = scene;
+    const cave = new CaveShape(controls, seed);
+    this.cave = cave;
+    this.floor = new CaveFloor(cave);
+    this.structure ??= createIceStructure();
+    this.ripple ??= createRippleMap();
+    this.volume = new THREE.Data3DTexture(data as Uint8Array<ArrayBuffer>, ...count);
+    this.volume.minFilter = THREE.LinearFilter;
+    this.volume.magFilter = THREE.LinearFilter;
+    this.volume.needsUpdate = true;
+    const { uniforms } = this;
+    const pitch = new THREE.Vector3(...size.map((length, axis) => length / (count[axis] - 1)));
+    const { half } = cave;
+    const tall = controls.height;
+    uniforms.uCave.value = this.volume;
+    uniforms.uCaveMin.value.set(...min).addScaledVector(pitch, -0.5);
+    uniforms.uCaveSize.value.set(...size).add(pitch);
+    uniforms.uCaveOpen.value.set(-half, tall);
+    uniforms.uIceStructure.value = this.structure;
+    uniforms.uIceRipple.value = this.ripple;
+    uniforms.uIceWall.value.set(controls.bend, half, (controls.width / 2 + tall) * 0.52, tall);
+    const lampZ = half * 0.12;
+    const [stream, wide] = this.floor.stream(lampZ);
+    const lampX = stream - wide - 0.7;
+    uniforms.uCaveLamp.value.set(lampX, this.floor.height(lampX, lampZ) + 0.32, lampZ, uniforms.uCaveLamp.value.w);
+    this.group.add(this.buildSky(), this.buildFloor(cave, this.floor), ...this.buildStones(this.floor));
+    if (controls.stream > 0) {
+      this.water = this.buildWater(cave, this.floor);
+      this.group.add(this.water);
+    }
+    this.setMirror();
+  }
+
+  public get shown(): boolean {
+    return this.cave !== undefined;
+  }
+
+  /** Keep a camera in the air: it stops short of walls and ground on its way out from what it looks at. */
+  public confine(position: THREE.Vector3, target: THREE.Vector3): void {
+    const { cave } = this;
+    if (cave === undefined) {
+      return;
+    }
+    target.z = THREE.MathUtils.clamp(target.z, -cave.half - 2, cave.half - 1.5);
+    const [wide, tall] = cave.section(target.z);
+    const middle = cave.middle(target.z);
+    target.x = THREE.MathUtils.clamp(target.x, middle - wide * 0.8, middle + wide * 0.8);
+    target.y = THREE.MathUtils.clamp(target.y, 0.2, tall * 0.8);
+    if (this.room(target) < WALL_CLEARANCE) {
+      target.set(middle, Math.min(1.4, tall * 0.5), target.z);
+    }
+    const way = position.clone().sub(target);
+    const far = way.length();
+    if (far < 1e-4) {
+      return;
+    }
+    way.divideScalar(far);
+    const place = target.clone();
+    let gone = 0;
+    while (gone < far) {
+      const room = this.room(place) - WALL_CLEARANCE;
+      if (room < 0.004) {
+        break;
+      }
+      gone = Math.min(far, gone + Math.min(room * 0.8, 0.8));
+      place.copy(target).addScaledVector(way, gone);
+    }
+    if (gone < far || this.room(place) < WALL_CLEARANCE * 0.5) {
+      position.copy(target).addScaledVector(way, Math.max(0.05, gone));
+    }
+  }
+
+  /** Free space round a point: to the ice, to the ground, and to the end of the land outside. */
+  private room({ x, y, z }: THREE.Vector3): number {
+    const ground = y - this.floor!.height(x, z);
+    return z < -this.cave!.half - 1.5 ? Math.min(ground, z + this.cave!.half + OUTSIDE_REACH, 6 - y, 9 - Math.abs(x)) : Math.min(ground, this.cave!.ice(x, y, z));
   }
 
   public setSky(sky: CaveSky): void {
@@ -298,8 +349,14 @@ export class CaveView {
   public setQuality({ steps, mirror }: CaveQuality): void {
     this.uniforms.uIceSteps.value = steps;
     this.mirrorShare = mirror;
-    this.water.onBeforeRender = mirror > 0 ? this.reflect : (): void => undefined;
-    (this.water.material as THREE.ShaderMaterial).uniforms.uMirrored.value = mirror > 0 ? 1 : 0;
+    this.setMirror();
+  }
+
+  private setMirror(): void {
+    if (this.water !== undefined) {
+      this.water.onBeforeRender = this.mirrorShare > 0 ? this.reflect : (): void => undefined;
+      (this.water.material as THREE.ShaderMaterial).uniforms.uMirrored.value = this.mirrorShare > 0 ? 1 : 0;
+    }
   }
 
   public advance(seconds: number): void {
@@ -325,7 +382,18 @@ export class CaveView {
   }
 
   public dispose(): void {
-    [...this.owned, this.structure, this.ripple, this.volume, this.mirrorTarget].forEach((one) => one.dispose());
+    this.clear();
+    [this.structure, this.ripple, this.mirrorTarget].forEach((one) => one?.dispose());
+  }
+
+  private clear(): void {
+    this.group.clear();
+    this.owned.forEach((one) => one.dispose());
+    this.volume?.dispose();
+    this.owned = [];
+    this.cave = undefined;
+    this.floor = undefined;
+    this.water = undefined;
   }
 
   private shader(fragmentShader: string, more: Record<string, THREE.IUniform> = {}): THREE.ShaderMaterial {
@@ -381,15 +449,13 @@ export class CaveView {
     return geometry;
   }
 
-  private buildFloor(cave: CaveShape): THREE.Mesh {
-    const floor = new CaveFloor(cave);
+  private buildFloor(cave: CaveShape, floor: CaveFloor): THREE.Mesh {
     const mesh = new THREE.Mesh(this.sheet(cave, (x, z) => floor.height(x, z), () => 0), this.shader(FLOOR_FRAGMENT));
     mesh.name = 'ice-cave-floor';
     return mesh;
   }
 
-  private buildWater(cave: CaveShape): THREE.Mesh {
-    const floor = new CaveFloor(cave);
+  private buildWater(cave: CaveShape, floor: CaveFloor): THREE.Mesh {
     const material = this.shader(WATER_FRAGMENT, {
       uMirror: { value: this.mirrorTarget.texture }, uMirrorView: { value: new THREE.Matrix4() }, uMirrored: { value: 0 }
     });
@@ -400,8 +466,8 @@ export class CaveView {
     return mesh;
   }
 
-  private buildStones(cave: CaveShape): THREE.Mesh[] {
-    const stones = new CaveFloor(cave).stones().filter(({ ice }) => ice === 0);
+  private buildStones(floor: CaveFloor): THREE.Mesh[] {
+    const stones = floor.stones().filter(({ ice }) => ice === 0);
     const material = this.shader(STONE_FRAGMENT);
     return Array.from({ length: FORMS }, (_, form) => {
       const own = stones.filter((stone) => stone.form === form);
@@ -443,7 +509,8 @@ export class CaveView {
     eye.matrixWorldAutoUpdate = false;
     eye.matrixWorld.copy(flip).multiply(camera.matrixWorld).multiply(flip);
     eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
-    (this.water.material as THREE.ShaderMaterial).uniforms.uMirrorView.value
+    const water = this.water!;
+    (water.material as THREE.ShaderMaterial).uniforms.uMirrorView.value
       .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(eye.projectionMatrix)
       .multiply(eye.matrixWorldInverse);
@@ -452,7 +519,7 @@ export class CaveView {
     const steps = uIceSteps.value;
     uClip.value = 0;
     uIceSteps.value = Math.min(steps, 3);
-    this.water.visible = false;
+    water.visible = false;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -462,7 +529,7 @@ export class CaveView {
     renderer.setRenderTarget(target);
     renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = shadows;
-    this.water.visible = true;
+    water.visible = true;
     uClip.value = -100;
     uIceSteps.value = steps;
   };

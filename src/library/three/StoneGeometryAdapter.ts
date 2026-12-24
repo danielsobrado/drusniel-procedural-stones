@@ -60,6 +60,9 @@ export function createStoneAssetGeometry(asset: {
   );
   geometry.setAttribute('stoneMossColor', new THREE.BufferAttribute(surface.mossColor, 3));
   geometry.setAttribute('stoneLichenColor', new THREE.BufferAttribute(surface.lichenColor, 3));
+  if (mesh.ice !== undefined) {
+    geometry.setAttribute('ice', new THREE.BufferAttribute(mesh.ice, 2));
+  }
   if (asset.fresh !== undefined) {
     geometry.setAttribute('fresh', new THREE.BufferAttribute(asset.fresh, 1));
   }

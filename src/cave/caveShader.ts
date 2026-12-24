@@ -49,13 +49,13 @@ vec3 caveSky(vec3 d) {
   float bearing = dot(across, normalize(uCaveSun.xz));
   float up = max(d.y, 0.0);
   float near = max(dot(d, uCaveSun), 0.0);
-  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 260.0) * 0.55);
+  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 400.0) * 0.3);
   vec3 sky = mix(low, uCaveZenith, 1.0 - exp(-up * 7.0));
   // Thin streaks of cloud catch the low light.
   vec2 cloud = d.xz / (up + 0.09);
   float streak = caveNoise(cloud * vec2(0.5, 1.7)) * 0.6 + caveNoise(cloud * vec2(1.4, 4.3) + 7.0) * 0.4;
   sky = mix(sky, low * 1.25 + uCaveGlow * 0.15, smoothstep(0.52, 0.82, streak) * smoothstep(0.015, 0.08, up) * smoothstep(0.7, 0.15, up) * 0.5);
-  sky += uCaveGlow * (pow(near, 90.0) * 0.16 + pow(near, 900.0) * 2.0);
+  sky += uCaveGlow * (pow(near, 200.0) * 0.14 + pow(near, 1600.0) * 2.0);
   sky += uCaveSunColor * smoothstep(0.99965, 0.99985, near) * 6.0;
   if (uCaveAir.y > 0.0 && up > 0.0) {
     vec2 star = vec2(atan(d.x, d.z) * 90.0, d.y * 110.0);
@@ -269,9 +269,9 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float bed = (p.y + (texture2D(uIceStructure, wall / 4.7).a - 0.5) * 0.7) / 0.19;
   float layer = caveHash(vec2(floor(bed), 3.0));
   float edge = smoothstep(0.0, 0.2, fract(bed)) * smoothstep(1.0, 0.75, fract(bed));
-  float height = smoothstep(1.7, 0.1, p.y + (cup.a - 0.5) * 0.4);
-  float dirt = uIceSkin.x * height * smoothstep(0.42, 0.62, layer + (1.0 - p.y) * 0.18) * edge;
-  dirt *= 0.45 + 0.75 * smoothstep(0.3, 0.6, texture2D(uIceStructure, wall * vec2(1.7, 0.31)).a);
+  float height = 1.0 - smoothstep(0.5, 2.1, p.y + (cup.a - 0.5) * 0.4);
+  float dirt = uIceSkin.x * height * smoothstep(0.3, 0.55, layer + (1.0 - p.y) * 0.22) * edge;
+  dirt *= 0.7 + 0.5 * smoothstep(0.3, 0.6, texture2D(uIceStructure, wall * vec2(1.7, 0.31)).a);
   dirt = clamp(dirt + uIceSkin.x * smoothstep(0.35, 0.05, p.y) * 0.5, 0.0, 0.94) * (1.0 - fresh);
   vec3 grit = vec3(0.05, 0.046, 0.043) * (0.6 + 0.8 * fine.a) * (caveFall(p, n, here) + uCaveSunColor * sun * turned);
   light = mix(light, grit, dirt);

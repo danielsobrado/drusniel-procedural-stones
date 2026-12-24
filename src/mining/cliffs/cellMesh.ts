@@ -164,6 +164,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
   const gains = source.scanGains && new Float32Array(count * 3).fill(1);
   const colors = source.scanColors && new Float32Array(count * 3);
   const shares = source.scanShares && new Float32Array(count);
+  const ice = source.ice && new Float32Array(count * 2);
   const rim = new Set<number>();
   for (const [id, found] of broken) {
     if (found.length > 1 || groups.has(id)) {
@@ -188,6 +189,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
         if (colors) colors[at + axis] = source.scanColors![look * 3 + axis];
       }
       if (shares) shares[vertex] = source.scanShares![look];
+      if (ice) ice.set([source.ice![look * 2], source.ice![look * 2 + 1]], vertex * 2);
       continue;
     }
     const [x, y, z] = [positions[at], positions[at + 1], positions[at + 2]];
@@ -200,6 +202,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
     streams.cavities[vertex] = Math.max(0, hollow) * 0.45;
     streams.wears[vertex] = rim.has(vertex) ? FRESH.arris * (0.35 + 0.65 * speck) : Math.max(0, -hollow) * 0.4;
     streams.mosses[vertex] = FRESH.bare;
+    if (ice) ice.set([-hollow, 1], vertex * 2);
   }
   const placed = new Float32Array(positions);
   return {
@@ -212,6 +215,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
       ...(gains && { scanGains: gains }),
       ...(colors && { scanColors: colors }),
       ...(shares && { scanShares: shares }),
+      ...(ice && { ice }),
       metrics: { ...source.metrics, vertexCount: count, triangleCount: indices.length / 3, fingerprint: fingerprintMesh(placed, streams.tones) }
     },
     fresh: Float32Array.from(looks, (look) => (look < 0 ? 1 : 0)),

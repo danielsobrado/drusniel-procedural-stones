@@ -1,0 +1,204 @@
+import type { FormationControls } from '../../config/formationConfig';
+import { measureBody } from '../stones/MeshSignals';
+import { fingerprintMesh, type StoneMeshData } from '../stones/StoneGeometry';
+import { splitCreases } from '../stones/formation/CreaseNormals';
+import { meshField, type SolidField } from '../stones/formation/DualContour';
+import type { Bounds } from '../stones/formation/FormationField';
+import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
+import { hangIcicles, join, stoneBody, type PlainMesh } from './CaveBodies';
+import { CaveField } from './CaveField';
+import { CaveFloor } from './CaveFloor';
+import { bakeCaveLight, type CaveLight } from './CaveLight';
+import { CaveShape, type CaveControls } from './CaveShape';
+
+/** What a host needs beside the meshes to light and furnish a cave. */
+export interface CaveScene {
+  readonly controls: CaveControls;
+  readonly seed: number;
+  readonly light: CaveLight;
+}
+
+const CELL = 0.13;
+const OUTSIDE_CELL = 0.5;
+const FLOOR = -0.7;
+const LEAST_DETAIL = 0.2;
+const LIGHT_PITCH = 0.42;
+const SMOOTH = Math.cos((58 * Math.PI) / 180);
+/** Marks for the second number of `ice`: skin, snowy outside. */
+const SNOWY = -1;
+
+export function caveControls(controls: FormationControls): CaveControls {
+  return {
+    length: controls.caveLength,
+    width: controls.caveWidth,
+    height: controls.height,
+    bend: controls.caveBend,
+    chambers: controls.caveChambers,
+    mouth: controls.caveMouth,
+    skylight: controls.caveSkylight,
+    scallopSize: Math.max(0.3, controls.caveScallops),
+    scallopDepth: controls.caveScallopDepth,
+    ribs: controls.caveRibs,
+    layers: controls.caveLayers,
+    icicles: controls.caveIcicles,
+    pillars: controls.cavePillars,
+    bulges: controls.caveBulges,
+    blocks: controls.caveBlocks,
+    roof: controls.caveRoof,
+    stream: controls.caveStream,
+    stones: controls.caveStones
+  };
+}
+
+/** The mass of the glacier round the lining, as seen from outside. */
+class GlacierField implements SolidField<number> {
+  public readonly parts = [0] as const;
+  public readonly slack = 0;
+  public readonly bounds: Bounds;
+
+  public constructor(private readonly cave: CaveShape) {
+    const { width, height, roof, bend } = cave.controls;
+    const across = width / 2 + roof * 1.3 + bend * 1.4 + 0.5;
+    this.bounds = { min: [-across, 0, -cave.half - 1], max: [across, height + roof * 2.2, cave.half + roof] };
+  }
+
+  public boxOf(): readonly [readonly [number, number, number], readonly [number, number, number]] {
+    return [[-1e3, -1e3, -1e3], [1e3, 1e3, 1e3]];
+  }
+
+  public surface(x: number, y: number, z: number): number {
+    return Math.max(this.cave.outer(x, y, z) + 0.12, 0.7 - this.cave.hollow(x, y, z));
+  }
+
+  public shape(x: number, y: number, z: number): number {
+    return this.surface(x, y, z);
+  }
+}
+
+/** Fill in the streams of a stone mesh; ice reads only its own. */
+function dressIce({ positions, normals, indices }: Pick<StoneMeshData, 'positions' | 'normals'> & { readonly indices: ArrayLike<number> }, ice: Float32Array): StoneMeshData {
+  const count = positions.length / 3;
+  const filled = (value: number): Float32Array => new Float32Array(count).fill(value);
+  const { height, footprintRadius } = measureBody(positions);
+  const tones = filled(0.8);
+  return {
+    positions, normals, tones, ice,
+    wears: filled(0), bounces: filled(0), mosses: filled(-1), minerals: filled(0.5), weatherings: filled(0.5), cavities: filled(0),
+    indices: (count > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices)) as Uint16Array,
+    metrics: {
+      vertexCount: count, triangleCount: indices.length / 3, height, contactRadius: footprintRadius, footprintRadius,
+      materialHeight: height, materialFootprintRadius: footprintRadius, embed: 0, bedding: 0, silhouetteVariant: 'weathered',
+      fractureAzimuth: 0, contactOffsetX: 0, contactOffsetZ: 0, fingerprint: fingerprintMesh(positions, tones)
+    }
+  };
+}
+
+function plain({ positions, normals, indices }: PlainMesh, proud: number): StoneMeshData {
+  const ice = Float32Array.from({ length: (positions.length / 3) * 2 }, (_, at) => (at % 2 === 0 ? proud : 0));
+  return dressIce({ positions: Float32Array.from(positions), normals: Float32Array.from(normals), indices }, ice);
+}
+
+/** How far a point of the wall stands out between the hollows beside it, -1 to 1. */
+function proudness(cave: CaveShape, x: number, y: number, z: number): number {
+  const { scallopDepth } = cave.controls;
+  return Math.max(-1, Math.min(1, -cave.relief(x, y, z) / (scallopDepth * 1.6 + 0.05)));
+}
+
+function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMeshData; readonly cell: number } {
+  const field = new CaveField(cave);
+  const cell = CELL / Math.max(LEAST_DETAIL, detail);
+  const { positions, indices, facings } = meshField(field, cell, FLOOR);
+  const kept: { indices: number[]; facings: number[] } = { indices: [], facings: [] };
+  for (let face = 0; face < indices.length; face += 3) {
+    const at = indices[face] * 3;
+    if (field.shows(positions[at], positions[at + 1], positions[at + 2])) {
+      kept.indices.push(indices[face], indices[face + 1], indices[face + 2]);
+      kept.facings.push(facings[face], facings[face + 1], facings[face + 2]);
+    }
+  }
+  const mesh = splitCreases({ positions, ...kept }, SMOOTH);
+  const ice = new Float32Array((mesh.positions.length / 3) * 2);
+  for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
+    ice[vertex * 2] = proudness(cave, mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]);
+  }
+  return { mesh: dressIce(mesh, ice), cell };
+}
+
+function meshGlacier(cave: CaveShape, detail: number): { readonly mesh: StoneMeshData; readonly cell: number } {
+  const cell = OUTSIDE_CELL / Math.max(LEAST_DETAIL, Math.min(1, detail));
+  const { positions, indices, facings } = meshField(new GlacierField(cave), cell, -cell);
+  const kept: { indices: number[]; facings: number[] } = { indices: [], facings: [] };
+  for (let face = 0; face < indices.length; face += 3) {
+    const at = indices[face] * 3;
+    // Only the outside shows; the lining hides the rest.
+    if (cave.outer(positions[at], positions[at + 1], positions[at + 2]) > -0.6 - cell * 0.5 && cave.hollow(positions[at], positions[at + 1], positions[at + 2]) > 0.8) {
+      kept.indices.push(indices[face], indices[face + 1], indices[face + 2]);
+      kept.facings.push(facings[face], facings[face + 1], facings[face + 2]);
+    }
+  }
+  const mesh = splitCreases({ positions, ...kept }, 0);
+  const ice = Float32Array.from({ length: (mesh.positions.length / 3) * 2 }, (_, at) => (at % 2 === 0 ? 0 : SNOWY));
+  return { mesh: dressIce(mesh, ice), cell };
+}
+
+function fallenBlocks(cave: CaveShape): PlainMesh[] {
+  return new CaveFloor(cave).stones().filter(({ ice }) => ice === 1).map(({ x, y, z, radius, yaw, tilt, form }) => {
+    const { positions, normals, indices } = stoneBody(form, true, 7);
+    const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
+    const turn = (list: number[], size: number, move: readonly number[]): number[] => {
+      const out: number[] = [];
+      for (let at = 0; at < list.length; at += 3) {
+        const [px, py, pz] = [list[at], list[at + 1] * ct - list[at + 2] * st, list[at + 1] * st + list[at + 2] * ct];
+        out.push((px * cy + pz * sy) * size + move[0], py * size + move[1], (pz * cy - px * sy) * size + move[2]);
+      }
+      return out;
+    };
+    return { positions: turn(positions, radius, [x, y, z]), normals: turn(normals, 1, [0, 0, 0]), indices };
+  });
+}
+
+/** A tunnel in a glacier: its icy lining, the mass around it, icicles and fallen blocks. */
+export function generateCave(seed: number, controls: FormationControls): Formation {
+  const own = caveControls(controls);
+  const cave = new CaveShape(own, seed);
+  const lining = meshLining(cave, controls.detail);
+  const glacier = meshGlacier(cave, controls.detail);
+  const icicles = hangIcicles(cave);
+  const blocks = fallenBlocks(cave);
+  const standZ = -cave.half * 0.25;
+  const [streamAt, wide] = new CaveFloor(cave).stream(standZ);
+  const standX = streamAt - wide - 0.9;
+  return {
+    pieces: [
+      { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
+      { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
+      ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), 0.75) }] : []),
+      ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
+    ],
+    stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
+    radius: cave.half,
+    height: own.height,
+    cave: { controls: own, seed, light: bakeCaveLight(cave, LIGHT_PITCH) }
+  };
+}
+
+/** The solids behind the first two pieces of a cave. */
+export function caveSolids(seed: number, controls: FormationControls): FormationSolids {
+  const cave = new CaveShape(caveControls(controls), seed);
+  const field = new CaveField(cave);
+  return {
+    bodies: [
+      { field: field as SolidField<unknown>, distant: false, loose: false },
+      { field: new GlacierField(cave) as SolidField<unknown>, distant: true, loose: false }
+    ],
+    mantle: () => field as SolidField<unknown>
+  };
+}
+
+
+/** A block of glacier ice on its own. */
+export function cavePiece(seed: number): StoneMeshData {
+  const { positions, normals, indices } = stoneBody(seed % 6, true, 10);
+  const lowest = positions.reduce((least, value, at) => (at % 3 === 1 ? Math.min(least, value) : least), 0);
+  return plain({ positions: positions.map((value, at) => (at % 3 === 1 ? value - lowest : value)), normals, indices }, 0.35);
+}

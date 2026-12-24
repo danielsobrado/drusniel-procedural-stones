@@ -35,7 +35,7 @@ export interface CaveControls {
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
 const PROFILE: readonly (readonly [number, number, number])[] = [
   [-0.2, 1.4, 0.95], [0, 0.66, 0.66], [0.07, 0.6, 0.6], [0.15, 0.84, 0.74], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
-  [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1.03, 0.3, 0.3], [1.2, 0.1, 0.1]
+  [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1, 0.34, 0.36], [1.2, 0.1, 0.1]
 ];
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -207,7 +207,8 @@ export class CaveShape {
       const bent = (fieldNoise(px + 5, y * 0.6, pz, this.seed + 91) - 0.5) * 0.5;
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
     }
-    return air;
+    // The tunnel is choked at its back.
+    return -smoothMin(-air, this.half - 0.6 - z, 0.8);
   }
 
   /** Place on the wall: along the flow, and round the vault from the floor on the right. */

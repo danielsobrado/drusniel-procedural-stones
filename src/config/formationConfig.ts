@@ -21,7 +21,8 @@ export const FORMATION_IDS = [
   'leaning-stack',
   'stepped-blocks',
   'snowy-knolls',
-  'ice-blocks'
+  'ice-blocks',
+  'ice-cave'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -94,6 +95,28 @@ export interface FormationControls {
   readonly snowPillow: number;
   /** How much less steep rock must be before snow stays on it. */
   readonly snowSlip: number;
+  /** Tunnel in a glacier: length, width, and how far it swings sideways. */
+  readonly caveLength: number;
+  readonly caveWidth: number;
+  readonly caveBend: number;
+  /** Side rooms, width of the opening, and width of a shaft in the roof. */
+  readonly caveChambers: number;
+  readonly caveMouth: number;
+  readonly caveSkylight: number;
+  /** Size and depth of the cups that air has melted, and depth between the hoops round the vault. */
+  readonly caveScallops: number;
+  readonly caveScallopDepth: number;
+  readonly caveRibs: number;
+  /** Relief of dirty beds near the floor. */
+  readonly caveLayers: number;
+  readonly caveIcicles: number;
+  readonly cavePillars: number;
+  readonly caveBulges: number;
+  readonly caveBlocks: number;
+  /** Ice over the vault. */
+  readonly caveRoof: number;
+  readonly caveStream: number;
+  readonly caveStones: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -112,7 +135,7 @@ export interface FormationSpec {
   readonly glyph: string;
   readonly paletteKey: StonePaletteKey;
   readonly textureKey: RockTextureKey;
-  readonly columnStyle: 'fluted' | 'prismatic' | 'massive' | 'weathered';
+  readonly columnStyle: 'fluted' | 'prismatic' | 'massive' | 'weathered' | 'cave';
   readonly defaults: FormationControls;
   readonly view: FormationView;
   /** Masses and openings of a weathered scene, in metres at the default size, front towards +z. */
@@ -412,12 +435,20 @@ const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
 
+/** Only a cave has a hollow; the shape controls of a cave and of other rock never meet. */
+const SOLID = {
+  caveLength: 0, caveWidth: 0, caveBend: 0, caveChambers: 0, caveMouth: 0, caveSkylight: 0, caveScallops: 0, caveScallopDepth: 0, caveRibs: 0,
+  caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0
+} as const;
+
+export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
+
 /** Rock is bare and evenly broken unless its kind says otherwise. */
 const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, calm: 0, bedRound: 0, bedTint: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
-    id, { ...spec, defaults: { ...BARE, ...spec.defaults } }
+    id, { ...spec, defaults: { ...BARE, ...SOLID, ...spec.defaults } }
   ])
 ) as Record<FormationId, FormationSpec>;
 
@@ -430,6 +461,11 @@ export const SNOW_PILLOW: PillowForm = pillow;
 /** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
 export function torLayoutOf(id: FormationId): TorLayoutConfig {
   return { ...authored.layout.tor, ...layouts[id] };
+}
+
+/** Whether a form is a hollow that is seen from within. */
+export function isCaveId(value: unknown): boolean {
+  return isFormationId(value) && FORMATION_CONFIG.kinds[value].columnStyle === 'cave';
 }
 
 export function isFormationId(value: unknown): value is FormationId {
