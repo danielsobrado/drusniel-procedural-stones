@@ -46,40 +46,54 @@ export function createIceStructure(seed = 5): THREE.DataTexture {
   const [fibres, sheets, bubbles] = [new Layer(), new Layer(), new Layer()];
   const headingAt = (x: number, y: number): number => Math.PI / 2 + (turn((x / SIZE) * 5, (y / SIZE) * 5) - 0.5) * 2.6;
 
-  // Fibres leave in feathers that spread as they run.
-  for (let bundle = 0; bundle < 150; bundle += 1) {
-    const [bx, by] = [random.range(0, SIZE), random.range(0, SIZE)];
-    const spread = random.range(0.05, 0.5);
-    const bright = random.range(0.25, 1) ** 1.5;
-    const lean = random.signed(0.35);
-    const many = Math.round(random.range(5, 20));
-    for (let strand = 0; strand < many; strand += 1) {
-      let x = bx + random.signed(26);
-      let y = by + random.signed(40);
-      const own = (strand / many - 0.5) * spread + lean + random.signed(0.05);
-      const length = random.range(60, 420);
-      const width = random.range(0.55, 1.5) * (random.range(0, 1) < 0.1 ? 2 : 1);
-      const curl = random.signed(0.0022);
-      const shade = bright * random.range(0.3, 1);
-      for (let far = 0; far < length; far += 0.8) {
-        const share = far / length;
-        const heading = headingAt(x, y) + own * (0.3 + share) + curl * far;
-        x += Math.cos(heading) * 0.8;
-        y += Math.sin(heading) * 0.8;
-        fibres.dot(x, y, width * (1 - 0.5 * share), shade * Math.sin(Math.PI * Math.min(1, share * 1.02 + 0.02)) ** 0.7 * 0.75);
+  // Healed cracks: uneven threads that fork, break off and start again.
+  const thread = (x: number, y: number, bearing: number, length: number, width: number, shade: number, forks: number): void => {
+    let heading = bearing;
+    let drift = random.signed(0.006);
+    let pause = 0;
+    let level = 1;
+    for (let far = 0; far < length; far += 0.8) {
+      if (random.range(0, 1) < 0.012) {
+        drift = random.signed(0.012);
+        level = random.range(0.25, 1);
       }
+      if (random.range(0, 1) < 0.006) {
+        pause = random.range(6, 40);
+      }
+      if (random.range(0, 1) < 0.004) {
+        heading += random.signed(0.8);
+      }
+      heading += drift * 0.8;
+      x += Math.cos(heading) * 0.8;
+      y += Math.sin(heading) * 0.8;
+      pause -= 0.8;
+      const share = far / length;
+      if (pause <= 0) {
+        fibres.dot(x, y, width * (1 - 0.6 * share), shade * level * Math.min(1, share * 12) * (1 - share) ** 0.5);
+      }
+      if (forks > 0 && random.range(0, 1) < 0.007) {
+        thread(x, y, heading + random.signed(0.9), length * random.range(0.15, 0.5) * (1 - share), width * 0.75, shade * 0.75, forks - 1);
+      }
+    }
+  };
+  for (let group = 0; group < 26; group += 1) {
+    const [gx, gy] = [random.range(0, SIZE), random.range(0, SIZE)];
+    const bearing = headingAt(gx, gy) + random.signed(0.9);
+    const many = 1 + Math.floor(random.range(0, 1) ** 2 * 7);
+    for (let strand = 0; strand < many; strand += 1) {
+      thread(gx + random.signed(70), gy + random.signed(70), bearing + random.signed(0.35), random.range(60, 520), random.range(0.6, 1.5), random.range(0.25, 1) ** 1.4, 2);
     }
   }
 
   // Cracks run straight, fork, and carry a pale sheet on one side.
   const crack = (x: number, y: number, heading: number, length: number, strength: number, depth: number): void => {
     const side = random.range(0, 1) < 0.5 ? -1 : 1;
-    const veil = random.range(8, 46);
+    const veil = random.range(0, 1) < 0.45 ? random.range(40, 120) : random.range(3, 24);
     let bearing = heading;
     for (let far = 0; far < length; far += 1) {
       const fade = 1 - far / length;
-      if (random.range(0, 1) < 0.02) {
-        bearing += random.signed(0.35);
+      if (random.range(0, 1) < 0.03) {
+        bearing += random.signed(0.4);
       }
       x += Math.cos(bearing);
       y += Math.sin(bearing);
@@ -96,7 +110,7 @@ export function createIceStructure(seed = 5): THREE.DataTexture {
       }
     }
   };
-  for (let index = 0; index < 34; index += 1) {
+  for (let index = 0; index < 22; index += 1) {
     crack(random.range(0, SIZE), random.range(0, SIZE), random.range(0, TAU), random.range(90, 420), random.range(0.35, 1), 2);
   }
 

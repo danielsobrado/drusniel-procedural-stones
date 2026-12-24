@@ -62,13 +62,18 @@ vec3 caveSky(vec3 d) {
     float twinkle = step(0.988, caveHash(floor(star))) * smoothstep(0.45, 0.1, length(fract(star) - 0.5));
     sky += twinkle * uCaveAir.y * up * 2.0;
   }
-  // Land on the horizon, in haze.
+  // Ranges of snowy land on the horizon, each paler and bluer than the one before it.
   float turn = atan(d.x, d.z) * 9.0;
-  float ridge = 0.018 + 0.05 * caveNoise(vec2(turn, 1.0)) + 0.02 * caveNoise(vec2(turn * 3.7, 2.0));
-  float ridgeNear = 0.004 + 0.02 * caveNoise(vec2(turn * 1.7, 5.0));
-  vec3 land = mix(uCaveHorizon * vec3(0.4, 0.5, 0.68), low, 0.35);
-  sky = mix(sky, land, smoothstep(0.003, -0.003, d.y - ridge) * (1.0 - 0.6 * pow(near, 60.0)));
-  sky = mix(sky, land * 0.45, smoothstep(0.002, -0.002, d.y - ridgeNear));
+  for (int range = 0; range < 3; range += 1) {
+    float r = float(range);
+    vec2 at = vec2(turn * (0.8 + r * 0.7), 1.0 + r * 4.0);
+    float ridge = (0.052 - r * 0.02) * (0.35 + caveNoise(at) * 0.8 + (abs(caveNoise(at * 3.1) - 0.5) - 0.2) * 0.6 + caveNoise(at * 9.0) * 0.12);
+    float inside = smoothstep(0.0016, -0.0016, d.y - ridge);
+    float snow = smoothstep(0.35, 0.75, caveNoise(vec2(turn * 9.0 + d.y * 160.0, d.y * 330.0 + r)));
+    vec3 land = mix(uCaveHorizon * vec3(0.24, 0.31, 0.42), uCaveHorizon * vec3(0.62, 0.7, 0.85), snow * (0.3 + 0.7 * smoothstep(0.0, ridge, d.y)));
+    land = mix(land, low, 0.62 - r * 0.26);
+    sky = mix(sky, land * (r > 1.5 ? 0.5 : 1.0) + uCaveGlow * pow(near, 700.0) * 0.35, inside);
+  }
   return sky;
 }
 
@@ -214,6 +219,8 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   vec3 bent = refract(view, n, 0.763);
   float sink = max(-dot(bent, n), 0.35);
   vec2 slide = vec2(dot(bent, round), dot(bent, along)) / sink;
+  vec3 toMouth = normalize(vec3(uIceWall.x * 0.5, uIceWall.w * 0.25, uCaveOpen.x - 2.0) - p);
+  float ahead = pow(max(dot(view, toMouth), 0.0), 4.0);
   vec3 light = vec3(0.0);
   float left = 1.0;
   float haze = 0.0;
@@ -223,19 +230,23 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     float deep = 0.015 + share * share * 1.9;
     vec3 q = p + bent * deep / sink;
     vec4 at = caveAt(q - face * 0.1);
-    vec2 place = (wall + slide * deep) / size + vec2(0.37, 0.61) * index;
-    vec4 inside = texture2D(uIceStructure, place * (1.0 + 0.23 * index));
+    // Every depth has cracks of its own, laid at its own angle, that swim under the hollows.
+    float lay = index * 1.17 + 0.2;
+    vec2 place = mat2(cos(lay), sin(lay), -sin(lay), cos(lay)) * (wall + slide * deep + slope * deep * 0.35) / size * (1.15 - 0.1 * index) + vec2(0.37, 0.61) * index;
+    vec4 inside = texture2D(uIceStructure, place);
     vec4 other = texture2D(uIceStructure, place.yx * vec2(0.41, -0.47) + 0.2);
     // Light from above, tinted by the ice it crossed, and what came in by the openings.
-    float thick = max(at.y + (other.a - 0.5) * 5.0 - proud * 0.6, 0.05);
+    float thick = max(at.y + (other.a - 0.5) * 6.5 - proud * 0.6, 0.05);
     vec3 glow = uCaveRoof * caveThrough(thick + deep * 0.8);
-    glow += (uCaveMouth * at.z * 1.3 + uCaveRoof * at.w * 0.9) * caveThrough(0.7 + deep * 2.4);
+    // Clear ice throws light forwards: most of it goes on the way it came.
+    glow += (uCaveMouth * at.z * (0.7 + 2.6 * ahead) + uCaveRoof * at.w * 0.9) * caveThrough(1.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
     float cloud = smoothstep(0.35, 0.8, inside.a * 0.55 + other.a * 0.45);
-    float fibre = (inside.r * inside.r * 1.5 + other.r * 0.12) * uIceInside.x;
-    float sheet = max(inside.g, other.g * 0.6) * uIceInside.y;
-    float bubble = inside.b * uIceInside.z * (1.0 - share);
-    float dense = clamp(0.07 + cloud * uIceInside.w * 0.26 + fibre * 0.62 + sheet * 0.6 + bubble * 0.75, 0.0, 0.92);
+    float patchy = smoothstep(0.42, 0.62, texture2D(uIceStructure, place * 0.23 + 0.4).a);
+    float fibre = inside.r * inside.r * 1.3 * patchy * (1.0 - 0.75 * share) * uIceInside.x;
+    float sheet = max(inside.g * (1.0 - 0.45 * share), other.g * 0.55) * uIceInside.y;
+    float bubble = inside.b * uIceInside.z * smoothstep(0.7, 0.2, abs(share - 0.45)) * patchy;
+    float dense = clamp(0.07 + cloud * uIceInside.w * 0.26 + fibre * 0.6 + sheet * 0.62 + bubble * 0.6, 0.0, 0.92);
     // Clear ice is dark; fractures and fibres turn the light towards the eye.
     vec3 seen = glow * (0.16 + 0.55 * cloud + fibre * 2.1 + sheet * 2.2 + bubble * 2.0);
     light += left * dense * seen;
@@ -249,14 +260,13 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float hollow = smoothstep(0.1, -0.9, proud);
   light *= mix(vec3(1.0), vec3(0.3, 0.5, 0.66), hollow) * (1.0 + 0.75 * ridge);
   // Light travels inwards from the openings, so faces turned to them are the bright ones.
-  vec3 toMouth = normalize(vec3(uIceWall.x * 0.5, uIceWall.w * 0.25, uCaveOpen.x - 2.0) - p);
   light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
 
   // Deep ice stays dark; what is bright is brighter still.
   float level = dot(light, vec3(0.25, 0.5, 0.25));
   light *= pow(max(level, 1e-3) / 0.36, 0.8);
-  light = max(mix(vec3(dot(light, vec3(0.3, 0.5, 0.2))), light, 1.18), 0.0);
+
 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
@@ -279,13 +289,25 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   // Clear water over it all mirrors the openings.
   vec3 back = reflect(view, n);
   back = normalize(back + face * max(0.0, 0.06 - dot(back, face)));
-  float bounce = 0.045 + 0.955 * pow(1.0 - facing, 4.0);
+  float bounce = 0.018 + 0.982 * pow(1.0 - facing, 4.6);
   float wet = uIceSkin.z * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
   vec3 mirror = min(caveMirror(p + face * 0.1, back), vec3(5.0));
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
   // The opening as a broad light, seen in every wet cup.
   float sheen = max(dot(back, toMouth), 0.0);
-  light += (uCaveMouth * 0.55 * pow(sheen, 10.0) + (uCaveGlow * 1.6 + uCaveMouth) * pow(sheen, 60.0) * 2.2) * sqrt(here.z) * wet * (0.16 + bounce);
+  light += (uCaveMouth + uCaveGlow * 0.3) * 0.4 * pow(sheen, 9.0) * sqrt(here.z) * wet * (0.1 + bounce);
+  // A film of water with waves of its own, drawn out downwards, breaks that light into hard glints.
+  vec4 film = texture2D(uIceRipple, wall * vec2(1.1, 2.7) + slope * 0.1);
+  vec4 bead = texture2D(uIceRipple, wall * vec2(2.9, 4.7) + 0.31);
+  vec2 wave = (film.xy - 0.5) * 0.8 + (bead.xy - 0.5) * 0.5 * close;
+  vec3 slick = normalize(face - (round * (slope.x * 0.8 + wave.x) + along * (slope.y * 0.8 + wave.y)));
+  vec3 glance = reflect(view, slick);
+  float smoothWet = smoothstep(0.38, 0.6, texture2D(uIceStructure, wall / 3.7 + 0.2).a);
+  float toward = max(dot(glance, toMouth), 0.0);
+  float upward = max(dot(glance, normalize(vec3(0.25, 0.8, -0.4))), 0.0);
+  float edgeOn = 0.35 + 2.2 * pow(1.0 - max(dot(slick, -view), 0.0), 3.0);
+  light += ((uCaveMouth * 1.6 + uCaveGlow * 0.5) * (pow(toward, 260.0) * 2.6 + pow(toward, 40.0) * 0.12) * sqrt(here.z)
+    + uCaveRoof * caveThrough(here.y * 0.6 + 0.8) * (pow(upward, 160.0) * 0.8 + pow(upward, 24.0) * 0.05)) * wet * edgeOn * mix(0.12, 1.0, smoothWet);
   light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);

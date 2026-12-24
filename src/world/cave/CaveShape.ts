@@ -34,7 +34,7 @@ export interface CaveControls {
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
 const PROFILE: readonly (readonly [number, number, number])[] = [
-  [-0.2, 1.4, 0.95], [0, 0.66, 0.66], [0.07, 0.6, 0.6], [0.15, 0.84, 0.74], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
+  [-0.2, 1.4, 0.95], [0, 0.66, 0.56], [0.07, 0.6, 0.52], [0.15, 0.84, 0.7], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
   [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1, 0.34, 0.36], [1.2, 0.1, 0.1]
 ];
 
@@ -53,7 +53,7 @@ function hash(x: number, y: number, seed: number): number {
   return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
 }
 
-/** Squared distance to the nearest middle of a cup: parabolas that meet in crisp cusps. */
+/** Squared distance to the nearest middle of a cup: parabolas that meet in crisp cusps, steep on one side and gentle on the other. */
 export function cups(u: number, v: number, seed: number): number {
   const iu = Math.floor(u);
   const iv = Math.floor(v);
@@ -61,9 +61,12 @@ export function cups(u: number, v: number, seed: number): number {
   for (let dv = -1; dv <= 1; dv += 1) {
     for (let du = -1; du <= 1; du += 1) {
       const [cu, cv] = [iu + du, iv + dv];
-      const x = cu + 0.15 + 0.7 * hash(cu, cv, seed) - u;
-      const y = cv + 0.15 + 0.7 * hash(cu, cv, seed + 17) - v;
-      least = Math.min(least, x * x + y * y);
+      const x = cu + 0.08 + 0.84 * hash(cu, cv, seed) - u;
+      // Every other row is shifted, as cups pack.
+      const y = cv + (cu & 1) * 0.5 + 0.12 + 0.76 * hash(cu, cv, seed + 17) - v;
+      const wide = 0.75 + 0.6 * hash(cu, cv, seed + 29);
+      const lean = x * (x > 0 ? 1.32 : 0.8);
+      least = Math.min(least, (lean * lean + y * y) * wide);
     }
   }
   return least;
@@ -174,7 +177,7 @@ export class CaveShape {
     const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
     // Thinner to the right, where more daylight comes through.
     const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
-    const top = height + roof * (0.5 + 1.1 * swell - 0.6 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
+    const top = height + roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
     const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
     const front = -this.half - z + y * 0.16 - swell * 0.7;
     return Math.max((y - top) * 0.92, side, front, z - this.half - roof);
@@ -225,18 +228,20 @@ export class CaveShape {
     const [s, a] = this.wall(x, y, z);
     const { seed } = this;
     // The broadest hollows sweep across the vault at an angle.
-    const broad = cups((s + a * 0.42) / 3.1, (a - s * 0.3) / 5.2, seed + 1);
-    const cup = cups(s / scallopSize, a / (scallopSize * 1.7), seed + 2);
-    const small = cups(s / (scallopSize * 0.42), a / (scallopSize * 0.6), seed + 3);
+    const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
+    const cup = cups((s + a * 0.2) / scallopSize, a / (scallopSize * 1.25), seed + 2);
+    const small = cups(s / (scallopSize * 0.36), a / (scallopSize * 0.45), seed + 3);
     const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
-    const hoop = hoops((s - a * 0.16) / 0.62, seed + 4);
-    const swept = smooth(clamp01((patch - 0.32) * 3.4));
+    // A few long ribs, each sweeping round the vault at its own slant and dying out.
+    const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
+    const rib = Math.max(0, hoop - 0.05) * 5;
+    const swept = smooth(clamp01((patch - 0.35) * 3));
     const low = smooth(clamp01((1.5 - y) / 1));
     let back =
       (0.32 - broad) * scallopDepth * 2.2 +
-      (0.34 - cup) * scallopDepth * (1.7 - 0.7 * swept) +
-      (0.3 - small) * scallopDepth * 0.34 +
-      (0.09 - hoop) * ribs * 4 * swept * (1 - low * 0.7);
+      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
+      (0.3 - small) * scallopDepth * 0.42 +
+      (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6);
     if (layers > 0 && y < 2) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
       const at = Math.floor(bed);
