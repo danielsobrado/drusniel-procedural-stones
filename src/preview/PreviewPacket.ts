@@ -33,6 +33,12 @@ export interface PreviewPacket {
   readonly walkability?: WalkabilityReport;
 }
 
+/** A scene at every level of detail, nearest first. */
+export interface LevelsPacket {
+  readonly levels: readonly (readonly PackedMesh[])[];
+  readonly bounds: PreviewBounds;
+}
+
 export interface CoursePacket {
   readonly platforms: readonly { readonly platform: PlacedPlatform; readonly geometry: PackedGeometry }[];
   readonly ground: GroundField;

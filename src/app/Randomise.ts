@@ -10,7 +10,7 @@ import type { ProjectState } from './ProjectState';
 import { startingPoint } from './PresetDraft';
 
 function randomValue(control: Control, start: ProjectState, random: () => number): number | string | undefined {
-  if (control.type === 'toggle' || control.type === 'pieces') {
+  if (control.type === 'toggle' || control.type === 'pieces' || control.type === 'fact') {
     return undefined;
   }
   if ('options' in control) {

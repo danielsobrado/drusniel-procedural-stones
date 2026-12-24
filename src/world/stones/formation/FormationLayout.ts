@@ -29,6 +29,8 @@ const PRISM_FOOT = -0.4;
 /** How far loose rock runs out past the rock itself, in column widths. */
 const SCREE_FAN = 0.3;
 const FAR_BELOW = 100;
+/** Columns are drawn in one piece, without cross-joints, below this mesh density. */
+const JOINTED_DETAIL = 0.3;
 /** Half height and edge wear of loose blocks, as shares of their width. */
 const LOOSE_FLAT = [0.35, 0.75] as const;
 const LOOSE_BEVEL = 0.08;
@@ -288,7 +290,8 @@ class FormationPlanner {
     while (high > PRISM_FOOT) {
       const crown = high === top;
       // Joints come close together in places and stay away in others.
-      const length = this.controls.cracks > 0 ? lerp(prism.drum, random.next() ** 1.8) / (0.4 + this.controls.cracks) : FAR_BELOW;
+      const jointed = this.controls.cracks > 0 && this.controls.detail >= JOINTED_DETAIL;
+      const length = jointed ? lerp(prism.drum, random.next() ** 1.8) / (0.4 + this.controls.cracks) : FAR_BELOW;
       const low = Math.max(high - length, PRISM_FOOT);
       const lower: Vector3 = normalize([random.signed(prism.jointTilt), 1, random.signed(prism.jointTilt)]);
       const middle = (high + low) / 2;

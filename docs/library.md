@@ -61,7 +61,7 @@ and optional scans. Run `npm run build:lib` in the repository, then `npm install
 | `ground` | level at 0 | `heightAt(x, z)`, and a colour `map` with its `tile` in metres to blend with |
 | `textures` | made in code | Where scans come from |
 | `quality` | `medium` | `low`, `medium` or `high`: fronds, occlusion rays, finest shader layers |
-| `levels` | three | `{ detail, reach }`, nearest first; `reach` is a distance in multiples of the rock's size |
+| `levels` | the recipe's | `{ detail, reach }`, nearest first; `reach` is a distance in multiples of the rock's size |
 | `builder` | calling thread | A shared `RockBuilder` with a worker |
 | `dressing` | `true` | Bake occlusion and grow moss fronds |
 | `cover` | `false` | Plant ferns, grass and litter around the rock; needs `ground.map` |
@@ -104,6 +104,41 @@ const safe = normalizeRockRecipe(JSON.parse(text));
 - Light, sky, camera, the walking course and stone fields are not part of a recipe.
 - A sculpted rock keeps its edits at every level of detail, because they fit one mesh only.
 
+### Scene size and levels of detail
+
+```ts
+const cliff = createRockRecipe('hero-cliff', {
+  scene: { size: 1.8 },
+  levels: [
+    { detail: 1, reach: 0 },
+    { detail: 0.5, reach: 12 },
+    { detail: 0.2, reach: 40 }
+  ]
+});
+```
+
+- `scene.size` is a multiple of the size a collection, tor, cluster or formation was designed at, from 0.5 to 4.
+  Collections, tors and clusters get more ground and more rocks. Formations get larger masses. Beds,
+  joints, ledges, textures and moss keep their size in metres. A single rock has `scale` instead.
+- Mesh cells grow more slowly than the scene, so a scene three times as large has roughly one and a half to
+  four times the triangles. Building it takes longer too.
+- `levels` holds one to five entries, nearest first. Each is no denser than the one before and starts no
+  nearer. `reach` is in multiples of the scene's radius or height, whichever is larger.
+- Recipes without these fields get size 1 and three levels.
+
+## Exported models
+
+The Lab's export writes binary glTF with the levels you choose:
+
+- One file: nodes `name_LOD0`, `name_LOD1` and so on under one root. `name_LOD0` carries `MSFT_lod` with
+  the other levels, and `MSFT_screencoverage` for when to switch. A viewer that reads neither the
+  extension nor the names shows all levels on top of each other.
+- A file per level: a zip with a GLB each and the recipe.
+- Collision, if wanted: a convex hull per rock named `UCX_name_LOD0_00`, or the coarsest mesh named
+  `name-colonly`.
+
+Levels share one material, and in one file they share its textures.
+
 ## Geometry without three.js
 
 ```ts
@@ -113,10 +148,10 @@ const scene = generateRockScene(recipe);
 for (const { mesh, surface, position, yaw, scale } of scene.parts) {
   // mesh.positions, mesh.normals, mesh.indices, surface.colors, ...
 }
-const [near, middle, far] = generateRockLevels(recipe, [1, 0.5, 0.25]);
+const [near, middle, far] = generateRockLevels(recipe); // or your own densities: [1, 0.5, 0.25]
 ```
 
-Levels share one layout, so switching moves nothing. Small pieces of a formation may be missing from
+Small clipped stones and sculpted rocks hardly get lighter. Levels share one layout, so switching moves nothing. Small pieces of a formation may be missing from
 its coarse levels.
 
 `createRockGeometry(part)`, `createRockMeshes(scene, material)` and `createRockMaterial(recipe, options)`

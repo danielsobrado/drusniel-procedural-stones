@@ -239,6 +239,12 @@
 .chip:has(i) { padding-left: 7px; }
 .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
+/* What has been built */
+.fact { display: flex; gap: 8px; justify-content: space-between; margin: 8px 0 0; padding: 0 10px; color: var(--ink-soft); font-size: var(--text-small); }
+.fact output { color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.group-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.group-actions .button { flex: 1 1 auto; }
+
 /* Pictures to pick from */
 .swatch-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; padding: 4px; }
 .swatch { display: grid; gap: 4px; min-width: 0; padding: 0 0 2px; border-radius: var(--radius); color: var(--ink-soft); font-size: var(--text-small); text-align: left; }
@@ -424,3 +430,16 @@
 .tile[aria-pressed="true"] .tile-check { display: grid; }
 .piece-credits { display: grid; color: var(--ink-faint); }
 .piece-credits:empty { display: none; }
+
+/* Export sheet */
+.export-levels { display: grid; gap: 2px; }
+.export-level { display: flex; gap: 12px; align-items: center; min-height: max(44px, var(--target)); padding: 4px 10px; border-radius: var(--radius); background: var(--raised); }
+.export-level input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.export-level span { display: grid; flex: 1; }
+.export-level small { color: var(--ink-faint); }
+.export-level output { font-variant-numeric: tabular-nums; }
+.export-level:has(input:disabled) { opacity: 0.55; }
+.export-dialog .chips + .group-note { margin: 6px 0 0; }
+.export-dialog .toggle-field { margin-top: 12px; padding-left: 0; }
+.export-dialog [data-export] { width: 100%; min-height: 44px; margin-top: 12px; }
+.export-dialog [data-export]:disabled { opacity: 0.5; }

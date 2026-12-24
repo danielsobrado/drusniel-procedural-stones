@@ -13,6 +13,89 @@
       "reach": 45
     }
   ],
+  "mostLevels": 5,
+  "levelSets": {
+    "one": {
+      "label": "One mesh",
+      "levels": [
+        {
+          "detail": 1,
+          "reach": 0
+        }
+      ]
+    },
+    "game": {
+      "label": "Game: 3 levels",
+      "levels": [
+        {
+          "detail": 1,
+          "reach": 0
+        },
+        {
+          "detail": 0.5,
+          "reach": 16
+        },
+        {
+          "detail": 0.25,
+          "reach": 45
+        }
+      ]
+    },
+    "world": {
+      "label": "Large world: 4 levels",
+      "levels": [
+        {
+          "detail": 1,
+          "reach": 0
+        },
+        {
+          "detail": 0.6,
+          "reach": 8
+        },
+        {
+          "detail": 0.3,
+          "reach": 22
+        },
+        {
+          "detail": 0.15,
+          "reach": 60
+        }
+      ]
+    }
+  },
+  "fitTriangles": [
+    50000,
+    100000,
+    250000
+  ],
+  "addedLevel": {
+    "detail": 0.5,
+    "reach": 2.5,
+    "first": 16
+  },
+  "sceneSize": {
+    "sizes": {
+      "small": {
+        "label": "Small",
+        "size": 0.6
+      },
+      "designed": {
+        "label": "As designed",
+        "size": 1
+      },
+      "large": {
+        "label": "Large",
+        "size": 1.8
+      },
+      "huge": {
+        "label": "Huge",
+        "size": 3
+      }
+    },
+    "thrift": 0.75,
+    "columnGrowth": 0.6,
+    "mostRocks": 90
+  },
   "leastSubdivision": 2,
   "chipDetail": 0.75,
   "quality": "medium",

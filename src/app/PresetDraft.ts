@@ -3,6 +3,8 @@ import { AMBIENCE_CONFIG, PRESET_AMBIENCE, type Ambience } from '../config/ambie
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
+import { normalizeLevels } from '../stones/DetailLevels';
+import { normalizeScene } from '../stones/SceneSize';
 import { normalizeRockSource } from '../stones/RockSource';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
 import { createDefaultProject, normalizeProject, type ProjectState } from './ProjectState';
@@ -79,6 +81,10 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   Object.assign(draft.floor, preset.floor);
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
   Object.assign(draft.cluster, preset.cluster);
+  draft.scene = normalizeScene(preset.scene);
+  if (preset.levels !== undefined) {
+    draft.levels = normalizeLevels(preset.levels);
+  }
   // The chosen source stays while browsing presets; the kit is the preset's own.
   draft.source = { ...normalizeRockSource(preset.source), kind: preset.source?.kind ?? draft.source.kind, scope: draft.source.scope };
 }

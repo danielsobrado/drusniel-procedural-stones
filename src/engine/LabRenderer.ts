@@ -604,6 +604,29 @@ export class LabRenderer {
     });
   }
 
+  /** Bake the shade of another mesh of the scene on stage, without plants. */
+  public shadeStones(
+    stones: readonly THREE.Mesh[],
+    { physical, reach, tier, sheets }: { physical: boolean; reach: number; tier: QualityTier; sheets?: StoneSheeting }
+  ): StageDressing {
+    const dressing = new StageDressing();
+    dressing.dress({
+      stones, sheets, physical, tier,
+      carpet: undefined,
+      ground: {
+        reach,
+        heightAt: (x, z) => this.floor.landAt(x, z),
+        lightAt: (x, z) => this.floor.lightAt(x, z),
+        clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
+      },
+      groundKey: '',
+      groundUniforms: this.floor.stoneUniforms,
+      cover: 0,
+      coverSize: 1
+    });
+    return dressing;
+  }
+
   /** Take the plants off stage, for stones that are about to change again. */
   public undress(): void {
     this.dressing.cancel();
@@ -832,12 +855,12 @@ export class LabRenderer {
     return mesh;
   }
 
-  private configureShadow(halfExtent: number): void {
+  private configureShadow(halfExtent: number, near = 1): void {
     this.sun.shadow.camera.left = -halfExtent;
     this.sun.shadow.camera.right = halfExtent;
     this.sun.shadow.camera.top = halfExtent;
     this.sun.shadow.camera.bottom = -halfExtent;
-    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.near = near;
     this.sun.shadow.camera.far = this.sun.position.length() + halfExtent * 2;
     this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.normalBias = 0.02;
@@ -845,8 +868,9 @@ export class LabRenderer {
     this.sun.shadow.bias = -0.0008;
   }
 
-  public setShadowExtent(halfExtent: number): void {
-    this.configureShadow(halfExtent);
+  /** Half the width that casts shadows; scenes grown past their design reach out behind the sun. */
+  public setShadowExtent(halfExtent: number, size = 1): void {
+    this.configureShadow(halfExtent, size > 1 ? 1 - halfExtent * 2 : 1);
   }
 
   private readonly resizeObserver = new ResizeObserver(() => this.resize());

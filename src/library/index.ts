@@ -45,6 +45,8 @@ export {
   type StonePreset,
   type StonePresetStageOverride
 } from './presets';
+export type { LevelSpec } from '../stones/DetailLevels';
+export type { SceneSettings } from '../stones/SceneSize';
 export { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';
 export { STONE_FORM_IDS, type StoneFormId } from '../stones/StoneForm';
 export { FACETED_ROCK_IDS, type FacetedRockId } from '../config/facetedRockConfig';

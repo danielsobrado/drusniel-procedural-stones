@@ -112,6 +112,8 @@ export function createRockRecipe(presetId: string, overrides: RockRecipeOverride
     paletteKey,
     valueScale,
     textureKey,
+    scene: preset.scene,
+    levels: preset.levels,
     ...rest,
     stages: overrideStages(presetStages(preset), stages),
     cluster: { ...preset.cluster, ...cluster },

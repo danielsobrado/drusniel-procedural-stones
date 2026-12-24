@@ -1,3 +1,12 @@
+import { LevelStore, type BuiltLevels } from '../preview/LevelStore';
+import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelView';
+import { LevelBar } from '../ui/LevelBar';
+import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
+import { exportLevels, trianglesOf, zipFiles } from '../export/LevelExport';
+import { withAddedLevel } from '../stones/DetailLevels';
+import { floorAtSize, recipeAtSize, viewAtSize } from '../stones/SceneSize';
+import { LIBRARY_CONFIG } from '../config/libraryConfig';
+import { serializeRockRecipe } from '../library/RockRecipe';
 import { AppState, type ProjectSlot, type StateChangeReason } from './AppState';
 import {
   fieldWorldConfig,
@@ -53,7 +62,10 @@ import { Inspector } from '../ui/Inspector';
 import {
   BRUSH_CONTROLS,
   controlGroups,
+  fitCommand,
+  levelFact,
   resetGroup,
+  SCENE_FACT,
   setStage,
   snapToRange,
   writeControl,
@@ -67,10 +79,10 @@ import { piecesNeeded, type SourceKind } from '../stones/RockSource';
 import { UiPreferences } from '../ui/UiPreferences';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
-import { downloadJson, readFileAsText } from '../utils/download';
+import { downloadBlob, downloadJson, readFileAsText } from '../utils/download';
 import { createTexturedExport } from '../export/TexturedStoneExport';
-import { exportGlb, exportPngDataUrl } from '../export/exporters';
-import type { CameraView, LabMode, ProjectState } from './ProjectState';
+import { exportGlb, exportPngDataUrl, GLB_TYPE } from '../export/exporters';
+import { stageSize, type CameraView, type LabMode, type ProjectState } from './ProjectState';
 import { fracturedRockFamily, isFracturedRockId } from '../config/fracturedRockConfig';
 import { resolveSurfaceTexture } from '../stones/RockTextures';
 import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
@@ -123,6 +135,9 @@ const FLOOR_SHAPE_KEYS = new Set([
 const FIELD_RADIUS = 60;
 const CLUSTER_CLOSENESS = 2.3;
 const BRUSH_STEP = 0.05;
+/** Builds spent on a wanted number of triangles, and how near is near enough. */
+const FIT_ATTEMPTS = 3;
+const FIT_TOLERANCE = 0.04;
 
 /** The meshes on stage and what they were built from. */
 interface ShownScene {
@@ -151,6 +166,12 @@ export class App {
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
+  private readonly levels = new LevelStore();
+  private readonly levelView: LevelView;
+  private readonly levelBar: LevelBar;
+  private readonly exportDialog: ExportDialog;
+  /** Level of detail looked at, or null while the stage shows its own stones. */
+  private levelChoice: LevelChoice | null = null;
   /** A formation slider is being dragged, so a coarse mesh is enough. */
   private shapingFormation = false;
   private stageRadius = 1;
@@ -177,6 +198,7 @@ export class App {
   private pendingPanel: ProjectState | null = null;
   private pendingLibrary = false;
   private framedKey = '';
+  private framedSize = 1;
   private lastMode: LabMode | null = null;
   private lastFieldKey = '';
   /** Camera to restore after the next rebuild, instead of framing it. */
@@ -217,6 +239,7 @@ export class App {
     this.performanceScreen = new PerformanceScreen(root, {
       renderer: this.renderer,
       textures: () => this.texturesInUse(),
+      levels: () => this.levels.ready(this.state.state)?.levels.map(({ triangles }) => triangles) ?? [],
       benchmark: (onProgress, signal) => {
         const { state } = this.state;
         return new Benchmark({
@@ -265,6 +288,34 @@ export class App {
           )
       }
     );
+    this.levelView = new LevelView(
+      this.renderer.stoneGroup,
+      this.renderer.camera,
+      (stones) => {
+        const { state } = this.state;
+        const { sheets } = this.appearance(state);
+        const { surface } = state;
+        return this.renderer.shadeStones(stones, {
+          sheets,
+          reach: this.stageRadius,
+          physical: isPhysicalStyle(surface.style),
+          tier: this.renderer.qualityTier(surface.quality)
+        });
+      },
+      (level) => this.tellLevel(level)
+    );
+    this.renderer.controls.addEventListener('change', () => this.levelView.update());
+    this.levelBar = new LevelBar(this.shell.elements.viewport, {
+      onChoose: (choice) => {
+        this.levelChoice = choice;
+        this.levelBar.mark(choice);
+        this.levelView.choose(choice);
+        this.renderer.wake();
+      },
+      onClose: () => this.leaveLevels()
+    });
+    this.exportDialog = new ExportDialog(root, (choice) => void this.exportChosen(choice));
+
     this.shell.onInspectorTab((tab) => this.inspector.show(tab));
 
     this.sculptBar = new SculptBar(this.shell.elements.viewport, () => this.state.state, {
@@ -390,7 +441,7 @@ export class App {
           : state.mode === 'cluster'
             ? isFormationId(state.archetype)
               ? `Seed ${state.seed}`
-              : `Cluster of ${Math.round(state.cluster.budget)}`
+              : `Cluster of ${Math.round(recipeAtSize(recipeFromProject(state)).recipe.cluster.budget)}`
             : state.mode === 'walk'
               ? 'Walking test'
               : `World seed ${Math.trunc(state.field.seed)}`;
@@ -463,8 +514,9 @@ export class App {
   }
 
   /** Plain backdrops keep their level studio floor. */
-  private stageFloor({ floor, surface }: ProjectState): ProjectState['floor'] {
-    return surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
+  private stageFloor(state: ProjectState): ProjectState['floor'] {
+    const floor = floorAtSize(state.floor, stageSize(state));
+    return state.surface.backdrop === 'sky' ? floor : { ...floor, hills: 0, bank: 0, mound: 0 };
   }
 
   /** The material on stage, or a new one when the look asks for it. */
@@ -496,7 +548,8 @@ export class App {
 
   /** Whether everything asked for is on stage. */
   public get settled(): boolean {
-    return !this.builder.busy && !this.staging && this.rebuildFrame === 0 && this.renderer.settled;
+    const levels = this.levelChoice === null || (!this.levels.busy && this.levelView.settled);
+    return levels && !this.builder.busy && !this.staging && this.rebuildFrame === 0 && this.renderer.settled;
   }
 
   private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
@@ -615,6 +668,7 @@ export class App {
       return;
     }
     const outline = state.surface.style === 'toon' ? this.outline : undefined;
+    this.levelView.close();
     this.leaveWalk();
     this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.renderer.setTurntable(state.turntable && !state.sculpt.active);
@@ -638,6 +692,7 @@ export class App {
       this.furnish(state, current, built !== undefined);
     }
     this.finishStaging(state);
+    this.followLevels(state, current);
   }
 
   /** Credit keys of the outside works that are on stage. */
@@ -789,6 +844,7 @@ export class App {
       if (material === null) {
         return;
       }
+      this.leaveLevels();
       this.leaveWalk();
       this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
       this.applyFloorSurface(state);
@@ -818,7 +874,9 @@ export class App {
 
   private frame(state: ProjectState, { bounds, view: usual }: PreviewPacket): void {
     const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
-    const view = preset?.archetype === state.archetype ? (preset.view ?? usual) : usual;
+    const size = stageSize(state);
+    const composed = preset?.archetype === state.archetype ? preset.view : undefined;
+    const view = composed === undefined ? usual : viewAtSize(composed, size / (preset?.scene?.size ?? 1));
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
     if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {
@@ -833,8 +891,12 @@ export class App {
           state.mode === 'cluster' ? CLUSTER_CLOSENESS : undefined
         );
       }
-      this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4));
+      this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4), size);
+    } else if (size !== this.framedSize) {
+      this.camera.scale(size / this.framedSize);
+      this.renderer.setShadowExtent(Math.max(bounds.radius * 1.6, 4), size);
     }
+    this.framedSize = size;
   }
 
   /** Mesh density the device can afford, and less for a draft. */
@@ -903,6 +965,7 @@ export class App {
     course: WalkableCourse,
     { ground, bounds }: Pick<PreviewPacket, 'ground'> & { readonly bounds: { readonly radius: number } }
   ): void {
+    this.leaveLevels();
     this.leaveWalk();
     this.shown = null;
     this.sculptor.attach(null, null);
@@ -975,6 +1038,7 @@ export class App {
         draft.mode = 'single';
       });
     }
+    this.leaveLevels();
     this.shell.openPanel(null);
     this.state.adjust('sculpt', (draft) => {
       draft.sculpt.active = !draft.sculpt.active;
@@ -1105,6 +1169,20 @@ export class App {
       downloadJson(recipe, `${recipe.archetype}-${recipe.seed}.stone.json`);
       this.shell.toast('Recipe exported. The library rebuilds this rock from it.');
     });
+    this.shell.onCommand('levels-show', () => this.toggleLevels());
+    this.shell.onCommand('levels-add', () =>
+      this.state.update('surface', (draft) => {
+        draft.levels = withAddedLevel(draft.levels);
+      })
+    );
+    this.shell.onCommand('levels-remove', () =>
+      this.state.update('surface', (draft) => {
+        draft.levels.pop();
+      })
+    );
+    for (const count of LIBRARY_CONFIG.fitTriangles) {
+      this.shell.onCommand(fitCommand(count), () => void this.fitTriangles(count));
+    }
     this.shell.onCommand('share-link', () => void this.shareLink());
     this.shell.onCommand('snapshot', () => {
       this.sculptor.hideRing();
@@ -1357,9 +1435,167 @@ export class App {
     this.shell.toast('Preset saved.');
   }
 
-  private async exportCurrentGlb(): Promise<void> {
+  /** Lines about what stands on stage: its extent, and the triangles of its levels. */
+  private tellFacts(state: ProjectState, { bounds }: PreviewPacket): void {
+    const { radius, height } = bounds;
+    this.inspector.setFact(SCENE_FACT, `${(radius * 2).toFixed(1)} m wide, ${height.toFixed(1)} m high`);
+    const built = this.levels.ready(state);
+    // A lower quality thins the stones on stage, never the exported ones.
+    const asExported = built !== null || this.renderer.qualityTier(state.surface.quality).rockDetail === 1;
+    state.levels.forEach(({ reach }, index) => {
+      const level = built?.levels[index];
+      const count = level?.triangles ?? (index === 0 ? trianglesOf(this.stonesOnStage()) : undefined);
+      const from = index === 0 ? '' : `, from ${Math.round(reach * Math.max(radius, height))} m`;
+      this.inspector.setFact(
+        levelFact(index),
+        count === undefined ? `not built yet${from}` : `${count.toLocaleString('en')} triangles${asExported || index > 0 ? '' : ' on this screen'}${from}`
+      );
+    });
+  }
+
+  /** Bring the level preview and the facts in step with a scene that has just been staged. */
+  private followLevels(state: ProjectState, scene: PreviewPacket): void {
+    this.tellFacts(state, scene);
+    if (state.mode === 'walk' || this.levelChoice === null || scene.draft) {
+      return;
+    }
+    this.levelBar.open(state.levels.length, this.levelChoice);
+    const present = this.levels.ready(state);
+    if (present !== null) {
+      this.showLevels(present);
+      return;
+    }
+    this.levelBar.tell('Building the levels…');
+    void this.levels
+      .build(state)
+      .then((built) => {
+        if (this.levelChoice !== null && this.levels.ready(this.state.state) !== null) {
+          this.showLevels(built);
+          this.tellFacts(state, scene);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        this.leaveLevels();
+        this.shell.toast('The levels could not be built.', 'error');
+      });
+  }
+
+  private showLevels(built: BuiltLevels): void {
+    if (this.levelChoice !== null) {
+      this.levelView.open(built, this.material, this.levelChoice);
+      this.renderer.wake();
+    }
+  }
+
+  private tellLevel({ index, triangles, distance }: ShownLevel): void {
+    this.levelBar.tell(`Level ${index + 1}: ${triangles.toLocaleString('en')} triangles, seen from ${Math.round(distance)} m`);
+  }
+
+  private toggleLevels(): void {
+    if (this.levelChoice !== null) {
+      this.leaveLevels();
+    } else if (this.shown !== null) {
+      this.levelChoice = 0;
+      this.shell.setPressed('levels-show', true);
+      this.followLevels(this.state.state, this.shown.packet);
+    }
+  }
+
+  private leaveLevels(): void {
+    this.levelChoice = null;
+    this.levelView.close();
+    this.levelBar.close();
+    this.shell.setPressed('levels-show', false);
+    this.renderer.wake();
+  }
+
+  /** Change the densities of all levels alike until the nearest has about this many triangles. */
+  private async fitTriangles(target: number): Promise<void> {
+    const { state } = this.state;
+    const { detail: range } = LAB_CONFIG.levels;
+    const present = state.levels[0].detail;
+    let detail = present;
+    this.shell.setBusy(true);
     try {
-      const { mode, stages, textureKey } = this.state.state;
+      for (let attempt = 0; attempt < FIT_ATTEMPTS; attempt += 1) {
+        const { levels } = await this.levels.build({ ...state, levels: [{ detail, reach: 0 }] });
+        const ratio = Math.sqrt(target / levels[0].triangles);
+        if (Math.abs(ratio - 1) < FIT_TOLERANCE) {
+          break;
+        }
+        detail = snapToRange(detail * ratio, range);
+      }
+      this.state.update('formation', (draft) => {
+        draft.levels = draft.levels.map((level) => ({
+          ...level,
+          detail: snapToRange((level.detail * detail) / present, range)
+        }));
+      });
+    } catch (error) {
+      console.error(error);
+      this.shell.toast('The mesh could not be fitted.', 'error');
+    } finally {
+      this.shell.setBusy(this.builder.busy);
+    }
+  }
+
+  private async openExport(state: ProjectState): Promise<void> {
+    this.exportDialog.open(state.levels.length);
+    try {
+      const { levels, size } = await this.levels.build(state);
+      this.exportDialog.show(
+        levels.map(({ triangles, reach }, index) => ({
+          label: `Level ${index + 1}`,
+          triangles,
+          from: reach * size,
+          spare: index > 0 && triangles >= levels[index - 1].triangles
+        }))
+      );
+    } catch (error) {
+      console.error(error);
+      this.exportDialog.close();
+      this.shell.toast('The levels could not be built.', 'error');
+    }
+  }
+
+  private async exportChosen({ levels: chosen, ...options }: ExportChoice): Promise<void> {
+    const { state } = this.state;
+    this.exportDialog.setWorking(true);
+    try {
+      const { levels } = await this.levels.build(state);
+      const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
+      const name = preset?.archetype === state.archetype ? preset.id : state.archetype;
+      const files = await exportLevels(chosen.map((index) => levels[index]), {
+        ...options,
+        name,
+        surface: resolveSurfaceTexture(state.stages, state.textureKey, LAB_TEXTURES)
+      });
+      if (files.length === 1) {
+        downloadBlob(new Blob([files[0].data], { type: GLB_TYPE }), files[0].name);
+      } else {
+        const recipe = new TextEncoder().encode(serializeRockRecipe(recipeFromProject(state)));
+        const zip = zipFiles([...files, { name: `${name}.stone.json`, data: recipe }]);
+        downloadBlob(new Blob([zip], { type: 'application/zip' }), `${name}-levels.zip`);
+      }
+      this.exportDialog.close();
+      this.shell.toast('Model exported. Growth shading is baked as vertex colour.');
+    } catch (error) {
+      console.error(error);
+      this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');
+    } finally {
+      this.exportDialog.setWorking(false);
+    }
+  }
+
+  private async exportCurrentGlb(): Promise<void> {
+    const { state } = this.state;
+    const { mode, stages, textureKey } = state;
+    if (mode === 'single' || mode === 'cluster') {
+      await this.openExport(state);
+      return;
+    }
+    try {
       const meshes = this.renderer.collectExportMeshes();
       const filename = `stone-lab-${mode}.glb`;
       const surface = resolveSurfaceTexture(stages, textureKey, LAB_TEXTURES);

@@ -1,7 +1,7 @@
 import type { StateChangeReason } from '../app/AppState';
 import { canPickRocks, choosePieces, chosenPieces, dealPieces, kitOf, type KitOwner } from '../app/PieceKits';
 import { applyAmbience, applyLook, startingPoint } from '../app/PresetDraft';
-import type { ProjectState } from '../app/ProjectState';
+import { hasSceneSize, type ProjectState } from '../app/ProjectState';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { DRESSING_CONFIG, GROUND_GROWTH } from '../config/dressingConfig';
@@ -14,11 +14,13 @@ import {
   type InspectorTab,
   type StoneFamily
 } from '../config/interfaceConfig';
+import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
 import { PIECE_CONFIG } from '../config/pieceConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import type { PieceControls, PieceScope, SourceKind } from '../stones/RockSource';
+import { levelSetOf, normalizeLevels, withLevel, type LevelSpec } from '../stones/DetailLevels';
 import {
   STONE_STAGE_DEFINITIONS,
   STONE_STAGE_ORDER,
@@ -82,7 +84,23 @@ export interface PiecesControl extends ControlBase<string> {
   readonly deal: RangeControl;
 }
 
-export type Control = RangeControl | ChoiceControl | ToggleControl | PiecesControl;
+/** A line of text about what has been built; its value comes from the Inspector's facts. */
+export interface FactControl extends ControlBase<string> {
+  readonly type: 'fact';
+}
+
+export type Control = RangeControl | ChoiceControl | ToggleControl | PiecesControl | FactControl;
+
+/** A button in a group that runs one of the Shell's commands. */
+export interface GroupAction {
+  readonly command: string;
+  readonly label: string;
+}
+
+export interface ActionRow {
+  readonly label?: string;
+  readonly actions: readonly GroupAction[];
+}
 
 export interface ControlGroup {
   readonly id: string;
@@ -90,6 +108,7 @@ export interface ControlGroup {
   readonly label: string;
   readonly note?: string;
   readonly controls: readonly Control[];
+  readonly actions?: readonly ActionRow[];
   /** The pipeline stage this group edits, which can be switched on and off. */
   readonly stage?: StoneStageKind;
   /** Has its own place in the interface and only turns up in a search here. */
@@ -725,6 +744,115 @@ function pieceGroups(state: ProjectState, picked: number | null): ControlGroup[]
   ];
 }
 
+function factLine(id: string, label: string): FactControl {
+  return { id, type: 'fact', label, reason: 'viewport', fixed: true, read: () => '', write: () => undefined };
+}
+
+/** Id of the line that tells how large the scene came out. */
+export const SCENE_FACT = 'scene.extent';
+/** Id of the line that tells how many triangles a level has. */
+export const levelFact = (index: number): string => `levels.${index}.triangles`;
+
+const OWN_CHOICE = 'own';
+/** Command that fits the nearest level to a number of triangles. */
+export const fitCommand = (triangles: number): string => `levels-fit-${triangles}`;
+
+const { fitTriangles, levelSets, mostLevels, sceneSize } = LIBRARY_CONFIG;
+
+const SCENE_SIZE_GROUP: ControlGroup = {
+  id: 'scene-size',
+  tab: 'shape',
+  label: 'Scene size',
+  note: 'Cliffs and masses grow; collections get more ground and more rocks. Texture, cracks and moss stay life-size.',
+  controls: [
+    choice(
+      'chips',
+      'scene.choice',
+      'Quick sizes',
+      labelled(sceneSize.sizes),
+      'cluster',
+      ({ scene }) => Object.entries(sceneSize.sizes).find(([, { size }]) => size === scene.size)?.[0] ?? OWN_CHOICE,
+      (draft, value) => {
+        draft.scene.size = sceneSize.sizes[value]?.size ?? draft.scene.size;
+      }
+    ),
+    {
+      id: 'scene.size',
+      type: 'range',
+      label: 'Times the design',
+      reason: 'formation',
+      range: LAB_CONFIG.scene.size,
+      fixed: true,
+      read: ({ scene }) => scene.size,
+      write: (draft, value) => {
+        draft.scene.size = value;
+      }
+    },
+    factLine(SCENE_FACT, 'Rocks span')
+  ]
+};
+
+function levelControl(index: number, key: keyof LevelSpec, label: string): RangeControl {
+  const range = LAB_CONFIG.levels[key];
+  return {
+    id: `levels.${index}.${key}`,
+    type: 'range',
+    label,
+    // Only the nearest level stands on stage.
+    reason: index === 0 ? 'formation' : 'surface',
+    range,
+    fixed: true,
+    read: ({ levels }) => levels[index]?.[key] ?? range.min,
+    write: (draft, value) => {
+      if (draft.levels[index] !== undefined) {
+        draft.levels = withLevel(draft.levels, index, { [key]: value });
+      }
+    }
+  };
+}
+
+const LEVEL_SET_CONTROL = choice(
+  'chips',
+  'levels.set',
+  'Start from',
+  labelled(levelSets),
+  'surface',
+  ({ levels }) => levelSetOf(levels) ?? OWN_CHOICE,
+  (draft, value) => {
+    draft.levels = normalizeLevels(levelSets[value]?.levels ?? draft.levels);
+  }
+);
+
+function levelGroup({ levels }: ProjectState): ControlGroup {
+  return {
+    id: 'levels',
+    tab: 'shape',
+    label: 'Levels of detail',
+    note: 'Lighter meshes for rocks seen from afar. Exports, recipes and games get them; distances are in scene sizes.',
+    controls: [
+      LEVEL_SET_CONTROL,
+      ...levels.flatMap((_, index) => [
+        factLine(levelFact(index), index === 0 ? 'Level 1, nearest' : `Level ${index + 1}`),
+        levelControl(index, 'detail', 'Mesh density'),
+        ...(index === 0 ? [] : [levelControl(index, 'reach', 'Starts at distance')])
+      ])
+    ],
+    actions: [
+      {
+        actions: [
+          { command: 'levels-show', label: 'Show on stage' },
+          ...(levels.length < mostLevels ? [{ command: 'levels-add', label: 'Add level' }] : []),
+          ...(levels.length > 1 ? [{ command: 'levels-remove', label: 'Remove last' }] : [])
+        ]
+      },
+      {
+        label: 'Fit level 1 to a number of triangles',
+        actions: fitTriangles.map((count) => ({ command: fitCommand(count), label: `${count / 1000}k` }))
+      }
+    ]
+  };
+}
+
 function stoneFamily(state: ProjectState): StoneFamily {
   if (state.modelKey !== null && state.mode === 'single') {
     return 'model';
@@ -752,10 +880,13 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
   return [
     ...lookGroups(state),
     ...pieceGroups(state, picked),
+    ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
+    ...(state.mode === 'cluster' ? [levelGroup(state)] : []),
     ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,
+    ...(state.mode === 'single' ? [levelGroup(state)] : []),
     {
       id: 'floor',
       tab: 'floor',

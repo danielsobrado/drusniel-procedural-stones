@@ -12,6 +12,7 @@ import {
   isChanged,
   isGroupChanged,
   isStageOn,
+  type ActionRow,
   type ChoiceControl,
   type Control,
   type ControlGroup,
@@ -79,6 +80,9 @@ function controlMarkup(control: Control): string {
           <button class="icon-button" type="button" data-step="-1" data-for="${control.id}" aria-label="Previous ${escapeHtml(control.label)}">${icon('minus')}</button>
           <button class="icon-button" type="button" data-step="1" data-for="${control.id}" aria-label="Next ${escapeHtml(control.label)}">${icon('plus')}</button>
         </div>`;
+    case 'fact':
+      return `
+        <p class="fact" data-field="${control.id}"><span>${escapeHtml(control.label)}</span><output></output></p>`;
     case 'toggle':
       return `
         <label class="field toggle-field" data-field="${control.id}">
@@ -92,11 +96,20 @@ function controlMarkup(control: Control): string {
   }
 }
 
+function actionRow({ label, actions }: ActionRow): string {
+  return `
+    ${label === undefined ? '' : `<p class="group-note">${escapeHtml(label)}</p>`}
+    <div class="group-actions">${actions
+      .map(({ command, label: text }) => `<button class="button" type="button" data-command="${command}">${escapeHtml(text)}</button>`)
+      .join('')}</div>`;
+}
+
 /** Renders whatever the parameter catalog holds for the open tab or the search. */
 export class Inspector {
   private readonly body: HTMLElement;
   private readonly search: HTMLInputElement;
   private readonly scrubs: ScrubFields;
+  private readonly facts = new Map<string, string>();
   private groups: readonly ControlGroup[] = [];
   private controls = new Map<string, Control>();
   private layout = '';
@@ -151,6 +164,12 @@ export class Inspector {
     this.body.scrollTop = 0;
   }
 
+  /** Tell what a line about the built scene says. */
+  public setFact(id: string, text: string): void {
+    this.facts.set(id, text);
+    this.sync();
+  }
+
   public focusSearch(): void {
     this.search.focus();
     this.search.select();
@@ -193,7 +212,12 @@ export class Inspector {
     );
     const layout = JSON.stringify([
       this.tab,
-      this.groups.map(({ id, note, controls }) => [id, note, controls.map((control) => control.id)])
+      this.groups.map(({ id, note, controls, actions }) => [
+        id,
+        note,
+        controls.map((control) => control.id),
+        actions?.map((row) => row.actions.length)
+      ])
     ]);
     if (layout !== this.layout) {
       this.layout = layout;
@@ -206,7 +230,7 @@ export class Inspector {
   }
 
   private groupMarkup(group: ControlGroup): string {
-    const { id, label, note, stage, controls } = group;
+    const { id, label, note, stage, controls, actions = [] } = group;
     const switchable = stage !== undefined && STONE_STAGE_DEFINITIONS[stage].locked !== true;
     const lockable = controls.some((control) => control.fixed !== true && control.type !== 'toggle');
     return `
@@ -230,6 +254,7 @@ export class Inspector {
         <div class="group-body">
           ${note === undefined ? '' : `<p class="group-note">${escapeHtml(note)}</p>`}
           ${controls.map(controlMarkup).join('')}
+          ${actions.map(actionRow).join('')}
           ${id === 'mesh' ? '<button class="button" type="button" data-inspect="clear-sculpt">Clear sculpted edits</button>' : ''}
         </div>
       </section>`;
@@ -292,6 +317,13 @@ export class Inspector {
   ): void {
     if (control.type === 'range' || control.type === 'number') {
       syncScrubField(field, control, control.read(state), control.read(start));
+      return;
+    }
+    if (control.type === 'fact') {
+      const output = field.querySelector('output');
+      if (output !== null) {
+        output.textContent = this.facts.get(control.id) ?? '…';
+      }
       return;
     }
     field.classList.toggle('is-changed', isChanged(state, control));
