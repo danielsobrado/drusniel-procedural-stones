@@ -2,59 +2,63 @@
   "styles": {
     "blocks": {
       "along": "joints",
-      "flatness": 0.84,
+      "flatness": 0.965,
       "stretch": [
-        1.15,
-        0.9,
+        1.1,
+        0.95,
         1
       ],
-      "lean": 15,
-      "facets": 1,
-      "steps": 0.5,
+      "lean": 9,
+      "facets": 0.36,
+      "steps": 0.16,
       "layers": 1,
-      "bowl": 0.03
+      "bowl": 0,
+      "tries": 4
     },
     "slabs": {
       "along": "beds",
-      "flatness": 0.9,
+      "flatness": 0.965,
       "stretch": [
-        2,
-        0.62,
-        1.7
+        1.7,
+        0.7,
+        1.5
       ],
       "lean": 5,
-      "facets": 0.55,
-      "steps": 0.8,
+      "facets": 0.4,
+      "steps": 0.4,
       "layers": 5,
-      "bowl": 0
+      "bowl": 0,
+      "tries": 3
     },
     "crumble": {
       "along": "none",
-      "flatness": 0.55,
+      "flatness": 0.92,
       "stretch": [
         1,
         0.95,
         1
       ],
-      "lean": 30,
-      "facets": 1.2,
-      "steps": 0.25,
+      "lean": 18,
+      "facets": 0.55,
+      "steps": 0.12,
       "layers": 1.3,
-      "bowl": 0.05
+      "bowl": 0.01,
+      "tries": 5
     },
     "columns": {
       "along": "axis",
-      "flatness": 0.9,
+      "flatness": 0.94,
       "stretch": [
         0.7,
         1.7,
         0.7
       ],
       "lean": 6,
-      "facets": 0.7,
-      "steps": 0.15,
+      "facets": 0.38,
+      "steps": 0.12,
       "layers": 1,
-      "bowl": 0.1
+      "bowl": 0.03,
+      "tries": 3
     },
     "shards": {
       "along": "impact",
@@ -62,27 +66,29 @@
       "stretch": [
         0.7,
         0.8,
-        1.9
+        1.6
       ],
       "lean": 16,
       "facets": 0.35,
       "steps": 0.3,
       "layers": 1,
-      "bowl": 0.12
+      "bowl": 0.12,
+      "tries": 3
     },
     "flakes": {
       "along": "impact",
-      "flatness": 0.8,
+      "flatness": 0.88,
       "stretch": [
-        1.6,
-        1.6,
-        0.45
+        1.4,
+        1.4,
+        0.55
       ],
       "lean": 14,
-      "facets": 0.5,
-      "steps": 0.4,
+      "facets": 0.45,
+      "steps": 0.3,
       "layers": 1,
-      "bowl": 0.16
+      "bowl": 0.12,
+      "tries": 3
     },
     "cubes": {
       "along": "grid",
@@ -96,21 +102,23 @@
       "facets": 0,
       "steps": 1,
       "layers": 1,
-      "bowl": 0
+      "bowl": 0,
+      "tries": 1
     },
     "plates": {
       "along": "beds",
-      "flatness": 0.96,
+      "flatness": 0.975,
       "stretch": [
         1.9,
-        0.34,
+        0.4,
         1.6
       ],
       "lean": 3,
       "facets": 0.3,
-      "steps": 0.6,
+      "steps": 0.3,
       "layers": 7,
-      "bowl": 0
+      "bowl": 0,
+      "tries": 3
     },
     "bricks": {
       "along": "grid",
@@ -124,7 +132,8 @@
       "facets": 0.35,
       "steps": 0.3,
       "layers": 1,
-      "bowl": 0
+      "bowl": 0,
+      "tries": 2
     }
   },
   "groups": {

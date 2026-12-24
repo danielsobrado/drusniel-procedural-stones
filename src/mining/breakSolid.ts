@@ -1,7 +1,7 @@
 import { MATERIAL_CONFIG } from '../config/materialConfig';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { StoneRandom } from '../world/stones/StoneRandom';
-import { columnWalls, dot, minus, planBreak, planSnap, rockGrain, unit, type BreakSettings } from './BreakPlan';
+import { columnWalls, dot, minus, planBreaks, planSnap, rockGrain, unit, type BreakSettings } from './BreakPlan';
 import type { Point, RockDamage, RockShard, Solid, Strike } from './MiningTypes';
 import { Rubble, type Break, type Lump, type Vector } from './Rubble';
 import { finishShard } from './ShardMesh';
@@ -172,8 +172,9 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     let pieces: Lump[] | undefined;
     if (lump.volume > smallest * 2) {
       tag += 1;
-      for (let attempt = 0; attempt < ATTEMPTS && pieces === undefined; attempt += 1) {
-        pieces = part(lump, planBreak(rubble, lump, settings, depth, tag, attempt), LEAST_SHARE, attempt < CHOOSY ? sturdy * (1 - attempt * 0.12) : 0);
+      const plans = planBreaks(rubble, lump, settings, depth, tag, LEAST_SHARE * 1.2, ATTEMPTS);
+      for (let attempt = 0; attempt < plans.length && pieces === undefined; attempt += 1) {
+        pieces = part(lump, plans[attempt], LEAST_SHARE, attempt < CHOOSY ? sturdy * (1 - attempt * 0.12) : 0);
       }
     }
     if (pieces === undefined) {

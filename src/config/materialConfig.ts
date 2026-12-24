@@ -20,6 +20,7 @@ export interface BreakStyle {
   readonly layers: number;
   /** Hollow of a face like a shell, as a share of its size. */
   readonly bowl: number;
+  readonly tries: number;
 }
 
 /** How ore runs through its host. Lengths in metres. */
