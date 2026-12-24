@@ -49,7 +49,17 @@ export {
 } from './presets';
 export { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 export { oreVolume, veinDepth, veinShape, veinShare, type VeinShape } from '../mining/VeinField';
-export { MATERIAL_CONFIG, type RockMaterial } from '../config/materialConfig';
+export {
+  MATERIAL_CONFIG,
+  registerMaterial,
+  type MaterialPattern,
+  type OwnMaterial,
+  type PartTextures,
+  type RockMaterial,
+  type TextureMap,
+  type TexturedPart
+} from '../config/materialConfig';
+export { checkMaterial, defineMaterial, imagesOf, materialFromJson, materialToJson, type MaterialOverrides } from '../mining/OwnMaterials';
 export type { LevelSpec } from '../stones/DetailLevels';
 export type { SceneSettings } from '../stones/SceneSize';
 export { STONE_ARCHETYPE_IDS, type StoneArchetypeId } from '../world/stones/StoneRecipe';

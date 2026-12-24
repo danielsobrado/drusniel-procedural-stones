@@ -7,8 +7,13 @@ import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
  * names the map. Return undefined for a map that is not at hand.
  */
 export interface StoneTextureSource {
-  texture(path: string): THREE.Texture | undefined;
+  /** `use` tells maps of colour from maps of numbers where the path does not. */
+  texture(path: string, use?: TextureUse): THREE.Texture | undefined;
+  /** Settles once every map asked for so far has arrived or failed. Needed for images that load later. */
+  ready?(): Promise<void>;
 }
+
+export type TextureUse = 'color' | 'data';
 
 export interface SurfaceMaps {
   readonly color: THREE.Texture;
@@ -18,6 +23,9 @@ export interface SurfaceMaps {
 }
 
 export const GRAIN_PATH = 'perlinnoise.webp';
+
+/** Paths that need no base: another host, data, a blob or the root of this one. */
+const WHOLE_ADDRESS = /^([a-z][a-z\d+.-]*:|\/)/i;
 
 /** Loads maps below a base URL, each one once, and owns them. */
 export class UrlTextures implements StoneTextureSource {
@@ -29,10 +37,10 @@ export class UrlTextures implements StoneTextureSource {
     this.base = baseUrl.replace(/\/+$/, '');
   }
 
-  public texture(path: string): THREE.Texture {
+  public texture(path: string, use: TextureUse = path.includes('-color.') ? 'color' : 'data'): THREE.Texture {
     let texture = this.loaded.get(path);
     if (texture === undefined) {
-      texture = this.load(path);
+      texture = this.load(path, use);
       this.loaded.set(path, texture);
     }
     return texture;
@@ -50,8 +58,8 @@ export class UrlTextures implements StoneTextureSource {
     this.loaded.clear();
   }
 
-  private load(path: string): THREE.Texture {
-    const url = `${this.base}/${path}`;
+  private load(path: string, use: TextureUse): THREE.Texture {
+    const url = WHOLE_ADDRESS.test(path) ? path : `${this.base}/${path}`;
     let settle = (): void => undefined;
     const arrival = new Promise<void>((resolve) => {
       settle = resolve;
@@ -68,13 +76,37 @@ export class UrlTextures implements StoneTextureSource {
       }
     );
     texture.name = url;
-    texture.colorSpace = path.includes('-color.') ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.colorSpace = use === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     if (path !== GRAIN_PATH) {
       texture.anisotropy = ROCK_TEXTURE_CONFIG.anisotropy;
     }
     return texture;
+  }
+}
+
+/** Textures by the names a material gives its images: ready ones, or addresses to load. `rest` supplies everything else. */
+export class NamedTextures implements StoneTextureSource {
+  private readonly loader = new UrlTextures('.');
+
+  public constructor(
+    private readonly named: Readonly<Record<string, THREE.Texture | string>>,
+    private readonly rest?: StoneTextureSource
+  ) {}
+
+  public texture(path: string, use?: TextureUse): THREE.Texture | undefined {
+    const found = Object.hasOwn(this.named, path) ? this.named[path] : undefined;
+    return found === undefined ? this.rest?.texture(path, use) : typeof found === 'string' ? this.loader.texture(found, use) : found;
+  }
+
+  public async ready(): Promise<void> {
+    await Promise.all([this.loader.ready(), this.rest?.ready?.()]);
+  }
+
+  /** Free what this loaded; textures handed in stay with their owner. */
+  public dispose(): void {
+    this.loader.dispose();
   }
 }
 

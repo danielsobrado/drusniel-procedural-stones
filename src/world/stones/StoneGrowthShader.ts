@@ -17,14 +17,12 @@ import {
   STONE_PATINA_SETUP,
 } from "./StonePatinaShader";
 import {
-  STONE_ORE_COMMON,
-  STONE_ORE_FRESH,
   STONE_ORE_LIGHT,
   STONE_ORE_METAL,
   STONE_ORE_SHINE,
-  STONE_ORE_SKIN,
   STONE_ORE_VERTEX,
   STONE_ORE_VERTEX_COMMON,
+  stoneOreCode,
 } from "./StoneOreShader";
 import {
   STONE_COVER_COLOR,
@@ -705,6 +703,7 @@ export function applyStoneSurfaceShader(
     const defines = stoneLayerDefines(layers);
     // Rock without a material compiles exactly the shader it always had.
     const ore = (code: string): string => (layers.ore ? code : "");
+    const oreCode = layers.ore && stoneOreCode(layers.ore);
     normalFragment += STONE_LAYER_NORMAL + (layers.ore ? STONE_HEIGHT_SLOPE : STONE_HEIGHT_NORMAL);
     colorFragment =
       STONE_LAYER_SETUP +
@@ -715,10 +714,10 @@ export function applyStoneSurfaceShader(
       STONE_VEIN_COLOR +
       STONE_ICE_COLOR +
       STONE_PATINA_COLOR +
-      ore(STONE_ORE_SKIN) +
+      (oreCode?.skin ?? "") +
       colorFragment +
       STONE_COVER_COLOR +
-      ore(STONE_ORE_FRESH);
+      (oreCode?.fresh ?? "");
     const stylised = isPhysicalStyle(layers.style)
       ? ""
       : `${SKY_SIDE_AMBIENT}${LIGHTING_FLOOR}${SHEEN}`;
@@ -737,7 +736,7 @@ export function applyStoneSurfaceShader(
         "#include <common>",
         `#include <common>${fragmentCommon.replace(
           GROWTH_FRAGMENT_COMMON,
-          `${GROWTH_FRAGMENT_COMMON}${STONE_LAYER_FRAGMENT_COMMON}${ore(STONE_ORE_COMMON)}`,
+          `${GROWTH_FRAGMENT_COMMON}${STONE_LAYER_FRAGMENT_COMMON}${oreCode?.common ?? ""}`,
         )}`,
       )
       .replace(

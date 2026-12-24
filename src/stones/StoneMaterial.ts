@@ -4,6 +4,8 @@ import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
 import { applyStoneSurfaceShader, type StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import { findStage } from './StoneGeneration';
+import { materialOf } from '../mining/MaterialSettings';
+import { wearOwnImages } from './OwnImages';
 import { resolveSurfaceTexture } from './RockTextures';
 import { resolveStoneLayers, type LayerContext } from './StoneLayerSettings';
 import { stageParam, type StoneStage } from './StoneStages';
@@ -58,6 +60,8 @@ export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {
 export interface StoneMaterialMaps {
   readonly grain?: THREE.Texture;
   readonly surface?: StoneSurfaceTexture;
+  /** Where a rock material's own images come from. */
+  readonly own?: StoneTextureSource;
 }
 
 /** Material for an appearance, with its maps taken from a texture source. */
@@ -68,13 +72,14 @@ export function createStoneMaterial(
   const { stages, textureKey } = appearance;
   return createStoneMaterialWith(appearance, {
     grain: textures.texture(GRAIN_PATH),
-    surface: resolveSurfaceTexture(stages, textureKey, textures)
+    surface: resolveSurfaceTexture(stages, textureKey, textures),
+    own: textures
   });
 }
 
 export function createStoneMaterialWith(
   appearance: StoneAppearance,
-  { grain, surface }: StoneMaterialMaps
+  { grain, surface, own }: StoneMaterialMaps
 ): StoneMaterial {
   const { stages, style, debugView } = appearance;
   const config = stoneShaderConfig(stages);
@@ -87,12 +92,14 @@ export function createStoneMaterialWith(
   material.toneMapped = debugView === 'none';
   material.fog = debugView === 'none';
   const needsGrain = config.stoneGrainStrength > 0 || config.stoneGrainNormalStrength > 0;
+  const layers = resolveStoneLayers(stages, appearance);
+  const worn = own && appearance.material && wearOwnImages(materialOf(appearance.material), own, material, appearance.rich !== true);
   applyStoneSurfaceShader(
     material,
     config,
     needsGrain ? grain : undefined,
     surface,
-    resolveStoneLayers(stages, appearance)
+    worn && layers.ore ? { ...layers, ore: { ...layers.ore, own: worn } } : layers
   );
   return material;
 }

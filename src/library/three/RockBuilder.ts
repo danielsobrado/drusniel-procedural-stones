@@ -1,5 +1,6 @@
 import type { IndexedPositions } from '../../world/stones/MeshSignals';
 import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
+import { registeredMaterial } from '../../config/materialConfig';
 import { normalizeRockRecipe } from '../RockRecipe';
 import { previewBreak, type BreakPreview, type BreakReply, type BreakRequest } from '../../mining/breakJob';
 import type { RockDamage, Solid } from '../../mining/MiningTypes';
@@ -57,7 +58,7 @@ export class RockBuilder {
 
   /** Pieces and cracks of a solid, best asked for at the first blow. */
   public break(solid: Solid, damage: RockDamage): Promise<BreakPreview> {
-    return this.run({ id: this.nextId(), solid, damage }, (reply) =>
+    return this.run({ id: this.nextId(), solid, damage, own: registeredMaterial(solid.material) }, (reply) =>
       reply && 'broken' in reply ? reply.broken : previewBreak(solid, damage)
     );
   }

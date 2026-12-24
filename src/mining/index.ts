@@ -1,4 +1,5 @@
-export { MATERIAL_CONFIG, isMaterialKey, isToolKey, type BreakStyle, type MiningTool, type RockMaterial } from '../config/materialConfig';
+export { MATERIAL_CONFIG, isMaterialKey, isToolKey, registerMaterial, type BreakStyle, type MiningTool, type OwnMaterial, type RockMaterial } from '../config/materialConfig';
+export { checkMaterial, defineMaterial, type MaterialOverrides } from './OwnMaterials';
 export { previewBreak, type BreakPreview } from './breakJob';
 export { breakSolid, type BreakOptions } from './breakSolid';
 export { crackField, type CrackField } from './crackField';

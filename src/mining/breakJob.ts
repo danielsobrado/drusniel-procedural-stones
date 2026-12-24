@@ -1,3 +1,4 @@
+import { registerMaterial, type OwnMaterial } from '../config/materialConfig';
 import { breakSolid } from './breakSolid';
 import { crackField, type CrackField } from './crackField';
 import type { RockDamage, RockShard, Solid } from './MiningTypes';
@@ -14,6 +15,8 @@ export interface BreakRequest {
   readonly id: number;
   readonly solid: Solid;
   readonly damage: RockDamage;
+  /** The solid's material where it is the host's own, which a worker has not heard of. */
+  readonly own?: OwnMaterial;
 }
 
 export type BreakReply = { readonly id: number; readonly broken: BreakPreview } | { readonly id: number; readonly error: string };
@@ -41,6 +44,9 @@ export function previewBreak(solid: Solid, damage: RockDamage): BreakPreview {
 }
 
 /** The same in a worker, where every request brings a copy of its solid. */
-export function answerBreak({ solid, damage }: BreakRequest): BreakPreview {
+export function answerBreak({ solid, damage, own }: BreakRequest): BreakPreview {
+  if (own !== undefined) {
+    registerMaterial(own);
+  }
   return previewBreak(sameSolid(solid), damage);
 }

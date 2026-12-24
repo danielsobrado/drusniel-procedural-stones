@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { MINERAL_HABITS, type MaterialLook } from '../../config/materialConfig';
+import { OWN_TEXTURE_COMMON, ownTextureDefines, ownTextureUniforms, type OwnSurface } from './StoneOwnTextureShader';
+import { patternCode, patternKey, patternUniforms, STONE_PATTERN_COMMON } from './StonePatternShader';
 import { ACROSS, EDGE, FAR, PINCH, type VeinShape } from '../../mining/VeinField';
 
 /** Ore in the rock, and the raw inside that fresh faces show. */
@@ -10,6 +12,8 @@ export interface StoneOre {
   readonly vein?: VeinShape;
   /** How far weather has dulled the ore, relative to its material. */
   readonly tarnish: number;
+  /** Images of the host's own over all of this. */
+  readonly own?: OwnSurface;
 }
 
 export const STONE_ORE_VERTEX_COMMON = `
@@ -64,7 +68,7 @@ float oreDepth(vec3 point, float inner) {
 }
 `;
 
-export const STONE_ORE_COMMON = `
+const COMMON = `
 varying vec4 vOrePoint;
 varying vec3 vOreEye;
 varying vec3 vOreNormal;
@@ -240,13 +244,27 @@ vec3 oreInside(vec3 point, vec3 surface) {
 }
 `;
 
-const SKIN = `
+/** Where in the shader own images are laid on, or what they gave is used. */
+type WornPlace = 'bed' | 'whole' | 'face' | 'done' | 'rock' | 'inside' | 'lit' | 'chips';
+
+/** Code that only some materials need; the others compile without it. */
+interface Extras {
+  /** Functions that give a face of the ore and of the rock around it. */
+  readonly ore: string;
+  readonly host: string;
+  /** Lays own images of a part over the face at hand, or is empty. */
+  readonly wear: (part: 'skin' | 'inside' | 'vein', place: WornPlace) => string;
+  readonly patterned: boolean;
+  readonly soft: boolean;
+}
+
+const skinCode = ({ ore, wear, patterned }: Extras): string => `
 orePixel = length(fwidth(vOrePoint.xyz));
 if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
   vec3 point = vOrePoint.xyz;
   float ragged = stoneNoise3(point * 43.0) * 0.6 + stoneNoise3(point * 117.0) * 0.4;
   float share = 1.0;
-#ifdef STONE_ORE_HOST
+#ifdef STONE_ORE_HOST${wear('skin', 'bed')}
   if (vOrePoint.w < 1.5) {
     // Weather eats into the edge of a vein unevenly.
     float eaten = stoneNoise3(point * 11.0 + 3.0) * 0.6 + stoneNoise3(point * 27.0 + 8.0) * 0.4 - 0.5;
@@ -270,12 +288,12 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
   }
 #endif
   if (share > 0.001) {
-    OreFace face = oreFace(point);
-    vec3 color = oreInside(point, face.color);
+    OreFace face = ${ore}(point);
+    vec3 color = oreInside(point, face.color);${wear('vein', 'face')}
     float sheltered = (1.0 - stoneOpen) * 0.5 + (0.5 - stoneRelief) * 0.35;
     float dull = stoneNoise3(point * 5.7 + 61.0) * 0.45 + stoneNoise3(point * 19.0 + 5.0) * 0.3 + ragged * 0.25 + sheltered;
     float tarnish = smoothstep(0.86 - 0.8 * uOreWeather.x, 1.04 - 0.8 * uOreWeather.x, dull + 0.12) * step(0.001, uOreWeather.x);
-    color = mix(color, uOreSkin * mix(0.55, 1.3, ragged) * mix(0.45, 1.35, smoothstep(0.25, 0.75, stoneNoise3(point * 3.3 + 37.0) * 0.6 + stoneNoise3(point * 12.0 + 11.0) * 0.4)) * mix(0.85, 1.15, face.color.r), tarnish * 0.94);
+    color = mix(color, uOreSkin * mix(0.55, 1.3, ragged) * mix(0.45, 1.35, smoothstep(0.25, 0.75, stoneNoise3(point * 3.3 + 37.0) * 0.6 + stoneNoise3(point * 12.0 + 11.0) * 0.4)) * mix(0.85, 1.15, face.color.r), tarnish * ${patterned ? 0.55 : 0.94});${patterned ? '\n    color = mix(color, color * 0.5 + uOreSkin * 0.1, oreMark * tarnish * 0.6);\n    stoneGlow += oreLit * share * (1.0 - tarnish * 0.4);' : ''}
     // The grain of the skin's own scan ties ore and rock together.
     color *= mix(1.0, 0.62 + 0.76 * stoneRelief, 0.6 * (1.0 - uOreLight.y * 0.7));
     diffuseColor.rgb = mix(diffuseColor.rgb, color, share);
@@ -287,12 +305,12 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
     float polished = (1.0 - tarnish) * share * (STONE_ORE_HABIT == 0 ? 0.4 : 0.92);
     stoneTilt = mix(stoneTilt * (1.0 - polished), face.tilt * (1.0 - tarnish * 0.6) + stoneTilt * 0.35 * (1.0 - polished), share);
     stoneHeight = stoneHeight * (1.0 - polished) + (face.height + 0.004 + ragged * 0.004 * (1.0 - polished)) * share;
-    stoneGlow += color * uOreLight.w * share * (1.0 - tarnish * 0.8) * mix(0.3, 1.1, dot(color, STONE_LUMA));
-  }
+    stoneGlow += color * uOreLight.w * share * (1.0 - tarnish * 0.8) * mix(0.3, 1.1, dot(color, STONE_LUMA));${wear('vein', 'done')}
+  }${wear('skin', 'whole')}
 }
 `;
 
-const FRESH = `
+const freshCode = ({ ore, host, wear, patterned, soft }: Extras): string => `
 {
   float covered = 1.0 - max(stoneMossCover, stoneCover);
   oreMetal *= covered;
@@ -305,7 +323,7 @@ if (vOreFresh > 0.005) {
   float broken = smoothstep(0.3, 0.7, vOreFresh + (stoneNoise3(point * 61.0) - 0.5) * 0.35);
   float share = 1.0;
 #ifdef STONE_ORE_HOST
-  OreFace rock = oreGrains(point, uHostColors, uHostGrain, uHostSparkle);
+  OreFace rock = ${host};${wear('inside', 'rock')}
   float depth = oreDepth(point, 1.0) + (stoneNoise3(point * 57.0) - 0.5) * 0.008;
   float soft = max(${EDGE} * 0.6, orePixel * 0.75);
   share = vOrePoint.w > 1.5 ? 1.0 : smoothstep(-soft, soft, depth);
@@ -327,8 +345,8 @@ if (vOreFresh > 0.005) {
   float clear = 0.0;
   vec3 glow = vec3(0.0);
   if (share > 0.001) {
-    OreFace face = oreFace(point);
-    vec3 inside = oreInside(point, face.color);
+    OreFace face = ${ore}(point);
+    vec3 inside = oreInside(point, face.color);${wear('vein', 'inside')}${wear('inside', 'inside')}
     color = mix(color, inside, share);
     tilt = mix(tilt, face.tilt, share);
     height = mix(height, face.height, share);
@@ -336,12 +354,12 @@ if (vOreFresh > 0.005) {
     shine = mix(shine, max(0.4, 1.0 - face.rough), share);
     metal = uOreLight.x * share;
     clear = uOreLight.y * share;
-    glow = inside * uOreLight.w * share * mix(0.3, 1.1, dot(inside, STONE_LUMA));
+    glow = inside * uOreLight.w * share * mix(0.3, 1.1, dot(inside, STONE_LUMA));${patterned ? '\n    glow += oreLit * share;' : ''}${wear('vein', 'lit')}${wear('inside', 'lit')}
   }
   // Chips: flat facets at two sizes, each sprung off at its own angle.
   vec3 torn = point + (vec3(stoneNoise3(point * 5.0), stoneNoise3(point * 5.0 + 7.0), stoneNoise3(point * 5.0 + 15.0)) - 0.5) * 0.1;
   // Crystals, glass and cubes break in their own way instead.
-  float grained = STONE_ORE_HABIT == 0 ? 1.0 : 1.0 - share * 0.75;
+  float grained = STONE_ORE_HABIT == 0 ? 1.0 : 1.0 - share * 0.75;${soft ? '\n  grained *= uOreChips;' : ''}${wear('inside', 'chips')}
   float chipNear = grained * (1.0 - smoothstep(0.01, 0.05, orePixel));
   vec4 slabs = oreCells(torn * vec3(5.0, 7.5, 5.0));
   vec4 chips = oreCells(torn * vec3(17.0, 24.0, 17.0) + 5.0);
@@ -362,12 +380,86 @@ if (vOreFresh > 0.005) {
 }
 `;
 
+const isSoft = ({ chips = 1 }: MaterialLook): boolean => chips < 1;
+
 const plainOutside = (code: string): string => `#ifndef STONE_CLAY\n${code}\n#endif\n`;
 
-/** Ore on the weathered skin: over the rock's own age, under moss, dust and snow. */
-export const STONE_ORE_SKIN = plainOutside(SKIN);
-/** Fresh faces: nothing has grown or settled on them yet. */
-export const STONE_ORE_FRESH = plainOutside(FRESH);
+/** Calls that lay own images over the look, by the place they are made from. */
+function wearCalls({ own, host }: StoneOre): Extras['wear'] {
+  const parts = own?.images.parts ?? [];
+  const call = (part: string, detail: string, names: string): string => `\n    wearOwn(STONE_OWN_${part.toUpperCase()}, point, ${detail}, ${names});`;
+  /** Shade of a drawn colour next to the mean of its minerals. */
+  const shade = (color: string, name: 'Ore' | 'Host'): string =>
+    `dot(${color}, STONE_LUMA) / max(0.01, dot(mix(mix(u${name}Colors[0], u${name}Colors[1], u${name}Grain.x), u${name}Colors[2], u${name}Grain.y), STONE_LUMA))`;
+  const overSkin = `\n    float ownMetalSkin = 0.0;\n    vec3 ownGlowSkin = vec3(0.0);${call('skin', '0.55 + 0.9 * stoneRelief', 'diffuseColor.rgb, stoneTilt, stoneHeight, stoneRoughness, ownMetalSkin, ownGlowSkin')}\n    oreMetal = max(oreMetal, ownMetalSkin);\n    oreShine = max(oreShine, ownMetalSkin);\n    stoneGlow += ownGlowSkin;`;
+  return (part, place) => {
+    // Rock that bears no veins has no such part to dress.
+    if (!parts.includes(part) || (part === 'vein' && host === undefined)) {
+      return '';
+    }
+    if (part === 'skin') {
+      return place === (host === undefined ? 'whole' : 'bed') ? `\n  if (vOrePoint.w < 1.5) {${overSkin}\n  }` : '';
+    }
+    // The inside is the rock around the ore, or the material itself where there is no other rock.
+    if (part === 'inside' && host !== undefined && (place === 'inside' || place === 'lit')) {
+      return '';
+    }
+    switch (place) {
+      case 'face':
+        return `\n    float ownMetal = uOreLight.x;\n    vec3 ownGlow = vec3(0.0);${call(part, shade('color', 'Ore'), 'color, face.tilt, face.height, face.rough, ownMetal, ownGlow')}`;
+      case 'done':
+        return '\n    oreMetal = ownMetal * share * (1.0 - tarnish);\n    stoneGlow += ownGlow * share;';
+      case 'rock':
+        return `\n  float ownMetal = 0.0;\n  vec3 ownGlow = vec3(0.0);${call(part, shade('rock.color', 'Host'), 'rock.color, rock.tilt, rock.height, rock.rough, ownMetal, ownGlow')}`;
+      case 'inside':
+        return `\n    float ownOreMetal = uOreLight.x;\n    vec3 ownOreGlow = vec3(0.0);${call(part, shade('inside', 'Ore'), 'inside, face.tilt, face.height, face.rough, ownOreMetal, ownOreGlow')}`;
+      case 'lit':
+        return '\n    metal = ownOreMetal * share;\n    glow += ownOreGlow * share;';
+      default:
+        return `\n  grained *= mix(1.0, 0.35 + 0.65 * uOwnHabit[STONE_OWN_${part.toUpperCase()}].y, uOwnHabit[STONE_OWN_${part.toUpperCase()}].x);`;
+    }
+  };
+}
+
+/** Fragment code of a material: what it declares, its weathered skin, and the faces it is broken open on. */
+export interface StoneOreCode {
+  readonly common: string;
+  /** Goes over the rock's own age, under moss, dust and snow. */
+  readonly skin: string;
+  /** Nothing has grown or settled on fresh faces yet. */
+  readonly fresh: string;
+}
+
+export function stoneOreCode(ore: StoneOre): StoneOreCode {
+  const { look, host, own } = ore;
+  const grains = 'oreGrains(point, uHostColors, uHostGrain, uHostSparkle)';
+  const drawn = (name: 'Ore' | 'Host', face: string): string => `
+OreFace ${name.toLowerCase()}Drawn(vec3 point) {
+  OreFace face = ${face};
+  draw${name}(point, face);
+  return face;
+}
+`;
+  const extras: Extras = {
+    ore: look.pattern ? 'oreDrawn' : 'oreFace',
+    host: host?.pattern ? 'hostDrawn(point)' : grains,
+    wear: wearCalls(ore),
+    patterned: look.pattern !== undefined,
+    soft: isSoft(look)
+  };
+  return {
+    common: [
+      COMMON,
+      look.pattern || host?.pattern ? STONE_PATTERN_COMMON : '',
+      look.pattern ? patternCode('Ore', look.pattern) + drawn('Ore', 'oreFace(point)') : '',
+      host?.pattern ? patternCode('Host', host.pattern) + drawn('Host', grains) : '',
+      extras.soft ? 'uniform float uOreChips;\n' : '',
+      own ? OWN_TEXTURE_COMMON : ''
+    ].join(''),
+    skin: plainOutside(skinCode(extras)),
+    fresh: plainOutside(freshCode(extras))
+  };
+}
 
 export const STONE_ORE_METAL = `
 metalnessFactor = oreMetal;
@@ -396,12 +488,16 @@ if (oreClear > 0.0) {
 #endif
 `;
 
-export function stoneOreDefines({ look, host }: StoneOre): string {
+export function stoneOreDefines({ look, host, own }: StoneOre): string {
   return [
     '#define STONE_ORE',
     `#define STONE_ORE_HABIT ${MINERAL_HABITS.indexOf(look.habit)}`,
     host ? '#define STONE_ORE_HOST' : '',
-    look.clear > 0 ? '#define STONE_ORE_CLEAR' : ''
+    look.clear > 0 ? '#define STONE_ORE_CLEAR' : '',
+    look.pattern ? `#define STONE_ORE_PATTERN ${patternKey(look.pattern)}` : '',
+    host?.pattern ? `#define STONE_HOST_PATTERN ${patternKey(host.pattern)}` : '',
+    isSoft(look) ? '#define STONE_ORE_SOFT' : '',
+    ...(own ? ownTextureDefines(own) : [])
   ]
     .filter(Boolean)
     .join('\n');
@@ -410,7 +506,7 @@ export function stoneOreDefines({ look, host }: StoneOre): string {
 const colorsOf = ({ fresh }: MaterialLook): THREE.Color[] => fresh.map((color) => new THREE.Color(color));
 const grainOf = ({ mix: [second, dark], grain, rough }: MaterialLook): number[] => [second, dark, grain, rough];
 
-export function stoneOreUniforms({ look, host, vein, tarnish }: StoneOre): Record<string, THREE.IUniform> {
+export function stoneOreUniforms({ look, host, vein, tarnish, own }: StoneOre): Record<string, THREE.IUniform> {
   const { metal, clear, sparkle, glow, cover, coat, stain, skin } = look;
   return {
     uOreColors: { value: colorsOf(look) },
@@ -428,6 +524,10 @@ export function stoneOreUniforms({ look, host, vein, tarnish }: StoneOre): Recor
       uVeinHabit: { value: [vein.wander, vein.amount, vein.richness, vein.exposure] },
       uVeinNormal: { value: vein.normal },
       uVeinAcross: { value: vein.across }
-    })
+    }),
+    ...(look.pattern && patternUniforms('Ore', look.pattern)),
+    ...(host?.pattern && patternUniforms('Host', host.pattern)),
+    ...(isSoft(look) && { uOreChips: { value: look.chips } }),
+    ...(own && ownTextureUniforms(own))
   };
 }

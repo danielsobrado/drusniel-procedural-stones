@@ -61,7 +61,8 @@ export function createRockMaterial(recipe: unknown, options: RockMaterialOptions
     },
     {
       grain: textures?.texture(GRAIN_PATH) ?? generatedSurface().arm,
-      surface: scan ?? (texture && standIn && { ...standIn, contrast: 1, ...textureStrengths(texture) })
+      surface: scan ?? (texture && standIn && { ...standIn, contrast: 1, ...textureStrengths(texture) }),
+      own: textures
     }
   );
 }

@@ -35,6 +35,23 @@ export interface VeinHabit {
 export const MINERAL_HABITS = ['grains', 'crystals', 'glass', 'cubes'] as const;
 export const GROWTH_KINDS = ['crystals', 'cubes', 'blades', 'nuggets'] as const;
 
+export const PATTERN_KINDS = ['beds', 'rings', 'wisps', 'stones', 'bones', 'pores', 'courses'] as const;
+
+/** A drawing that runs right through a material. Lengths in metres. */
+export interface MaterialPattern {
+  readonly kind: (typeof PATTERN_KINDS)[number];
+  readonly size: number;
+  readonly amount: number;
+  readonly wander: number;
+  /** Slope of bands, in degrees. */
+  readonly dip: number;
+  /** Distance between the centres of rings, and whether those are drawn out into upright trunks. */
+  readonly spread: number;
+  readonly upright: number;
+  readonly color: string;
+  readonly glow: number;
+}
+
 /** How a material looks on the skin and where it is broken open. */
 export interface MaterialLook {
   readonly fresh: readonly [string, string, string];
@@ -50,6 +67,41 @@ export interface MaterialLook {
   readonly clear: number;
   readonly sparkle: number;
   readonly glow: number;
+  /** How far fresh faces chip into facets; 1 when absent. */
+  readonly chips?: number;
+  readonly pattern?: MaterialPattern;
+}
+
+/** Parts of a rock that can wear images of their own. */
+export const TEXTURED_PARTS = ['skin', 'inside', 'vein'] as const;
+export type TexturedPart = (typeof TEXTURED_PARTS)[number];
+
+/** Images a part can wear; `arm` packs occlusion, roughness and metalness into red, green and blue. */
+export const TEXTURE_MAPS = ['color', 'normal', 'roughness', 'metalness', 'occlusion', 'height', 'glow', 'arm'] as const;
+export type TextureMap = (typeof TEXTURE_MAPS)[number];
+
+/** Images of the host's own over the procedural look, projected from three sides in the rock's own space. */
+export interface PartTextures {
+  /** What the host's texture source knows each image by, such as a path or a URL. */
+  readonly maps: Readonly<Partial<Record<TextureMap, string>>>;
+  /** Normal maps made for DirectX have their green channel upside down. */
+  readonly flipNormal: boolean;
+  /** Metres that an image covers. */
+  readonly size: number;
+  /** Turn on the faces, in degrees. */
+  readonly turn: number;
+  /** Strength of the normal map, and depth of the height map in metres. */
+  readonly normal: number;
+  readonly height: number;
+  readonly tint: string;
+  readonly brightness: number;
+  readonly contrast: number;
+  readonly glow: number;
+  /** Share over the procedural look, and how much of its grain and veins shows through. */
+  readonly share: number;
+  readonly blend: number;
+  /** Sides an image is projected from on low quality, 1 or 3. */
+  readonly projections: number;
 }
 
 /** Pieces of ore that stand proud of the skin. */
@@ -77,6 +129,21 @@ export interface RockMaterial {
   readonly vein?: VeinHabit;
   readonly look: MaterialLook;
   readonly grows?: OutcropHabit;
+  readonly textures?: Readonly<Partial<Record<TexturedPart, PartTextures>>>;
+}
+
+/** A material that a host brings along, under a key of its own. */
+export interface OwnMaterial extends RockMaterial {
+  readonly key: string;
+}
+
+/** Least, most and usual value of a number in a material, with the step and the label that an editor gives it. */
+export interface MaterialRange {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly default: number;
+  readonly label: string;
 }
 
 export interface MiningTool {
@@ -97,6 +164,10 @@ interface MaterialConfig {
   readonly groups: Readonly<Record<string, string>>;
   readonly materials: Readonly<Record<string, RockMaterial>>;
   readonly tools: Readonly<Record<string, MiningTool>>;
+  /** Bounds of every number in a material, by the section it is in. */
+  readonly ranges: Readonly<Record<'break' | 'vein' | 'look' | 'pattern' | 'grows' | 'textures', Readonly<Record<string, MaterialRange>>>>;
+  readonly labels: Readonly<Record<'styles' | 'habits' | 'growths' | 'patterns' | 'parts' | 'maps', Readonly<Record<string, string>>>>;
+  readonly images: { readonly largest: number };
   readonly breaking: {
     readonly work: number;
     readonly smallest: number;
@@ -110,6 +181,26 @@ interface MaterialConfig {
 }
 
 export const MATERIAL_CONFIG = data as unknown as MaterialConfig;
+
+/**
+ * Make a material of the host's own known by its key, for breaking and striking. Built-in
+ * materials cannot be replaced, and lists of materials go on without it.
+ */
+export function registerMaterial(material: OwnMaterial): void {
+  if (Object.keys(MATERIAL_CONFIG.materials).includes(material.key)) {
+    throw new RangeError(`"${material.key}" is a built-in material. Give your own another key.`);
+  }
+  Object.defineProperty(MATERIAL_CONFIG.materials, material.key, { value: material, configurable: true, enumerable: false });
+}
+
+/** Material of the host's own that was registered under a key. */
+export function registeredMaterial(key: unknown): OwnMaterial | undefined {
+  if (typeof key !== 'string') {
+    return undefined;
+  }
+  const own = Object.getOwnPropertyDescriptor(MATERIAL_CONFIG.materials, key);
+  return own?.enumerable === false ? (own.value as OwnMaterial) : undefined;
+}
 
 export function isMaterialKey(value: unknown): value is string {
   return typeof value === 'string' && Object.hasOwn(MATERIAL_CONFIG.materials, value);
