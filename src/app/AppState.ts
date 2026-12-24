@@ -24,7 +24,8 @@ export type StateChangeReason =
   | 'sculpt'
   | 'walk'
   | 'arena'
-  | 'mined';
+  | 'mined'
+  | 'splats';
 
 /** A project with its own history, set aside for comparison. */
 export interface ProjectSlot {

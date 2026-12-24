@@ -30,6 +30,7 @@ export interface LabConfig {
   readonly post: Record<string, ControlRange>;
   readonly sculpt: Record<string, ControlRange>;
   readonly walk: Record<string, ControlRange>;
+  readonly splats: Record<string, ControlRange>;
 }
 
 function asRange(value: unknown, path: string): ControlRange {
@@ -94,7 +95,8 @@ function parseLabConfig(source: unknown): LabConfig {
     weather: asRangeMap(raw.weather, 'weather'),
     post: asRangeMap(raw.post, 'post'),
     sculpt: asRangeMap(raw.sculpt, 'sculpt'),
-    walk: asRangeMap(raw.walk, 'walk')
+    walk: asRangeMap(raw.walk, 'walk'),
+    splats: asRangeMap(raw.splats, 'splats')
   };
 }
 

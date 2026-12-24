@@ -204,6 +204,8 @@ export class LabRenderer {
   private readonly paintedSkies = new Map<string, THREE.Texture>();
   private readonly skyDome = new SkyDome();
   private readonly weather = new Weather();
+  /** Prepares the stage for every picture and may have it painted more than once, each time in part. */
+  public painter: ((paint: () => void) => void) | null = null;
   private post: PostSettings | null = null;
   private chain: PostChain | null = null;
   /** Colour of the sunlit air, as shown on screen. */
@@ -1031,6 +1033,14 @@ export class LabRenderer {
 
   /** One picture on the canvas, through the effects while any of them is on. */
   private draw(): void {
+    if (this.painter === null) {
+      this.paint();
+    } else {
+      this.painter(() => this.paint());
+    }
+  }
+
+  private paint(): void {
     const { post, renderer, scene, camera } = this;
     const plan = post === null ? null : planPost(post, this.richTier);
     if (post === null || plan === null || !plan.active) {

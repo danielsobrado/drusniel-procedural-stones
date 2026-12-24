@@ -52,6 +52,7 @@ const MENU: readonly (readonly Command[])[] = [
     { id: 'share-link', label: 'Share a link', icon: 'link' },
     { id: 'snapshot', label: 'Save picture', icon: 'image' },
     { id: 'export-glb', label: 'Export 3D model (GLB)', icon: 'cube' },
+    { id: 'export-splats', label: 'Export splats (PLY, SPZ, GLB)', icon: 'cube' },
     { id: 'export-recipe', label: 'Export recipe for games (JSON)', icon: 'save' }
   ],
   [

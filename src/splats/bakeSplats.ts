@@ -25,8 +25,9 @@ export interface SurfaceProbes extends SurfacePoints {
 
 export interface BakedSplats {
   readonly cloud: SplatCloud;
-  /** Splats of the surface come first; the rest lies inside. */
+  /** Splats of the surface come first, then the soft ground beneath a clear surface; the rest lies inside. */
   readonly surface: number;
+  readonly backing: number;
 }
 
 const SURFACE_OPACITY = 0.98;
@@ -107,7 +108,7 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
   const front = places.length === points.count ? whole : pickSplats(whole, places);
   if (inner <= 0) {
     onProgress?.(1);
-    return { cloud: front, surface: front.count };
+    return { cloud: front, surface: front.count, backing: 0 };
   }
   const probeAt = nearestProbe(probes);
   const room = new Float32Array(points.count);
@@ -131,5 +132,5 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
   }
   const depths = innerSplats(points, grid, soft, room.map((value) => value * 0.45), { count: innerCount, amount: Math.min(1, inner), depth: innerDepth, seed });
   onProgress?.(1);
-  return { cloud: joinClouds([front, backing, depths]), surface: front.count };
+  return { cloud: joinClouds([front, backing, depths]), surface: front.count, backing: backing.count };
 }

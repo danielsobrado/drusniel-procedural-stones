@@ -2,7 +2,7 @@ import { LevelStore, type BuiltLevels } from '../preview/LevelStore';
 import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelView';
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
-import { exportLevels, trianglesOf, zipFiles } from '../export/LevelExport';
+import { exportLevels, trianglesOf, zipFiles, type ExportFile } from '../export/LevelExport';
 import { withAddedLevel } from '../stones/DetailLevels';
 import { floorAtSize, recipeAtSize, viewAtSize } from '../stones/SceneSize';
 import { LIBRARY_CONFIG } from '../config/libraryConfig';
@@ -24,7 +24,7 @@ import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from 
 import { labGrainTexture, surfaceMaps } from '../stones/SurfaceMaps';
 import { MATERIAL_IMAGES } from '../stones/MaterialImages';
 import { imagesOf, materialFromJson, materialToJson } from '../mining/OwnMaterials';
-import type { TexturedPart, TextureMap } from '../config/materialConfig';
+import { MATERIAL_CONFIG, type TexturedPart, type TextureMap } from '../config/materialConfig';
 import { addMaterial, copyMaterial, deleteMaterial, editTextures, guessMap, restoreMaterial } from './MaterialShelf';
 import { MATERIAL_COMMANDS } from '../ui/MaterialControls';
 import { followShelf } from '../ui/MaterialTiles';
@@ -88,6 +88,8 @@ import { pieceCredits } from '../ui/credits';
 import { RockBar } from '../ui/RockBar';
 import { SculptBar } from '../ui/SculptBar';
 import { piecesNeeded, type SourceKind } from '../stones/RockSource';
+import { SplatSession } from '../splatting/SplatSession';
+import { SPLAT_COMMANDS, SPLAT_FACT } from '../ui/SplatControls';
 import { UiPreferences } from '../ui/UiPreferences';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
@@ -177,6 +179,7 @@ export class App {
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly mining: MineSession;
+  private readonly splats: SplatSession;
   /** Mean colour of the rock on stage. */
   private skinTone: readonly [number, number, number] = [0.5, 0.5, 0.5];
   private readonly outline = createOutlineMaterial();
@@ -358,6 +361,27 @@ export class App {
     });
     this.exportDialog = new ExportDialog(root, (choice) => void this.exportChosen(choice));
 
+    this.splats = new SplatSession({
+      renderer: this.renderer,
+      viewport: this.shell.elements.viewport,
+      root,
+      project: () => this.state.state,
+      settled: () => this.stageSettled,
+      ready: () => this.canSplat(),
+      stones: () => this.stonesOnStage(),
+      clearness: () => this.clearness(),
+      snowLift: () => {
+        const snow = resolveSnow(this.state.state.stages);
+        return snow === undefined ? 0 : snow.amount * snow.thickness;
+      },
+      meshFiles: () => this.meshFiles(),
+      name: () => this.exportName(this.state.state),
+      change: (mutate) => this.state.update('splats', mutate),
+      tell: (fact) => this.inspector.setFact(SPLAT_FACT, fact),
+      say: (message) => this.shell.toast(message),
+      complain: (message) => this.shell.toast(message, 'error')
+    });
+
     this.shell.onInspectorTab((tab) => this.inspector.show(tab));
 
     this.sculptBar = new SculptBar(this.shell.elements.viewport, () => this.state.state, {
@@ -426,11 +450,16 @@ export class App {
     if (reason === 'mined') {
       return;
     }
+    if (reason === 'splats') {
+      this.splats.follow();
+      return;
+    }
     if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
       this.applyLighting(project);
       this.renderer.setTurntable(project.turntable);
       this.renderer.setWireframe(project.wireframe);
       this.sculptor.setBrush(this.brushState(project));
+      this.splats.follow();
       return;
     }
 
@@ -608,6 +637,10 @@ export class App {
 
   /** Whether everything asked for is on stage. */
   public get settled(): boolean {
+    return this.stageSettled && this.splats.settled;
+  }
+
+  private get stageSettled(): boolean {
     const levels = this.levelChoice === null || (!this.levels.busy && this.levelView.settled);
     return levels && !this.builder.busy && !this.staging && !this.fetching && this.rebuildFrame === 0 && this.renderer.settled;
   }
@@ -930,6 +963,20 @@ export class App {
     this.renderer.wake();
     this.shell.setBusy(this.builder.busy);
     this.open();
+    this.splats.follow();
+  }
+
+  /** Splats stand for finished stones and scenes, not for ones being shaped, walked on or mined. */
+  private canSplat(): boolean {
+    const { mode, sculpt } = this.state.state;
+    return (mode === 'single' || mode === 'cluster') && !sculpt.active && !this.mining.wanted && this.shown?.packet.draft === false;
+  }
+
+  /** How far light goes into what the rocks are made of. */
+  private clearness(): number {
+    const { material } = this.state.state;
+    const own = this.stonesOnStage().reduce((most, { userData }) => Math.max(most, Number(userData.clear ?? 0)), 0);
+    return Math.max(own, material === null ? 0 : (material.own ?? MATERIAL_CONFIG.materials[material.key]).look.clear);
   }
 
   private stageField(state: ProjectState): void {
@@ -956,6 +1003,7 @@ export class App {
       this.scheduleFieldRebuild(state, force);
       this.shell.setBusy(false);
       this.open();
+      this.splats.follow();
     });
   }
 
@@ -1314,6 +1362,15 @@ export class App {
       downloadJson(recipe, `${recipe.archetype}-${recipe.seed}.stone.json`);
       this.shell.toast('Recipe exported. The library rebuilds this rock from it.');
     });
+    this.shell.onCommand('export-splats', () => void this.splats.openExport());
+    this.shell.onCommand(SPLAT_COMMANDS.again, () => this.splats.again());
+    this.shell.onCommand(SPLAT_COMMANDS.compare, () => this.splats.compare(true));
+    this.shell.onCommand(SPLAT_COMMANDS.open, () => this.splats.pickFile());
+    this.shell.onCommand(SPLAT_COMMANDS.remove, () =>
+      this.state.update('splats', (draft) => {
+        draft.splats.file = null;
+      })
+    );
     this.shell.onCommand('levels-show', () => this.toggleLevels());
     this.shell.onCommand('levels-add', () =>
       this.state.update('surface', (draft) => {
@@ -1547,7 +1604,9 @@ export class App {
         await navigator.clipboard.writeText(url);
         this.shell.toast(
           imagesOf(this.state.state.material?.own ?? {}).length === 0
-            ? 'Link copied. It opens this exact stone and view.'
+            ? this.state.state.splats.file === null
+              ? 'Link copied. It opens this exact stone and view.'
+              : 'Link copied. The file of splats stays here; whoever opens the link is told that it is missing.'
             : 'Link copied. Your images stay here, so it opens without them. A saved project takes them along.'
         );
       }
@@ -1559,6 +1618,17 @@ export class App {
   }
 
   private bindFiles(): void {
+    const { viewport } = this.shell.elements;
+    viewport.addEventListener('dragover', (event) => event.preventDefault());
+    viewport.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const [file] = event.dataTransfer?.files ?? [];
+      if (file !== undefined && SplatSession.takes(file)) {
+        void this.splats.openFile(file);
+      } else if (file !== undefined && file.name.toLowerCase().endsWith('.json')) {
+        void this.openProjectFile(file);
+      }
+    });
     this.shell.elements.projectInput.addEventListener('change', () => {
       const file = this.shell.elements.projectInput.files?.[0];
       this.shell.elements.projectInput.value = '';
@@ -1827,15 +1897,8 @@ export class App {
     this.exportDialog.setWorking(true);
     try {
       const { levels } = await this.levels.build(state);
-      const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
-      const name = preset?.archetype === state.archetype ? preset.id : state.archetype;
-      const files = await exportLevels(chosen.map((index) => levels[index]), {
-        ...options,
-        name,
-        places: this.trails,
-        own: MATERIAL_IMAGES.exportOf(state.material),
-        surface: resolveSurfaceTexture(state.stages, state.textureKey, MATERIAL_IMAGES)
-      });
+      const name = this.exportName(state);
+      const files = await exportLevels(chosen.map((index) => levels[index]), { ...options, name, ...this.exportSkin(state) });
       if (files.length === 1) {
         downloadBlob(new Blob([files[0].data], { type: GLB_TYPE }), files[0].name);
       } else {
@@ -1851,6 +1914,26 @@ export class App {
     } finally {
       this.exportDialog.setWorking(false);
     }
+  }
+
+  private exportName(state: ProjectState): string {
+    const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
+    return preset?.archetype === state.archetype ? preset.id : state.archetype;
+  }
+
+  private exportSkin(state: ProjectState) {
+    return {
+      places: this.trails,
+      own: MATERIAL_IMAGES.exportOf(state.material),
+      surface: resolveSurfaceTexture(state.stages, state.textureKey, MATERIAL_IMAGES)
+    };
+  }
+
+  /** The scene as one GLB with all its levels and a mesh to collide with. */
+  private async meshFiles(): Promise<ExportFile[]> {
+    const { state } = this.state;
+    const { levels } = await this.levels.build(state);
+    return exportLevels(levels, { name: this.exportName(state), layout: 'together', collision: 'mesh', joined: true, ...this.exportSkin(state) });
   }
 
   private async exportCurrentGlb(): Promise<void> {

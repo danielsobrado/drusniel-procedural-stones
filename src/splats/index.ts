@@ -5,6 +5,7 @@ export { innerSplats, type InnerOptions } from './innerSplats';
 export { isGlb, readSplatGlb, SPLAT_EXTENSION, writeSplatGlb } from './gltf';
 export { isPly, readPly, writePly, type UpAxis } from './ply';
 export { ringViews, ViewPlan, type PlannedView, type ViewPlanOptions } from './planViews';
+export { placeCloud, type Placement } from './placeCloud';
 export { isSpz, readSpz, writeSpz } from './spz';
 export { sampleSurface, type SamplerOptions, type SplatSurface, type SurfaceSamples } from './surfaceSampler';
 export { solidFromSplats, type SolidOptions, type SplatSolid } from './solidFromSplats';

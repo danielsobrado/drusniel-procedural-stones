@@ -23,6 +23,7 @@ import { normalizeFormationDamage } from '../mining/cliffs/damage';
 import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizeSplats, type SplatSettings } from '../splatting/SplatSettings';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
@@ -229,6 +230,8 @@ export interface ProjectState {
   sculptLayer: SculptLayer | null;
   walk: WalkSettings;
   arena: { place: WalkPlace };
+  /** Whether the scene is drawn by its shader or as splats, and the file of splats in its place. */
+  splats: Mutable<SplatSettings>;
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
@@ -309,7 +312,8 @@ export function createDefaultProject(): ProjectState {
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,
     walk: tableDefaults<WalkSettings>('walk'),
-    arena: { place: 'course' }
+    arena: { place: 'course' },
+    splats: normalizeSplats({})
   };
 }
 
@@ -552,6 +556,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   base.paths = normalizePaths(raw.paths);
   base.mined = normalizeMined(raw.mined);
   base.levels = normalizeLevels(raw.levels);
+  base.splats = normalizeSplats(raw.splats);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);

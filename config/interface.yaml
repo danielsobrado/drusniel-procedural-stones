@@ -221,6 +221,17 @@ labels:
     skylineHeight: Skyline height
     aurora: Aurora
     auroraHue: Aurora hue (°)
+  splats:
+    detail: More splats on edges
+    inner: Light inside
+    depth: Depth of the light
+    fileSize: Size
+    fileTurn: Turn
+    fileTilt: Tilt
+    fileLift: Height
+    cropWide: Keep of the width
+    cropHigh: Keep of the height
+    cropDeep: Keep of the depth
   weather:
     amount: Amount
     speed: Falling speed

@@ -38,6 +38,7 @@ import {
   type StoneStyle
 } from '../world/stones/StoneLayerShader';
 import { materialGroups } from './MaterialControls';
+import { splatGroups } from './SplatControls';
 import { STONE_PALETTES, type StoneLinearColor, type StonePalette } from '../world/stones/StonePalette';
 
 /** Ranges with more steps than this are picked by number, not by dragging. */
@@ -946,6 +947,7 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
   const [stone, ...mesh] = stoneGroups(state, family);
   return [
     ...lookGroups(state),
+    ...splatGroups(state),
     ...pieceGroups(state, picked),
     ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
     ...(state.mode === 'cluster' ? [levelGroup(state)] : []),

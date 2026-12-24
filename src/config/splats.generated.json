@@ -1,0 +1,80 @@
+{
+  "looks": {
+    "shader": {
+      "label": "Shader",
+      "note": "The rock as a mesh with its full shader."
+    },
+    "splats": {
+      "label": "Splats",
+      "note": "The lit scene as soft splats",
+      "made on this device. The light is baked in.": null
+    },
+    "hybrid": {
+      "label": "Hybrid",
+      "note": "The shader mesh, with splats for the light, veins and bubbles inside clear rock."
+    }
+  },
+  "counts": [
+    100000,
+    300000,
+    1000000,
+    2000000
+  ],
+  "automatic": {
+    "low": 100000,
+    "medium": 300000,
+    "high": 1000000
+  },
+  "levels": [
+    0.3,
+    0.1
+  ],
+  "capture": {
+    "low": {
+      "size": 512,
+      "views": 24
+    },
+    "medium": {
+      "size": 768,
+      "views": 36
+    },
+    "high": {
+      "size": 1024,
+      "views": 44
+    },
+    "fov": 50,
+    "rings": [
+      [
+        8,
+        8
+      ],
+      [
+        32,
+        6
+      ],
+      [
+        65,
+        3
+      ]
+    ],
+    "distance": 2.3,
+    "probes": 24000,
+    "ground": 0.05
+  },
+  "draw": {
+    "pull": 1.6,
+    "reach": 2.6,
+    "soften": 0.12
+  },
+  "solid": {
+    "cells": 96,
+    "solidity": 0.45
+  },
+  "files": {
+    "accept": ".ply,.spz,.sog,.splat,.ksplat,.glb",
+    "most": 600000000,
+    "rights": "Only use files that you made or may use. The file stays on this device and is never sent anywhere.",
+    "missing": "This project shows a file of splats that is not on this device. Open the file here to see it."
+  },
+  "settle": 700
+}

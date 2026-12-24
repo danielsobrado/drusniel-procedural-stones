@@ -163,6 +163,68 @@
 .level-bar .segmented button { min-width: 40px; font-weight: 640; }
 .level-bar output { grid-column: 1 / -1; padding: 0 6px 3px; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
 
+.splat-bar {
+  position: absolute;
+  z-index: 3;
+  bottom: 34px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 4px;
+  align-items: center;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 12px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+.splat-bar[hidden], .splat-bar [hidden], .splat-divider[hidden] { display: none; }
+.splat-bar output { font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.splat-bar progress { grid-column: 1 / -1; width: 100%; height: 4px; margin-bottom: 4px; accent-color: var(--accent, #7fdcff); }
+
+.splat-divider {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.splat-divider::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 21px;
+  width: 2px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 4px rgb(0 0 0 / 0.6);
+  content: '';
+}
+.splat-divider i {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+}
+.splat-divider span {
+  position: absolute;
+  bottom: 84px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--overlay);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+.splat-divider span:first-child { right: 30px; }
+.splat-divider span:last-child { left: 30px; }
+
 .performance-hud {
   position: absolute;
   z-index: 2;
@@ -320,6 +382,7 @@
   .tool-rail .icon-button { width: 46px; height: 46px; }
   .compare-bar { top: calc(var(--bar) + 10px); }
   .level-bar { top: calc(var(--bar) + 58px); }
+  .splat-bar { bottom: calc(var(--tabs-bar) + 14px); }
   .viewport:has(.compare-bar:not([hidden])) .stage-label { display: none; }
 
   .sheet {

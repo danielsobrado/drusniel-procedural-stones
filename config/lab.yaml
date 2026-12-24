@@ -373,3 +373,16 @@ walk:
   stepHeight: { min: 0.05, max: 0.8, step: 0.01, default: 0.36 }
   jumpHeight: { min: 0.2, max: 2.5, step: 0.01, default: 1.05 }
   gravity: { min: 5, max: 40, step: 0.5, default: 19 }
+
+# Splats of the scene, and of a file that stands in its place. Lengths in metres.
+splats:
+  detail: { min: 0, max: 6, step: 0.1, default: 2.5 }
+  inner: { min: -1, max: 1, step: 0.01, default: 0 }
+  depth: { min: 0.02, max: 1.5, step: 0.01, default: 0.25 }
+  fileSize: { min: 0.05, max: 20, step: 0.01, default: 1 }
+  fileTurn: { min: -180, max: 180, step: 1, default: 0 }
+  fileTilt: { min: -90, max: 90, step: 1, default: 0 }
+  fileLift: { min: -20, max: 20, step: 0.05, default: 0 }
+  cropWide: { min: 0.05, max: 1, step: 0.01, default: 1 }
+  cropHigh: { min: 0.05, max: 1, step: 0.01, default: 1 }
+  cropDeep: { min: 0.05, max: 1, step: 0.01, default: 1 }
