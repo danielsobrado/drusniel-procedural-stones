@@ -104,7 +104,7 @@
         "shafts": 0.3,
         "shaftLength": 0.6,
         "contrast": 1.08,
-        "saturation": 1.08,
+        "saturation": 0.9,
         "vignette": 0.2
       }
     },

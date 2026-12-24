@@ -150,7 +150,7 @@ vec3 caveMirror(vec3 p, vec3 d) {
 vec3 caveFall(vec3 p, vec3 n, vec4 at) {
   // The eye gets used to the blue, so dull things keep some of their own colour.
   vec3 light = uCaveRoof * caveThrough(at.y + 0.6) * (0.55 + 0.45 * n.y) * 0.9;
-  light = mix(light, vec3(dot(light, vec3(0.25, 0.5, 0.25))), 0.5);
+  light = mix(light, vec3(dot(light, vec3(0.25, 0.5, 0.25))), 0.72);
   light += uCaveMouth * at.z * 3.0 * (0.6 - 0.4 * n.z);
   light += uCaveRoof * at.w * 3.4 * (0.5 + 0.5 * n.y);
   // Little light finds its way into corners.
@@ -367,7 +367,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float turned = max(dot(n, uCaveSun), 0.0);
   // Edges that look towards a low sun catch its colour, on the wall across from it above all.
   light += uCaveGlow * (1.0 - max(fresh, 0.0)) * smoothstep(0.1, 0.8, proud) * pow(max(dot(n, toMouth), 0.0), 1.6) * sqrt(here.z) * (0.3 + 0.7 * smoothstep(3.6, 0.4, p.y)) * 0.75;
-  light += uCaveSunColor * sun * (turned * 0.09 + ridge * 0.06 * pow(max(dot(view, uCaveSun), 0.0), 2.0)) * (1.0 + 2.0 * rime);
+  light += uCaveSunColor * sun * (1.0 - 0.7 * max(fresh, 0.0)) * (turned * 0.09 + ridge * 0.06 * pow(max(dot(view, uCaveSun), 0.0), 2.0)) * (1.0 + 2.0 * rime);
 
   vec3 frost = caveFall(p, n, here) * 0.75 + uCaveSunColor * sun * turned * 0.5;
   light = mix(light, frost, rime * 0.55);

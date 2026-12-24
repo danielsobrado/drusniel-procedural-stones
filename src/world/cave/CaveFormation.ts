@@ -207,6 +207,7 @@ export function caveSolids(seed: number, controls: FormationControls): Formation
 /** A block of glacier ice on its own. */
 export function cavePiece(seed: number): StoneMeshData {
   const { positions, normals, indices } = stoneBody(seed % 6, true, 10);
-  const lowest = positions.reduce((least, value, at) => (at % 3 === 1 ? Math.min(least, value) : least), 0);
-  return plain({ positions: positions.map((value, at) => (at % 3 === 1 ? value - lowest : value)), normals, indices }, 0.35);
+  // It has settled on a flat foot.
+  const foot = -0.3;
+  return plain({ positions: positions.map((value, at) => (at % 3 === 1 ? Math.max(value, foot) - foot : value)), normals, indices }, 0.35);
 }

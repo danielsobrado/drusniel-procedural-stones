@@ -14,7 +14,7 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
-import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook } from '../config/caveConfig';
+import { CAVE_CONFIG, CAVE_LOOK, type CaveLook } from '../config/caveConfig';
 import { CAVE_KEYS, FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
 import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
@@ -311,7 +311,7 @@ export function createDefaultProject(): ProjectState {
     ambience: PRESET_AMBIENCE,
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
     post: tableDefaults<PostSettings>('post'),
-    cave: { ...tableDefaults<Omit<CaveLook, 'sky'>>('cave'), sky: USUAL_CAVE_SKY },
+    cave: { ...CAVE_LOOK },
     sculpt: { active: false, tool: 'grab', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,

@@ -1,4 +1,5 @@
 import data from './caves.generated.json';
+import { LAB_CONFIG } from './labConfig';
 
 type Colour = readonly [number, number, number];
 
@@ -50,3 +51,9 @@ export interface CaveLook {
   readonly lamp: number;
   readonly mist: number;
 }
+
+/** Clear ice as the Lab first shows it. */
+export const CAVE_LOOK: CaveLook = {
+  ...(Object.fromEntries(Object.entries(LAB_CONFIG.cave).map(([key, range]) => [key, range.default])) as unknown as Omit<CaveLook, 'sky'>),
+  sky: USUAL_CAVE_SKY
+};

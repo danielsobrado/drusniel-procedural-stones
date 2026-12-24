@@ -6,3 +6,5 @@ export { obstaclesNear, type NearbyOptions } from './obstacles';
 export { RockBuilder } from './RockBuilder';
 export { NamedTextures, UrlTextures, type StoneTextureSource, type TextureUse } from '../../stones/TextureSource';
 export type { LevelSpec as RockLevel } from '../../config/libraryConfig';
+export { CaveView } from '../../cave/CaveView';
+export { CAVE_CONFIG, CAVE_LOOK, type CaveLook, type CaveQuality } from '../../config/caveConfig';
