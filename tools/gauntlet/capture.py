@@ -33,7 +33,7 @@ async def main():
     if a.preset: await g.evaluate("k=>document.querySelector(`[data-preset=\"${k}\"]`).click()",a.preset)
     for s in a.click: await g.evaluate("s=>document.querySelector(s).click()",s);await g.wait_for_timeout(600)
     if a.js: await g.evaluate("async(s)=>{const lab=window.stoneLab;await (new (Object.getPrototypeOf(async function(){}).constructor)('lab',s))(lab)}",a.js)
-    await g.wait_for_function("window.stoneLab.settled ?? true",timeout=180000)
+    await g.wait_for_function("window.stoneLab.settled ?? true",timeout=600000)
     await g.wait_for_timeout(a.wait)
     if not a.ui: await g.add_style_tag(content=CSS)
     for i in range(a.views):

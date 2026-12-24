@@ -8,6 +8,16 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
+## V0.7 scanned rock, scene size and levels of detail
+
+- **Rock source:** a switch at the top of the menu builds the same scene fully procedurally or clad in detail pieces, 18 scanned and 3 sculpted.
+- **Whole scene or rock by rock:** pick the pieces for everything at once, or tap one rock and give it its own.
+- **Scene size:** from half to four times as designed. Masses grow, while beds, cracks and texture stay life-size.
+- **Levels of detail:** one to five, each with its density and distance, shown on stage and written into recipes and exports.
+- **Export:** one GLB with all levels or a file per level, with collision hulls or a collision mesh if wanted.
+
+![V0.7: a red basin and a snow pass built from scanned pieces](docs/images/v0-7-showcase.jpg)
+
 ## V0.6 ambience and deep snow
 
 - **Ambience:** ten moods that go round any rock, from a northern day to a dust storm, picked at the top of the Light panel.

@@ -87,6 +87,15 @@ branching, much smaller, random clumps; black hollow left of centre; empty blurr
 background with bluish smudges; red-brown rock should be muted grey-ochre granite;
 sink the base and run moss into the soil; smaller, varied ferns.
 
+## Rocks from detail pieces (V0.7), not judged yet
+
+- `hero-cliff`: spiky flakes at the tower tops and busy paving; slowest to build.
+- `cracked-collection`: blotchy and shiny; needs its own kit and a lower `colour`.
+- `basalt-columns`: 553k triangles of rock at high quality.
+- Snow patches can end in a jagged edge; bent faces look a little like cloth close up.
+- Not looked at on stage: desert-pillars, mushroom-rocks, moss-terrace, frozen-shore,
+  glacier-field, high-country, basalt-columns, mossy-ledges.
+
 ## Open engineering work
 
 - Never tried on a real phone or a real GPU. Measure frame time there first.
