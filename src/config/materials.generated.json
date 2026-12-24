@@ -1898,9 +1898,9 @@
       "yield": 6,
       "vein": {
         "spacing": 0.62,
-        "sheets": 0,
+        "sheets": 0.02,
         "web": 0,
-        "nodules": 0.14,
+        "nodules": 0.24,
         "dip": 0,
         "wander": 0.4
       },
@@ -2001,10 +2001,10 @@
       "crumble": 0.05,
       "yield": 4,
       "vein": {
-        "spacing": 0.4,
-        "sheets": 0,
+        "spacing": 0.5,
+        "sheets": 0.02,
         "web": 0,
-        "nodules": 0.13,
+        "nodules": 0.2,
         "dip": 0,
         "wander": 0.4
       },

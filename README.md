@@ -12,10 +12,17 @@ The headings below mark stages of the Lab, newest first. They are not npm versio
 
 ## Materials and ore
 
-Under Surface, **Material** says what a rock is made of: common rock, metals, precious stones, ice, salt, glowing ore or
-desert sand crust. Veins run through the whole rock, so a face broken open anywhere shows them going on inside. The Mining
-world has eight places to start from, and `config/materials.yaml` holds every material's numbers. Games read the same field:
-see [materials and ore](docs/library.md#materials-and-ore).
+The **Material** tab says what a rock is made of: 50 materials, from common rock, earth and snow to metals, coal, gems,
+petrified wood and old brick. Each has its own look, pattern and way of breaking. Veins run through the whole rock, so a face
+broken open anywhere shows them going on inside. The Mining world has eight places to start from.
+
+- **Your own materials:** copy any material and change its colours, pattern, veins and break. They are saved with the project,
+  travel in links and recipes, and can be exported as a file.
+- **Your own textures:** give the skin, the fresh inside and the vein pictures of your own. Names such as `_albedo`, `_normal` or
+  `_rough` sort them. They stay on your device; links leave them out, while project files, material files and GLB exports take them along.
+
+`config/materials.yaml` holds every number. Games read the same field: see
+[materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
 ## V0.8 trails, homes and villagers
 

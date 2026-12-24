@@ -92,7 +92,7 @@ export function editTextures(draft: ProjectState, part: TexturedPart, change: (t
 
 /** Endings that image makers give the maps of a set, most telling first. */
 const ENDINGS: Readonly<Record<TextureMap, RegExp>> = {
-  arm: /^(arm|orm|ao?rm|occlusionroughnessmetal(lic|ness)?|packed|mask)$/,
+  arm: /^(arm|orm|ao?rm|packed|mask)$/,
   normal: /^(n|nrm|nor|norm|normal|normals|normalmap|normalgl|normaldx|norgl|nordx)$/,
   roughness: /^(r|rgh|rough|roughness)$/,
   metalness: /^(m|met|metal|metallic|metalness)$/,
@@ -101,6 +101,9 @@ const ENDINGS: Readonly<Record<TextureMap, RegExp>> = {
   glow: /^(e|emit|emission|emissive|glow)$/,
   color: /^(d|c|col|color|colour|albedo|alb|diff|diffuse|base|basecolor|basecolour)$/
 };
+
+/** Names that spell out all three packed maps. */
+const PACKED = /(ao|occlusion)rough(ness)?metal/;
 
 export interface MapGuess {
   readonly map: TextureMap;
@@ -118,6 +121,9 @@ export function guessMap(filename: string): MapGuess {
     .filter(Boolean);
   const pairs = words.map((word, index) => word + (words[index + 1] ?? ''));
   const flipNormal = [...words, ...pairs].some((word) => /^(dx|directx|normaldx|nordx)$/.test(word));
+  if (PACKED.test(words.join(''))) {
+    return { map: 'arm', flipNormal: false };
+  }
   for (let index = words.length - 1; index >= 0; index -= 1) {
     for (const word of [pairs[index], words[index]]) {
       const map = TEXTURE_MAPS.find((name) => ENDINGS[name].test(word));

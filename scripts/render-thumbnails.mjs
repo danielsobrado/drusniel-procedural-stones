@@ -66,7 +66,10 @@ for (const key of await portraits.evaluate(({ PIECE_KEYS }) => PIECE_KEYS)) {
 
 /** One boulder pictured in every material, on the palette of its host. */
 const { materials } = parse(await readFile(resolve(dirname(fileURLToPath(import.meta.url)), '../config/materials.yaml'), 'utf8'));
-const HOST_PALETTES = { granite: 'graniteGrey', sandstone: 'dryTan', limestone: 'limestone', basalt: 'basalt', obsidian: 'basalt', ice: 'coolBlue', salt: 'chalk' };
+const HOST_PALETTES = {
+  granite: 'graniteGrey', sandstone: 'dryTan', limestone: 'limestone', basalt: 'basalt', obsidian: 'basalt', ice: 'coolBlue', salt: 'chalk',
+  slate: 'alpineSlate', chalk: 'chalk', marble: 'chalk', quartzite: 'limestone', peridotite: 'weatheredTaupe', bogIron: 'ironSandstone'
+};
 for (const [key, { host = key }] of Object.entries(materials)) {
   if (!wanted(`material-${key}`)) {
     continue;
@@ -88,7 +91,7 @@ for (const [key, { host = key }] of Object.entries(materials)) {
       });
       renderer.controls.enableDamping = false;
     },
-    [key, HOST_PALETTES[host]]
+    [key, HOST_PALETTES[host] ?? 'graniteGrey']
   );
   await page.waitForTimeout(SETTLE_MS);
   await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));

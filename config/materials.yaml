@@ -177,7 +177,7 @@ materials:
     look: { fresh: ['#7a3fb5', '#d6b2f2', '#2c0f55'], mix: [0.3, 0.2], skin: '#9c8aa8', cover: 0.12, coat: 0, stain: 0.15, habit: crystals, grain: 0.05, rough: 0.07, metal: 0, clear: 0.9, sparkle: 0.7, glow: 0 },
     grows: { kind: crystals, size: 0.26, every: 0.2 } }
   ruby: { label: Ruby, group: precious, host: marble, density: 3300, hardness: 1.5, tier: 3, breaks: blocks, pieces: [7, 12], vary: 0.6, rough: 0.05, crumble: 0.05, yield: 6,
-    vein: { spacing: 0.62, sheets: 0, web: 0, nodules: 0.14, dip: 0, wander: 0.4 },
+    vein: { spacing: 0.62, sheets: 0.02, web: 0, nodules: 0.24, dip: 0, wander: 0.4 },
     look: { fresh: ['#c4122f', '#ff6b74', '#4e0412'], mix: [0.3, 0.2], skin: '#93505a', cover: 0.12, coat: 0, stain: 0.15, habit: crystals, grain: 0.035, rough: 0.07, metal: 0, clear: 0.9, sparkle: 0.7, glow: 0 },
     grows: { kind: cubes, size: 0.13, every: 0.36 } }
   emerald: { label: Emerald, group: precious, host: slate, density: 2800, hardness: 1.35, tier: 3, breaks: plates, pieces: [8, 13], vary: 0.6, rough: 0.03, crumble: 0.07, yield: 6,
@@ -185,7 +185,7 @@ materials:
     look: { fresh: ['#0f8f55', '#6fe0a4', '#03402a'], mix: [0.3, 0.2], skin: '#5f8a72', cover: 0.12, coat: 0, stain: 0.15, habit: crystals, grain: 0.045, rough: 0.07, metal: 0, clear: 0.9, sparkle: 0.7, glow: 0 },
     grows: { kind: crystals, size: 0.3, every: 0.5 } }
   diamond: { label: Diamond, group: precious, host: peridotite, density: 3000, hardness: 1.9, tier: 4, breaks: crumble, pieces: [8, 13], vary: 0.7, rough: 0.05, crumble: 0.05, yield: 4,
-    vein: { spacing: 0.4, sheets: 0, web: 0, nodules: 0.13, dip: 0, wander: 0.4 },
+    vein: { spacing: 0.5, sheets: 0.02, web: 0, nodules: 0.2, dip: 0, wander: 0.4 },
     look: { fresh: ['#d8ecf6', '#ffffff', '#86a8bf'], mix: [0.4, 0.15], skin: '#b9c4c8', cover: 0.06, coat: 0, stain: 0, habit: cubes, grain: 0.045, rough: 0.03, metal: 0, clear: 0.95, sparkle: 1, glow: 0 },
     grows: { kind: cubes, size: 0.12, every: 0.22 } }
   jade: { label: Jade, group: precious, density: 3300, hardness: 1.6, tier: 2, breaks: flakes, pieces: [5, 9], vary: 0.6, rough: 0.02, crumble: 0.03, yield: 8,

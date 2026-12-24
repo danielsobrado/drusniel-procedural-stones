@@ -243,9 +243,17 @@ look, stages, scan and ground.
 ## Materials and ore
 
 `material` says what a rock is made of, or what runs through it as ore. `config/materials.yaml` in the
-repository lists the keys: common rock (`granite`, `sandstone`, `limestone`, `basalt`), rock that is
-the material itself (`obsidian`, `ice`, `salt`) and ore in a host (`copper`, `tin`, `iron`, `silver`,
-`crystal`, `amber`, `glowOre`, `emberSand`).
+repository explains every number; `MATERIAL_CONFIG.materials` holds them.
+
+| Group | Keys |
+|---|---|
+| Common | `granite`, `sandstone`, `limestone`, `basalt`, `quartzite`, `peridotite`, `marble`, `slate`, `chalk`, `flint`, `pumice`, `gneiss`, `redGranite`, `conglomerate`, `lavaRock`, `coralRock` |
+| Earth and snow | `clay`, `packedEarth`, `packedSnow` |
+| Metals | `copper`, `tin`, `iron`, `gold`, `lead`, `skyIron`, `bogIron` |
+| Fuel and chemistry | `coal`, `sulphur` |
+| Precious | `silver`, `crystal`, `obsidian`, `amber`, `amethyst`, `ruby`, `emerald`, `diamond`, `jade`, `turquoise`, `malachite`, `opal` |
+| Special | `ice`, `salt`, `glowOre`, `emberSand`, `petrifiedWood`, `boneBed`, `emberLava`, `moonCrystal` |
+| Built | `oldBrick`, `dressedStone` |
 
 ```ts
 const recipe = createRockRecipe('meadow-boulder', { material: { key: 'copper', amount: 0.7 } });
@@ -256,6 +264,7 @@ const { ore, volume } = partOre(rock, recipe); // cubic metres
 | `material` | Default | Meaning |
 |---|---|---|
 | `key` | | Material; without one, or `material: null`, the rock is plain and stays exactly as it was |
+| `own` | | A material of your own, see below; its key takes the place of `key` |
 | `amount`, `thickness`, `richness` | 0.55, 1, 0.75 | How much of the rock veins reach, how thick and how pure they are |
 | `size` | 1 | Size of the whole pattern; raise it for cliffs |
 | `exposure` | 0.6 | Width veins keep on the weathered skin, as a share of their width inside |
@@ -271,6 +280,80 @@ const { ore, volume } = partOre(rock, recipe); // cubic metres
 - The rock material shows fresh faces where the vertex attribute `fresh` is 1. Geometry for your own
   cuts needs `vein` too: `veinAttribute({ origin, solid: false }, vertexCount)` from `./three`.
 - The shader of rock without a material does not change.
+
+## Materials of your own
+
+`defineMaterial(key, changes)` makes one from another, `granite` unless `from` says so. It returns plain
+data and changes nothing else. Nested parts are laid over those it starts from, `null` takes an optional
+part away, and anything out of range is refused with a list of what is wrong.
+
+```ts
+import { createRockRecipe, defineMaterial } from '@drusniel/procedural-stone';
+import { createRock, NamedTextures, UrlTextures } from '@drusniel/procedural-stone/three';
+
+const runeStone = defineMaterial('runeStone', {
+  from: 'slate',
+  label: 'Rune stone',
+  density: 2900,
+  hardness: 1.4,
+  tier: 2,
+  breaks: 'plates',
+  look: {
+    fresh: ['#2b3540', '#41505c', '#161c22'],
+    skin: '#59636a',
+    pattern: { kind: 'wisps', size: 0.3, color: '#4fd8ff', glow: 1.5 }
+  },
+  textures: {
+    skin: { maps: { color: 'rune-color', normal: 'rune-normal', arm: 'rune-arm' }, size: 1.5, blend: 0.3 },
+    inside: { maps: { color: 'https://example.com/slate-inside.webp' }, size: 1 }
+  }
+});
+
+const textures = new NamedTextures(
+  { 'rune-color': runeColor, 'rune-normal': '/textures/rune-normal.webp', 'rune-arm': '/textures/rune-arm.webp' },
+  new UrlTextures('/lab-assets')
+);
+const recipe = createRockRecipe('meadow-boulder', { material: { own: runeStone } });
+const rock = await createRock(recipe, { textures });
+```
+
+- **The recipe carries the material.** `serializeRockRecipe` writes it out, a worker needs nothing more, and
+  reading the recipe makes the key known, so pieces of the rock can be broken with `material: 'runeStone'`.
+- To break solids without a recipe, call `registerMaterial(runeStone)` once. Built-in keys cannot be replaced.
+  `RockBuilder.break` tells its worker about registered materials by itself.
+- `host` names a built-in rock without a host of its own and needs `vein`; without a host the material is the rock.
+- `materialToJson` and `materialFromJson` write and read the `*.material.json` files of the Lab, whose
+  `images` hold embedded pictures as data URLs. `checkMaterial` validates JSON from elsewhere.
+
+### Textures of your own
+
+A material can wear images on three parts: `skin`, the weathered outside; `inside`, fresh faces, which is
+the host rock where there is one; and `vein`, the ore in a host. The core only keeps their names. The
+`textures` option finds them, as it does the scans: `NamedTextures` takes ready `THREE.Texture`s and
+addresses, and any `StoneTextureSource` will do. `use` tells it whether a map holds `'color'` or `'data'`.
+
+| Map | Holds |
+|---|---|
+| `color`, `glow` | Colour; textures of your own need `SRGBColorSpace` |
+| `normal` | OpenGL direction; set `flipNormal` for DirectX |
+| `roughness`, `metalness`, `occlusion`, `height` | One value, read from red |
+| `arm` | Occlusion, roughness and metalness in red, green and blue |
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `size`, `turn` | 1.5, 0 | Metres an image covers, and its turn in degrees |
+| `share` | 1 | How far images replace the drawn look |
+| `blend` | 0.2 | How much of the drawn grain and pattern shows through them |
+| `normal`, `height` | 1, 0.01 | Strength of the normal map, depth of the height map in metres |
+| `tint`, `brightness`, `contrast`, `glow` | `#ffffff`, 1, 1, 1 | Adjust the images |
+| `projections` | 3 | 1 projects from the nearest side alone on low quality, which is faster and shows edges |
+
+- Images are projected from three sides in the rock's own space, so meshes need no UVs. They run on from
+  skin to fresh face and from piece to piece.
+- They need to repeat without a seam at their edges. All images of a material are brought to one size,
+  at most 1024 pixels, and packed into two or three texture arrays. Compressed textures cannot be packed.
+- An image that is not at hand is left out. Without any, the rock keeps its drawn look and its shader.
+- Images that load later appear by themselves if the source has `ready()`. `UrlTextures` and `NamedTextures` do.
 
 ## Physics and walking
 
