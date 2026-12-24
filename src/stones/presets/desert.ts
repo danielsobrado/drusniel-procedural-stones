@@ -17,6 +17,11 @@ const DESERT_FLOOR = {
   berm: 0.2, bermWidth: 2, apronWidth: 2, growth: 'desert', cover: 0.6, blendHeight: 0.5, blendStrength: 0.9
 } as const satisfies StonePreset['floor'];
 
+/** Bedded faces with worn blocks at their feet. */
+const DESERT_KIT = {
+  pieces: ['layeredFace', 'crackedCliff', 'beddedWall', 'rustBoulder', 'squareBlock', 'longSlab', 'wedgeStone', 'flatStone', 'brokenStone']
+} as const satisfies StonePreset['source'];
+
 const NOON = {
   ambience: 'desert-noon'
 } as const satisfies Partial<StonePreset>;
@@ -32,7 +37,8 @@ const DESERT_BASE = {
   mode: 'cluster',
   sky: 'sky',
   floor: DESERT_FLOOR,
-  stages: DESERT_STAGES
+  stages: DESERT_STAGES,
+  source: DESERT_KIT
 } as const satisfies Partial<StonePreset>;
 
 export const DESERT_PRESETS: readonly StonePreset[] = [

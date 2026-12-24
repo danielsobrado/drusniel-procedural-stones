@@ -50,6 +50,11 @@ export interface StoneMeshData {
   readonly cavities: Float32Array;
   readonly indices: Uint16Array;
   readonly metrics: StoneMeshMetrics;
+  /** Linear RGB that the palette is multiplied by, from the scan a mesh was made of. */
+  readonly scanGains?: Float32Array;
+  /** Linear RGB of that scan, and the share it takes over the palette. */
+  readonly scanColors?: Float32Array;
+  readonly scanShare?: number;
 }
 
 export interface StoneMeshMetrics {

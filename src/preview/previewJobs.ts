@@ -12,6 +12,7 @@ import {
   settingsFromProject,
   type StonePreviewResult
 } from '../stones/StonePreview';
+import type { PieceSet } from '../world/stones/pieces/PieceGeometry';
 import { buildCourse, platformMatrix } from '../walk/CourseBuilder';
 import { analyseWalkability } from '../walk/Walkability';
 import { geometryKey } from './previewKey';
@@ -23,6 +24,8 @@ import {
 } from './PreviewPacket';
 
 export interface PreviewJob {
+  /** Geometry of the detail pieces the rocks are built from. */
+  readonly pieces?: PieceSet;
   readonly state: ProjectState;
   /** Build a coarse mesh, for a control that is still being dragged. */
   readonly draft: boolean;
@@ -43,20 +46,20 @@ const placeholder = new THREE.Material();
 let latest: { readonly key: string; readonly preview: StonePreviewResult } | undefined;
 
 /** Ground changes ask for the same stones again, so the last scene is kept. */
-function stonesOf(state: ProjectState, detail: number): StonePreviewResult {
+function stonesOf(state: ProjectState, detail: number, pieces?: PieceSet): StonePreviewResult {
   const key = geometryKey(state, detail);
   if (latest?.key !== key) {
     const preview =
       state.mode === 'single'
-        ? buildSinglePreview(state, placeholder)
-        : buildClusterPreview(state, placeholder, detail);
+        ? buildSinglePreview(state, placeholder, detail, pieces)
+        : buildClusterPreview(state, placeholder, detail, pieces);
     latest = { key, preview };
   }
   return latest.preview;
 }
 
-function buildPreview({ state, draft, detail, turn }: PreviewJob): PreviewPacket {
-  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, detail);
+function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): PreviewPacket {
+  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, detail, pieces);
   const turned = new THREE.Matrix4().makeRotationY(turn);
   const ground = computeGroundField(
     meshes.map((mesh) => {

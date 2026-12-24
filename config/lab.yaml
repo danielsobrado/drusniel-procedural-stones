@@ -200,7 +200,7 @@ formation:
 # Rocks built from detail pieces; only read by the "Scanned & sculpted" source.
 pieces:
   seed: { min: 0, max: 9999, step: 1, default: 1 }
-  cover: { min: 0, max: 1, step: 0.01, default: 0.85 }
+  cover: { min: 0, max: 1, step: 0.01, default: 0.97 }
   size: { min: 0.3, max: 3, step: 0.01, default: 1 }
   sink: { min: 0, max: 1, step: 0.01, default: 0.35 }
   boulders: { min: 0, max: 2, step: 0.01, default: 1 }

@@ -1,6 +1,7 @@
 import { LAB_CONFIG } from '../config/labConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { overrideStages, presetStages, type StageOverrides } from '../stones/LookTuning';
+import type { RockSource } from '../stones/RockSource';
 import { createDefaultStages, type StoneStage } from '../stones/StoneStages';
 import {
   STONE_PRESETS,
@@ -84,7 +85,8 @@ export function createStoneRecipeFromPreset(
 
 /** Changes to a preset; anything left out keeps the preset's value. */
 export interface RockRecipeOverrides
-  extends Partial<Omit<RockRecipe, 'format' | 'version' | 'stages' | 'cluster' | 'formation' | 'ground'>> {
+  extends Partial<Omit<RockRecipe, 'format' | 'version' | 'stages' | 'cluster' | 'formation' | 'ground' | 'source'>> {
+  readonly source?: Partial<RockSource>;
   readonly stages?: StageOverrides;
   readonly cluster?: Partial<RockCluster>;
   readonly formation?: Partial<RockRecipe['formation']>;
@@ -100,7 +102,7 @@ export function createRockRecipe(presetId: string, overrides: RockRecipeOverride
     );
   }
   const { look = 'realistic', mode, archetype, seed, paletteKey, valueScale, textureKey } = preset;
-  const { stages = {}, cluster, formation, ground, ...rest } = overrides;
+  const { stages = {}, cluster, formation, ground, source, ...rest } = overrides;
   const floor = Object.fromEntries(
     Object.entries(LAB_CONFIG.floor).map(([key, range]) => [key, range.default])
   );
@@ -116,6 +118,7 @@ export function createRockRecipe(presetId: string, overrides: RockRecipeOverride
     stages: overrideStages(presetStages(preset), stages),
     cluster: { ...preset.cluster, ...cluster },
     formation: { ...preset.formation, ...formation },
+    source: { ...preset.source, ...source },
     ground: { ...floor, ...LOOKS_CONFIG.looks[look].floor, ...preset.floor, ...ground }
   });
 }

@@ -34,3 +34,65 @@ pieces:
   sculptedSpire: { label: Sculpted spire, file: ../rocks/stylized-spire, kind: sculpt, role: boulder, size: 4, credit: stylizedSpire }
   sculptedMassif: { label: Sculpted massif, file: ../rocks/stylized-massif, kind: sculpt, role: boulder, size: 5, credit: stylizedMassif }
   sculptedBoulder: { label: Sculpted boulder, file: ../rocks/stylized-boulder, kind: sculpt, role: boulder, size: 2.5, credit: stylizedBoulder }
+
+# How pieces are laid over a rough shape. Lengths are in metres.
+surface:
+  # Curvature at which edges and corners of a piece begin, and at which they are hard.
+  curvature: { creaseStart: 0.06, creaseEnd: 0.4, ridgeStart: 0.06, ridgeEnd: 0.4 }
+  # Moss on rocks that stand by themselves.
+  moss: 0.7
+
+laying:
+  # Spacing at which the rough shape is read, how far the visible core stands
+  # back behind it, and the height below which rock runs straight into the ground.
+  pitch: 0.36
+  inset: 0.16
+  floor: 0.12
+  # Triangles of a whole scene at detail 1, by what they are spent on.
+  budget: { face: 330000, boulder: 60000, loose: 60000 }
+  # Far scenery needs this share of the triangles per square metre.
+  distantShare: 0.12
+  face:
+    # Largest patch relative to the width of the face it lies on, and its smallest side.
+    around: 1.5
+    least: 1.5
+    # Unequal scaling, uneven size and tilt of the beds in degrees.
+    stretch: 1.35
+    vary: [0.8, 1.2]
+    tilt: 5
+    # Relief relative to the scale of the piece, and at most this share of the rock's half
+    # thickness, which may always be `leastRelief` metres.
+    relief: 1.15
+    mostRelief: 0.5
+    leastRelief: 0.2
+    # Width of the border that sinks into the rock, as a share of the patch.
+    border: 0.17
+    # Wide pieces are laid in windows of about this many heights.
+    window: 1.5
+    # How far in front of a face the way must be clear.
+    room: 1.6
+  boulder:
+    # Metres of foot, and square metres of ledge, for each boulder.
+    foot: 4.5
+    ledge: 9
+    size: [0.45, 1.7]
+    # Largest boulder as a share of the height of its rock.
+    most: 0.34
+    sink: 0.36
+    tilt: 16
+    stretch: 1.25
+  loose:
+    # Longest side relative to the block it stands for, near the foot and away from it.
+    size: [2.5, 1.5]
+    fade: 3
+    sink: 0.3
+    tilt: 14
+    fineFrom: 0.8
+  rock:
+    stretch: 1.3
+    # Smaller pieces leaning on a rock wider than `from`, relative to it.
+    companions: { from: 1.6, count: 2, size: [0.32, 0.52] }
+    sink: 0.1
+    # Longest side from which the finest level is worth its triangles.
+    fineFrom: 1.4
+    coarseBelow: 0.45

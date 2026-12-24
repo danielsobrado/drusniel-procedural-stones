@@ -10,6 +10,7 @@ import type { StoneStageKind } from '../stones/StoneStages';
 export type StateChangeReason =
   | 'project'
   | 'stone'
+  | 'source'
   | 'stages'
   | 'selection'
   | 'mode'

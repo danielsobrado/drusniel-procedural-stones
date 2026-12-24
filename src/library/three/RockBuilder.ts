@@ -1,4 +1,5 @@
 import type { IndexedPositions } from '../../world/stones/MeshSignals';
+import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
 import { normalizeRockRecipe } from '../RockRecipe';
 import type { RockReply, RockRequest } from '../rockMessages';
 import { generateRockLevels, type RockScene } from '../rockScene';
@@ -42,14 +43,15 @@ export class RockBuilder {
   public build(
     recipe: unknown,
     details: readonly number[],
-    model?: IndexedPositions
+    model?: IndexedPositions,
+    pieces?: PieceSet
   ): Promise<RockScene[]> {
     if (this.disposed) {
       return Promise.reject(new Error('The rock builder has been disposed.'));
     }
     return new Promise((resolve, reject) => {
       this.count += 1;
-      const request = { id: this.count, recipe: normalizeRockRecipe(recipe), details, model };
+      const request = { id: this.count, recipe: normalizeRockRecipe(recipe), details, model, pieces };
       const job = { request, resolve, reject };
       if (this.worker === undefined) {
         this.buildHere(job);
@@ -91,7 +93,7 @@ export class RockBuilder {
 
   private buildHere({ request, resolve, reject }: Job): void {
     try {
-      resolve(generateRockLevels(request.recipe, request.details, { model: request.model }));
+      resolve(generateRockLevels(request.recipe, request.details, { model: request.model, pieces: request.pieces }));
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)));
     }

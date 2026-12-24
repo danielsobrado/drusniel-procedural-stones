@@ -9,8 +9,9 @@ import { sceneFromComposition } from '../library/rockScene';
 import { createRockMeshes } from '../library/three/rockObject';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
+import type { PieceSet } from '../world/stones/pieces/PieceGeometry';
 import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
-import { formationFor, type FormationRequest } from './FormationLoader';
+import { formationFor, preparedFor, type FormationRequest } from './FormationLoader';
 import { readyModel } from './ImportedModels';
 import { buildSettings, composeRocks, type Composition } from './RockComposition';
 import { stoneShaderConfig } from './StoneMaterial';
@@ -89,14 +90,21 @@ function preview(
 /** One stone, optionally shown as its mated formation pair. */
 export function buildSinglePreview(
   state: ProjectState,
-  material: THREE.Material
+  material: THREE.Material,
+  rockDetail = 1,
+  pieces?: PieceSet
 ): StonePreviewResult {
   const recipe = recipeFromProject({ ...state, mode: 'single' });
   const model = state.modelKey === null ? undefined : readyModel(state.modelKey);
   // Brushes need their fine mesh before the first stroke.
   const { resolution } = state.brush;
   const sculpt = recipe.sculpt ?? (state.sculpt.active ? { key: '', offsets: '', resolution } : null);
-  return preview(recipe, composeRocks({ ...recipe, sculpt }, { model }), material);
+  return preview(recipe, composeRocks({ ...recipe, sculpt }, {
+    model,
+    pieces,
+    // Generated single stones always show at their full density.
+    detail: recipe.source.kind === 'pieces' ? rockDetail : 1
+  }), material);
 }
 
 /** What to build for a project; `detail` scales the mesh density for the device or a draft. */
@@ -113,15 +121,18 @@ export function formationRequest(state: ProjectState, detail = 1): FormationRequ
 export function buildClusterPreview(
   state: ProjectState,
   material: THREE.Material,
-  rockDetail = 1
+  rockDetail = 1,
+  pieces?: PieceSet
 ): StonePreviewResult {
   const recipe = recipeFromProject({ ...state, mode: 'cluster', modelKey: null });
   const request = formationRequest(state, rockDetail);
+  const fromPieces = recipe.source.kind === 'pieces';
   const { relief } = state.floor;
   const composition = composeRocks(recipe, {
-    detail: isFacetedRockId(recipe.archetype) ? rockDetail : 1,
+    detail: fromPieces || isFacetedRockId(recipe.archetype) ? rockDetail : 1,
     groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
-    formation: request && formationFor(request)
+    pieces,
+    ...(request && (fromPieces ? { prepared: preparedFor(request, recipe.source.loose) } : { formation: formationFor(request) }))
   });
   return preview(recipe, composition, material);
 }

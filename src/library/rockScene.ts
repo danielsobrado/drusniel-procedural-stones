@@ -16,6 +16,8 @@ export type { CompositionOptions as RockSceneOptions, GroundHeight };
 
 /** One body of a scene: typed arrays and where they go. */
 export interface RockPart {
+  /** Index of the rock in its scene, by which `source.rocks` names its kit; loose rock may have none. */
+  readonly place?: number;
   readonly archetype: StoneFormId;
   readonly mesh: StoneMeshData;
   readonly surface: StoneSurfaceData;
@@ -43,8 +45,9 @@ export interface RockScene {
   readonly view?: FormationView;
 }
 
-function toPart({ settings, mesh, x, y, z, yaw, scale, ground, part }: PlacedRock): RockPart {
+function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part }: PlacedRock): RockPart {
   return {
+    place,
     archetype: settings.archetype,
     mesh,
     surface: buildStoneSurfaceData(mesh, settings),

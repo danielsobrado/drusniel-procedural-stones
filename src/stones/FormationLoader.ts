@@ -1,4 +1,5 @@
 import type { FormationControls, FormationId } from '../config/formationConfig';
+import { prepareFormation, type PreparedFormation } from '../world/stones/pieces/PieceFormation';
 import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
 
 export interface FormationRequest {
@@ -20,4 +21,16 @@ export function formationFor(request: FormationRequest): Formation {
     latest = { key, formation: generateFormation(request.id, request.seed, request.controls) };
   }
   return latest.formation;
+}
+
+let prepared: { readonly key: string; readonly formation: PreparedFormation } | undefined;
+
+/** The planned formation for a request; kits change often and leave it as it is. */
+export function preparedFor({ id, seed, controls }: FormationRequest, loose: number): PreparedFormation {
+  // The density of generated meshes does not concern rock laid from pieces.
+  const key = JSON.stringify([keyOf({ id, seed, controls: { ...controls, detail: 1 } }), loose]);
+  if (prepared?.key !== key) {
+    prepared = { key, formation: prepareFormation(id, seed, controls, loose) };
+  }
+  return prepared.formation;
 }

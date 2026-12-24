@@ -1,0 +1,134 @@
+import type { FormationControls, FormationId } from '../../../config/formationConfig';
+import { PIECE_CONFIG, type PieceRole } from '../../../config/pieceConfig';
+import { splitCreases } from '../formation/CreaseNormals';
+import { dress, planFormationCore, type Formation, type FormationCore, type FormationPiece, type NearbyRock, type Surroundings } from '../formation/FormationMesh';
+import { hashStoneCell } from '../StoneRandom';
+import type { StoneMeshData } from '../StoneGeometry';
+import { cladBody, levelsWithin, prepareBodies, type PreparedBody } from './Cladding';
+import { joinPieces, type LaidPiece } from './LaidBuilder';
+import { layBoulders, layLoose, standPiece } from './LoosePieces';
+import type { PieceShelf } from './PieceShelf';
+import type { PieceShape } from './PieceShape';
+import { intrudes, type LaidMesh, type ReservedSpace } from './PieceTypes';
+
+/** How the pieces of one rock are laid. */
+export interface PieceLaying {
+  readonly pieces: readonly string[];
+  readonly seed: number;
+  readonly cover: number;
+  readonly size: number;
+  readonly sink: number;
+  readonly boulders: number;
+  readonly loose: number;
+  /** Share of the scans' own colour. */
+  readonly colour: number;
+}
+
+/** A formation planned and measured, ready for any kit. */
+export interface PreparedFormation {
+  readonly core: FormationCore;
+  readonly bodies: readonly PreparedBody[];
+  readonly controls: FormationControls;
+  readonly seed: number;
+}
+
+const SMOOTH_CORE = Math.cos(Math.PI / 3);
+
+/** Everything about a formation that no kit changes. */
+export function prepareFormation(id: FormationId, seed: number, controls: FormationControls, loose = 1): PreparedFormation {
+  const core = planFormationCore(id, seed, { ...controls, rubble: controls.rubble * loose });
+  return { core, bodies: prepareBodies(core.bodies, seed), controls, seed };
+}
+
+/** Give laid pieces their surface streams and the colours of their scans. */
+export function dressLaid(mesh: LaidMesh, part: FormationPiece['part'], around: Surroundings, colour: number): StoneMeshData {
+  // Up to the middle the palette keeps its hue and the scan adds its pattern; beyond it the photograph takes over.
+  const pattern = Math.min(1, colour * 2);
+  const { positions, normals, ridge, crease, colors, gains } = mesh;
+  return {
+    ...dress({ positions, normals, ridge, crease, indices: mesh.indices }, part, around),
+    scanGains: gains.map((gain) => 1 + (gain - 1) * pattern),
+    scanColors: colors,
+    scanShare: Math.max(0, colour * 2 - 1)
+  };
+}
+
+/** Pick levels for whole pieces within a number of triangles. */
+export function standWithin(
+  items: readonly { readonly shape: PieceShape; readonly stance: Parameters<typeof standPiece>[1]; readonly longest: number }[], budget: number
+): LaidPiece[] {
+  const levels = levelsWithin(
+    items.map(({ shape, longest }) => ({ counts: shape.levels.map(({ length }) => length / 3), area: longest * longest })),
+    budget
+  );
+  return items.map(({ shape, stance }, index) => standPiece(shape, stance, levels[index]));
+}
+
+/** Clad a planned formation with the pieces that each of its rocks asks for. */
+export function buildPieceFormation(
+  { core, bodies, controls, seed }: PreparedFormation,
+  shelf: PieceShelf,
+  layingOf: (place: number) => PieceLaying,
+  detail: number,
+  reserved?: ReservedSpace
+): Formation {
+  const { budget, distantShare } = PIECE_CONFIG.laying;
+  const near = bodies.filter(({ body }) => !body.distant);
+  const height = Math.max(1, ...near.map((body) => body.height));
+  const weights = bodies.map(({ area, body }) => area * (body.distant ? distantShare : 1));
+  const whole = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  const placeOf = (x: number, y: number, z: number): { place: number; away: number } =>
+    bodies.reduce(
+      (best, { surface, body }, place) => {
+        const away = body.distant ? Infinity : surface.distance(x, y, z);
+        const { min, max } = body.bounds;
+        const apart = Math.hypot(Math.max(0, min[0] - x, x - max[0]), Math.max(0, min[2] - z, z - max[2]));
+        return away + apart < best.away ? { place, away: away + apart } : best;
+      },
+      { place: 0, away: Infinity }
+    );
+  const lying = core.loose.map((spot, index) => ({ spot, index, ...placeOf(spot.x, spot.y + spot.size, spot.z) }));
+
+  const pieces = bodies.flatMap((prepared, place): FormationPiece[] => {
+    const { body, surface, around } = prepared;
+    const laying = layingOf(place);
+    const { size, colour } = laying;
+    const own = hashStoneCell(laying.seed, place, seed) >>> 0;
+    const share = weights[place] / whole;
+    const allowed = (role: PieceRole): number => budget[role] * detail * share;
+    const stones = shelf.standing(laying.pieces, 'boulder');
+    const boulders = body.distant ? [] : layBoulders(prepared, stones, own, laying.boulders, size);
+    const mine = lying.filter((item) => item.place === place);
+    const loose = layLoose(mine, shelf.standing(laying.pieces, 'loose'), own, size);
+    const index: NearbyRock = {
+      distance: (x, y, z) => Math.min(surface.distance(x, y, z), around(x, y, z))
+    };
+    const surroundings: Surroundings = {
+      index, seed, height, wind: core.wind, bedTint: controls.bedTint, moss: controls.moss
+    };
+    const part = body.part === 'prism' ? 'block' : body.part;
+    const hidden = splitCreases(prepared.core, SMOOTH_CORE);
+    const clear = (laid: readonly LaidPiece[]): readonly LaidPiece[] =>
+      reserved === undefined ? laid : laid.filter(({ positions }) => !intrudes(positions, reserved));
+    const finish = (laid: readonly LaidPiece[], as: FormationPiece['part'], settings: Surroundings): FormationPiece[] =>
+      joinPieces(laid).map((mesh) => ({ part: as, place, mesh: dressLaid(mesh, as, settings, colour) }));
+    return [
+      ...(hidden.indices.length > 0 ? [{ part, place, mesh: dress(hidden, part, surroundings) }] : []),
+      ...finish(
+        [
+          ...cladBody(prepared, shelf.fronts(laying.pieces), { seed: own, cover: laying.cover, size, sink: laying.sink, budget: allowed('face'), reserved }),
+          ...clear(standWithin(boulders, allowed('boulder')))
+        ],
+        part,
+        surroundings
+      ),
+      ...finish(clear(standWithin(loose, (budget.loose * detail * mine.length) / Math.max(1, lying.length))), 'rubble', { ...surroundings, wind: undefined })
+    ];
+  });
+  return {
+    pieces,
+    stand: core.stand,
+    height,
+    radius: Math.max(1, ...pieces.filter(({ place = 0 }) => !bodies[place].body.distant).map(({ mesh }) => mesh.metrics.footprintRadius))
+  };
+}

@@ -9,7 +9,9 @@ import {
   stoneMaterialSignature,
   type StoneAppearance
 } from '../stones/StoneMaterial';
+import { loadPieces, readyPieces } from '../stones/DetailPieces';
 import { isModelReady, loadModel } from '../stones/ImportedModels';
+import { piecesNeeded } from '../stones/RockSource';
 import { resolveCarpet, resolveSheeting, resolveSnow, resolveStoneLayers } from '../stones/StoneLayerSettings';
 import { labGrainTexture, LAB_TEXTURES, surfaceMaps } from '../stones/SurfaceMaps';
 import { STONE_PRESETS } from '../stones/presets';
@@ -147,6 +149,8 @@ export class App {
   private shapingFormation = false;
   private stageRadius = 1;
   private readonly builder = new PreviewBuilder();
+  /** Detail pieces are on their way. */
+  private fetching = false;
   private shown: ShownScene | null = null;
   private stagings = 0;
   private staging = false;
@@ -469,7 +473,7 @@ export class App {
 
   /** Whether everything asked for is on stage. */
   public get settled(): boolean {
-    return !this.builder.busy && !this.staging && this.rebuildFrame === 0 && this.renderer.settled;
+    return !this.builder.busy && !this.staging && !this.fetching && this.rebuildFrame === 0 && this.renderer.settled;
   }
 
   private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
@@ -486,6 +490,13 @@ export class App {
     this.shell.setBusy(true);
     if (state.mode === 'single' && state.modelKey !== null && !isModelReady(state.modelKey)) {
       this.awaitModel(state.modelKey);
+      return;
+    }
+    // A rock made from an outside model leaves its source aside.
+    const needed = state.mode === 'single' && state.modelKey !== null ? [] : piecesNeeded(state.source);
+    const pieces = readyPieces(needed);
+    if (pieces === undefined) {
+      this.awaitPieces(needed);
       return;
     }
 
@@ -515,7 +526,8 @@ export class App {
         state: state.mode === 'walk' ? { ...state, floor: this.walkFloor(state) } : state,
         draft,
         detail: this.formationDetail(state, draft),
-        turn
+        turn,
+        pieces
       },
       (packet) => {
         void this.stageScene(state, packet, key);
@@ -732,6 +744,21 @@ export class App {
   private formationDetail({ surface }: ProjectState, draft: boolean): number {
     const { rockDetail } = this.renderer.qualityTier(surface.quality);
     return rockDetail * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
+  }
+
+  private awaitPieces(keys: readonly string[]): void {
+    this.fetching = true;
+    void loadPieces(keys)
+      .finally(() => {
+        this.fetching = false;
+      })
+      .then(() => this.scheduleRebuild())
+      .catch((error: unknown) => {
+        this.shell.toast(error instanceof Error ? error.message : 'The detail pieces could not be loaded.', 'error');
+        this.state.update('source', (draft) => {
+          draft.source = { ...draft.source, kind: 'procedural' };
+        });
+      });
   }
 
   private awaitModel(key: string): void {

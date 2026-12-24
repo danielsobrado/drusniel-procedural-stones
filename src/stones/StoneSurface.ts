@@ -27,6 +27,17 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
+/** Lay the colour of the scan a mesh was made of over its palette. */
+function tintByScan(colors: Float32Array, { scanGains, scanColors, scanShare = 0 }: StoneMeshData): void {
+  if (scanGains === undefined || scanColors === undefined) {
+    return;
+  }
+  for (let at = 0; at < colors.length; at += 1) {
+    const tinted = colors[at] * scanGains[at];
+    colors[at] = tinted + (scanColors[at] - tinted) * scanShare;
+  }
+}
+
 /** Build the renderer-neutral surface attributes used by the Lab stone material. */
 export function buildStoneSurfaceData(
   mesh: StoneMeshData,
@@ -75,6 +86,8 @@ export function buildStoneSurfaceData(
     { valueScale: settings.valueScale, weatheringBias },
     colors
   );
+
+  tintByScan(colors, mesh);
 
   const growthColors = resolveStoneGrowthColors(palette, {
     valueScale: settings.valueScale
