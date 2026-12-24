@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.9 mining
+
+- **Mine:** strike rocks and cliffs with a pickaxe, hammer, drill or cutting beam. They crack, split into solid pieces that fit together, and fall under physics against everything around them.
+- **Cliffs:** holes grow along beds and joints into caves, and undermined spires come down.
+- **Materials:** 50 of them, each with its own look, veins and way of breaking, plus your own with your own textures.
+- **Library:** pieces, cracks, damage and the default break animation, which a game can replace as a whole or in parts.
+
+![V0.9: chunks mined out of a desert cliff, a granite boulder broken into blocks, and ore in four scenes](docs/images/v0-9-showcase.jpg)
+
 ## V0.8 trails, homes and villagers
 
 - **Trails:** up to three paths wind up a formation to rest spots and a viewpoint, cut into the rock with a trodden bed. Count, width, steepness, winding, wear and climb are sliders, and every tested trail is walked on the real collision mesh.
