@@ -1,0 +1,58 @@
+# Mining of whole formations. Lengths are in metres.
+lattice:
+  # Finest length that cells near a cut are divided into, and the most parts along each side of a cell.
+  finest: 0.055
+  most: 3
+  # The same for layers of snow and moss.
+  mantle: 2
+
+chunk:
+  # Work that frees one cubic metre of granite from a cliff, in full blows of the pickaxe.
+  work: 2.6
+  # Smallest and largest chunk of one blow, as the edge of a cube.
+  size: [0.5, 1.5]
+  # Mean distance of joints and beds, before a style stretches it, and how unevenly they lie.
+  pitch: 0.46
+  uneven: 0.55
+  # Relief of joints: size of its forms in pitches, its depth, and the slow waves that stand for their lean.
+  waves: 2.2
+  rough: 1.5
+  lean: 0.35
+  wave: 0.8
+  bowl: 1.6
+  finest: 0.05
+  # How far behind the struck face the middle of a chunk lies, in sizes.
+  inset: 0.34
+  # Faces that look this much along the way out are left to the skin.
+  open: 0.45
+  # Corners broken off, and their distance from the middle.
+  corners: 3
+  corner: 0.56
+  # Depth of shells and wedges, and half their width.
+  shell: 0.42
+  wedge: 0.6
+  breadth: 0.78
+  # Nothing of a chunk lies farther from the blow.
+  reach: 2.6
+  # A blow that would free less than this gets no more than a crack.
+  least: 0.012
+
+support:
+  # Cells in which the whole formation is weighed, and the most of them.
+  cell: 0.5
+  most: 160000
+  # Pressure in kilopascals under which granite gives way, times the hardness of the material. Far below
+  # nature's, so that slender feet fail before they are gone.
+  strength: 420
+  # Nothing falls unless it bears this many times what it bore before.
+  worse: 2.2
+  # Parts smaller than this many cells are crumbs.
+  crumb: 2
+  # Largest chunk that falls in one piece before it breaks up, in cubic metres.
+  whole: 3
+
+guard:
+  # Rock kept round trails and homes: beside, below and above the ground they stand on.
+  beside: 0.6
+  below: 1.4
+  above: 3

@@ -16,6 +16,7 @@ const CONFIGURATIONS = [
   { source: 'config/materials.yaml', output: 'src/config/materials.generated.json' },
   { source: 'config/rubble.yaml', output: 'src/config/rubble.generated.json' },
   { source: 'config/mining.yaml', output: 'src/config/mining.generated.json' },
+  { source: 'config/cliffs.yaml', output: 'src/config/cliffs.generated.json' },
   { source: 'config/library.yaml', output: 'src/config/library.generated.json' },
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },
   { source: 'config/settlement.yaml', output: 'src/config/settlement.generated.json' },

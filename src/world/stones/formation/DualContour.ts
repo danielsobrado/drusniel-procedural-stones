@@ -250,7 +250,7 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
 }
 
 /** Point closest to all crossing planes, drawn gently to the middle of the crossings. */
-function solveCorner(crossings: readonly number[], found: readonly number[], out: [number, number, number]): void {
+export function solveCorner(crossings: readonly number[], found: readonly number[], out: [number, number, number]): void {
   let mx = 0;
   let my = 0;
   let mz = 0;

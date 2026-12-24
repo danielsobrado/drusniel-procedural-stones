@@ -1,0 +1,44 @@
+{
+  "lattice": {
+    "finest": 0.055,
+    "most": 3,
+    "mantle": 2
+  },
+  "chunk": {
+    "work": 2.6,
+    "size": [
+      0.5,
+      1.5
+    ],
+    "pitch": 0.46,
+    "uneven": 0.55,
+    "waves": 2.2,
+    "rough": 1.5,
+    "lean": 0.35,
+    "wave": 0.8,
+    "bowl": 1.6,
+    "finest": 0.05,
+    "inset": 0.34,
+    "open": 0.45,
+    "corners": 3,
+    "corner": 0.56,
+    "shell": 0.42,
+    "wedge": 0.6,
+    "breadth": 0.78,
+    "reach": 2.6,
+    "least": 0.012
+  },
+  "support": {
+    "cell": 0.5,
+    "most": 160000,
+    "strength": 420,
+    "worse": 2.2,
+    "crumb": 2,
+    "whole": 3
+  },
+  "guard": {
+    "beside": 0.6,
+    "below": 1.4,
+    "above": 3
+  }
+}
