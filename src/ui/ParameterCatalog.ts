@@ -960,7 +960,7 @@ function stoneFamily(state: ProjectState): StoneFamily {
 export function controlGroups(state: ProjectState, picked: number | null = null): readonly ControlGroup[] {
   const family = stoneFamily(state);
   // Ice has a shader and a floor of its own.
-  const cave = state.mode !== 'field' && state.modelKey === null && isCaveId(state.archetype);
+  const cave = (state.mode === 'cluster' || state.mode === 'walk') && isCaveId(state.archetype);
   const stages = cave ? [] : STAGE_GROUPS.filter(({ stage }) => {
     const families = INTERFACE_CONFIG.stageFamilies[stage as string];
     return families === undefined || families.includes(family);

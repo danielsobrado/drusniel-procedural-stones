@@ -512,7 +512,8 @@ export class App {
   }
 
   private appearance(state: ProjectState): StoneAppearance {
-    const cave = state.mode !== 'field' && state.modelKey === null && isCaveId(state.archetype);
+    // A single block of its ice is shown as any other stone.
+    const cave = (state.mode === 'cluster' || (state.mode === 'walk' && state.arena.place === 'scene')) && isCaveId(state.archetype);
     if (cave) {
       return { ...this.caveAppearance(state), cave };
     }
