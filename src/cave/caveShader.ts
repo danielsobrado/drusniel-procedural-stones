@@ -167,7 +167,7 @@ vec3 caveMist(vec3 color, vec3 eye, vec3 p) {
     vec4 at = caveAt(q);
     lit += uCaveMouth * at.z * 1.1 + uCaveRoof * (at.w * 1.5 + 0.18 * caveThrough(at.y + 1.0)) + caveLampAt(q) * 0.25;
   }
-  lit = lit * 0.25 + uCaveGlow * toSun * 0.5;
+  lit = lit * 0.25 + uCaveGlow * toSun * 0.1;
   return mix(color, lit, 1.0 - exp(-min(far, 40.0) * uCaveAir.x));
 }
 `;
@@ -248,6 +248,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float ahead = pow(max(dot(view, toMouth), 0.0), 4.0);
   vec3 light = vec3(0.0);
   float left = 1.0;
+  vec3 hairline = vec3(0.0);
   float haze = 0.0;
   float steps = uIceSteps;
   for (float index = 0.0; index < steps; index += 1.0) {
@@ -276,6 +277,10 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     vec3 seen = glow * (0.16 + 0.55 * cloud + fibre * 2.1 + sheet * 2.2 + bubble * 2.0);
     light += left * dense * seen;
     left *= 1.0 - dense;
+    // Cracks near the face are white: they turn back whatever light there is.
+    if (index < 2.0) {
+      hairline += (smoothstep(0.3, 0.9, inside.r) * patchy * uIceInside.x * 0.75 + smoothstep(0.35, 1.0, inside.g) * uIceInside.y * 0.55) * (1.0 - 0.45 * index) * left * glow * vec3(1.6, 1.15, 1.0);
+    }
   }
   vec4 behind = caveAt(p + bent * 2.4);
   light += left * uCaveRoof * caveThrough(behind.y + 2.3) * 0.55;
@@ -290,7 +295,8 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
 
   // Deep ice stays dark; what is bright is brighter still.
   float level = dot(light, vec3(0.25, 0.5, 0.25));
-  light *= pow(max(level, 1e-3) / 0.36, 0.8);
+  light *= min(pow(max(level, 1e-3) / 0.36, 1.05), 1.9);
+  light += hairline;
 
 
   float sun = caveSunlit(p + face * 0.25, jitter);
@@ -312,9 +318,12 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   light = mix(light, grit, dirt);
 
   // Clear water over it all mirrors the openings.
-  vec3 back = reflect(view, n);
+  vec3 wave = iceSlope(p + slope * 0.1, iceScale(0.37, 0.9)) * 0.8 + iceSlope(p + 0.31, iceScale(0.2, 0.34)) * 0.5 * close + slope * 0.8;
+  vec3 slick = normalize(face - (wave - face * dot(wave, face)));
+  facing = max(dot(slick, -view), 0.02);
+  vec3 back = reflect(view, slick);
   back = normalize(back + face * max(0.0, 0.06 - dot(back, face)));
-  float bounce = 0.018 + 0.982 * pow(1.0 - facing, 4.6);
+  float bounce = 0.03 + 0.97 * pow(1.0 - facing, 4.2);
   float wet = uIceSkin.z * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
   vec3 mirror = min(caveMirror(p + face * 0.1, back), vec3(5.0));
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
@@ -322,8 +331,6 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float sheen = max(dot(back, toMouth), 0.0);
   light += (uCaveMouth + uCaveGlow * 0.3) * 0.4 * pow(sheen, 9.0) * sqrt(here.z) * wet * (0.1 + bounce);
   // A film of water with waves of its own, drawn out downwards, breaks that light into hard glints.
-  vec3 wave = iceSlope(p + slope * 0.1, iceScale(0.37, 0.9)) * 0.8 + iceSlope(p + 0.31, iceScale(0.2, 0.34)) * 0.5 * close + slope * 0.8;
-  vec3 slick = normalize(face - (wave - face * dot(wave, face)));
   vec3 glance = reflect(view, slick);
   float smoothWet = smoothstep(0.38, 0.6, iceMap(uIceStructure, p + 0.2, iceScale(3.7, 3.7)).a);
   float toward = max(dot(glance, toMouth), 0.0);
@@ -364,10 +371,10 @@ vec3 gravelAt(vec2 p) {
   return vec3(pow(dome, 0.42) * (0.55 + 0.45 * name), name, best.x);
 }
 float gravelHeight(vec2 p, out float name) {
-  vec3 a = gravelAt(p / 0.13);
-  vec3 b = gravelAt(p / 0.05 + 13.0);
-  vec3 c = gravelAt(p / 0.021 + 5.0);
-  float big = a.x * step(0.62, a.y) * 0.05;
+  vec3 a = gravelAt(p / 0.1);
+  vec3 b = gravelAt(p / 0.042 + 13.0);
+  vec3 c = gravelAt(p / 0.019 + 5.0);
+  float big = a.x * step(0.76, a.y) * 0.036;
   float mid = b.x * step(0.3, b.y) * 0.02;
   float small = c.x * 0.009;
   float height = max(big, max(mid, small));
@@ -380,7 +387,7 @@ vec3 rockLight(vec3 p, vec3 n, vec3 eye, vec3 albedo, float wet) {
   vec3 view = normalize(p - eye);
   vec4 at = caveAt(p + n * 0.15);
   float sun = caveSunlit(p + n * 0.2, caveHash(gl_FragCoord.xy));
-  vec3 light = albedo * (caveFall(p, n, at) + uCaveSunColor * sun * max(dot(n, uCaveSun), 0.0) * 1.6);
+  vec3 light = albedo * (caveFall(p, n, at) + uCaveSunColor * sun * max(dot(n, uCaveSun), 0.0) * 0.8);
   vec3 back = reflect(view, n);
   back.y = abs(back.y);
   float bounce = 0.03 + 0.97 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);

@@ -63,8 +63,9 @@ void main() {
   float hx = gravelHeight(vWorld.xz + vec2(step_, 0.0), other);
   float hz = gravelHeight(vWorld.xz + vec2(0.0, step_), other);
   float calm = 1.0 / (1.0 + far * 0.22);
-  vec3 n = normalize(vFacing - vec3(hx - h, 0.0, hz - h) / step_ * 0.7 * calm);
   float grain = caveNoise(vWorld.xz * 160.0);
+  vec3 rough = vec3(caveNoise(vWorld.xz * 90.0), 0.5, caveNoise(vWorld.zx * 97.0 + 5.0)) - 0.5;
+  vec3 n = normalize(vFacing - vec3(hx - h, 0.0, hz - h) / step_ * 0.75 * calm + rough * 0.55 * calm);
   vec3 albedo = mix(vec3(0.030, 0.031, 0.034), vec3(0.11, 0.10, 0.092), name * name) * (0.7 + 0.6 * grain);
   albedo *= 0.25 + 0.75 * smoothstep(0.0, 0.024, h);
   albedo *= 0.75;
@@ -127,7 +128,7 @@ void main() {
   float sun = caveSunlit(vWorld + vec3(0.0, 0.1, 0.0), caveHash(gl_FragCoord.xy));
   float ripple = texture2D(uIceRipple, bed.xz * 0.5 + bend * 0.3 + t * 0.02).b;
   vec3 fall = caveFall(vWorld, vec3(0.0, 1.0, 0.0), at);
-  vec3 color = albedo * fall * (0.8 + 0.9 * pow(ripple, 5.0));
+  vec3 color = albedo * (fall * (0.8 + 0.9 * pow(ripple, 5.0)) + uCaveSunColor * sun * 0.1 * (0.5 + 1.5 * pow(ripple, 4.0)));
   float path = deep / max(-bent.y, 0.2);
   color = mix(vec3(0.012, 0.05, 0.062) * fall, color, exp(-path * 5.0));
 
