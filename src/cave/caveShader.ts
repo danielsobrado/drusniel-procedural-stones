@@ -231,7 +231,10 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
 
   // The wet face: small melt cups, finer ones close by.
   float close = 1.0 / (1.0 + far * 0.12);
-  vec3 slope = iceSlope(p, iceScale(2.6, 2.6)) * 0.95 + iceSlope(p + 0.37, iceScale(0.83, 0.83)) * 0.28 * close;
+  // Cups too small for the mesh: crisp rims, bright where they stand out and dark within.
+  vec4 cups = iceMap(uIceRipple, iceBend(p) + 0.6, iceScale(4.4, 4.4));
+  proud = clamp(proud + (cups.b - 0.42) * 0.85 * (1.0 - fresh), -1.0, 1.0);
+  vec3 slope = iceSlope(iceBend(p) + 0.6, iceScale(4.4, 4.4)) * 1.0 + iceSlope(p, iceScale(2.6, 2.6)) * 0.45 + iceSlope(p + 0.37, iceScale(0.83, 0.83)) * 0.28 * close;
   float speck = iceMap(uIceRipple, p, iceScale(0.83, 0.83)).a;
   float broad = iceMap(uIceStructure, iceBend(p), iceScale(4.7, 4.7)).a;
   vec3 n = normalize(face - (slope - face * dot(slope, face)) * (1.0 - 0.5 * fresh));
@@ -279,7 +282,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     left *= 1.0 - dense;
     // Cracks near the face are white: they turn back whatever light there is.
     if (index < 2.0) {
-      hairline += (smoothstep(0.35, 0.8, inside.r) * patchy * uIceInside.x * 1.1 + smoothstep(0.4, 0.9, inside.g) * uIceInside.y * 0.9) * (1.0 - 0.45 * index) * left * glow * vec3(1.6, 1.15, 1.0);
+      hairline += (smoothstep(0.35, 0.8, inside.r) * patchy * uIceInside.x * 1.1 + smoothstep(0.4, 0.9, inside.g) * uIceInside.y * 0.9) * (1.0 - 0.45 * index) * left * (glow + 0.16 * uCaveRoof * caveThrough(1.0 + at.y * 0.35)) * vec3(1.6, 1.15, 1.0);
     }
   }
   vec4 behind = caveAt(p + bent * 2.4);

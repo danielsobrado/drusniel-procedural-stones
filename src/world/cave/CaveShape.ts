@@ -72,30 +72,6 @@ export function cups(u: number, v: number, seed: number): number {
   return least;
 }
 
-/** The same in space, for hollows on faces of any bearing; `w` runs with the air. */
-function hollows(u: number, v: number, w: number, seed: number): number {
-  const iu = Math.floor(u);
-  const iv = Math.floor(v);
-  const iw = Math.floor(w);
-  let least = 9;
-  for (let dw = -1; dw <= 1; dw += 1) {
-    for (let dv = -1; dv <= 1; dv += 1) {
-      for (let du = -1; du <= 1; du += 1) {
-        const [cu, cv, cw] = [iu + du, iv + dv, iw + dw];
-        let mixed = Math.imul(cu, 374761393) ^ Math.imul(cv, 1103515245) ^ Math.imul(cw, 668265263) ^ seed;
-        mixed = Math.imul(mixed ^ (mixed >>> 13), 1274126177);
-        mixed ^= mixed >>> 16;
-        const x = cu + 0.1 + ((mixed & 1023) / 1023) * 0.8 - u;
-        const y = cv + 0.1 + (((mixed >>> 10) & 1023) / 1023) * 0.8 - v;
-        const z = cw + 0.1 + (((mixed >>> 20) & 1023) / 1023) * 0.8 - w;
-        const lean = z * (z > 0 ? 1.3 : 0.82);
-        least = Math.min(least, x * x + y * y + lean * lean);
-      }
-    }
-  }
-  return least;
-}
-
 /** The same along one line. */
 function hoops(u: number, seed: number): number {
   const at = Math.floor(u);
@@ -247,6 +223,18 @@ export class CaveShape {
     return [z - y * 0.3 + away * 0.6 + sway * 1.7, angle * (half + tall) * 0.52 + sway * 0.8];
   }
 
+  /** 1 on masses that stand in the stream of air, which wears them smooth. */
+  private stillness(x: number, y: number, z: number): number {
+    let near = 1;
+    for (const mass of this.masses) {
+      near = Math.min(near, bulbDistance(mass, x, y, z));
+    }
+    for (const { x: px, z: pz, radius } of this.columns) {
+      near = Math.min(near, Math.hypot(x - px, z - pz) - radius * 1.2);
+    }
+    return 1 - smooth(clamp01(near / 0.6));
+  }
+
   /** How far the wall is melted back, in metres; negative where it stands proud. */
   public relief(x: number, y: number, z: number): number {
     const { scallopSize, scallopDepth, ribs, layers } = this.controls;
@@ -255,18 +243,17 @@ export class CaveShape {
     // The broadest hollows sweep across the vault at an angle.
     const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
     const cup = cups((s + a * 0.2) / scallopSize, a / (scallopSize * 1.25), seed + 2);
-    const small = hollows(x / (scallopSize * 0.42), y / (scallopSize * 0.42), z / (scallopSize * 0.36), seed + 3) * 0.85;
     const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
     // A few long ribs, each sweeping round the vault at its own slant and dying out.
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
     const rib = Math.max(0, hoop - 0.05) * 5;
     const swept = smooth(clamp01((patch - 0.35) * 3));
     const low = smooth(clamp01((1.5 - y) / 1));
-    let back =
+    const still = this.stillness(x, y, z);
+    let back = (1 - 0.8 * still) * (
       (0.32 - broad) * scallopDepth * 2.2 +
       (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
-      (0.3 - small) * scallopDepth * 0.42 +
-      (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6);
+      (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
     if (layers > 0 && y < 2) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
       const at = Math.floor(bed);
