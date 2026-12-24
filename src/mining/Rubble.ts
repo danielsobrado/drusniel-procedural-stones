@@ -14,8 +14,8 @@ const SCAN = OCCLUSION + 1;
 const SCAN_WIDTH = 7;
 const WELD = 1e5;
 export const PAIR = 2 ** 26;
-/** Components below this share of their piece are grit. */
-const GRIT = 1.5e-3;
+/** Crumbs below this share of a piece stay with the neighbour they lie against. */
+const CRUMB = 0.008;
 const REFINING_PASSES = 7;
 
 /** A closed part of the solid: triangles over the shared vertices. */
@@ -108,7 +108,7 @@ export class Rubble {
       this.addTriangle(corners, indices[at], indices[at + 1], indices[at + 2]);
     }
     this.close(corners);
-    return this.separate(corners, new Array<number>(corners.length / 3).fill(0), 0);
+    return this.separate(corners, new Array<number>(corners.length / 3).fill(0));
   }
 
   private addTriangle(corners: number[], a: number, b: number, c: number): boolean {
@@ -247,7 +247,7 @@ export class Rubble {
   }
 
   /** Bodies of a set of triangles that hang together; inner shells stay with the largest. */
-  private separate(corners: number[], tags: number[], least: number): Lump[] {
+  private separate(corners: number[], tags: number[]): Lump[] {
     const { pointOf } = this;
     if (this.parents.length < this.points.length / 3) {
       this.parents = new Int32Array(this.points.length);
@@ -286,9 +286,8 @@ export class Rubble {
     }
     const lumps = [...bodies.values()].map((body) => this.measured(body.corners, body.tags)).sort((a, b) => b.volume - a.volume);
     const [largest, ...others] = lumps;
-    const floor = least * largest.volume;
     const shells = others.filter(({ volume }) => volume < 0);
-    const solids = others.filter(({ volume }) => volume >= 0 && volume > floor);
+    const solids = others.filter(({ volume }) => volume >= 0);
     if (shells.length === 0) {
       return [largest, ...solids];
     }
@@ -347,6 +346,23 @@ export class Rubble {
       most = reach > most ? reach : most;
     }
     return [least, most];
+  }
+
+  /** Share of a lump's surface that lies beyond a reach along a direction. */
+  surfaceBeyond({ corners, area }: Lump, [x, y, z]: Vector, reach: number): number {
+    const { points, pointOf } = this;
+    let sum = 0;
+    for (let at = 0; at < corners.length; at += 3) {
+      const a = pointOf[corners[at]] * 3;
+      if (points[a] * x + points[a + 1] * y + points[a + 2] * z > reach) {
+        const b = pointOf[corners[at + 1]] * 3;
+        const c = pointOf[corners[at + 2]] * 3;
+        const [ux, uy, uz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]];
+        const [vx, vy, vz] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
+        sum += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      }
+    }
+    return sum / area;
   }
 
   /** Height of a point over a break, worked out once a round. */
@@ -582,8 +598,56 @@ export class Rubble {
     if (!this.cap(surface, outline, like, sides)) {
       return undefined;
     }
-    const [below, above] = sides.map((side) => this.separate(side.corners, side.tags, GRIT));
+    const bodies = sides.map((side) => this.separate(side.corners, side.tags));
+    const crumb = CRUMB * lump.volume;
+    if (bodies.every((side) => side.every(({ volume }) => volume >= crumb))) {
+      return { below: bodies[0], above: bodies[1] };
+    }
+    const [below, above] = [0, 1].map((side) =>
+      this.absorb(
+        bodies[side].filter(({ volume }) => volume >= crumb),
+        bodies[1 - side].filter(({ volume }) => volume < crumb),
+        surface.tag
+      )
+    );
+    if (below.length === 0 || above.length === 0) {
+      return undefined;
+    }
     return { below, above };
+  }
+
+  /** Join crumbs to the bodies across the break they came from; the face between them goes. */
+  private absorb(bodies: readonly Lump[], crumbs: readonly Lump[], tag: number): Lump[] {
+    if (bodies.length === 0 || crumbs.length === 0) {
+      return [...bodies];
+    }
+    const nameOf = (corners: readonly number[], at: number): string =>
+      [0, 1, 2]
+        .map((corner) => this.pointOf[corners[at + corner]])
+        .sort((a, b) => a - b)
+        .join();
+    const gone = new Set<string>();
+    const joined = { corners: [] as number[], tags: [] as number[] };
+    const keep = ({ corners, tags }: Lump, skip: (triangle: number) => boolean): void =>
+      tags.forEach((own, triangle) => {
+        if (!skip(triangle)) {
+          joined.corners.push(...corners.slice(triangle * 3, triangle * 3 + 3));
+          joined.tags.push(own);
+        }
+      });
+    for (const crumb of crumbs) {
+      keep(crumb, (triangle) => {
+        if (crumb.tags[triangle] !== tag) {
+          return false;
+        }
+        gone.add(nameOf(crumb.corners, triangle * 3));
+        return true;
+      });
+    }
+    for (const body of bodies) {
+      keep(body, (triangle) => body.tags[triangle] === tag && gone.has(nameOf(body.corners, triangle * 3)));
+    }
+    return this.separate(joined.corners, joined.tags);
   }
 
   /** Close both sides of a break with one face that they share. */

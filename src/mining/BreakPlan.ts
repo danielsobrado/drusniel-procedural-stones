@@ -116,6 +116,16 @@ export function planBreak(rubble: Rubble, lump: Lump, settings: BreakSettings, d
   return { u, v, normal, offset: least + (most - least) * share - middle, relief: shape, spacing, tag };
 }
 
+/** A break that takes the thin tip off a lump. */
+export function planSnap(lump: Lump, settings: BreakSettings, direction: Vector, reach: number, tag: number): Break {
+  const normal = lean(direction, Math.max(8, settings.style.lean), StoneRandom.fromSeed(settings.seed).fork(`snap-${tag}`));
+  const [u, v] = frameOf(normal);
+  const shape = relief(settings, normal, Math.cbrt(lump.volume) * 0.6, [0, 0], tag, 1);
+  // Turned about the middle of the lump, the plane still passes where the tip starts.
+  const offset = dot(lump.center, normal) + reach - dot(lump.center, direction);
+  return { u, v, normal, offset: offset - shape(dot(lump.center, u), dot(lump.center, v)), relief: shape, spacing: settings.spacing * 0.8, tag };
+}
+
 /**
  * Six-sided columns as a tree of breaks: zigzag walls that run across the rock,
  * then a short wall from each fold to the fold across the row.

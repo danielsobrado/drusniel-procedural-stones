@@ -1,7 +1,7 @@
 import { MATERIAL_CONFIG } from '../config/materialConfig';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { StoneRandom } from '../world/stones/StoneRandom';
-import { columnWalls, dot, minus, planBreak, rockGrain, type BreakSettings } from './BreakPlan';
+import { columnWalls, dot, minus, planBreak, planSnap, rockGrain, unit, type BreakSettings } from './BreakPlan';
 import type { Point, RockDamage, RockShard, Solid, Strike } from './MiningTypes';
 import { Rubble, type Break, type Lump, type Vector } from './Rubble';
 import { finishShard } from './ShardMesh';
@@ -26,6 +26,11 @@ const SLENDER = 0.034;
 /** Attempts that hold out for sturdy pieces. */
 const CHOOSY = 4;
 const SPREAD = 0.45;
+/** Thin tips snap off: where along a piece they start, and the most of its surface they hold. */
+const TIP = { from: 0.72, surface: 0.085, most: 0.5 } as const;
+const TIP_DIRECTIONS: readonly Vector[] = [-1, 0, 1].flatMap((x) =>
+  [-1, 0, 1].flatMap((y) => [-1, 0, 1].flatMap((z) => (x === 0 && y === 0 && z === 0 ? [] : [unit([x, y, z])])))
+);
 const DEFAULT_DIRECTION: Vector = [0, -1, 0];
 
 /** Bearing of the main joints: the generator's, or that of the largest upright faces. */
@@ -174,7 +179,27 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
       open.push(...pieces.map((piece) => grade(piece, depth + 1)));
     }
   }
-  return { rubble, lumps: [...done, ...open.map(({ lump }) => lump)], breaks };
+  lumps = [...done, ...open.map(({ lump }) => lump)];
+
+  const tips = lumps
+    .map((lump, index) => {
+      const ends = TIP_DIRECTIONS.map((direction) => {
+        const [least, greatest] = rubble.extent(lump, direction);
+        const reach = least + (greatest - least) * TIP.from;
+        return { direction, reach, share: rubble.surfaceBeyond(lump, direction, reach) };
+      });
+      return { index, ...ends.reduce((a, b) => (b.share < a.share ? b : a)) };
+    })
+    .filter(({ share }) => share < TIP.surface)
+    .sort((a, b) => a.share - b.share)
+    .slice(0, Math.ceil(wanted * TIP.most));
+  const snapped = new Map(
+    tips.map(({ index, direction, reach }) => {
+      tag += 1;
+      return [index, part(lumps[index], planSnap(lumps[index], settings, direction, reach, tag), 0)] as const;
+    })
+  );
+  return { rubble, lumps: lumps.flatMap((lump, index) => snapped.get(index) ?? [lump]), breaks };
 }
 
 const recent = new WeakMap<StoneMeshData, { readonly key: string; readonly fracture: Fracture }>();
