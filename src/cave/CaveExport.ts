@@ -55,6 +55,7 @@ function colours(kind: Kind, geometry: THREE.BufferGeometry, view: CaveView, lit
   const vector = (uniform: THREE.IUniform): readonly number[] => (uniform.value as THREE.Vector3).toArray();
   const [roof, mouth, glow, absorb] = [uCaveRoof, uCaveMouth, uCaveGlow, uCaveAbsorb].map(vector);
   const read = lightReader(view.lightData);
+  const usual = (roof[0] + roof[1] * 2 + roof[2]) * 0.05;
   const out = new Float32Array(place.count * 3);
   for (let vertex = 0; vertex < place.count; vertex += 1) {
     const [x, y, z] = [place.getX(vertex), place.getY(vertex), place.getZ(vertex)];
@@ -62,8 +63,9 @@ function colours(kind: Kind, geometry: THREE.BufferGeometry, view: CaveView, lit
     const [proud, fresh] = [ice?.getX(vertex) ?? 0, ice?.getY(vertex) ?? 0];
     const [up, toMouth] = [facing.getY(vertex), Math.max(0, -facing.getZ(vertex))];
     const snowy = fresh < -0.5 || (kind !== 'water' && uCaveSnow.value > 0.05 && up > 0.6);
-    const beds = Math.sin(y * 34 + Math.sin(x * 0.7) + Math.sin(z * 0.5) * 1.4);
-    const dirty = kind === 'ice' && !snowy && fresh === 0 && y < 1.5 && beds > 0.45 ? 0.75 * Math.min(1, uIceSkin.value.x) : 0;
+    // Single beds are finer than the mesh, so the foot of the walls only darkens.
+    const foot = Math.min(1, Math.max(0, (1.25 - y) / 0.9));
+    const dirty = kind === 'ice' && !snowy && fresh === 0 ? 0.62 * foot * Math.min(1, uIceSkin.value.x) : 0;
     for (let axis = 0; axis < 3; axis += 1) {
       const own = snowy ? SNOW[axis] : ALBEDO[kind][axis];
       let value: number;
@@ -73,10 +75,17 @@ function colours(kind: Kind, geometry: THREE.BufferGeometry, view: CaveView, lit
         value = own * (mouth[axis] + roof[axis] * 0.6) * (0.5 + 0.5 * up);
       } else {
         const fall = roof[axis] * Math.exp(-absorb[axis] * thick) * (0.55 + 0.45 * up) + mouth[axis] * open * 3 * (0.6 + 0.4 * toMouth) + roof[axis] * sky * 3 + glow[axis] * open * toMouth * 1.6;
-        const within = (roof[axis] * Math.exp(-absorb[axis] * Math.max(0.05, thick - proud * 1.3)) * 0.36 + (mouth[axis] * open + roof[axis] * sky * 2) * Math.exp(-absorb[axis] * 1.7)) * (0.72 + 0.55 * proud);
+        const within = (roof[axis] * Math.exp(-absorb[axis] * Math.max(0.05, thick - proud * 1.3)) * 0.36 + (mouth[axis] * open + roof[axis] * sky * 2) * Math.exp(-absorb[axis] * 1.7)) * Math.max(0.12, 0.66 + 0.8 * proud);
         value = kind === 'ice' && !snowy ? within + fall * 0.05 : fall * own;
       }
       value += (GRIT[axis] * (lit ? 0.8 : 1) - value) * dirty;
+      out[vertex * 3 + axis] = value;
+    }
+    // The same curve as in the shader: deep ice stays dark.
+    const level = (out[vertex * 3] + out[vertex * 3 + 1] * 2 + out[vertex * 3 + 2]) / 4;
+    const curve = lit && kind === 'ice' && !snowy ? Math.min(1.7, 0.25 + (0.75 * level) / usual) : 1;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = out[vertex * 3 + axis] * curve;
       out[vertex * 3 + axis] = Math.min(1, Math.max(0, lit ? 1 - Math.exp(-value * 1.25) : value));
     }
   }

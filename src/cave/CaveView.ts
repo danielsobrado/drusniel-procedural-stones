@@ -180,6 +180,8 @@ void main() {
     mirror = texture2D(uMirror, clamp(spot, 0.002, 0.998)).rgb;
   } else {
     mirror = caveMirror(vWorld + vec3(0.0, 0.15, 0.0), back);
+    // The coarse light knows nothing of dark hollows.
+    mirror *= mix(0.38, 1.0, smoothstep(0.7, 1.6, dot(mirror, vec3(0.3333))));
   }
   mirror = min(mirror, vec3(6.0));
   color = mix(color, mirror, clamp(bounce * 1.25 + 0.05, 0.0, 0.96));
