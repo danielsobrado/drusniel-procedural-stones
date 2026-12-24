@@ -206,6 +206,7 @@ export class MineMode {
     if (first !== undefined) {
       const { solid, look } = solidFromStage(first.source, this.stage.material, 0);
       const crumb = { ...solid, mesh: { ...solid.mesh, indices: solid.mesh.indices.slice(0, 3) } };
+      first.look = look;
       const material = this.newMaterial(first);
       const probe = new THREE.Mesh(stageGeometry(crumb, look), material.material);
       const group = new THREE.Group();
@@ -331,7 +332,7 @@ export class MineMode {
   }
 
   private newMaterial(rock: Rock): MineMaterial {
-    const material = new MineMaterial(this.stage.createMaterial(), rock.home, this.stage.material);
+    const material = new MineMaterial(this.stage.createMaterial(), rock.home, this.stage.material, rock.look);
     this.materials.add(material);
     return material;
   }

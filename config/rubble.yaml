@@ -20,11 +20,11 @@ crack: { speed: 5 }
 break:
   # The blow goes on into the pieces: how much of its momentum they take, counting the player's weight behind it,
   # how far it reaches in breadths of the rock, and the most speed it gives to one.
-  momentum: 3.2
-  reach: 0.4
-  fastest: 3.4
+  momentum: 24
+  reach: 0.8
+  fastest: 2.8
   # Share of the push that goes away from the blow rather than along it.
-  away: 0.45
+  away: 0.6
 
 # Broken faces on each other, by the way a material breaks. `burst` is the speed at which
 # pieces fly apart by the tension they held; only glassy rock has any.
@@ -36,6 +36,9 @@ styles:
   shards: { friction: 0.38, burst: 1.5 }
   flakes: { friction: 0.42, burst: 0.7 }
   cubes: { friction: 0.5, burst: 0 }
+
+# Rock flour lets pieces slip off each other: share of the friction right after the break, and seconds until it is all back.
+flour: { friction: 0.3, time: 1.6 }
 
 # Share of its speed that a knock gives back: at no hardness, and more for rock as hard as granite.
 bounce: { least: 0.02, hard: 0.13 }
@@ -56,8 +59,8 @@ physics:
   margin: 0.003
   # Pieces that move clear of each other fill out by steps of `grow` to their whole hull,
   # as long as it reaches no deeper than `clear` into anything.
-  grow: 0.12
-  clear: 0.012
+  grow: 0.1
+  clear: 0.02
   # Hulls are cut back where they reach into surroundings; pieces that would lose more than this share stay stuck.
   stuck: 0.42
   # Pieces below this volume are followed between steps, so that they never pass through thin walls.

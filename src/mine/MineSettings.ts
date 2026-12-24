@@ -13,11 +13,11 @@ export interface MineSettings {
   readonly volume: number;
 }
 
-/** The material a plain rock most likely is, by the texture it wears. */
-export function guessMaterial(textureKey: string): string {
-  const name = textureKey.toLowerCase();
-  const { material } = MINING_CONFIG.guess.find(({ texture }) => name.includes(texture)) ?? MINING_CONFIG.guess[MINING_CONFIG.guess.length - 1];
-  return isMaterialKey(material) ? material : Object.keys(MATERIAL_CONFIG.materials)[0];
+/** The material a plain rock most likely is, by the names of its shape and of the texture it wears. */
+export function guessMaterial(...names: readonly string[]): string {
+  const { guess, usual } = MINING_CONFIG;
+  const found = names.flatMap((name) => guess.find(({ name: part }) => name.toLowerCase().includes(part)) ?? [])[0]?.material;
+  return isMaterialKey(found) ? found : usual;
 }
 
 function within({ min, max, step, default: usual }: { readonly min: number; readonly max: number; readonly step: number; readonly default: number }, value: unknown): number {

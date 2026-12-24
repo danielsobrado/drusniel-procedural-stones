@@ -4,8 +4,8 @@ export const MOST_MARKS = 8;
 
 export const MINE_VERTEX_COMMON = `
 uniform mat4 uMineHome;
-attribute float crackDistance;
-attribute float crackArrival;
+/** Distance to the nearest crack, and when it gets there. */
+attribute vec2 crack;
 varying vec2 vMineCrack;
 varying vec3 vMinePoint;
 varying vec3 vMineWorld;
@@ -13,7 +13,7 @@ varying vec3 vMineWorld;
 
 /** Growth and grain are laid out over the world, so they are read where the rock first stood. */
 export const MINE_VERTEX = `
-vMineCrack = vec2(crackDistance, crackArrival);
+vMineCrack = crack;
 vMinePoint = position;
 vMineWorld = (uMineHome * vec4(position, 1.0)).xyz;
 vStoneWorldNormal = mat3(uMineHome) * objectNormal;

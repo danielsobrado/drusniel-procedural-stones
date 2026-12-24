@@ -1,40 +1,42 @@
 {
+  "closeness": 1.15,
   "largest": {
     "size": 7,
     "triangles": 90000
   },
+  "usual": "granite",
   "guess": [
     {
-      "texture": "basalt",
-      "material": "basalt"
-    },
-    {
-      "texture": "umbral",
-      "material": "basalt"
-    },
-    {
-      "texture": "slat",
-      "material": "basalt"
-    },
-    {
-      "texture": "sandstone",
-      "material": "sandstone"
-    },
-    {
-      "texture": "limestone",
-      "material": "limestone"
-    },
-    {
-      "texture": "dressed",
-      "material": "limestone"
-    },
-    {
-      "texture": "dry",
-      "material": "sandstone"
-    },
-    {
-      "texture": "",
+      "name": "granite",
       "material": "granite"
+    },
+    {
+      "name": "basalt",
+      "material": "basalt"
+    },
+    {
+      "name": "umbral",
+      "material": "basalt"
+    },
+    {
+      "name": "slat",
+      "material": "basalt"
+    },
+    {
+      "name": "sandstone",
+      "material": "sandstone"
+    },
+    {
+      "name": "limestone",
+      "material": "limestone"
+    },
+    {
+      "name": "dressed",
+      "material": "limestone"
+    },
+    {
+      "name": "dry",
+      "material": "sandstone"
     }
   ],
   "looks": {
@@ -181,9 +183,9 @@
     "kick": 0.02,
     "stop": 0.035,
     "chips": 60,
-    "dust": 1.3,
-    "puff": 0.34,
-    "hang": 2.2
+    "dust": 2.4,
+    "puff": 0.5,
+    "hang": 2.6
   },
   "knocks": {
     "loudest": 420,

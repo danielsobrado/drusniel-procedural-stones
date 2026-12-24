@@ -40,6 +40,8 @@ interface Item {
   readonly home: Pose;
   readonly name?: string;
   held: boolean;
+  /** Seconds since it was let go. */
+  age: number;
   velocity: RAPIER.Vector;
   /** Seconds for which it has hardly moved. */
   slow: number;
@@ -201,7 +203,7 @@ class RapierBreak implements RunningBreak {
       this.rapier.ColliderDesc.ball(Math.max(0.005, Math.cbrt(volume) * 0.4));
     const collider = this.world.createCollider(this.surfaced(shape, shard), body);
     body.recomputeMassPropertiesFromColliders();
-    return this.know({ id, body, colliders: [collider], material: shard.material, shard, home, name, growth: stuck ? undefined : { from: corners, whole: hullCorners(shard.mesh.positions), share: 0, wait: 0 }, held: !stuck, slow: 0, velocity: { x: 0, y: 0, z: 0 }, before: pose });
+    return this.know({ id, body, colliders: [collider], material: shard.material, shard, home, name, growth: stuck ? undefined : { from: corners, whole: hullCorners(shard.mesh.positions), share: 0, wait: 0 }, held: !stuck, age: 0, slow: 0, velocity: { x: 0, y: 0, z: 0 }, before: pose });
   }
 
   private surfaced(shape: RAPIER.ColliderDesc, { material, mass }: RockShard): RAPIER.ColliderDesc {
@@ -297,6 +299,9 @@ class RapierBreak implements RunningBreak {
 
   private release(chosen: readonly Item[], blow: Blow | undefined, pose: Pose): void {
     const shards = chosen.map(({ shard }) => shard!);
+    chosen.forEach(({ colliders, shard }) =>
+      colliders.forEach((collider) => collider.setFriction(this.phases.settle(shard!.material).friction * RUBBLE_CONFIG.flour.friction))
+    );
     const speeds = blow === undefined || shards.length === 0
       ? undefined
       : this.phases.part(shards, blow.strike, blow.impact ?? this.phases.contact(blow.strike.tool, shards[0].material));
@@ -331,7 +336,7 @@ class RapierBreak implements RunningBreak {
     const pose = poseOf(body);
     const { momentum } = impact ?? this.phases.contact(strike.tool, material ?? Object.keys(MATERIAL_CONFIG.materials)[0]);
     const { fastest, momentum: weight } = RUBBLE_CONFIG.break;
-    const push = Math.min(momentum * weight * 0.4, body.mass() * fastest);
+    const push = Math.min(momentum * weight * 0.12, body.mass() * fastest);
     const way = turned(strike.direction, pose.rotation);
     body.applyImpulseAtPoint(vector([way[0] * push, way[1] * push, way[2] * push]), vector(outward(strike.point, pose)), true);
     item.velocity = body.linvel();
@@ -366,7 +371,7 @@ class RapierBreak implements RunningBreak {
       const surfaced = desc.setFriction(friction).setRestitution(bounce);
       return this.world.createCollider(motion === 'free' ? this.told(surfaced, mass).setMass(mass / colliders.length) : surfaced, body);
     });
-    const item = this.know({ id: obstacle.id, body, colliders: made, material: obstacle.material, home: pose, held: false, slow: 0, velocity: { x: 0, y: 0, z: 0 }, before: pose });
+    const item = this.know({ id: obstacle.id, body, colliders: made, material: obstacle.material, home: pose, held: false, age: 0, slow: 0, velocity: { x: 0, y: 0, z: 0 }, before: pose });
     this.placed.set(obstacle.id, { item, obstacle, ...(cut && { region }) });
   }
 
@@ -491,8 +496,9 @@ class RapierBreak implements RunningBreak {
       } else if (body.translation().y < item.home.position[1] - LOST) {
         body.setBodyType(this.rapier.RigidBodyType.Fixed, false);
       } else if (item.shard !== undefined) {
+        this.slip(item, seconds);
         this.grind(item, seconds);
-        if (item.growth !== undefined && item.slow === 0 && (item.growth.wait -= 1) <= 0) {
+        if (item.growth !== undefined && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
           item.growth.wait = 3;
           this.fillOut(item);
         }
@@ -502,6 +508,17 @@ class RapierBreak implements RunningBreak {
     const awake = [...this.items.values()].filter(({ body }) => body.isDynamic() && !body.isSleeping());
     if (awake.length > 0 && awake.every(({ slow }) => slow > RUBBLE_CONFIG.physics.grind.sleep)) {
       awake.forEach(({ body }) => body.sleep());
+    }
+  }
+
+  /** Friction comes back as the flour between the pieces is spent. */
+  private slip(item: Item, seconds: number): void {
+    const { friction, time } = RUBBLE_CONFIG.flour;
+    const before = item.age;
+    item.age += seconds;
+    if (before < time) {
+      const share = friction + (1 - friction) * Math.min(1, item.age / time) ** 2;
+      item.colliders.forEach((collider) => collider.setFriction(this.phases.settle(item.shard!.material).friction * share));
     }
   }
 

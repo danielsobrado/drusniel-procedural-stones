@@ -17,7 +17,8 @@ export interface StageSolid {
   readonly look: RockLook;
 }
 
-const CONSTANTS = ['stoneBedding', 'stoneGrowthSeed', 'stoneMossColor', 'stoneLichenColor', 'vein'] as const;
+/** One value for a whole rock; the mining material takes all but the last as uniforms, as attributes are few. */
+export const ROCK_CONSTANTS = ['stoneBedding', 'stoneGrowthSeed', 'stoneMossColor', 'stoneLichenColor', 'vein'] as const;
 /** Fresh faces bear neither moss nor snow. */
 const BARE = -3;
 const SCAN = 3;
@@ -80,7 +81,7 @@ export function solidFromStage(stone: THREE.Mesh, material: string, seed: number
     skin[at % 3] += value / count;
   });
   const constants = Object.fromEntries(
-    CONSTANTS.flatMap((name) => {
+    ROCK_CONSTANTS.flatMap((name) => {
       const attribute = geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
       return attribute === undefined ? [] : [[name, Array.from({ length: attribute.itemSize }, (_, axis) => attribute.getComponent(0, axis))]];
     })
@@ -165,9 +166,7 @@ export function sharedCrystals(crystals: THREE.Mesh, pieces: readonly Pick<Solid
       });
       geometry.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize));
     }
-    const plain = new Float32Array(list.length).fill(FAR);
-    geometry.setAttribute('crackDistance', new THREE.BufferAttribute(plain, 1));
-    geometry.setAttribute('crackArrival', new THREE.BufferAttribute(plain, 1));
+    geometry.setAttribute('crack', new THREE.BufferAttribute(new Float32Array(list.length * 2).fill(FAR), 2));
     geometry.computeBoundingSphere();
     return geometry;
   });
@@ -224,8 +223,7 @@ export function stageGeometry(
     set(name, Float32Array.from({ length: count * values.length }, (_, at) => values[at % values.length]), values.length);
   }
   if (cracks !== undefined) {
-    set('crackDistance', cracks.distance, 1);
-    set('crackArrival', cracks.arrival, 1);
+    set('crack', Float32Array.from({ length: count * 2 }, (_, at) => (at % 2 === 0 ? cracks.distance : cracks.arrival)[at >> 1]), 2);
   }
   geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
   geometry.computeBoundingBox();

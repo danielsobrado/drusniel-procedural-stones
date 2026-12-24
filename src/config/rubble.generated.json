@@ -26,10 +26,10 @@
     "speed": 5
   },
   "break": {
-    "momentum": 3.2,
-    "reach": 0.4,
-    "fastest": 3.4,
-    "away": 0.45
+    "momentum": 24,
+    "reach": 0.8,
+    "fastest": 2.8,
+    "away": 0.6
   },
   "styles": {
     "blocks": {
@@ -61,6 +61,10 @@
       "burst": 0
     }
   },
+  "flour": {
+    "friction": 0.3,
+    "time": 1.6
+  },
   "bounce": {
     "least": 0.02,
     "hard": 0.13
@@ -78,8 +82,8 @@
     "friction": 0.8,
     "bounce": 0.03,
     "margin": 0.003,
-    "grow": 0.12,
-    "clear": 0.012,
+    "grow": 0.1,
+    "clear": 0.02,
     "stuck": 0.42,
     "swift": 0.03,
     "grind": {

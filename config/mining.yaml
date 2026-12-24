@@ -2,18 +2,22 @@
 # Lengths in metres, times in seconds, speeds in metres per second.
 
 # Rocks larger or finer than this are cliffs, which are not mined whole.
+# Distance from which a single rock is mined, in breadths of it.
+closeness: 1.15
+
 largest: { size: 7, triangles: 90000 }
 
-# Texture of a rock to the material it most likely is; the first match counts.
+# What the name of a rock's shape or texture says it is; the first match counts, and `usual` is for the rest.
+usual: granite
 guess:
-  - { texture: basalt, material: basalt }
-  - { texture: umbral, material: basalt }
-  - { texture: slat, material: basalt }
-  - { texture: sandstone, material: sandstone }
-  - { texture: limestone, material: limestone }
-  - { texture: dressed, material: limestone }
-  - { texture: dry, material: sandstone }
-  - { texture: "", material: granite }
+  - { name: granite, material: granite }
+  - { name: basalt, material: basalt }
+  - { name: umbral, material: basalt }
+  - { name: slat, material: basalt }
+  - { name: sandstone, material: sandstone }
+  - { name: limestone, material: limestone }
+  - { name: dressed, material: limestone }
+  - { name: dry, material: sandstone }
 
 # What the eye and the ear get from each material. Others are derived from their hardness.
 #   fresh     linear colour of a broken face
@@ -64,9 +68,9 @@ break:
   stop: 0.035
   chips: 60
   # Puffs for each piece, their size and how long they hang.
-  dust: 1.3
-  puff: 0.34
-  hang: 2.2
+  dust: 2.4
+  puff: 0.5
+  hang: 2.6
 
 # Knocks between pieces and whatever they hit: momentum that sounds as loud as can be, and chips and puffs for a tenth of it.
 knocks: { loudest: 420, chips: 1.6, dust: 0.5, heard: 4 }

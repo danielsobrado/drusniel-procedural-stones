@@ -113,15 +113,16 @@ export class MineSession {
     }
     const { renderer, viewport } = this.host;
     const state = this.host.project();
-    const { textureKey, surface } = state;
+    const { archetype, textureKey, surface } = state;
     // Plain rock has fresh faces too, so it is taken for the material it looks like.
-    const kind = state.material ?? normalizeMaterial(guessMaterial(textureKey))!;
+    const kind = state.material ?? normalizeMaterial(guessMaterial(archetype, textureKey))!;
     const { host = kind.key } = MATERIAL_CONFIG.materials[kind.key];
     this.settings = { ...this.settings, explode: 0 };
     this.panel?.show(this.settings);
     this.panel?.describe(host, kind.key);
     this.builder ??= new RockBuilder(() => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }));
     renderer.setTurntable(false);
+    this.stepCloser();
     const tier = renderer.qualityTier(surface.quality);
     const level = (['low', 'medium', 'high'] as const).find((key) => DRESSING_CONFIG.quality[key] === tier) ?? 'high';
     const stones = this.host.stones();
@@ -173,6 +174,18 @@ export class MineSession {
     renderer.wake();
     if (mode.scene.cliffs) {
       this.panel?.say(mode.scene.stones > 0 ? 'Cliffs come next. The loose stones here can be mined.' : 'Cliffs come next. Choose a single rock or a cluster to mine.');
+    }
+  }
+
+  /** Come as near to a single rock as one stands to strike it; the project's own view stays what it was. */
+  private stepCloser(): void {
+    const { camera, controls } = this.host.renderer;
+    const box = this.host.stones().reduce((whole, stone) => whole.expandByObject(stone), new THREE.Box3());
+    const size = box.getSize(new THREE.Vector3());
+    const wanted = (Math.max(size.x, size.y, size.z) * MINING_CONFIG.closeness) / Math.min(1, camera.aspect * 0.9);
+    const way = camera.position.clone().sub(controls.target);
+    if (this.host.project().mode === 'single' && wanted < way.length()) {
+      camera.position.copy(controls.target).add(way.setLength(wanted));
     }
   }
 

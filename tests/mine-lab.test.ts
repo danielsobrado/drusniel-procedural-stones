@@ -255,6 +255,7 @@ describe('settings', () => {
       expect(Object.keys(MATERIAL_CONFIG.materials)).toContain(guessMaterial(key));
     }
     expect(guessMaterial('beddedSandstone')).toBe('sandstone');
+    expect(guessMaterial('alpine-granite-block', 'basalt')).toBe('granite');
     for (const config of [MINING_CONFIG.tools, RUBBLE_CONFIG.tools]) {
       expect(Object.keys(config)).toEqual(Object.keys(MATERIAL_CONFIG.tools));
     }
