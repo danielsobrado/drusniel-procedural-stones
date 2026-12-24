@@ -192,7 +192,7 @@ export class MineSession {
     } else if (mode.scene.cliffs && state.mode === 'single') {
       this.panel?.say('This is one part of a cliff. Show the whole scene to mine it.');
     } else if (mode.scene.cliffs) {
-      this.panel?.say(mode.scene.stones > 0 ? 'This rock is laid from scanned pieces. The loose stones here can be mined.' : 'This rock is laid from scanned pieces. Generated ones can be mined.');
+      this.panel?.say(mode.scene.stones > 0 ? 'This cliff cannot be mined yet, but the loose stones here can.' : 'Scanned cliffs and packed columns cannot be mined yet. Try a generated cliff.');
     }
   }
 

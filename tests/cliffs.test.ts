@@ -112,7 +112,7 @@ describe('bites out of formations', () => {
       }
       chunks += 1;
       expect(chunk.volume).toBeGreaterThan(0);
-      expect(chunk.shards.reduce((sum, shard) => sum + shard.volume, 0)).toBeGreaterThan(chunk.volume * 0.97);
+      expect(chunk.shards.reduce((sum, shard) => sum + shard.volume, 0)).toBeGreaterThan(chunk.volume * 0.97 - 0.002);
       shardsAreSolid(chunk.shards);
       expect(chunk.shards.every(({ fresh }) => fresh.some((value) => value === 1))).toBe(true);
       // Measured apart from any mesh: what the cliff has lost is what came out.

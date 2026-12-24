@@ -23,6 +23,8 @@ chunk:
   finest: 0.05
   # How far behind the struck face the middle of a chunk lies, in sizes.
   inset: 0.34
+  # Least depth of the joint behind it, in sizes.
+  deep: 0.55
   # How far a chunk reaches out in front of the struck point, where the rock bulges.
   front: 0.4
   # Faces that look this much along the way out are left to the skin.

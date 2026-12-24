@@ -80,8 +80,8 @@ export class FormationMine {
       throw new Error('Start from the whole formation, and pass its damage along.');
     }
     const mined = open(recipe, parts, damage?.material ?? minedMaterial(recipe, material));
-    if (mined === undefined) {
-      throw new Error('Only generated formations can be mined.');
+    if (mined?.canBeMined !== true) {
+      throw new Error('Only generated formations can be mined, and no packed columns.');
     }
     this.mined = mined;
     if (damage !== null) {

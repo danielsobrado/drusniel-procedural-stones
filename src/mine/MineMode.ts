@@ -532,7 +532,7 @@ export class MineMode {
       return;
     }
     if (this.isCliff(hit.key) && !this.cliffReady) {
-      this.hint(this.cliff === null ? 'This rock is laid from scanned pieces and cannot be mined yet.' : 'The cliff is being weighed. One moment.');
+      this.hint(this.cliff === null ? 'Scanned cliffs and packed columns cannot be mined yet.' : 'The cliff is being weighed. One moment.');
       return;
     }
     if (this.aimed !== null || this.swing?.ready === false) {

@@ -129,10 +129,14 @@ export function biteShape(bite: Bite, material: string, grain: CliffGrain): Cutt
       const level = dot(point as Vector, axis);
       // The struck face lies in front; the chunk reaches into the rock behind it.
       const middle = level - out * size * stretch[way] * chunk.inset;
-      const span = Math.max(1, Math.round((size * (0.75 + chance(own, way, 23) * 0.5)) / chunk.pitch));
+      let span = Math.max(1, Math.round((size * (0.75 + chance(own, way, 23) * 0.5)) / chunk.pitch));
       let first = Math.floor(middle / pitch - (span - 1) / 2);
       while (planeAt(first) > middle - pitch * 0.12) first -= 1;
       while (planeAt(first + span) < middle + pitch * 0.12) first += 1;
+      // A joint right behind the face would free no more than a flake.
+      const deep = size * stretch[way] * chunk.deep;
+      while (out > chunk.open && planeAt(first) > level - deep) [first, span] = [first - 1, span + 1];
+      while (out < -chunk.open && planeAt(first + span) < level + deep) span += 1;
       const scale = chunk.pitch * chunk.waves;
       const side = (index: number, sign: number): void => {
         const plane = planeAt(index);

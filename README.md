@@ -16,6 +16,10 @@ The **Material** tab says what a rock is made of: 50 materials, from common rock
 petrified wood and old brick. Each has its own look, pattern and way of breaking. Veins run through the whole rock, so a face
 broken open anywhere shows them going on inside. The Mining world has eight places to start from.
 
+In **Mine**, generated cliffs come apart as well: every blow takes a chunk along the beds and joints of the cliff, holes grow
+into caves you can walk into, and what loses its hold comes down. Trails and homes are protected unless you allow it, and the
+damage is kept in projects, links, recipes and exports.
+
 - **Your own materials:** copy any material and change its colours, pattern, veins and break. They are saved with the project,
   travel in links and recipes, and can be exported as a file.
 - **Your own textures:** give the skin, the fresh inside and the vein pictures of your own. Names such as `_albedo`, `_normal` or

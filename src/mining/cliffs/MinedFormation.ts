@@ -168,6 +168,11 @@ export class MinedFormation {
 
   private readonly minable: readonly Body[];
 
+  /** Whether there is rock here that chunks can be taken out of. */
+  public get canBeMined(): boolean {
+    return this.minable.length > 0;
+  }
+
   private heapList(): MinedFormation['heaps'] {
     if (this.heaps.length === 0) {
       this.all.forEach(({ grid, place, worn, home, mesh, grown }, piece) => {

@@ -19,6 +19,7 @@
     "bowl": 1.6,
     "finest": 0.05,
     "inset": 0.34,
+    "deep": 0.55,
     "front": 0.4,
     "open": 0.45,
     "corners": 3,

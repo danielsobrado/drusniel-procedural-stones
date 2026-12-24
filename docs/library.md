@@ -523,7 +523,7 @@ const reloaded = generateRockScene({ ...recipe, mined: damage }); // the same cl
 | Support | After every blow the formation is weighed in cells of half a metre. A part falls when nothing joins it to the ground, or when a section bears too much for its material and 3.5 times what it bore before. An untouched formation never falls. |
 | Trails and homes | Their ground is protected and glances blows off; `{ free: true }` allows it. in the scene made from the recipe, `trails.trails` marks those that were cut as `broken`. |
 | Levels of detail | The damage is carried out on every level by itself, each on its own lattice. Distant levels show the same holes in fewer triangles. Take chunks from the nearest one. |
-| Scanned pieces | Formations with `source.kind: 'pieces'` cannot be mined: `biteFormation` throws, and `mined` in their recipe is left aside. |
+| Not yet | Formations laid from scanned pieces (`source.kind: 'pieces'`) and packed basalt columns cannot be mined: `biteFormation` throws, and `mined` in their recipe is left aside. |
 
 - `FormationMine` keeps the state between blows; `biteFormation` uses one per scene. `toScene()` gives the scene as it is now,
   ready for `createRockMeshes` or an export.
