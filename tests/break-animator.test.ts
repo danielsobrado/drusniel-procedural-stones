@@ -252,12 +252,13 @@ describe('surroundings', () => {
   });
 
   it('pushes free things and tells where they are', () => {
-    const barrel: Obstacle = { id: 'barrel', shape: { kind: 'box', half: [0.2, 0.3, 0.2] }, pose: { position: [0, 0.3, -reach - 0.22], rotation: [0, 0, 0, 1] }, motion: 'free', mass: 12 };
+    // On the side of the blow, which is where the joints dip and the blocks slide out.
+    const barrel: Obstacle = { id: 'barrel', shape: { kind: 'box', half: [0.2, 0.3, 0.2] }, pose: { position: [0, 0.3, reach + 0.22], rotation: [0, 0, 0, 1] }, motion: 'free', mass: 12 };
     const running = rapier.begin(start('granite', { blow: pushed, surroundings: [ground(), barrel] }));
     rest(running);
     expect(running.pose('barrel')!.position[1]).toBeGreaterThan(0);
     const [x, , z] = running.pose('barrel')!.position;
-    expect(Math.hypot(x, z + reach + 0.22)).toBeGreaterThan(0.01);
+    expect(Math.hypot(x, z - reach - 0.22)).toBeGreaterThan(0.01);
     running.dispose();
   });
 

@@ -34,14 +34,14 @@
     },
     "crumble": {
       "along": "none",
-      "flatness": 0.92,
+      "flatness": 0.945,
       "stretch": [
         1,
         0.95,
         1
       ],
       "lean": 18,
-      "facets": 0.55,
+      "facets": 0.42,
       "steps": 0.12,
       "layers": 1.3,
       "bowl": 0.01,

@@ -26,6 +26,9 @@ const CUTS = 8;
 const TOUCH = 0.001;
 /** Metres below its start at which a piece counts as lost. */
 const LOST = 60;
+/** Metres per second at which a piece is brought up out of the ground, and the depth from which that takes too long. */
+const RAISE = 0.6;
+const SUNK = 0.3;
 
 interface Item {
   readonly id: string;
@@ -260,8 +263,10 @@ class RapierBreak implements RunningBreak {
         if (contact === null) {
           return (free &&= obstacle?.shape.kind === 'field');
         }
-        // Only what stands still may be reached into; it eases the piece out, where pieces would drive each other apart.
-        free &&= contact.distance > (other.parent()?.isDynamic() ? -crowd : -clear);
+        // Only what stands still may be reached into; it eases the piece out, where pieces, held ones too,
+        // would drive each other apart as soon as they are free.
+        const loose = other.parent()?.isDynamic() === true || this.byCollider.get(other.handle)?.shard !== undefined;
+        free &&= contact.distance > (loose ? -crowd : -clear);
         return free;
       }, undefined, undefined, undefined, body);
       const desc = free ? this.rapier.ColliderDesc.convexHull(corners) : null;
@@ -543,13 +548,16 @@ class RapierBreak implements RunningBreak {
       if (body.isFixed()) {
         return;
       }
+      if (item.shard !== undefined) {
+        this.hold(item, seconds);
+      }
       item.velocity = body.linvel();
       if (body.isSleeping()) {
         item.before = poseOf(body);
       } else if (body.translation().y < item.home.position[1] - LOST) {
         body.setBodyType(this.rapier.RigidBodyType.Fixed, false);
       } else if (item.shard !== undefined) {
-        this.raise(item);
+        this.raise(item, seconds);
         this.slip(item, seconds);
         this.grind(item, seconds);
         if (!grown && item.growth !== undefined && item.age < RUBBLE_CONFIG.physics.settling && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
@@ -566,14 +574,30 @@ class RapierBreak implements RunningBreak {
   }
 
   /** Ground is a thin sheet to the engine: bring back what was pressed through it. */
-  private raise({ body }: Item): void {
+  private raise({ body }: Item, seconds: number): void {
     const { x, y, z } = body.translation();
     for (const { obstacle } of this.placed.values()) {
       const under = obstacle.shape.kind === 'field' ? depthUnder(obstacle, [x, y, z]) : 0;
       if (under > TOUCH * 20) {
-        body.setTranslation({ x, y: y + under + TOUCH, z }, true);
-        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        // Eased out, as a jump would throw up whatever lies on it; only what has sunk away for good is fetched.
+        const { x: along, y: down, z: across } = body.linvel();
+        body.setTranslation({ x, y: y + (under > SUNK ? under : Math.min(under, RAISE * seconds)), z }, true);
+        body.setLinvel({ x: along * 0.9, y: Math.max(0, down), z: across * 0.9 }, true);
       }
+    }
+  }
+
+  /** Hulls that press into each other must not toss up more weight than a falling neighbour could. */
+  private hold({ body, shard, before }: Item, seconds: number): void {
+    const { x, y, z } = body.linvel();
+    const most = RUBBLE_CONFIG.physics.hop / Math.cbrt(shard!.volume);
+    if (y > most) {
+      body.setLinvel({ x, y: most, z }, false);
+    }
+    const place = body.translation();
+    const highest = before.position[1] + most * seconds;
+    if (!this.shared && place.y > highest) {
+      body.setTranslation({ x: place.x, y: highest, z: place.z }, false);
     }
   }
 

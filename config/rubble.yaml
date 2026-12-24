@@ -26,14 +26,14 @@ break:
   # Share of the push that goes away from the blow rather than along it.
   away: 0.6
   # Share of all of it that is left up and down, where the weight of the rock and the ground hold on.
-  lift: 0.3
+  lift: 0.2
 
 # Broken faces on each other, by the way a material breaks. `burst` is the strain that lets go, in joules for a square
 # metre of broken face: neighbours push off each other with it, alike and opposite, so that small pieces jump and big ones stir.
 styles:
-  blocks: { friction: 0.6, burst: 420 }
+  blocks: { friction: 0.6, burst: 240 }
   slabs: { friction: 0.48, burst: 380 }
-  crumble: { friction: 0.58, burst: 420 }
+  crumble: { friction: 0.58, burst: 240 }
   columns: { friction: 0.5, burst: 360 }
   shards: { friction: 0.38, burst: 700 }
   flakes: { friction: 0.42, burst: 600 }
@@ -64,7 +64,9 @@ physics:
   # Pieces that move clear of each other fill out by steps of `grow` to their whole hull,
   # as long as it reaches no deeper than `clear` into what stands still and `crowd` into each other,
   # and only for the first `settling` seconds.
-  crowd: 0.008
+  crowd: 0.005
+  # Fastest that a piece one metre wide is thrown up; smaller ones hop higher.
+  hop: 0.45
   settling: 2.2
   grow: 0.1
   clear: 0.02

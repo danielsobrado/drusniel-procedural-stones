@@ -77,7 +77,7 @@ break:
   skirt: 14
   # Small stones that stay: how many for each square root of a cubic metre that `crumble` takes, their least and largest
   # radius in breadths of the rock, and how fast they leave the faces they come from. A share of the budget at most.
-  stones: { count: 900, least: 0.006, largest: 0.034, speed: 0.9, budget: 0.4 }
+  stones: { count: 900, least: 0.006, largest: 0.042, speed: 0.9, budget: 0.5 }
 
 # Knocks between pieces and whatever they hit: momentum that sounds as loud as can be, and chips and puffs for a tenth of it.
 knocks: { loudest: 420, chips: 1.6, dust: 0.5, heard: 4 }
@@ -93,8 +93,8 @@ pickup: { glow: [1, 0.72, 0.32], pulse: 1.6, pull: 60, drag: 7, spread: 0.035 }
 # Most of each at once, by quality.
 budget:
   low: { pieces: 45, chips: 90, stones: 120, puffs: 40, sparks: 50 }
-  medium: { pieces: 90, chips: 200, stones: 420, puffs: 80, sparks: 90 }
-  high: { pieces: 150, chips: 360, stones: 900, puffs: 130, sparks: 140 }
+  medium: { pieces: 90, chips: 200, stones: 600, puffs: 80, sparks: 90 }
+  high: { pieces: 150, chips: 360, stones: 1200, puffs: 130, sparks: 140 }
 
 sound: { volume: { min: 0, max: 1, step: 0.05, default: 0.6 }, room: 0.35, voices: 14 }
 

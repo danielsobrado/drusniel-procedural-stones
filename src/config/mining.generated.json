@@ -192,9 +192,9 @@
     "stones": {
       "count": 900,
       "least": 0.006,
-      "largest": 0.034,
+      "largest": 0.042,
       "speed": 0.9,
-      "budget": 0.4
+      "budget": 0.5
     }
   },
   "knocks": {
@@ -234,14 +234,14 @@
     "medium": {
       "pieces": 90,
       "chips": 200,
-      "stones": 420,
+      "stones": 600,
       "puffs": 80,
       "sparks": 90
     },
     "high": {
       "pieces": 150,
       "chips": 360,
-      "stones": 900,
+      "stones": 1200,
       "puffs": 130,
       "sparks": 140
     }
