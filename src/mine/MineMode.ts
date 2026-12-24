@@ -1164,8 +1164,8 @@ export class MineMode {
     });
     glowing.forEach((material) => material.glow(glow));
     this.fading.forEach((material) => {
-      material.fadeCracks(Math.exp(-time * 5));
-      if (material.cracks === 0) {
+      material.fadeCracks(Math.exp(-time * 4), MINING_CONFIG.cracks.left);
+      if (material.cracks <= MINING_CONFIG.cracks.left) {
         this.fading.delete(material);
       }
     });

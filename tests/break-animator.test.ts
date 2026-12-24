@@ -115,7 +115,7 @@ describe('break under physics', () => {
     const heaviest = broken.granite.reduce((best, { mass }, at) => (mass > broken.granite[best].mass ? at : best), 0);
     expect(speeds[heaviest]).toBeLessThan(0.8);
     expect(Math.max(...speeds)).toBeLessThanOrEqual(RUBBLE_CONFIG.break.fastest);
-    expect(Math.max(...speeds)).toBeGreaterThan(speeds[heaviest] * 2);
+    expect(Math.max(...speeds)).toBeGreaterThan(speeds[heaviest] * 1.5);
   });
 
   it('holds pieces until they are loosened', () => {

@@ -89,7 +89,7 @@ import {
   generateStoneFromAssetRecipe
 } from '@drusniel/procedural-stone';
 import { createRockCollision } from '@drusniel/procedural-stone/collision';
-import { breakSolid, crackField, NO_DAMAGE, strikeRock } from '@drusniel/procedural-stone/mining';
+import { breakSolid, crackField, createBallisticAnimator, NO_DAMAGE, strikeRock } from '@drusniel/procedural-stone/mining';
 import {
   createRock,
   createStoneAssetGeometry,
@@ -115,6 +115,13 @@ const { damage } = strikeRock(solid, NO_DAMAGE, strike);
 if (breakSolid(solid, { damage }).length < 2 || crackField(solid, damage) === undefined) {
   throw new Error('The rock does not break.');
 }
+const falling = createBallisticAnimator().begin({
+  shards: breakSolid(solid, { damage }),
+  blow: { strike },
+  surroundings: [{ id: 'ground', shape: { kind: 'box', half: [5, 0.5, 5] }, pose: { position: [0, -0.5, 0], rotation: [0, 0, 0, 1] } }]
+});
+falling.step(0.05);
+if (falling.pieces.length < 2) throw new Error('The pieces do not fall.');
 const recipe = normalizeRockRecipe(JSON.parse(serializeRockRecipe(createRockRecipe('moss-blanket'))));
 const [near, far] = generateRockLevels(recipe, [1, 0.4]);
 if (createRockCollision(far).indices.length >= createRockCollision(near).indices.length) {
@@ -125,8 +132,34 @@ await rock.ready;
 if (rock.object.children.length === 0) throw new Error('The rock object is empty.');
 rock.dispose();
 `;
+  const physicsSource = `
+import { generateStone } from '@drusniel/procedural-stone';
+import { breakSolid } from '@drusniel/procedural-stone/mining';
+import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
+
+const { mesh } = generateStone({ archetype: 'boulder', seed: 5 });
+const strike = { point: [0, 0.6, 0.4], direction: [0, -0.6, -0.8], tool: 'hammer' };
+const shards = breakSolid({ mesh, material: 'granite', seed: 5, generation: 0 }, { strike });
+const animator = await createRapierAnimator();
+const running = animator.begin({
+  shards,
+  blow: { strike },
+  surroundings: [{ id: 'ground', shape: { kind: 'box', half: [9, 0.5, 9] }, pose: { position: [0, -0.5, 0], rotation: [0, 0, 0, 1] } }]
+});
+for (let frame = 0; frame < 600 && !running.settled; frame += 1) running.step(1 / 60);
+if (!running.settled || shards.some(({ id }) => running.pose(id).position[1] < -0.1)) {
+  throw new Error('The pieces do not come to rest on the ground.');
+}
+running.dispose();
+`;
   await writeFile(join(consumerDirectory, 'smoke.mjs'), smokeSource.trimStart(), 'utf8');
+  // Everything but the physics works without its engine, which is optional.
+  const engine = join(consumerNodeModules, '@dimforge');
+  await rm(engine, { recursive: true, force: true });
   await run(process.execPath, [join(consumerDirectory, 'smoke.mjs')], consumerDirectory);
+  await cp(resolve(repositoryRoot, 'node_modules/@dimforge'), engine, { recursive: true });
+  await writeFile(join(consumerDirectory, 'physics.mjs'), physicsSource.trimStart(), 'utf8');
+  await run(process.execPath, [join(consumerDirectory, 'physics.mjs')], consumerDirectory);
 
   const typeSource = `
 import {
@@ -135,7 +168,8 @@ import {
   generateStoneFromAssetRecipe,
   type StoneSurfaceData
 } from '@drusniel/procedural-stone';
-import { breakSolid, type RockShard } from '@drusniel/procedural-stone/mining';
+import { breakSolid, type BreakAnimator, type RockShard } from '@drusniel/procedural-stone/mining';
+import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
 import {
   createStoneAssetGeometry,
   createStoneGeometry
@@ -149,6 +183,8 @@ createStoneAssetGeometry(asset);
 void surface;
 const shards: RockShard[] = breakSolid({ mesh: generated.mesh, material: 'basalt', seed: 1, generation: 0 });
 void shards;
+const animator: Promise<BreakAnimator> = createRapierAnimator();
+void animator;
 `;
   await writeFile(join(consumerDirectory, 'consumer.ts'), typeSource.trimStart(), 'utf8');
   await writeFile(

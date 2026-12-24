@@ -329,6 +329,75 @@ const { shards, cracks } = await builder.break(solid, damage); // a RockBuilder,
 const result = strikeRock(solid, damage, strike, shards);
 ```
 
+### Making the pieces fall
+
+`./mining/physics` moves the pieces as rigid bodies: they start where they were, held by each other, and get only
+the momentum of the blow and their own weight. It needs `@dimforge/rapier3d-compat`, an optional peer
+dependency that no other entry touches. The engine is fetched by `createRapierAnimator`.
+
+```ts
+import { createRapierAnimator } from '@drusniel/procedural-stone/mining/physics';
+import { meshInPlace } from '@drusniel/procedural-stone/mining';
+import { obstaclesNear } from '@drusniel/procedural-stone/three';
+
+const animator = await createRapierAnimator();
+rock.object.updateWorldMatrix(true, false);
+
+// `rockMesh` is the mesh that was struck, `result` what strikeRock gave.
+const pose = { position: rockMesh.position.toArray(), rotation: rockMesh.quaternion.toArray() };
+const running = animator.begin({
+  shards: result.shards,
+  pose, // of the space the solid is in
+  blow: { strike },
+  surroundings: [
+    { id: 'ground', shape: { kind: 'box', half: [50, 1, 50] }, pose: { position: [0, -1, 0], rotation: [0, 0, 0, 1] } },
+    // Every mesh within six metres, each near instance of instanced meshes included.
+    ...obstaclesNear(level.children, { center: rockMesh.position, radius: 6, skip: (object) => object === rockMesh }),
+    { id: 'player', shape: { kind: 'capsule', half: 0.55, radius: 0.35 }, pose: playerPose(), motion: 'moving' }
+  ]
+});
+
+function update(seconds) {
+  running.place({ id: 'player', shape: playerShape, pose: playerPose(), motion: 'moving' });
+  for (const { point, impulse, speed, material, otherMaterial } of running.step(seconds)) {
+    dustAndSound(point, impulse, material, otherMaterial);
+  }
+  for (const shard of result.shards) {
+    const { position, rotation } = running.pose(shard.id); // of its centre of mass
+    meshes[shard.id].position.set(...position);
+    meshes[shard.id].quaternion.set(...rotation);
+  }
+}
+```
+
+- `step` takes any time: physics runs in fixed steps and poses lie between the last two, so slow motion is smooth
+  and the frame rate does not change where the pieces end up. The same input gives the same rubble on the same build.
+- One running break can take in a whole level. `add` puts more pieces in, with a `name` before their ids to tell
+  rocks apart. To break a piece again, `remove` it and `add` its shards with `running.pose(id)` as their pose.
+- `held: true` keeps the pieces in place until `loosen` lets some or all of them go, for a rock that crumbles bit
+  by bit. `strike` knocks a piece without breaking it.
+- An obstacle is `static`, `moving` (the host places it, it pushes the pieces) or `free` (pushed by them; read its
+  place with `pose`). Shapes are `mesh`, `hull`, `box`, `sphere`, `capsule` and `field`, a height field. Keep the shape object
+  and only its pose is updated; large meshes are cut down to the triangles near the break.
+- Numbers are in `config/rubble.yaml`: tool masses, friction, bounce, how far a blow reaches.
+
+Everything can be replaced. The break is four functions, and a host may bring its own for any of them:
+
+```ts
+const animator = await createRapierAnimator({
+  world, // a Rapier world of your own; you step it, `step` then only tells what happened
+  phases: {
+    part: (shards, strike, impact) => shards.map(() => [0, 4, 0]), // metres per second for every piece
+    settle: (material) => ({ friction: 0.2, bounce: 0.4, linearDamping: 0, angularDamping: 0.1 })
+  }
+});
+```
+
+`contact` is what a tool brings to a material, `crack` how fast cracks run, `part` the speed each piece gets, `settle`
+how a loose piece behaves. For another engine or a baked animation, implement `BreakAnimator` from `./mining`: one
+method, `begin`, that returns a `RunningBreak`. `createBallisticAnimator()` is a small one without any engine, in
+which pieces fly, bounce off the surroundings and come to rest without minding each other: a fallback, and an example.
+
 ## Workers
 
 ```ts

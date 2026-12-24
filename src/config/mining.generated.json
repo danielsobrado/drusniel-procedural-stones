@@ -171,7 +171,8 @@
     "lead": 1.25,
     "hairlines": 0.75,
     "grit": 0.55,
-    "depth": 0.9
+    "depth": 0.9,
+    "left": 0.45
   },
   "spalls": {
     "from": 0.45,

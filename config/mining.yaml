@@ -56,8 +56,8 @@ swing:
 hold: 0.2
 
 # Cracks drawn on the rock: half width in metres for a rock of one metre,
-# the share of damage they show for, hairlines beside them, grit at their lips.
-cracks: { width: 0.0065, lead: 1.25, hairlines: 0.75, grit: 0.55, depth: 0.9 }
+# the share of damage they show for, hairlines beside them, grit at their lips, and how much of them stays on the pieces.
+cracks: { width: 0.0065, lead: 1.25, hairlines: 0.75, grit: 0.55, depth: 0.9, left: 0.45 }
 
 # Small pieces that come loose before the rock gives way: from which share of the damage, how many at most,
 # their largest share of the rock, and how far from the blows they lie, in breadths of the rock.

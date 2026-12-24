@@ -39,19 +39,29 @@ function crack(reached: number, goal: number, seconds: number, breadth: number):
   return Math.min(goal, reached + (RUBBLE_CONFIG.crack.speed * seconds) / Math.max(breadth, 0.05));
 }
 
-/** Share the momentum out: most to what lies near, and speed by mass, so that heavy pieces hardly stir. */
+/**
+ * Share the momentum out: most to what lies near, and speed by mass, so that heavy pieces hardly stir.
+ * The strain a rock held on top of that opens it sideways, the outer pieces most.
+ */
 function part(shards: readonly RockShard[], { point, direction }: Strike, { momentum }: Impact): readonly Point[] {
   const { momentum: weight, reach, fastest, away, lift } = RUBBLE_CONFIG.break;
-  const breadth = Math.cbrt(shards.reduce((sum, { volume }) => sum + volume, 0));
+  const volume = shards.reduce((sum, shard) => sum + shard.volume, 0);
+  const breadth = Math.max(Math.cbrt(volume), 1e-3);
+  const middle = [0, 1, 2].map((axis) => shards.reduce((sum, shard) => sum + shard.center[axis] * shard.volume, 0) / volume);
   const ways = shards.map(({ center }) => [center[0] - point[0], center[1] - point[1], center[2] - point[2]] as const);
-  const shares = ways.map((way) => Math.exp(-Math.hypot(...way) / Math.max(reach * breadth, 1e-3)));
+  const shares = ways.map((way) => Math.exp(-Math.hypot(...way) / (reach * breadth)));
   const all = shares.reduce((sum, share) => sum + share, 0);
-  return shards.map(({ mass, material }, index) => {
+  return shards.map(({ mass, material, center }, index): Point => {
     const way = ways[index];
     const length = Math.hypot(...way) || 1;
-    const { burst } = RUBBLE_CONFIG.styles[MATERIAL_CONFIG.materials[material].breaks] ?? { burst: 0 };
+    const { burst } = RUBBLE_CONFIG.styles[MATERIAL_CONFIG.materials[material].breaks] ?? RUBBLE_CONFIG.styles.blocks;
     const speed = Math.min(fastest, (momentum * weight * shares[index]) / all / mass);
-    return [0, 1, 2].map((axis) => direction[axis] * speed * (1 - away) + (way[axis] / length) * (axis === 1 && way[1] > 0 ? lift : 1) * (speed * away + burst * (0.4 + 0.6 * shares[index]))) as unknown as Point;
+    // Wide open near the top, held down by the rest at the foot.
+    const open = (burst * (0.6 + 0.8 * Math.min(1, Math.max(0, (center[1] - middle[1]) / breadth + 0.5)))) / breadth;
+    const out = [(center[0] - middle[0]) * open, 0, (center[2] - middle[2]) * open];
+    const push = way.map((value, axis) => (value / length) * (axis === 1 && value > 0 ? lift : 1) * speed * away);
+    const [x, y, z] = push.map((value, axis) => value + direction[axis] * speed * (1 - away) + out[axis]);
+    return [x, y, z];
   });
 }
 

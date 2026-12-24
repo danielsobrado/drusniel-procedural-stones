@@ -60,10 +60,10 @@ export class MineMaterial {
     return this.uniforms.uMineCrack.value.x;
   }
 
-  /** Cracks have opened into gaps, so what was drawn of them goes. */
-  public fadeCracks(share: number): void {
+  /** Cracks have opened into gaps, so what was drawn of them goes, but for some dirt along the edges. */
+  public fadeCracks(share: number, least: number): void {
     const { value } = this.uniforms.uMineCrack;
-    value.z = value.z * share < 0.01 ? 0 : value.z * share;
+    value.z = Math.max(least, value.z * share);
   }
 
   /** How much of the cracks shows. */
