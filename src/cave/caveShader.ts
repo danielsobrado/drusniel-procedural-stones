@@ -262,12 +262,12 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     vec4 inside = iceMap(uIceStructure, place, mat2(cos(lay), sin(lay), -sin(lay), cos(lay)) * ((1.15 - 0.1 * index) / size));
     vec4 other = iceMap(uIceStructure, place, mat2(0.13, 0.41, -0.47, 0.11) / size);
     // Light from above, tinted by the ice it crossed, and what came in by the openings.
-    float thick = max(at.y + (other.a - 0.5) * 6.5 - proud * 0.6, 0.05);
+    float thick = max(at.y + (other.a - 0.5) * 2.6 - proud * 1.3, 0.05);
     vec3 glow = uCaveRoof * caveThrough(thick + deep * 0.8);
     // Clear ice throws light forwards: most of it goes on the way it came.
     glow += (uCaveMouth * at.z * (0.7 + 2.6 * ahead) + uCaveRoof * at.w * 0.9) * caveThrough(1.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
-    float cloud = smoothstep(0.35, 0.8, inside.a * 0.55 + other.a * 0.45);
+    float cloud = smoothstep(0.42, 0.75, inside.a * 0.3 + other.a * 0.7) * 0.7;
     float patchy = smoothstep(0.4, 0.6, broad * 0.6 + other.a * 0.4);
     float fibre = inside.r * inside.r * 1.3 * patchy * (1.0 - 0.75 * share) * uIceInside.x;
     float sheet = max(inside.g * (1.0 - 0.45 * share), other.g * 0.55) * uIceInside.y;
@@ -279,7 +279,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     left *= 1.0 - dense;
     // Cracks near the face are white: they turn back whatever light there is.
     if (index < 2.0) {
-      hairline += (smoothstep(0.3, 0.9, inside.r) * patchy * uIceInside.x * 0.75 + smoothstep(0.35, 1.0, inside.g) * uIceInside.y * 0.55) * (1.0 - 0.45 * index) * left * glow * vec3(1.6, 1.15, 1.0);
+      hairline += (smoothstep(0.35, 0.8, inside.r) * patchy * uIceInside.x * 1.1 + smoothstep(0.4, 0.9, inside.g) * uIceInside.y * 0.9) * (1.0 - 0.45 * index) * left * glow * vec3(1.6, 1.15, 1.0);
     }
   }
   vec4 behind = caveAt(p + bent * 2.4);
@@ -288,7 +288,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   // Ridges between the hollows are thin, so more light gets through them.
   float ridge = smoothstep(0.15, 1.0, proud);
   float hollow = smoothstep(0.1, -0.9, proud);
-  light *= mix(vec3(1.0), vec3(0.3, 0.5, 0.66), hollow) * (1.0 + 0.75 * ridge);
+  light *= mix(vec3(1.0), vec3(0.16, 0.4, 0.6), hollow) * (1.0 + 1.0 * ridge);
   // Light travels inwards from the openings, so faces turned to them are the bright ones.
   light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);

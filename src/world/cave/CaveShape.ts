@@ -58,7 +58,7 @@ export function cups(u: number, v: number, seed: number): number {
   const iu = Math.floor(u);
   const iv = Math.floor(v);
   let least = 9;
-  for (let dv = -1; dv <= 1; dv += 1) {
+  for (let dv = -2; dv <= 1; dv += 1) {
     for (let du = -1; du <= 1; du += 1) {
       const [cu, cv] = [iu + du, iv + dv];
       const x = cu + 0.08 + 0.84 * hash(cu, cv, seed) - u;
@@ -67,6 +67,30 @@ export function cups(u: number, v: number, seed: number): number {
       const wide = 0.75 + 0.6 * hash(cu, cv, seed + 29);
       const lean = x * (x > 0 ? 1.32 : 0.8);
       least = Math.min(least, (lean * lean + y * y) * wide);
+    }
+  }
+  return least;
+}
+
+/** The same in space, for hollows on faces of any bearing; `w` runs with the air. */
+function hollows(u: number, v: number, w: number, seed: number): number {
+  const iu = Math.floor(u);
+  const iv = Math.floor(v);
+  const iw = Math.floor(w);
+  let least = 9;
+  for (let dw = -1; dw <= 1; dw += 1) {
+    for (let dv = -1; dv <= 1; dv += 1) {
+      for (let du = -1; du <= 1; du += 1) {
+        const [cu, cv, cw] = [iu + du, iv + dv, iw + dw];
+        let mixed = Math.imul(cu, 374761393) ^ Math.imul(cv, 1103515245) ^ Math.imul(cw, 668265263) ^ seed;
+        mixed = Math.imul(mixed ^ (mixed >>> 13), 1274126177);
+        mixed ^= mixed >>> 16;
+        const x = cu + 0.1 + ((mixed & 1023) / 1023) * 0.8 - u;
+        const y = cv + 0.1 + (((mixed >>> 10) & 1023) / 1023) * 0.8 - v;
+        const z = cw + 0.1 + (((mixed >>> 20) & 1023) / 1023) * 0.8 - w;
+        const lean = z * (z > 0 ? 1.3 : 0.82);
+        least = Math.min(least, x * x + y * y + lean * lean);
+      }
     }
   }
   return least;
@@ -219,7 +243,8 @@ export class CaveShape {
     const [half, tall] = this.section(z);
     const angle = Math.atan2((y - tall * 0.2) * (half / tall), x - this.middle(z));
     const sway = fieldNoise(x * 0.35, y * 0.35, z * 0.35, this.seed + 31) - 0.5;
-    return [z - y * 0.3 + Math.abs(Math.sin(angle)) * 0.8 + sway * 1.7, angle * (half + tall) * 0.52 + sway * 0.8];
+    const away = Math.hypot(x - this.middle(z), y);
+    return [z - y * 0.3 + away * 0.6 + sway * 1.7, angle * (half + tall) * 0.52 + sway * 0.8];
   }
 
   /** How far the wall is melted back, in metres; negative where it stands proud. */
@@ -230,7 +255,7 @@ export class CaveShape {
     // The broadest hollows sweep across the vault at an angle.
     const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
     const cup = cups((s + a * 0.2) / scallopSize, a / (scallopSize * 1.25), seed + 2);
-    const small = cups(s / (scallopSize * 0.36), a / (scallopSize * 0.45), seed + 3);
+    const small = hollows(x / (scallopSize * 0.42), y / (scallopSize * 0.42), z / (scallopSize * 0.36), seed + 3) * 0.85;
     const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
     // A few long ribs, each sweeping round the vault at its own slant and dying out.
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);

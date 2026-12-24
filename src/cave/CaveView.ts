@@ -10,7 +10,7 @@ import { createIceStructure, createRippleMap } from './iceTextures';
 type Colour = readonly [number, number, number];
 
 /** Red dies first in ice, blue last; per metre at depth 1. */
-const ABSORB: Colour = [1.05, 0.15, 0.085];
+const ABSORB: Colour = [1.1, 0.175, 0.075];
 const FORMS = 6;
 export const CAVE_NAME = 'ice-cave';
 /** Nearest that a camera comes to ice or ground, and how far out of the mouth it may go. */
