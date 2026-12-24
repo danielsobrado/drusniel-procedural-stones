@@ -32,7 +32,7 @@ ambiences:
     environment: golden
     sky: sky
     caveSky: golden
-    light: { azimuth: 186.2, elevation: 2, sun: 1, exposure: 1 }
+    light: { azimuth: 186, elevation: 3, sun: 1, exposure: 1 }
     post: { bloom: 0.35, bloomThreshold: 0.88, bloomSpread: 0.7, shafts: 0.04, shaftLength: 0.6, contrast: 1.05, saturation: 1.1, vignette: 0.25 }
   cave-noon:
     label: Blue noon
@@ -48,7 +48,7 @@ ambiences:
     environment: cold
     sky: sky
     caveSky: moon
-    light: { azimuth: 172, elevation: 9, exposure: 3.4 }
+    light: { azimuth: 172, elevation: 9, exposure: 2.4 }
     post: { bloom: 0.6, bloomThreshold: 0.6, bloomSpread: 0.75, shafts: 0.25, shaftLength: 0.6, contrast: 1.05, saturation: 0.95, vignette: 0.4, grain: 0.05 }
   cave-lantern:
     label: Lantern
@@ -57,7 +57,7 @@ ambiences:
     sky: sky
     caveSky: lantern
     lamp: 2
-    light: { azimuth: 172, elevation: 9, exposure: 2.2 }
+    light: { azimuth: 172, elevation: 9, exposure: 1.6 }
     post: { bloom: 0.6, bloomThreshold: 0.7, bloomSpread: 0.8, contrast: 1.08, saturation: 1.05, vignette: 0.45, grain: 0.04 }
   northern-day:
     label: Northern day

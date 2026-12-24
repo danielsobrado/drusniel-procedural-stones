@@ -70,8 +70,8 @@
       "sky": "sky",
       "caveSky": "golden",
       "light": {
-        "azimuth": 186.2,
-        "elevation": 2,
+        "azimuth": 186,
+        "elevation": 3,
         "sun": 1,
         "exposure": 1
       },
@@ -117,7 +117,7 @@
       "light": {
         "azimuth": 172,
         "elevation": 9,
-        "exposure": 3.4
+        "exposure": 2.4
       },
       "post": {
         "bloom": 0.6,
@@ -141,7 +141,7 @@
       "light": {
         "azimuth": 172,
         "elevation": 9,
-        "exposure": 2.2
+        "exposure": 1.6
       },
       "post": {
         "bloom": 0.6,
