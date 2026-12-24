@@ -8,6 +8,16 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
+## V0.8 trails, homes and villagers
+
+- **Trails:** up to three paths wind up a formation to rest spots and a viewpoint, cut into the rock with a trodden bed. Count, width, steepness, winding, wear and climb are sliders, and every tested trail is walked on the real collision mesh.
+- **Homes and people:** stone huts, mud-brick houses and log houses on flat ground beside the trails, with lit windows and villagers who stroll between them.
+- **Hamlets:** three new scenes, in a canyon, on a mountain and in a valley. Other scenes can have trails and homes too; they are off by default.
+- **Exports:** trails and homes are in the recipe output and named in the GLB.
+- **Lighter scanned rock:** the middle level is about half of the nearest and the far one about a fifth, and slim cliffs read as solid stone.
+
+![V0.8: a canyon hamlet with two trails, a stone hut in the snow and a log house in evening light](docs/images/v0-8-showcase.jpg)
+
 ## V0.7 scanned rock, scene size and levels of detail
 
 - **Rock source:** a switch at the top of the menu builds the same scene fully procedurally or clad in detail pieces, 18 scanned and 3 sculpted.

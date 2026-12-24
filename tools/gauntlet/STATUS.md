@@ -87,14 +87,22 @@ branching, much smaller, random clumps; black hollow left of centre; empty blurr
 background with bluish smudges; red-brown rock should be muted grey-ochre granite;
 sink the base and run moss into the soil; smaller, varied ferns.
 
-## Rocks from detail pieces (V0.7), not judged yet
+## Rocks from detail pieces, not judged yet
 
-- `hero-cliff`: spiky flakes at the tower tops and busy paving; slowest to build.
-- `cracked-collection`: blotchy and shiny; needs its own kit and a lower `colour`.
-- `basalt-columns`: 553k triangles of rock at high quality.
-- Snow patches can end in a jagged edge; bent faces look a little like cloth close up.
-- Not looked at on stage: desert-pillars, mushroom-rocks, moss-terrace, frozen-shore,
-  glacier-field, high-country, basalt-columns, mossy-ledges.
+- `basalt-columns` reads as a mossy massif, not as columns; the procedural source is better there.
+- `hero-cliff` is solid but rounder than its procedural shape, and slow to prepare.
+- `canyon-hamlet`: bent faces look like cloth from afar.
+- A few slivers at the silhouettes of `mossy-ledges` and `basalt-columns`; small teeth on moss.
+- Coarser levels were only looked at close up in a simple renderer.
+
+## Trails, homes and villagers (V0.8), not judged yet
+
+- Slim towers offer no way up, so trails often end below the climb that was asked for.
+- Paths on grass take the colour of the ground and are hard to see from afar.
+- Thin fins and angular facets remain beside some cuts; mud-brick walls show rock texture.
+- Most homes stand at the foot of the rock. Villagers have plain faces and stiff arms.
+- Lit windows cast no light. `createRock` leaves window glow and people to the host.
+- Medium and low quality were not measured.
 
 ## Open engineering work
 
