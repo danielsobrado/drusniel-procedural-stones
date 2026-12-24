@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { MINING_CONFIG, miningLook } from '../config/miningConfig';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import type { RockLook } from './StageSolid';
-import { MINE_COLOR, MINE_FRAGMENT_COMMON, MINE_NORMAL, MINE_VERTEX, MINE_VERTEX_COMMON, MOST_MARKS } from './MineShader';
+import { MINE_COLOR, MINE_FRAGMENT_COMMON, MINE_NORMAL, MINE_VERTEX, MINE_VERTEX_COMMON, MOST_HOT, MOST_MARKS } from './MineShader';
+
+/** Metres between the spots of a glowing cut. */
+const HEAT_STEP = 0.022;
 
 /** Reads that would swim over a piece as it tumbles. */
 const WORLD_READS: readonly (readonly [string, string])[] = [
@@ -22,9 +25,10 @@ export class MineMaterial {
     uMineMarks: { value: Array.from({ length: MOST_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uMineDust: { value: new THREE.Color() },
     uMineGlow: { value: new THREE.Vector4(0, 0, 0, 0) },
-    uMineHeat: { value: new THREE.Vector4(0, 0, 0, 0) }
+    uMineHeat: { value: Array.from({ length: MOST_HOT }, () => new THREE.Vector4(0, 0, 0, 0)) }
   };
   private marks = 0;
+  private hot = 0;
 
   public constructor(public readonly material: StoneMaterial, home: THREE.Matrix4, rockMaterial: string, { constants }: RockLook) {
     this.uniforms.uMineHome.value.copy(home);
@@ -49,7 +53,7 @@ export class MineMaterial {
         .replace('#include <normal_fragment_begin>', `${MINE_COLOR}#include <normal_fragment_begin>`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${MINE_NORMAL}`);
     };
-    material.customProgramCacheKey = () => `${key}:mine-2:${shared.map(([name]) => name).join()}`;
+    material.customProgramCacheKey = () => `${key}:mine-3:${shared.map(([name]) => name).join()}`;
   }
 
   /** Cracks run up to this share of their way; `size` is the breadth of the rock. */
@@ -90,13 +94,20 @@ export class MineMaterial {
     this.uniforms.uMineGlow.value.set(...MINING_CONFIG.pickup.glow, strength);
   }
 
-  /** Heat a spot, or without one let it cool to a share of what it was. */
-  public heat(point: THREE.Vector3 | null, amount: number): void {
+  /** Heat a spot. A beam that moves on leaves a trail of them. */
+  public heat(point: THREE.Vector3): void {
     const { value } = this.uniforms.uMineHeat;
-    if (point === null) {
-      value.w *= amount;
-    } else {
-      value.set(point.x, point.y, point.z, amount);
+    const spot = value[this.hot];
+    if (spot.w > 0.05 && Math.hypot(spot.x - point.x, spot.y - point.y, spot.z - point.z) > HEAT_STEP) {
+      this.hot = (this.hot + 1) % value.length;
+    }
+    value[this.hot].set(point.x, point.y, point.z, 1);
+  }
+
+  /** Let hot spots cool to a share of what they were. */
+  public cool(share: number): void {
+    for (const spot of this.uniforms.uMineHeat.value) {
+      spot.w *= share;
     }
   }
 

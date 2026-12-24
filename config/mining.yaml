@@ -50,7 +50,7 @@ swing:
   handle: 0.72
   rest: 0.5
   # How briskly it is drawn back, and brought back after a blow, per second.
-  draw: 24
+  draw: 15
   return: 9
   # Chips leave at this share of the speed of the head.
   chipSpeed: 0.3

@@ -1,6 +1,8 @@
 /** Cracks, bruises and the glow of pickups, laid over the finished stone shader. */
 
 export const MOST_MARKS = 8;
+/** Spots along a cut that still glow. */
+export const MOST_HOT = 8;
 
 export const MINE_VERTEX_COMMON = `
 uniform mat4 uMineHome;
@@ -36,7 +38,7 @@ uniform vec4 uMineMarks[${MOST_MARKS}];
 uniform vec3 uMineDust;
 uniform vec4 uMineGlow;
 /** Where the beam bites, and how hot it is. */
-uniform vec4 uMineHeat;
+uniform vec4 uMineHeat[${MOST_HOT}];
 varying vec2 vMineCrack;
 varying vec3 vMinePoint;
 varying vec3 vMineWorld;
@@ -129,8 +131,14 @@ export const MINE_NORMAL = `
   float mineEdge = 0.3;
 #endif
 totalEmissiveRadiance += uMineGlow.rgb * uMineGlow.a * (0.05 + mineEdge);
-if (uMineHeat.w > 0.001) {
-  float mineHot = length(vMinePoint - uMineHeat.xyz);
-  totalEmissiveRadiance += uMineHeat.w * (vec3(4.5, 1.5, 0.35) * exp(-mineHot * mineHot * 2600.0) + vec3(0.05, 0.4, 0.5) * exp(-mineHot * 7.0));
+for (int index = 0; index < ${MOST_HOT}; index += 1) {
+  vec4 mineSpot = uMineHeat[index];
+  if (mineSpot.w > 0.002) {
+    float mineHot = length(vMinePoint - mineSpot.xyz);
+    // From white over orange to a dull red as it cools.
+    vec3 mineShade = mix(vec3(1.2, 0.12, 0.01), vec3(4.5, 1.6, 0.4), mineSpot.w * mineSpot.w);
+    totalEmissiveRadiance += mineSpot.w * mineShade * exp(-mineHot * mineHot * 1500.0);
+    totalEmissiveRadiance += smoothstep(0.9, 1.0, mineSpot.w) * vec3(0.04, 0.25, 0.32) * exp(-mineHot * 16.0);
+  }
 }
 `;

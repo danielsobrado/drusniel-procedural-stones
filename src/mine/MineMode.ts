@@ -587,7 +587,7 @@ export class MineMode {
     }
     const inRock = hit.point.clone().add(chunk.origin);
     if (tool === 'beam') {
-      chunk.material.heat(inRock, 1);
+      chunk.material.heat(inRock);
     }
     chunk.material.mark(inRock, tool === 'beam' ? -feel.mark : feel.mark);
     if (this.ledger.breaks(chunk.key, blow.strike) && !(chunk.feed?.ready && this.rubble !== null)) {
@@ -1060,7 +1060,7 @@ export class MineMode {
     if (this.toolLeft <= 0) {
       this.tool.putAway();
     }
-    this.tool.advance(Math.max(time, real * 0.15), this.swing?.angle ?? null, steady && this.biting > 0);
+    this.tool.advance(Math.max(time, real * 0.15), this.swing?.angle ?? null, steady && this.biting > 0, this.swing?.ringing);
   }
 
   /** Drill and beam: many small blows for as long as they are held to the rock. */
@@ -1229,9 +1229,7 @@ export class MineMode {
         this.fading.delete(material);
       }
     });
-    if (this.biting <= 0) {
-      this.materials.forEach((material) => material.heat(null, Math.exp(-real * 2.2)));
-    }
+    this.materials.forEach((material) => material.cool(Math.exp(-real * 1.6)));
   }
 
   /** Move camera and target together, so that the orbit stays what it was. */
