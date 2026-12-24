@@ -68,18 +68,21 @@ function ball(parts: number): Pick<PlainMesh, 'positions' | 'indices'> {
 }
 
 /** A stone of radius 1: worn by water, or a sharp block of broken ice. */
-export function stoneBody(form: number, sharp: boolean, parts = 9): PlainMesh {
+export function stoneBody(form: number, sharp: boolean, parts = 9, slab = false): PlainMesh {
   const { positions, indices } = ball(parts);
   const seed = (sharp ? 900 : 400) + form * 13;
   const random = StoneRandom.fromSeed(seed).fork('cave-stone');
   const cuts = Array.from({ length: sharp ? 8 : 9 }, () => {
-    const up = random.signed(0.95);
+    const up = random.signed(slab ? 0.12 : 0.95);
     const turn = random.range(0, Math.PI * 2);
     const ring = Math.sqrt(1 - up * up);
     return [Math.cos(turn) * ring, up, Math.sin(turn) * ring, random.range(0.52, sharp ? 0.8 : 0.88)] as const;
   });
-  const soft = sharp ? 0.035 : 0.2;
-  const [flat, slim] = [0.62 + 0.16 * (form % 3), 0.78 + 0.08 * (form % 4)];
+  if (slab) {
+    cuts.push([0, 1, 0, 0.2], [0, -1, 0, 0.2]);
+  }
+  const soft = slab ? 0.07 : sharp ? 0.035 : 0.2;
+  const [flat, slim] = slab ? [1, 0.85] : [0.62 + 0.16 * (form % 3), 0.78 + 0.08 * (form % 4)];
   for (let at = 0; at < positions.length; at += 3) {
     const [x, y, z] = [positions[at], positions[at + 1], positions[at + 2]];
     let reach = 1;

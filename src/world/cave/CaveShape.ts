@@ -30,6 +30,12 @@ export interface CaveControls {
   readonly roof: number;
   readonly stream: number;
   readonly stones: number;
+  readonly spires: number;
+  readonly teeth: number;
+  /** Steps of ice that climb towards the mouth. */
+  readonly steps: number;
+  readonly snow: number;
+  readonly frozen: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -117,18 +123,41 @@ const MASSES = [
 ] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
+/** Spires on the ground and teeth from the vault: share of the length, across, height and foot radius. */
+const SPIRES = [[0.58, -0.52, 0.62, 0.42], [0.55, 0.72, 0.36, 0.3], [0.64, 0.8, 0.3, 0.26], [0.45, -0.7, 0.42, 0.34], [0.46, 0.42, 0.24, 0.2], [0.69, -0.8, 0.34, 0.3], [0.38, 0.66, 0.4, 0.3], [0.61, 0.62, 0.2, 0.2]] as const;
+const TEETH = [
+  [0.52, 0.22, 0.42, 0.5], [0.57, -0.38, 0.34, 0.42], [0.44, 0.5, 0.5, 0.46], [0.6, 0.55, 0.5, 0.6], [0.4, -0.52, 0.42, 0.4],
+  [0.49, -0.1, 0.22, 0.34], [0.63, 0.05, 0.2, 0.4], [0.35, 0.3, 0.34, 0.36], [0.66, -0.66, 0.5, 0.5], [0.3, -0.4, 0.3, 0.3]
+] as const;
+/** Height and depth of a step. */
+const STEP_RISE = 0.2;
+const STEP_RUN = 0.52;
+
+interface Cone {
+  readonly x: number;
+  readonly z: number;
+  /** Where it is thickest, and where it ends. */
+  readonly foot: number;
+  readonly tip: number;
+  readonly radius: number;
+}
+
 /** Surfaces and spaces of one cave: air is negative for `air`, ice is negative for `ice`. */
 export class CaveShape {
   public readonly half: number;
   private readonly rooms: readonly Bulb[];
   private readonly masses: readonly Bulb[];
   private readonly columns: readonly Pillar[];
+  private readonly cones: readonly Cone[];
+  /** z of the lowest step. */
+  public readonly stairs: number;
   /** Middle of the shaft in the roof. */
   public readonly shaft: { readonly x: number; readonly z: number; readonly radius: number };
 
   public constructor(public readonly controls: CaveControls, public readonly seed: number) {
     const { length, width, height, chambers, bulges, pillars, skylight } = controls;
     this.half = length / 2;
+    this.stairs = -this.half + length * 0.47;
     const jitter = (index: number, salt: number): number => hash(index, salt, seed) - 0.5;
     const bulb = ([t, side, out, up, rx, ry, rz]: readonly number[], index: number, salt: number): Bulb => {
       const z = -this.half + t * length + jitter(index, salt);
@@ -142,6 +171,17 @@ export class CaveShape {
       const [half, tall] = this.section(z);
       return { x: this.middle(z) + across * half + jitter(index, 22) * 0.5, z, radius: radius * (1 + jitter(index, 23) * 0.5), middle: tall * 0.45, lean: jitter(index, 24) * 0.22 };
     });
+    const cone = (hanging: boolean) => ([t, across, tall_, radius]: readonly number[], index: number): Cone => {
+      const at = -this.half + t * length + jitter(index, hanging ? 41 : 31);
+      const [half, tall] = this.section(at);
+      const lift = this.lift(at);
+      const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
+      return {
+        x: this.middle(at) + across * half, z: at, radius: radius * (1 + jitter(index, 43) * 0.4),
+        foot: hanging ? roofAt + 0.3 : lift - 0.1, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
+      };
+    };
+    this.cones = [...SPIRES.slice(0, Math.round(controls.spires)).map(cone(false)), ...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
     const z = -this.half + 0.5 * length;
     this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
   }
@@ -150,6 +190,24 @@ export class CaveShape {
   public middle(z: number): number {
     const t = z / this.half;
     return this.controls.bend * (Math.sin(t * 2.3 + 0.35) - 0.34);
+  }
+
+  /** Height of the ground's own level: it climbs with the steps. */
+  public lift(z: number): number {
+    const { steps } = this.controls;
+    return steps === 0 ? 0 : clamp01((this.stairs - z) / (STEP_RUN * steps)) * steps * STEP_RISE;
+  }
+
+  /** Tops of the steps, where there are any. */
+  private step(x: number, y: number, z: number): number {
+    const { steps } = this.controls;
+    const run = (this.stairs - z) / STEP_RUN + (fieldNoise(x * 1.1, 2, z * 0.4, this.seed + 95) - 0.5) * 0.7;
+    if (steps === 0 || run < -1 || run > steps + 1) {
+      return 9;
+    }
+    const at = Math.floor(run);
+    const top = Math.min(steps, Math.max(0, at + smooth(clamp01((run - at) / 0.16)))) * STEP_RISE + 0.03;
+    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z)) - 1.35 - (fieldNoise(x, y, z * 2, this.seed + 96) - 0.5) * 0.3, run - steps - 0.4);
   }
 
   /** Half width and height of the vault. */
@@ -188,7 +246,7 @@ export class CaveShape {
     const [half, tall] = this.section(z);
     const dx = x - this.middle(z);
     const base = tall * 0.24;
-    const dy = y - base;
+    const dy = y - this.lift(z) - base;
     const up = dy > 0 ? tall - base : tall * 1.15;
     const k0 = Math.hypot(dx / half, dy / up);
     const k1 = Math.hypot(dx / (half * half), dy / (up * up));
@@ -204,6 +262,17 @@ export class CaveShape {
     for (const mass of this.masses) {
       air = -smoothMin(-air, bulbDistance(mass, x, y, z), 0.7);
     }
+    for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
+      const share = (y - foot) / (tip - foot);
+      if (share < 1.2 && Math.abs(x - px) < 2 && Math.abs(z - pz) < 2) {
+        const bumps = (fieldNoise(px * 3 + 1, y * 2.6, pz, this.seed + 92) - 0.5) * 0.24 + (fieldNoise(x * 2.4, y * 3, z * 2.4, this.seed + 93) - 0.5) * 0.2;
+        const wide = radius * (Math.max(0, 1 - share) ** 0.72 * (1 + 0.6 * Math.exp(-share * 7)) + 0.03);
+        const bent = (fieldNoise(px, y * 0.7, pz + 4, this.seed + 94) - 0.5) * 0.3 * share;
+        const cone = Math.max(Math.hypot(x - px - bent, z - pz) - wide * (1 + bumps), (share - 1) * Math.abs(tip - foot));
+        air = -smoothMin(-air, cone * 0.85, 0.28);
+      }
+    }
+    air = -smoothMin(-air, this.step(x, y, z), 0.06);
     for (const { x: px, z: pz, radius, middle, lean } of this.columns) {
       const away = (y - middle) / Math.max(middle, 0.5);
       const wide = radius * (0.72 + 0.6 * away * away);
@@ -232,6 +301,10 @@ export class CaveShape {
     for (const { x: px, z: pz, radius } of this.columns) {
       near = Math.min(near, Math.hypot(x - px, z - pz) - radius * 1.2);
     }
+    for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
+      near = Math.min(near, Math.max(Math.hypot(x - px, z - pz) - radius, (y - Math.max(foot, tip)) * 0.5, (Math.min(foot, tip) - y) * 0.5));
+    }
+    near = Math.min(near, this.step(x, y, z));
     return 1 - smooth(clamp01(near / 0.6));
   }
 
@@ -248,13 +321,15 @@ export class CaveShape {
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
     const rib = Math.max(0, hoop - 0.05) * 5;
     const swept = smooth(clamp01((patch - 0.35) * 3));
-    const low = smooth(clamp01((1.5 - y) / 1));
+    // Strong beds reach high up the walls.
+    const reach = Math.max(1, layers * 1.6 - 1.4);
+    const low = smooth(clamp01((1.5 * reach - y + this.lift(z)) / reach));
     const still = this.stillness(x, y, z);
     let back = (1 - 0.8 * still) * (
       (0.32 - broad) * scallopDepth * 2.2 +
       (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
       (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
-    if (layers > 0 && y < 2) {
+    if (layers > 0 && low > 0) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
       const at = Math.floor(bed);
       const part = bed - at;

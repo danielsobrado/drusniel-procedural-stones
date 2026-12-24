@@ -223,6 +223,11 @@ formation:
   caveRoof: { min: 0, max: 12, step: 0.1, default: 0 }
   caveStream: { min: 0, max: 2, step: 0.05, default: 0 }
   caveStones: { min: 0, max: 3, step: 0.05, default: 0 }
+  caveSpires: { min: 0, max: 8, step: 1, default: 0 }
+  caveTeeth: { min: 0, max: 10, step: 1, default: 0 }
+  caveSteps: { min: 0, max: 10, step: 1, default: 0 }
+  caveSnow: { min: 0, max: 1, step: 0.01, default: 0 }
+  caveFrozen: { min: 0, max: 1, step: 0.01, default: 0 }
   detail: { min: 0.3, max: 1.4, step: 0.05, default: 1 }
 
 # Rocks built from detail pieces; only read by the "Scanned & sculpted" source.

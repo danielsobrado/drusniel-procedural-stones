@@ -905,7 +905,7 @@ export class App {
   private furnish(state: ProjectState, scene: PreviewPacket, rebuilt: boolean): void {
     const { bounds, stand, sculpt, walkability } = scene;
     const floor = this.stageFloor(state);
-    this.figure.show(this.renderer.stoneGroup, state.surface.figure ? stand : undefined);
+    this.figure.show(this.renderer.stoneGroup, state.surface.figure && scene.cave === undefined ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
     if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();

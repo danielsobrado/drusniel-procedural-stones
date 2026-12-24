@@ -46,7 +46,12 @@ export function caveControls(controls: FormationControls): CaveControls {
     blocks: controls.caveBlocks,
     roof: controls.caveRoof,
     stream: controls.caveStream,
-    stones: controls.caveStones
+    stones: controls.caveStones,
+    spires: controls.caveSpires,
+    teeth: controls.caveTeeth,
+    steps: controls.caveSteps,
+    snow: controls.caveSnow,
+    frozen: controls.caveFrozen
   };
 }
 
@@ -142,8 +147,8 @@ function meshGlacier(cave: CaveShape, detail: number): { readonly mesh: StoneMes
 }
 
 function fallenBlocks(cave: CaveShape): PlainMesh[] {
-  return new CaveFloor(cave).stones().filter(({ ice }) => ice === 1).map(({ x, y, z, radius, yaw, tilt, form }) => {
-    const { positions, normals, indices } = stoneBody(form, true, 7);
+  return new CaveFloor(cave).stones().filter(({ ice }) => ice > 0).map(({ x, y, z, radius, yaw, tilt, form, ice }) => {
+    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : 7, ice === 2);
     const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
     const turn = (list: number[], size: number, move: readonly number[]): number[] => {
       const out: number[] = [];

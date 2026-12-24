@@ -152,7 +152,9 @@ vec3 caveMirror(vec3 p, vec3 d) {
 
 /** Daylight that falls on a dull surface. */
 vec3 caveFall(vec3 p, vec3 n, vec4 at) {
+  // The eye gets used to the blue, so dull things keep some of their own colour.
   vec3 light = uCaveRoof * caveThrough(at.y + 0.6) * (0.55 + 0.45 * n.y) * 0.9;
+  light = mix(light, vec3(dot(light, vec3(0.25, 0.5, 0.25))), 0.5);
   light += uCaveMouth * at.z * 3.0 * (0.6 - 0.4 * n.z);
   light += uCaveRoof * at.w * 3.4 * (0.5 + 0.5 * n.y);
   vec3 to = uCaveLamp.xyz - p;
@@ -176,6 +178,21 @@ vec3 caveMist(vec3 color, vec3 eye, vec3 p) {
 }
 `;
 
+/** Settled snow: bright, blue in its shade, with a glint here and there. */
+export const SNOW_LIGHT = `
+vec3 snowLight(vec3 p, vec3 n, vec3 eye) {
+  vec3 view = normalize(p - eye);
+  vec4 at = caveAt(p + n * 0.2);
+  vec3 grain = vec3(caveNoise(p.xz * 210.0), caveNoise(p.xy * 190.0 + 3.0), caveNoise(p.zy * 200.0 + 7.0)) - 0.5;
+  vec3 soft = normalize(n + grain * 0.35 + (vec3(caveNoise(p.xz * 6.0), 0.5, caveNoise(p.zx * 6.0 + 9.0)) - 0.5) * 0.35);
+  float sun = caveSunlit(p + n * 0.25, caveHash(gl_FragCoord.xy));
+  vec3 light = vec3(0.82, 0.87, 0.93) * (caveFall(p, soft, at) * 0.85 + uCaveSunColor * sun * (max(dot(soft, uCaveSun), 0.0) * 0.32 + 0.02));
+  light += caveGlow(p, at) * 0.1;
+  float glint = step(0.9965, caveHash(floor(p.xz * 340.0) + floor(p.y * 340.0))) * pow(max(dot(reflect(view, soft), normalize(uCaveSun + vec3(0.0, 0.3, 0.0))), 0.0), 3.0);
+  return light + (uCaveMouth * at.z * 3.0 + uCaveSunColor * sun * 0.4) * glint;
+}
+`;
+
 export const ICE_COMMON = `
 uniform sampler2D uIceStructure;
 uniform sampler2D uIceRipple;
@@ -184,6 +201,7 @@ uniform vec4 uIceInside;
 /** Dirt near the floor, frost at the mouth, strength of the wet film, size of what is inside. */
 uniform vec4 uIceSkin;
 uniform float uIceSteps;
+uniform float uCaveSnow;
 
 /** Shares of the views from the side, from above and along the cave, and how far a pixel steps. */
 vec3 iceShare;
@@ -237,7 +255,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float close = 1.0 / (1.0 + far * 0.12);
   // Cups too small for the mesh: crisp rims, bright where they stand out and dark within.
   vec4 cups = iceMap(uIceRipple, iceBend(p) + 0.6, iceScale(4.4, 4.4));
-  proud = clamp(proud + (cups.b - 0.42) * 0.85 * (1.0 - fresh), -1.0, 1.0);
+  proud = clamp(proud + (cups.b - 0.42) * 0.6 * (1.0 - fresh), -1.0, 1.0);
   vec3 slope = iceSlope(iceBend(p) + 0.6, iceScale(4.4, 4.4)) * 1.0 + iceSlope(p, iceScale(2.6, 2.6)) * 0.45 + iceSlope(p + 0.37, iceScale(0.83, 0.83)) * 0.28 * close;
   float speck = iceMap(uIceRipple, p, iceScale(0.83, 0.83)).a;
   float broad = iceMap(uIceStructure, iceBend(p), iceScale(4.7, 4.7)).a;
@@ -295,9 +313,10 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   // Ridges between the hollows are thin, so more light gets through them.
   float ridge = smoothstep(0.15, 1.0, proud);
   float hollow = smoothstep(0.1, -0.9, proud);
-  light *= mix(vec3(1.0), vec3(0.16, 0.4, 0.6), hollow) * (1.0 + 1.0 * ridge);
+  light *= mix(vec3(1.0), vec3(0.16, 0.4, 0.6), hollow) * (1.0 + 0.7 * ridge);
   // Light travels inwards from the openings, so faces turned to them are the bright ones.
   light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
+  light *= clamp(1.0 + 1.5 * dot(n - face, normalize(toMouth + vec3(0.0, 0.7, 0.0))), 0.35, 1.8);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
 
   // Deep ice stays dark; what is bright is brighter still.
@@ -353,6 +372,12 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);
+  // Snow that has settled on ledges, thick at the back and frayed at the edge.
+  if (uCaveSnow > 0.0 || fresh < -0.5) {
+    float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
+    float snow = fresh < -0.5 ? 1.0 : smoothstep(0.62, 0.74, lies) * smoothstep(0.0, 0.25, uCaveSnow);
+    light = mix(light, snowLight(p, normalize(face + slope * 0.25), eye), snow);
+  }
   return caveMist(light, eye, p);
 }
 `;

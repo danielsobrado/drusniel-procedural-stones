@@ -555,7 +555,7 @@ const CAVE_GROUPS: readonly ControlGroup[] = [
     tab: 'shape',
     label: 'Ice cave',
     note: 'A tunnel melted through a glacier, grown from one seed.',
-    controls: [stoneControl('seed'), ...sectionControls('formation').filter(({ id }) => CAVE_SHAPE.has(id)), FIGURE_CONTROL]
+    controls: [stoneControl('seed'), ...sectionControls('formation').filter(({ id }) => CAVE_SHAPE.has(id))]
   },
   {
     id: 'cave',

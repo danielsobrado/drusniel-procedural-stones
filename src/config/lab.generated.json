@@ -1122,6 +1122,36 @@
       "step": 0.05,
       "default": 0
     },
+    "caveSpires": {
+      "min": 0,
+      "max": 8,
+      "step": 1,
+      "default": 0
+    },
+    "caveTeeth": {
+      "min": 0,
+      "max": 10,
+      "step": 1,
+      "default": 0
+    },
+    "caveSteps": {
+      "min": 0,
+      "max": 10,
+      "step": 1,
+      "default": 0
+    },
+    "caveSnow": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveFrozen": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

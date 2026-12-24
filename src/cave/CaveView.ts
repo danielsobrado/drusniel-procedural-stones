@@ -4,7 +4,7 @@ import { stoneBody } from '../world/cave/CaveBodies';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
-import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON } from './caveShader';
+import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, SNOW_LIGHT } from './caveShader';
 import { createIceStructure, createRippleMap } from './iceTextures';
 
 type Colour = readonly [number, number, number];
@@ -51,8 +51,9 @@ void main() {
 }
 `;
 
-const FLOOR_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}
+const FLOOR_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
 uniform float uClip;
+uniform float uCaveSnow;
 void main() {
   if (vWorld.y < uClip) discard;
   float name;
@@ -72,13 +73,21 @@ void main() {
   float shore = smoothstep(0.16, 0.0, vWorld.y + h * 0.5);
   albedo *= 1.0 - 0.5 * shore;
   float wet = 0.35 + 0.65 * shore;
-  gl_FragColor = vec4(rockLight(vWorld, n, cameraPosition, albedo, wet), 1.0);
+  vec3 color = rockLight(vWorld, n, cameraPosition, albedo, wet);
+  if (uCaveSnow > 0.0) {
+    float cover = uCaveSnow * 1.25 + (caveNoise(vWorld.xz * 0.8) - 0.5) * 0.5 + (caveNoise(vWorld.xz * 5.0) - 0.5) * 0.14 - h * 6.0 + min(vWorld.y, 0.3) * 0.9;
+    float snow = smoothstep(0.62, 0.78, cover);
+    vec2 drift = vec2(caveNoise(vWorld.xz * 1.6), caveNoise(vWorld.xz * 1.6 + 11.0)) - 0.5;
+    color = mix(color, caveMist(snowLight(vWorld, normalize(vFacing + vec3(drift.x, 0.0, drift.y) * 0.35), cameraPosition), cameraPosition, vWorld), snow);
+  }
+  gl_FragColor = vec4(color, 1.0);
   ${OUT}
 }
 `;
 
-const STONE_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}
+const STONE_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
 uniform float uClip;
+uniform float uCaveSnow;
 float stoneNoise(vec3 p) {
   return caveNoise(p.xy + p.z * 1.7) * 0.5 + caveNoise(p.yz * 1.3 + 9.0) * 0.5;
 }
@@ -92,12 +101,17 @@ void main() {
   float wet = mix(0.5, 1.0, smoothstep(0.22, 0.02, vWorld.y));
   albedo *= mix(1.0, 0.55, smoothstep(0.1, 0.03, vWorld.y));
   float foot = smoothstep(-0.05, 0.12, vTone.y);
-  gl_FragColor = vec4(rockLight(vWorld, n, cameraPosition, albedo * (0.4 + 0.6 * foot), wet), 1.0);
+  vec3 color = rockLight(vWorld, n, cameraPosition, albedo * (0.4 + 0.6 * foot), wet);
+  float snow = smoothstep(0.55, 0.75, vFacing.y + bump.x * 0.4 + (uCaveSnow - 0.5) * 0.3) * step(0.01, uCaveSnow);
+  color = mix(color, snowLight(vWorld, vFacing, cameraPosition), snow);
+  gl_FragColor = vec4(color, 1.0);
   ${OUT}
 }
 `;
 
-const WATER_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}
+const WATER_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
+uniform sampler2D uIceStructure;
+uniform float uCaveFrozen;
 uniform sampler2D uMirror;
 uniform mat4 uMirrorView;
 uniform float uMirrored;
@@ -116,6 +130,7 @@ void main() {
   vec2 c = texture2D(uIceRipple, p * vec2(1.7, 2.6) + vec2(0.1, t * 0.11)).xy - 0.5;
   float rough = 0.55 + 0.9 * caveNoise(p * vec2(0.8, 0.45) + 4.0);
   vec2 wave = (a * vec2(0.12, 0.34) + b * vec2(0.08, 0.2) + c * vec2(0.05, 0.12)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
+  wave *= 1.0 - 0.93 * uCaveFrozen;
   vec3 n = normalize(vec3(wave.x, 1.0, wave.y));
   float bounce = 0.02 + 0.98 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
 
@@ -132,6 +147,22 @@ void main() {
   float path = deep / max(-bent.y, 0.2);
   color = mix(vec3(0.012, 0.05, 0.062) * fall, color, exp(-path * 5.0));
 
+  if (uCaveFrozen > 0.0) {
+    // Clear ice over dark water: cracks and pale clouds at three depths.
+    vec3 plate = vec3(0.004, 0.03, 0.07) * (0.4 + 2.0 * dot(fall, vec3(0.33)));
+    for (int index = 2; index >= 0; index -= 1) {
+      float low = 0.03 + float(index) * 0.16;
+      vec3 q = vWorld + bent * low / max(-bent.y, 0.25);
+      float turn = float(index) * 1.9;
+      vec4 inside = texture2D(uIceStructure, mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q.xz / (2.4 + float(index)));
+      vec4 wide = texture2D(uIceStructure, q.xz * 0.11 + float(index) * 0.3);
+      vec3 tint = exp(-vec3(3.2, 0.7, 0.35) * low * 2.0);
+      float veil = smoothstep(0.48, 0.8, wide.a * 0.6 + inside.a * 0.4) * 0.32;
+      float crack = smoothstep(0.35, 0.9, inside.g) * 0.8 + smoothstep(0.4, 0.8, inside.r) * 0.35 + inside.b * 0.3;
+      plate = mix(plate, fall * tint * vec3(0.35, 0.62, 0.7), clamp(veil + crack * (0.75 - float(index) * 0.2), 0.0, 0.85));
+    }
+    color = mix(color, plate, uCaveFrozen);
+  }
   vec3 back = reflect(view, n);
   back.y = abs(back.y);
   vec3 mirror;
@@ -148,7 +179,11 @@ void main() {
   vec2 aside = vec2(dot(back.xz, vec2(uCaveSun.z, -uCaveSun.x)) * 9.0, (back.y - uCaveSun.y) * 3.1);
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
-  color += uCaveSunColor * sun * path_ * (0.05 + 1.1 * glint) * (0.35 + bounce);
+  if (uCaveFrozen > 0.0) {
+    float dusting = smoothstep(0.56, 0.74, caveNoise(p * vec2(0.7, 1.1) + 3.0) * 0.6 + caveNoise(p * 3.7) * 0.28 + caveNoise(p * 14.0) * 0.12 + 0.2 * smoothstep(0.12, 0.0, deep));
+    color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
+  }
+  color += uCaveSunColor * sun * path_ * (0.05 + 1.1 * glint) * (0.35 + bounce) * (1.0 - 0.8 * uCaveFrozen);
   float edge = smoothstep(0.002, 0.018, deep);
   gl_FragColor = vec4(caveMist(color, cameraPosition, vWorld), edge);
   ${OUT}
@@ -225,6 +260,8 @@ export class CaveView {
       uIceInside: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceSkin: { value: new THREE.Vector4(1, 1, 1, 2.6) },
       uIceSteps: { value: 6 },
+      uCaveSnow: { value: 0 },
+      uCaveFrozen: { value: 0 },
       uClip: { value: -100 }
     };
     this.group.name = CAVE_NAME;
@@ -256,6 +293,8 @@ export class CaveView {
     uniforms.uCaveOpen.value.set(-half, tall);
     uniforms.uIceStructure.value = this.structure;
     uniforms.uIceRipple.value = this.ripple;
+    uniforms.uCaveSnow.value = controls.snow;
+    uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);
@@ -367,7 +406,7 @@ export class CaveView {
         .replace('#include <common>', '#include <common>\nattribute vec2 ice;\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;')
         .replace('#include <project_vertex>', 'vIceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvIceFacing = mat3(modelMatrix) * objectNormal;\nvIce = ice;\n#include <project_vertex>');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${ICE_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}`)
         .replace('#include <opaque_fragment>', 'if (vIceWorld.y < uClip) discard;\noutgoingLight = iceLight(vIceWorld, normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0), cameraPosition, vIce.x, vIce.y);\n#include <opaque_fragment>');
     };
     material.customProgramCacheKey = () => `${key}:ice-1`;

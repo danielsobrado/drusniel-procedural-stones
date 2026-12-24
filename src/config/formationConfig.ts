@@ -117,6 +117,13 @@ export interface FormationControls {
   readonly caveRoof: number;
   readonly caveStream: number;
   readonly caveStones: number;
+  /** Spires that stand on the ground, thick teeth that hang from the vault, and steps of ice up to the mouth. */
+  readonly caveSpires: number;
+  readonly caveTeeth: number;
+  readonly caveSteps: number;
+  /** Snow blown in on ground and ledges, and how far the stream is frozen. */
+  readonly caveSnow: number;
+  readonly caveFrozen: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -438,7 +445,8 @@ const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
 /** Only a cave has a hollow; the shape controls of a cave and of other rock never meet. */
 const SOLID = {
   caveLength: 0, caveWidth: 0, caveBend: 0, caveChambers: 0, caveMouth: 0, caveSkylight: 0, caveScallops: 0, caveScallopDepth: 0, caveRibs: 0,
-  caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0
+  caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0,
+  caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0
 } as const;
 
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];

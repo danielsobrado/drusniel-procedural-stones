@@ -159,6 +159,11 @@ labels:
     caveRoof: Ice over the vault (m)
     caveStream: Stream
     caveStones: Stones
+    caveSpires: Spires of ice
+    caveTeeth: Hanging masses
+    caveSteps: Steps of ice
+    caveSnow: Snow blown in
+    caveFrozen: Frozen stream
     moss: Moss on tops
     detail: Mesh detail
   cave:
