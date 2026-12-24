@@ -263,7 +263,12 @@ export class App {
       stones: () => this.stonesOnStage().filter(({ userData }) => userData.home === undefined && userData.worn !== true),
       radius: () => this.stageRadius,
       standing: () => this.stonesOnStage().filter(({ userData }) => userData.home !== undefined || userData.worn === true),
-      createMaterial: (material) => createStoneMaterial({ ...this.appearance(this.state.state), material }, MATERIAL_IMAGES),
+      createMaterial: (material) => {
+        const appearance = this.appearance(this.state.state);
+        return appearance.cave
+          ? this.renderer.cave.freeze(createStoneMaterial(appearance, MATERIAL_IMAGES))
+          : createStoneMaterial({ ...appearance, material }, MATERIAL_IMAGES);
+      },
       formation: () => {
         const { state } = this.state;
         const packet = this.shown?.packet;

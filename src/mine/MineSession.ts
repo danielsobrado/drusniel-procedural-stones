@@ -148,7 +148,7 @@ export class MineSession {
         shadowsOf: ({ geometry }) =>
           renderer.stoneGroup.children.filter((child) => child.name === OUTLINE_NAME && (child as THREE.Mesh).geometry === geometry),
         growth: renderer.growth,
-        heightAt: (x, z) => renderer.floor.landAt(x, z),
+        heightAt: (x, z) => (renderer.cave.shown ? renderer.cave.groundAt(x, z) : renderer.floor.landAt(x, z)),
         radius: this.host.radius(),
         surroundings: surroundingsOf(renderer, this.host.standing(), this.host.radius()),
         material: host,

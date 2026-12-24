@@ -4,7 +4,7 @@ import { stoneBody } from '../world/cave/CaveBodies';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
-import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, SNOW_LIGHT } from './caveShader';
+import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, SNOW_LIGHT } from './caveShader';
 import { createIceStructure, createRippleMap } from './iceTextures';
 
 type Colour = readonly [number, number, number];
@@ -352,6 +352,11 @@ export class CaveView {
     }
   }
 
+  /** Height of the ground inside. */
+  public groundAt(x: number, z: number): number {
+    return this.floor?.height(x, z) ?? 0;
+  }
+
   /** Free space round a point: to the ice, to the ground, and to the end of the land outside. */
   private room({ x, y, z }: THREE.Vector3): number {
     const ground = y - this.floor!.height(x, z);
@@ -407,7 +412,7 @@ export class CaveView {
         .replace('#include <project_vertex>', 'vIceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvIceFacing = mat3(modelMatrix) * objectNormal;\nvIce = ice;\n#include <project_vertex>');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}`)
-        .replace('#include <opaque_fragment>', 'if (vIceWorld.y < uClip) discard;\noutgoingLight = iceLight(vIceWorld, normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0), cameraPosition, vIce.x, vIce.y);\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', `${ICE_OUTPUT}#include <opaque_fragment>`);
     };
     material.customProgramCacheKey = () => `${key}:ice-1`;
     return material;

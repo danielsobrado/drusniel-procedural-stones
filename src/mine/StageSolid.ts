@@ -22,6 +22,7 @@ export const ROCK_CONSTANTS = ['stoneBedding', 'stoneGrowthSeed', 'stoneMossColo
 /** Fresh faces bear neither moss nor snow. */
 const BARE = -3;
 const SCAN = 3;
+const ICE = 'ice';
 
 function stream(geometry: THREE.BufferGeometry, name: string, size: number, scale = 1): Float32Array {
   const found = geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
@@ -59,6 +60,7 @@ export function solidFromStage(stone: THREE.Mesh, material: string, seed: number
     indices,
     scanGains: stream(geometry, 'stoneGrowthPosition', 3),
     scanColors: colors,
+    ...(geometry.getAttribute('ice') && { ice: stream(geometry, 'ice', 2) }),
     metrics: {
       vertexCount: count,
       triangleCount: indices.length / 3,
@@ -228,6 +230,9 @@ export function stageGeometry(
   set('stoneLichen', lichen, 1);
   set('stoneGrowthPosition', mesh.scanGains ?? new Float32Array(count * 3), 3);
   set('fresh', fresh, 1);
+  if (mesh.ice !== undefined || solid.material === ICE) {
+    set('ice', mesh.ice ?? Float32Array.from({ length: count * 2 }, (_, at) => (at % 2 === 0 ? 0 : fresh[at >> 1])), 2);
+  }
   set('stoneOcclusion', solid.occlusion ?? new Float32Array(count), 1);
   for (const [name, values] of Object.entries(look.constants)) {
     set(name, Float32Array.from({ length: count * values.length }, (_, at) => values[at % values.length]), values.length);
