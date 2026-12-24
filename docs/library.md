@@ -127,6 +127,48 @@ const cliff = createRockRecipe('hero-cliff', {
   nearer. `reach` is in multiples of the scene's radius or height, whichever is larger.
 - Recipes without these fields get size 1 and three levels.
 
+### Trails and homes
+
+A formation can have trails that wind from the ground up to a viewpoint, and homes beside them:
+
+```ts
+const recipe = createRockRecipe('hero-cliff', {
+  scene: { size: 1.5 },
+  paths: { count: 2, width: 1.6, grade: 18, climb: 0.6, rests: 2, homes: 4, style: 'valley' }
+});
+const { trails } = generateRockScene(recipe);
+for (const { points, rests, viewpoint } of trails?.trails ?? []) {
+  // points: { x, y, z, half }, from the ground up; `half` is half the width there
+}
+for (const { x, y, z, yaw, door, lights } of trails?.homes ?? []) {
+  // the door looks along +z at yaw 0; people at home stand at `door`
+}
+```
+
+| `paths` | Default | Meaning |
+|---|---|---|
+| `count` | 0 | Trails, up to 3; 0 leaves the formation as it is |
+| `width` | 1.5 | Metres; it varies along the way and widens at rests and hairpins |
+| `grade` | 19 | Steepest stretch, in degrees |
+| `winding`, `wear` | 0.5, 0.6 | How much it wanders, and how trodden it looks |
+| `climb` | 0.6 | Height the viewpoint aims for, as a share of the formation's |
+| `rests` | 2 | Wider, level places on the way |
+| `surface` | `auto` | `soil`, `sand` or `snow`; `auto` goes by the ground |
+| `homes`, `homeSize` | 0, 1 | Most homes, and their size. Fewer stand where no place is firm enough |
+| `style` | `auto` | `snow`, `desert` or `valley`; `auto` goes by the ground |
+| `lights`, `villagers` | 0.7, 0 | Kept for the host: the Lab lights windows and lets people stroll |
+
+- Trails are planned from the seed on the formation itself, so they are the same at every level of detail
+  and in a worker. How high a trail gets depends on the rock: slim towers offer no way up.
+- The rock is cut open round a trail with room for a head, and built up below it. Detail pieces keep
+  clear, as with `reserved`; both can be used together.
+- Everything is part of `parts`, and so of collision too. `part.worn` marks trodden ground, and
+  `part.home` is the index of a home in `trails.homes`.
+- The ground should run up to the trail where it starts, at a height of 0. The Lab levels its floor there.
+- Exported models carry empty nodes `trail_0_start`, `trail_0_rest_0`, `trail_0_viewpoint` and `home_0`.
+  Their extras hold the points of the trail, and the style, size and door of the home.
+- Collections, tors made of single rocks and meadow clusters have no trails.
+
 ## Exported models
 
 The Lab's export writes binary glTF with the levels you choose:

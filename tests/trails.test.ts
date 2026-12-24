@@ -1,14 +1,22 @@
 // @ts-expect-error The project has no types for Node.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { applyPresetToDraft } from '../src/app/PresetDraft';
+import { createDefaultProject } from '../src/app/ProjectState';
 import { LAB_CONFIG } from '../src/config/labConfig';
 import { PIECE_CONFIG } from '../src/config/pieceConfig';
 import { WALK_CONFIG } from '../src/config/walkConfig';
+import { exportLevels } from '../src/export/LevelExport';
 import { createRockCollision } from '../src/library/collision';
 import { createRockRecipe } from '../src/library/presets';
 import { normalizeRockRecipe } from '../src/library/RockRecipe';
-import { generateRockScene, type RockScene } from '../src/library/rockScene';
+import { generateRockLevels, generateRockScene, type RockScene } from '../src/library/rockScene';
+import { createRockMeshes } from '../src/library/three/rockObject';
+import { geometryKey } from '../src/preview/previewKey';
+import { Stroller } from '../src/settlement/stroll';
+import { STONE_PRESETS } from '../src/stones/presets';
 import { decodePiece, type PieceSet } from '../src/world/stones/pieces/PieceGeometry';
 import { piecesNeeded } from '../src/stones/RockSource';
 import { CollisionWorld } from '../src/walk/CollisionWorld';
@@ -35,7 +43,7 @@ interface Case {
 }
 
 /** The scene's own triangles on a level floor. */
-function worldOf(scene: RockScene): CollisionWorld {
+function worldOf(scene: Pick<RockScene, 'parts'>): CollisionWorld {
   const { positions, indices } = createRockCollision(scene);
   const corners = [-FLOOR, 0, -FLOOR, FLOOR, 0, -FLOOR, -FLOOR, 0, FLOOR, FLOOR, 0, FLOOR];
   const first = positions.length / 3;
@@ -92,6 +100,20 @@ const CASES: readonly Case[] = [
 ];
 
 describe('trails', () => {
+  beforeAll(() => {
+    // The exporter reads its blobs the way browsers do.
+    globalThis.FileReader ??= class {
+      public result: ArrayBuffer | null = null;
+      public onloadend: (() => void) | null = null;
+      public readAsArrayBuffer(blob: Blob): void {
+        void blob.arrayBuffer().then((buffer) => {
+          this.result = buffer;
+          this.onloadend?.();
+        });
+      }
+    } as unknown as typeof FileReader;
+  });
+
   it.each(CASES)('can be walked from start to viewpoint: %o', (example) => {
     const scene = sceneOf(example);
     const trails = scene.trails?.trails ?? [];
@@ -104,5 +126,112 @@ describe('trails', () => {
       expect(stuck).toEqual([]);
       expect(Math.max(...legs.map(({ steepest }) => steepest))).toBeLessThanOrEqual(settings.maxSlope);
     }
+  });
+
+  it('come from the seed alone, whatever the mesh density', () => {
+    const recipe = createRockRecipe('canyon-hamlet', { formation: { detail: 0.2 } });
+    const [near, far] = generateRockLevels(recipe, [1, 0.5]);
+    expect(near.trails?.trails).toHaveLength(recipe.paths.count);
+    expect(far.trails).toEqual(near.trails);
+    expect(generateRockScene(recipe).trails).toEqual(near.trails);
+    expect(generateRockScene({ ...recipe, seed: recipe.seed + 1 }).trails).not.toEqual(near.trails);
+  });
+
+  it('follow their settings', () => {
+    const steepestOf = ({ points }: Trail): number =>
+      Math.max(...points.slice(1).map((point, at) => {
+        const before = points[at];
+        return (Math.atan2(point.y - before.y, Math.hypot(point.x - before.x, point.z - before.z)) * 180) / Math.PI;
+      }));
+    const build = (paths: object): RockScene =>
+      generateRockScene(createRockRecipe('hero-cliff', { formation: { detail: 0.15 }, scene: { size: 1.5 }, paths: { count: 1, ...paths } }));
+    const [gentle] = build({ grade: 10 }).trails!.trails;
+    expect(steepestOf(gentle)).toBeLessThanOrEqual(10.5);
+    const heightAt = (climb: number): number => build({ climb }).trails!.trails[0].viewpoint[1];
+    expect(heightAt(0.15)).toBeLessThan(heightAt(0.6));
+    expect(build({ rests: 3 }).trails!.trails[0].rests).toHaveLength(3);
+    const widthOf = (width: number): number => {
+      const { points } = build({ width }).trails!.trails[0];
+      return points.reduce((sum, { half }) => sum + half, 0) / points.length;
+    };
+    expect(widthOf(2.8)).toBeGreaterThan(widthOf(1));
+  });
+
+  it('leave a formation alone while there are none', () => {
+    const plain = createRockRecipe('mossy-ledges', { formation: { detail: 0.4 } });
+    expect(plain.paths.count).toBe(0);
+    const prints = (recipe: object): number[] => generateRockScene(recipe).parts.map(({ mesh }) => mesh.metrics.fingerprint);
+    const before = prints(plain);
+    expect(prints({ ...plain, paths: { ...plain.paths, homes: 6, width: 3, villagers: 9 } })).toEqual(before);
+    expect(prints({ ...plain, paths: undefined })).toEqual(before);
+    expect(generateRockScene(plain).trails).toBeUndefined();
+  });
+
+  it.each(['canyon-hamlet', 'mountain-hamlet', 'valley-hamlet'])('gives %s homes on firm, open ground', (preset) => {
+    const scene = generateRockScene(createRockRecipe(preset, { formation: { detail: 0.4 } }));
+    const { trails, homes } = scene.trails!;
+    expect(homes).toHaveLength(createRockRecipe(preset).paths.homes);
+    const ground = { parts: scene.parts.filter(({ home }) => home === undefined) };
+    const world = worldOf(ground);
+    for (const { x, y, z, yaw, size, wide, deep } of homes) {
+      for (const [along, out] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
+        const [px, pz] = [(along * wide * size) / 2, (out * deep * size) / 2];
+        const spot = [x + px * Math.cos(yaw) + pz * Math.sin(yaw), z + pz * Math.cos(yaw) - px * Math.sin(yaw)] as const;
+        // Nothing hangs into the home, and its foot is covered on every side.
+        const floor = y + 2 - world.drop(spot[0], y + 2, spot[1]);
+        expect(Math.abs(floor - y)).toBeLessThan(0.45);
+      }
+      for (const { points } of trails) {
+        const nearest = Math.min(...points.map((point) => Math.hypot(point.x - x, point.z - z) - point.half));
+        expect(nearest).toBeGreaterThan(deep * size * 0.5);
+      }
+    }
+  });
+
+  it('carry people from place to place without leaving the ground they walk on', () => {
+    const { trails } = generateRockScene(createRockRecipe('valley-hamlet', { formation: { detail: 0.1 } }));
+    const strollers = [0, 1, 2, 3].map((index) => [new Stroller(trails!, index, 5), new Stroller(trails!, index, 5)] as const);
+    const heights = trails!.trails.flatMap(({ points }) => points.map(({ y }) => y));
+    let travelled = 0;
+    for (let step = 0; step < 120 * 20; step += 1) {
+      for (const [stroller, twin] of strollers) {
+        const { x, y, z } = stroller.pose;
+        stroller.advance(0.05);
+        twin.advance(0.05);
+        const moved = Math.hypot(stroller.pose.x - x, stroller.pose.z - z);
+        expect(moved).toBeLessThan(0.2);
+        expect(Math.abs(stroller.pose.y - y)).toBeLessThan(0.15);
+        expect(stroller.pose.y).toBeGreaterThanOrEqual(Math.min(...heights) - 0.01);
+        travelled += moved;
+      }
+    }
+    strollers.forEach(([stroller, twin]) => expect(twin.pose).toEqual(stroller.pose));
+    expect(travelled).toBeGreaterThan(60);
+  });
+
+  it('are named places in an exported model', async () => {
+    const recipe = createRockRecipe('valley-hamlet', { formation: { detail: 0.1 }, paths: { homes: 2 } });
+    const scene = generateRockScene(recipe);
+    const meshes = createRockMeshes(scene, new THREE.MeshStandardMaterial());
+    const [{ data }] = await exportLevels([{ detail: 1, reach: 0, meshes }], {
+      name: 'hamlet', layout: 'together', collision: 'none', joined: true, places: scene.trails
+    });
+    const { parser } = await new GLTFLoader().parseAsync(data.buffer, '');
+    const { nodes } = parser.json as { nodes: { name: string; extras?: Record<string, unknown> }[] };
+    const names = nodes.map(({ name }) => name);
+    expect(names).toEqual(expect.arrayContaining(['trail_0_start', 'trail_0_rest_0', 'trail_0_viewpoint', 'home_0', 'home_1']));
+    expect(nodes.find(({ name }) => name === 'home_0')?.extras).toMatchObject({ style: 'valley' });
+    expect(nodes.find(({ name }) => name === 'trail_0_start')?.extras?.points).toHaveLength(scene.trails!.trails[0].points.length);
+  });
+
+  it('do not rebuild rock for lights and people', () => {
+    const state = createDefaultProject();
+    applyPresetToDraft(state, STONE_PRESETS.find(({ id }) => id === 'canyon-hamlet')!);
+    const key = geometryKey(state, 1);
+    state.paths.lights = 0.1;
+    state.paths.villagers = 1;
+    expect(geometryKey(state, 1)).toBe(key);
+    state.paths.homes = 1;
+    expect(geometryKey(state, 1)).not.toBe(key);
   });
 });

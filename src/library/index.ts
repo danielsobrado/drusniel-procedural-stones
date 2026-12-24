@@ -64,6 +64,9 @@ export {
 export { FRACTURED_ROCK_IDS, type FracturedRockId } from '../config/fracturedRockConfig';
 export type { RockTextureKey } from '../config/rockTextureConfig';
 export { decodePiece, type PieceGeometry, type PieceSet } from '../world/stones/pieces/PieceGeometry';
+export type { PathSettings } from '../settlement/PathSettings';
+export type { HomeLight, HomePlan } from '../settlement/homes';
+export type { HomeSite, Trail, TrailPlan, TrailPoint } from '../world/stones/trails/TrailPlan';
 export { piecesNeeded, type RockSource } from '../stones/RockSource';
 export type { StoneMeshData, StoneMeshMetrics } from '../world/stones/StoneGeometry';
 export type { StonePaletteKey } from '../world/stones/StonePalette';

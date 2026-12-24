@@ -27,6 +27,7 @@ const TURN_RATE = 5;
 const PACE_RATE = 5;
 /** Share of the trail's half width that people keep to their side by. */
 const KEEP_SIDE = 0.38;
+const MOST_ASIDE = 0.4;
 
 /** One person going to and fro between homes, rests and the viewpoint; the same seed walks the same way. */
 export class Stroller {
@@ -39,6 +40,9 @@ export class Stroller {
   /** Place along the trail, in points, and how far off it towards the present stop. */
   private at: number;
   private off = 1;
+  /** Stop that is being left, and the direction of travel. */
+  private from: Stop | null = null;
+  private way = 1;
   private stop: Stop;
   private wait: number;
 
@@ -69,9 +73,10 @@ export class Stroller {
     this.pose = { x, y, z, yaw: this.facingAt(), stride: random.range(0, 6), pace: 0 };
     // Not everyone is at home when the scene opens.
     if (index % 3 === 1) {
-      this.leave();
-      this.off = 0;
       this.at = random.range(0, this.points.length - 1);
+      this.off = 0;
+      this.leave();
+      this.wait = 0;
       this.place(0, true);
     }
   }
@@ -87,9 +92,8 @@ export class Stroller {
     if (others.length > 0) {
       this.stop = others[this.random.integer(0, others.length - 1)];
     }
+    this.way = Math.sign(this.stop.at - this.at) || 1;
   }
-
-  private from: Stop | null = null;
 
   public advance(seconds: number): void {
     const { pose } = this;
@@ -132,16 +136,25 @@ export class Stroller {
     return Math.max(0.3, Math.hypot(point.x - spot[0], point.z - spot[2]));
   }
 
+  /** Direction to the right of the trail at one of its points. */
+  private sideOf(at: number): readonly [number, number] {
+    const { points } = this;
+    const [before, after] = [points[Math.max(0, at - 2)], points[Math.min(points.length - 1, at + 2)]];
+    const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+    return [(after.z - before.z) / length, -(after.x - before.x) / length];
+  }
+
   private place(seconds: number, still: boolean): void {
     const { pose, points } = this;
     const low = Math.min(points.length - 2, Math.max(0, Math.floor(this.at)));
     const [a, b] = [points[low], points[low + 1]];
     const share = Math.min(1, this.at - low);
-    const way = Math.sign(this.stop.at - this.at) || 1;
-    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const aside = a.half * KEEP_SIDE * way * (1 - this.off);
-    const x = a.x + (b.x - a.x) * share + ((b.z - a.z) / length) * aside;
-    const z = a.z + (b.z - a.z) * share - ((b.x - a.x) / length) * aside;
+    const { way } = this;
+    const half = a.half + (b.half - a.half) * share;
+    const aside = Math.min(MOST_ASIDE, half * KEEP_SIDE) * way * (1 - this.off);
+    const [from, to] = [this.sideOf(low), this.sideOf(low + 1)];
+    const x = a.x + (b.x - a.x) * share + (from[0] + (to[0] - from[0]) * share) * aside;
+    const z = a.z + (b.z - a.z) * share + (from[1] + (to[1] - from[1]) * share) * aside;
     const y = a.y + (b.y - a.y) * share;
     const [sx, sy, sz] = (this.from ?? this.stop).spot;
     const next = [x + (sx - x) * this.off, y + (sy - y) * this.off, z + (sz - z) * this.off] as const;
