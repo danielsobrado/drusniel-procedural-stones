@@ -230,12 +230,12 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     glow += (uCaveMouth * at.z * 1.3 + uCaveRoof * at.w * 0.9) * caveThrough(0.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
     float cloud = smoothstep(0.35, 0.8, inside.a * 0.55 + other.a * 0.45);
-    float fibre = inside.r * uIceInside.x;
+    float fibre = (inside.r * inside.r * 1.5 + other.r * 0.45 * (1.0 - share)) * uIceInside.x;
     float sheet = max(inside.g, other.g * 0.6) * uIceInside.y;
     float bubble = inside.b * uIceInside.z * (1.0 - share);
-    float dense = clamp(0.1 + cloud * uIceInside.w * 0.3 + fibre * 0.62 + sheet * 0.6 + bubble * 0.75, 0.0, 0.92);
+    float dense = clamp(0.07 + cloud * uIceInside.w * 0.26 + fibre * 0.62 + sheet * 0.6 + bubble * 0.75, 0.0, 0.92);
     // Clear ice is dark; fractures and fibres turn the light towards the eye.
-    vec3 seen = glow * (0.26 + 0.5 * cloud + fibre * 1.7 + sheet * 2.2 + bubble * 2.0);
+    vec3 seen = glow * (0.16 + 0.55 * cloud + fibre * 2.1 + sheet * 2.2 + bubble * 2.0);
     light += left * dense * seen;
     left *= 1.0 - dense;
   }
@@ -250,6 +250,10 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   vec3 toMouth = normalize(vec3(uIceWall.x * 0.5, uIceWall.w * 0.25, uCaveOpen.x - 2.0) - p);
   light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
+
+  // Deep ice stays dark; what is bright is brighter still.
+  float level = dot(light, vec3(0.25, 0.5, 0.25));
+  light *= pow(max(level, 1e-3) / 0.34, 0.55);
 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
@@ -276,6 +280,10 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   float wet = uIceSkin.z * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
   vec3 mirror = min(caveMirror(p + face * 0.1, back), vec3(5.0));
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
+  // The opening as a broad light, seen in every wet cup.
+  float sheen = max(dot(back, toMouth), 0.0);
+  light += (uCaveMouth * 0.55 * pow(sheen, 14.0) + (uCaveGlow * 0.9 + uCaveMouth * 1.2) * pow(sheen, 90.0) * 1.5) * sqrt(here.z) * wet * (0.12 + bounce);
+  light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);
   return caveMist(light, eye, p);
@@ -329,8 +337,8 @@ vec3 rockLight(vec3 p, vec3 n, vec3 eye, vec3 albedo, float wet) {
   back.y = abs(back.y);
   float bounce = 0.03 + 0.97 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
   vec3 mirror = min(caveMirror(p + vec3(0.0, 0.12, 0.0) + n * 0.1, back), vec3(4.0));
-  light += mirror * bounce * wet * 0.75;
-  light += uCaveSunColor * sun * wet * (pow(max(dot(back, uCaveSun), 0.0), 60.0) * 1.1 + pow(max(dot(back, uCaveSun), 0.0), 10.0) * 0.1);
+  light += mirror * bounce * wet * 0.55;
+  light += uCaveSunColor * sun * wet * (pow(max(dot(back, uCaveSun), 0.0), 70.0) * 0.5 + pow(max(dot(back, uCaveSun), 0.0), 9.0) * 0.045);
   return caveMist(light, eye, p);
 }
 `;

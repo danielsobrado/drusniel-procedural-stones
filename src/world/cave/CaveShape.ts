@@ -231,9 +231,9 @@ export class CaveShape {
     const swept = smooth(clamp01((patch - 0.32) * 3.4));
     const low = smooth(clamp01((1.5 - y) / 1));
     let back =
-      (0.32 - broad) * scallopDepth * 3 +
-      (0.34 - cup) * scallopDepth * (1.25 - 0.8 * swept) +
-      (0.3 - small) * scallopDepth * 0.22 +
+      (0.32 - broad) * scallopDepth * 2.2 +
+      (0.34 - cup) * scallopDepth * (1.7 - 0.7 * swept) +
+      (0.3 - small) * scallopDepth * 0.34 +
       (0.09 - hoop) * ribs * 4 * swept * (1 - low * 0.7);
     if (layers > 0 && y < 2) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;

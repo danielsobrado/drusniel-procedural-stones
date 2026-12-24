@@ -26,8 +26,8 @@ export class CaveFloor {
     const { width, stream } = this.cave.controls;
     const [half] = this.cave.section(z);
     const sway = Math.sin(z * 0.37 + 0.9) * 0.5 + Math.sin(z * 0.83) * 0.16;
-    const wide = stream * width * 0.21 * (1 + 0.22 * Math.sin(z * 0.52 + 2));
-    return [this.cave.middle(z) + half * 0.24 + sway, wide];
+    const wide = stream * width * 0.24 * (1 + 0.22 * Math.sin(z * 0.52 + 2));
+    return [this.cave.middle(z) + half * 0.12 + sway, wide];
   }
 
   public height(x: number, z: number): number {
