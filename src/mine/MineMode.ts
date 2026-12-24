@@ -1623,6 +1623,8 @@ export class MineMode {
     });
     this.particles.clear();
     this.rocks.forEach((rock) => this.hide(rock, false));
+    // Stood for the formation while pieces of it lay about.
+    this.rocks.delete(CLIFF_KEY);
     this.rubble?.dispose();
     this.rubble = null;
     this.placing = [];

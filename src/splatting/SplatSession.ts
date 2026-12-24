@@ -124,7 +124,10 @@ export class SplatSession {
       return undefined;
     }
     this.followed = true;
-    this.bar.rest('The skin follows as splats. Broken faces, and loose rocks that you strike, are drawn by the shader.');
+    this.comparing = false;
+    stage.divider = null;
+    this.bar.hide();
+    this.host.say('The skin of the cliff follows as splats. Broken faces, and loose rocks that you strike, are drawn by the shader.');
     return new MinedSplats(stage, made.splats.cloud, made.splats.owner, this.host.stones());
   }
 
