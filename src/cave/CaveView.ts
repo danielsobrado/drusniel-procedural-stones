@@ -12,6 +12,8 @@ type Colour = readonly [number, number, number];
 /** Red dies first in ice, blue last; per metre at depth 1. */
 const ABSORB: Colour = [1.1, 0.175, 0.075];
 const FORMS = 6;
+/** Light of the lantern at strength 1. */
+const LAMP = 3.5;
 export const CAVE_NAME = 'ice-cave';
 /** Nearest that a camera comes to ice or ground, and how far out of the mouth it may go. */
 const WALL_CLEARANCE = 0.25;
@@ -440,7 +442,7 @@ export class CaveView {
     uniforms.uCaveGlow.value.set(...sky.glow);
     uniforms.uCaveRoof.value.set(...sky.roof);
     uniforms.uCaveMouth.value.set(...sky.mouth);
-    uniforms.uCaveLamp.value.w = look.lamp;
+    uniforms.uCaveLamp.value.w = look.lamp * LAMP;
     this.lantern.visible = look.lamp > 0;
     uniforms.uCaveAir.value.set(look.mist, sky.stars);
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
