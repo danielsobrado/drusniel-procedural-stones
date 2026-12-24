@@ -1,0 +1,42 @@
+# What rock is made of and how it breaks. Lengths in metres, densities in kg per cubic metre.
+#   hardness   work a cubic metre takes before it breaks, relative to granite
+#   tier       least tool tier that bites
+#   breaks     style of the break, explained under styles
+#   pieces     how many pieces a rock of one cubic metre splits into, least and most
+#   vary       how unequal the pieces are, 0 to 1
+#   rough      depth of the relief on fresh faces, for a piece of one metre
+#   crumble    share of the volume lost to grit and dust
+#   yield      pickups for each cubic metre mined
+#   host       material a vein or cluster sits in
+styles:
+  blocks: { along: joints, flatness: 0.55, stretch: [1, 1, 1] }
+  slabs: { along: beds, flatness: 0.85, stretch: [2.2, 0.6, 2.2] }
+  crumble: { along: none, flatness: 0.15, stretch: [1, 0.85, 1] }
+  columns: { along: axis, flatness: 0.8, stretch: [0.7, 2.4, 0.7] }
+  shards: { along: none, flatness: 0.95, stretch: [0.7, 1.9, 0.7] }
+  flakes: { along: impact, flatness: 0.7, stretch: [1.6, 1.6, 0.45] }
+  cubes: { along: grid, flatness: 1, stretch: [1, 1, 1] }
+
+groups: { common: Common, metal: Metals, precious: Precious, special: Special }
+
+materials:
+  granite: { label: Granite, group: common, density: 2700, hardness: 1, tier: 1, breaks: blocks, pieces: [7, 12], vary: 0.6, rough: 0.05, crumble: 0.05, yield: 12 }
+  sandstone: { label: Sandstone, group: common, density: 2300, hardness: 0.5, tier: 1, breaks: slabs, pieces: [6, 11], vary: 0.5, rough: 0.035, crumble: 0.16, yield: 12 }
+  limestone: { label: Limestone, group: common, density: 2500, hardness: 0.65, tier: 1, breaks: crumble, pieces: [9, 16], vary: 0.75, rough: 0.06, crumble: 0.12, yield: 12 }
+  basalt: { label: Basalt, group: common, density: 2950, hardness: 1.15, tier: 1, breaks: columns, pieces: [6, 10], vary: 0.35, rough: 0.03, crumble: 0.04, yield: 12 }
+
+tools:
+  pickaxe: { label: Pickaxe, tier: 2, power: 1, rate: 1.3, reach: 2.6, radius: 0.12, push: 1.6 }
+  hammer: { label: Hammer, tier: 1, power: 1.7, rate: 0.8, reach: 2.4, radius: 0.3, push: 3 }
+  drill: { label: Drill, tier: 3, power: 0.35, rate: 9, reach: 2.2, radius: 0.09, push: 0.4 }
+  beam: { label: Cutting beam, tier: 4, power: 0.14, rate: 30, reach: 9, radius: 0.05, push: 0.1 }
+
+breaking:
+  # Work that breaks one cubic metre of granite, in blows of the pickaxe.
+  work: 6
+  # Broken pieces below this volume are pickups; above it they can be broken again.
+  smallest: 0.012
+  # Deepest nesting of pieces within pieces.
+  generations: 3
+  # Shares of the work at which cracks spread one step further.
+  stages: [0.2, 0.45, 0.7]
