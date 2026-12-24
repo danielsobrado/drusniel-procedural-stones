@@ -219,16 +219,16 @@
   },
   "laying": {
     "pitch": 0.36,
-    "inset": 0.16,
+    "inset": 0.09,
     "floor": 0.12,
     "budget": {
-      "face": 330000,
-      "boulder": 60000,
-      "loose": 60000
+      "face": 310000,
+      "boulder": 45000,
+      "loose": 45000
     },
     "distantShare": 0.12,
     "face": {
-      "around": 1.5,
+      "around": 2.4,
       "least": 1.5,
       "stretch": 1.35,
       "vary": [

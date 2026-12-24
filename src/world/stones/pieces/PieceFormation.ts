@@ -42,12 +42,16 @@ export function prepareFormation(id: FormationId, seed: number, controls: Format
 
 /** Give laid pieces their surface streams and the colours of their scans. */
 export function dressLaid(mesh: LaidMesh, part: FormationPiece['part'], around: Surroundings, colour: number): StoneMeshData {
-  // Up to the middle the palette keeps its hue and the scan adds its pattern; beyond it the photograph takes over.
+  // Up to the middle the scan adds its light and dark, then its hues; beyond it the photograph takes over.
   const pattern = Math.min(1, colour * 2);
   const { positions, normals, ridge, crease, colors, gains } = mesh;
   return {
     ...dress({ positions, normals, ridge, crease, indices: mesh.indices }, part, around),
-    scanGains: gains.map((gain) => 1 + (gain - 1) * pattern),
+    scanGains: gains.map((gain, at) => {
+      const first = at - (at % 3);
+      const light = gains[first] * 0.3 + gains[first + 1] * 0.59 + gains[first + 2] * 0.11;
+      return 1 + (light + (gain - light) * pattern - 1) * pattern;
+    }),
     scanColors: colors,
     scanShare: Math.max(0, colour * 2 - 1)
   };
@@ -62,6 +66,18 @@ export function standWithin(
     budget
   );
   return items.map(({ shape, stance }, index) => standPiece(shape, stance, levels[index]));
+}
+
+/** As many of the largest stones as a number of triangles allows at their coarsest, in their own order. */
+function largest<Item extends { readonly shape: PieceShape; readonly longest: number }>(items: readonly Item[], budget: number): Item[] {
+  let left = budget;
+  const kept = new Set(
+    [...items].sort((a, b) => b.longest - a.longest).filter(({ shape: { levels } }) => {
+      left -= levels[levels.length - 1].length / 3;
+      return left >= 0;
+    })
+  );
+  return items.filter((item) => kept.has(item));
 }
 
 /** Clad a planned formation with the pieces that each of its rocks asks for. */
@@ -107,22 +123,26 @@ export function buildPieceFormation(
       index, seed, height, wind: core.wind, bedTint: controls.bedTint, moss: controls.moss
     };
     const part = body.part === 'prism' ? 'block' : body.part;
-    const hidden = splitCreases(prepared.core, SMOOTH_CORE);
+    const { faces, core: seen } = cladBody(prepared, shelf.fronts(laying.pieces), {
+      seed: own, cover: laying.cover, size, sink: laying.sink, budget: allowed('face'), reserved
+    });
+    const hidden = splitCreases(seen, SMOOTH_CORE);
     const clear = (laid: readonly LaidPiece[]): readonly LaidPiece[] =>
       reserved === undefined ? laid : laid.filter(({ positions }) => !intrudes(positions, reserved));
     const finish = (laid: readonly LaidPiece[], as: FormationPiece['part'], settings: Surroundings): FormationPiece[] =>
       joinPieces(laid).map((mesh) => ({ part: as, place, mesh: dressLaid(mesh, as, settings, colour) }));
+    const scree = (budget.loose * detail * mine.length) / Math.max(1, lying.length);
     return [
       ...(hidden.indices.length > 0 ? [{ part, place, mesh: dress(hidden, part, surroundings) }] : []),
       ...finish(
         [
-          ...cladBody(prepared, shelf.fronts(laying.pieces), { seed: own, cover: laying.cover, size, sink: laying.sink, budget: allowed('face'), reserved }),
+          ...faces,
           ...clear(standWithin(boulders, allowed('boulder')))
         ],
         part,
         surroundings
       ),
-      ...finish(clear(standWithin(loose, (budget.loose * detail * mine.length) / Math.max(1, lying.length))), 'rubble', { ...surroundings, wind: undefined })
+      ...finish(clear(standWithin(largest(loose, scree), scree)), 'rubble', { ...surroundings, wind: undefined })
     ];
   });
   return {

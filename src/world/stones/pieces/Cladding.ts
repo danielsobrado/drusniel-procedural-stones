@@ -1,5 +1,5 @@
 import { PIECE_CONFIG } from '../../../config/pieceConfig';
-import { meshField, type SolidField } from '../formation/DualContour';
+import { meshField, type FacetNet, type SolidField } from '../formation/DualContour';
 import type { CoreBody } from '../formation/FormationMesh';
 import { StoneRandom } from '../StoneRandom';
 import { smoothstep } from '../StoneVertexShading';
@@ -22,7 +22,7 @@ const NET_STEP = 0.32;
 const HALF_NET = [2, 12] as const;
 /** Cells in which overlapping pieces are compared, and how far one must lie under others to vanish. */
 const OVERLAP_CELL = 0.24;
-const OVERLAP_MARGIN = 0.1;
+const OVERLAP_MARGIN = 0.12;
 const SEAM_REACH = 0.3;
 const SEAM_SHADE = 0.75;
 const BELOW_CORE = 0.05;
@@ -34,6 +34,8 @@ const KEY = 2048;
 const WHOLE = 0.6;
 const CLEARING_STEPS = 5;
 const RUN_STEP = 0.3;
+/** Mean height of a piece from which the rough shape below it is left out. */
+const CLAD = 0.1;
 const SKIN = 0.35;
 
 /** A point of a body's surface that can be seen. */
@@ -52,7 +54,7 @@ export interface PreparedBody {
   /** Square metres in sight. */
   readonly area: number;
   readonly height: number;
-  readonly core: { readonly positions: readonly number[]; readonly indices: readonly number[]; readonly facings: readonly number[] };
+  readonly core: FacetNet;
 }
 
 /** One of the ways a front can be laid: a window of it, mirrored or not. */
@@ -281,6 +283,12 @@ function oriented(level: Uint16Array, mirror: boolean): Uint16Array {
   return mirror ? level.map((_, at) => level[at % 3 === 1 ? at + 1 : at % 3 === 2 ? at - 1 : at]) : level;
 }
 
+/** Faces laid over a body, and what still shows of the rough shape below. */
+export interface CladBody {
+  readonly faces: readonly LaidPiece[];
+  readonly core: FacetNet;
+}
+
 export interface FaceWish {
   /** Changes with the kit of the rock only. */
   readonly seed: number;
@@ -294,12 +302,12 @@ export interface FaceWish {
 }
 
 /** Lay faces over a body until they cover it. */
-export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], wish: FaceWish): LaidPiece[] {
+export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], wish: FaceWish): CladBody {
   const { face } = PIECE_CONFIG.laying;
   const { surface, spots } = prepared;
   const sections = sectionsOf(fronts);
   if (sections.length === 0 || spots.length === 0) {
-    return [];
+    return { faces: [], core: prepared.core };
   }
   const random = StoneRandom.fromSeed(wish.seed).fork('faces');
   const nearby = new Map<number, number[]>();
@@ -374,7 +382,7 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
 }
 
 /** Drop what lies under other pieces, under the core or in other rock, and pick levels that fit the budget. */
-function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget: number): LaidPiece[] {
+function trimPatches({ around, core, surface }: PreparedBody, patches: readonly Patch[], budget: number): CladBody {
   const { inset } = PIECE_CONFIG.laying;
   /** Mean height of each patch per cell, as patch, sum and count in turn. */
   const heights = new Map<number, number[]>();
@@ -417,7 +425,7 @@ function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget
         }
       }
       hidden[vertex] =
-        over > OVERLAP_MARGIN * 2.5 || rise[vertex] < -inset - BELOW_CORE || y < BELOW_GROUND || around(x, y, z) < -BURIED ? 1 : 0;
+        over > OVERLAP_MARGIN || rise[vertex] < -inset - BELOW_CORE || y < BELOW_GROUND || around(x, y, z) < -BURIED ? 1 : 0;
       seams[vertex] = smoothstep(over, -SEAM_REACH * 0.5, SEAM_REACH) * SEAM_SHADE;
     }
     const inside = (vertex: number): boolean => {
@@ -442,13 +450,32 @@ function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget
     kept.map(({ levels }, patch) => ({ counts: levels.map(({ length }) => length / 3), area: patches[patch].area })),
     budget
   );
-  return patches.map(({ section, positions, normals }, patch) => ({
+  const faces = patches.map(({ section, positions, normals }, patch) => ({
     shape: section.front.shape,
     positions,
     normals,
     seams: kept[patch].seams,
     indices: kept[patch].levels[chosen[patch]]
   }));
+  return { faces, core: coreInSight(core, surface, heights) };
+}
+
+/** Triangles of the rough shape that no piece rises over. */
+function coreInSight({ positions, indices, facings }: FacetNet, surface: SmoothSurface, heights: ReadonlyMap<number, readonly number[]>): FacetNet {
+  const clad = Uint8Array.from({ length: positions.length / 3 }, (_, vertex) => {
+    const entry = heights.get(keyOf(surface.settle([positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2]]), OVERLAP_CELL)) ?? [];
+    for (let at = 0; at < entry.length; at += 3) {
+      if (entry[at + 2] > 2 && entry[at + 1] / entry[at + 2] > CLAD) {
+        return 1;
+      }
+    }
+    return 0;
+  });
+  const seen = (_: number, at: number): boolean => {
+    const face = at - (at % 3);
+    return !(clad[indices[face]] && clad[indices[face + 1]] && clad[indices[face + 2]]);
+  };
+  return { positions, indices: indices.filter(seen), facings: facings.filter(seen) };
 }
 
 /** The finest levels that stay within a number of triangles; the densest pieces give way first. */
