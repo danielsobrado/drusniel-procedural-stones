@@ -841,15 +841,15 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#e6dcd3",
-          "#f3ece4",
-          "#c9a99a"
+          "#d9a896",
+          "#eed3c6",
+          "#b07565"
         ],
         "mix": [
           0.35,
           0.15
         ],
-        "skin": "#c7b8aa",
+        "skin": "#b99384",
         "cover": 0.2,
         "coat": 1,
         "stain": 0,
@@ -938,13 +938,13 @@
         "glow": 0,
         "pattern": {
           "kind": "wisps",
-          "size": 0.42,
-          "amount": 0.85,
-          "wander": 0.9,
+          "size": 0.44,
+          "amount": 1,
+          "wander": 0.8,
           "dip": 35,
           "spread": 0.3,
           "upright": 0,
-          "color": "#5d6670",
+          "color": "#3f4852",
           "glow": 0
         }
       }
@@ -1137,13 +1137,13 @@
         "chips": 0.5,
         "pattern": {
           "kind": "pores",
-          "size": 0.085,
-          "amount": 1,
+          "size": 0.14,
+          "amount": 0.7,
           "wander": 0.5,
           "dip": 0,
           "spread": 0.3,
           "upright": 0,
-          "color": "#4f4840",
+          "color": "#7d7468",
           "glow": 0
         }
       }
@@ -1302,15 +1302,15 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#7a4334",
-          "#94543f",
-          "#4a2a24"
+          "#a8563f",
+          "#bd6c50",
+          "#6e3a2f"
         ],
         "mix": [
           0.35,
           0.2
         ],
-        "skin": "#6a4539",
+        "skin": "#8a5747",
         "cover": 0.3,
         "coat": 1,
         "stain": 0,
@@ -1324,13 +1324,13 @@
         "chips": 0.6,
         "pattern": {
           "kind": "pores",
-          "size": 0.13,
-          "amount": 1,
+          "size": 0.19,
+          "amount": 0.95,
           "wander": 0.6,
           "dip": 0,
           "spread": 0.3,
           "upright": 0,
-          "color": "#241513",
+          "color": "#3a211c",
           "glow": 0
         }
       }
@@ -1527,7 +1527,7 @@
     "gold": {
       "label": "Gold",
       "group": "metal",
-      "host": "quartzite",
+      "host": "marble",
       "density": 3500,
       "hardness": 0.95,
       "tier": 2,
@@ -1658,11 +1658,11 @@
         "coat": 1,
         "stain": 0,
         "habit": "crystals",
-        "grain": 0.09,
+        "grain": 0.14,
         "rough": 0.24,
         "metal": 0.95,
         "clear": 0,
-        "sparkle": 0.3,
+        "sparkle": 0.1,
         "glow": 0,
         "pattern": {
           "kind": "rings",
@@ -1744,9 +1744,9 @@
       "yield": 18,
       "look": {
         "fresh": [
-          "#17181b",
-          "#3a3c42",
-          "#08080a"
+          "#1d1e22",
+          "#4a4d55",
+          "#0b0b0d"
         ],
         "mix": [
           0.3,
@@ -1761,7 +1761,7 @@
         "rough": 0.2,
         "metal": 0,
         "clear": 0,
-        "sparkle": 0.6,
+        "sparkle": 1,
         "glow": 0,
         "pattern": {
           "kind": "beds",
@@ -2002,7 +2002,7 @@
       "yield": 4,
       "vein": {
         "spacing": 0.5,
-        "sheets": 0.02,
+        "sheets": 0.017,
         "web": 0,
         "nodules": 0.2,
         "dip": 0,
