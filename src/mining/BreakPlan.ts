@@ -91,10 +91,13 @@ function relief(settings: BreakSettings, normal: Vector, size: number, center: r
 export function planBreak(rubble: Rubble, lump: Lump, settings: BreakSettings, depth: number, tag: number, attempt: number): Break {
   const { style, material, impact, spacing, seed } = settings;
   const random = StoneRandom.fromSeed(seed).fork(`break-${tag}-${attempt}`);
-  const grain = localGrain(lump, settings, random);
-  const candidates = [grain.along, grain.up, grain.across].map((axis, index) => {
-    const [least, most] = rubble.extent(lump, axis);
-    return { axis, score: ((most - least) / style.stretch[index]) * random.range(0.88, 1.12) };
+  // Without grain, a few guesses find the long way of a lump, so that no slivers are left.
+  const candidates = Array.from({ length: style.along === 'none' ? 3 : 1 }).flatMap(() => {
+    const grain = localGrain(lump, settings, random);
+    return [grain.along, grain.up, grain.across].map((axis, index) => {
+      const [least, most] = rubble.extent(lump, axis);
+      return { axis, score: ((most - least) / style.stretch[index]) * random.range(0.88, 1.12) };
+    });
   });
   candidates.sort((a, b) => b.score - a.score);
   const { axis } = candidates[attempt > 2 ? 1 : 0];

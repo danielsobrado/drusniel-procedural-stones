@@ -48,6 +48,7 @@ class ShardBuilder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly fresh: number[] = [];
+  readonly occlusion: number[] = [];
   readonly gains: number[] = [];
   readonly colors: number[] = [];
   readonly shares: number[] = [];
@@ -65,6 +66,7 @@ class ShardBuilder {
     this.normals.push(data[normal], data[normal + 1], data[normal + 2]);
     Rubble.scalars.forEach((name, index) => this.scalars[name].push(data[scalars + index]));
     this.fresh.push(data[fresh]);
+    this.occlusion.push(data[fresh + 1]);
     if (scan >= 0) {
       this.gains.push(data[scan], data[scan + 1], data[scan + 2]);
       this.colors.push(data[scan + 3], data[scan + 4], data[scan + 5]);
@@ -80,9 +82,8 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
   const triangles = tags.flatMap((tag, index) => (tag > 0 ? [index * 3] : []));
   const groups = new Map<number, Corner[]>();
   const { positions, normals, scalars } = builder;
-  const facings = new Float64Array(triangles.length * 3);
   /** How far the face around a point lies above or below it, and the length that was measured over. */
-  const bend = new Map<number, [number, number]>();
+  const bend = { rise: [] as number[], reach: [] as number[] };
   const rim = new Set<number>();
   tags.forEach((tag, index) => {
     if (tag === 0) {
@@ -91,7 +92,7 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
       }
     }
   });
-  triangles.forEach((at, order) => {
+  triangles.forEach((at) => {
     const [a, b, c] = [0, 1, 2].map((corner) => pointOf[corners[at + corner]] * 3);
     const [ux, uy, uz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]];
     const [vx, vy, vz] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
@@ -100,7 +101,6 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
     nx /= area;
     ny /= area;
     nz /= area;
-    facings.set([nx, ny, nz], order * 3);
     const made = [0, 1, 2].map((corner) => {
       const source = corners[at + corner];
       const point = pointOf[source];
@@ -119,20 +119,20 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
     });
     builder.indices.push(...made);
   });
-  triangles.forEach((at, order) => {
-    const [nx, ny, nz] = [facings[order * 3], facings[order * 3 + 1], facings[order * 3 + 2]];
+  for (const at of triangles) {
     for (let corner = 0; corner < 3; corner += 1) {
-      const [from, to] = [pointOf[corners[at + corner]], pointOf[corners[at + ((corner + 1) % 3)]]];
-      const [dx, dy, dz] = [0, 1, 2].map((axis) => points[to * 3 + axis] - points[from * 3 + axis]);
+      const from = pointOf[corners[at + corner]];
+      const to = pointOf[corners[at + ((corner + 1) % 3)]];
+      const dx = points[to * 3] - points[from * 3];
+      const dy = points[to * 3 + 1] - points[from * 3 + 1];
+      const dz = points[to * 3 + 2] - points[from * 3 + 2];
       const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      for (const other of groups.get(from)!) {
-        const rise = other.x * dx + other.y * dy + other.z * dz;
-        const sum = bend.get(other.vertex) ?? [0, 0];
-        bend.set(other.vertex, [sum[0] + rise, sum[1] + length]);
+      for (const { x, y, z, vertex } of groups.get(from)!) {
+        bend.rise[vertex] = (bend.rise[vertex] ?? 0) + x * dx + y * dy + z * dz;
+        bend.reach[vertex] = (bend.reach[vertex] ?? 0) + length;
       }
-      void [nx, ny, nz];
     }
-  });
+  }
   for (const [point, found] of groups) {
     const edge = rim.has(point) || found.length > 1;
     for (const { vertex } of found) {
@@ -144,8 +144,7 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
       const [x, y, z] = [positions[at] + origin[0], positions[at + 1] + origin[1], positions[at + 2] + origin[2]];
       const patch = fieldNoise(x * 3.1, y * 3.1 * layers, z * 3.1, seed);
       const speck = fieldNoise(x * 19, y * 19, z * 19, seed + 7);
-      const [rise, reach] = bend.get(vertex) ?? [0, 1];
-      const hollow = Math.max(-1, Math.min(1, (rise / Math.max(reach, 1e-9)) * 4));
+      const hollow = Math.max(-1, Math.min(1, (bend.rise[vertex] / Math.max(bend.reach[vertex], 1e-9)) * 4));
       scalars.tones[vertex] = FRESH.tone + (patch - 0.5) * 0.16 + (speck - 0.5) * 0.14 - hollow * 0.12;
       scalars.minerals[vertex] = FRESH.mineral + (patch - 0.5) * 0.24;
       scalars.weatherings[vertex] = FRESH.weathering;
@@ -157,12 +156,41 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
   }
 }
 
-/** Turn a lump into a piece with a mesh of its own. */
-export function finishShard(solid: Solid, rubble: Rubble, lump: Lump, id: string, index: number, touching: readonly number[]): RockShard {
-  const { breaking, materials, styles } = MATERIAL_CONFIG;
-  const material = materials[solid.material];
-  const { corners, tags, center, volume } = lump;
-  const builder = new ShardBuilder(rubble);
+interface ShardStreams {
+  readonly mesh: StoneMeshData;
+  readonly fresh: Float32Array;
+  readonly occlusion?: Float32Array;
+}
+
+function meshOf(solid: Solid, builder: ShardBuilder, center: Point): ShardStreams {
+  const vertexCount = builder.fresh.length;
+  const positions = Float32Array.from(builder.positions, (value, at) => value - center[at % 3]);
+  const streams = Object.fromEntries(Rubble.scalars.map((name) => [name, new Float32Array(builder.scalars[name])])) as Record<(typeof Rubble.scalars)[number], Float32Array>;
+  // Whole formations may exceed what 16 bits count; hosts take either width.
+  const indices = (vertexCount > MOST_VERTICES ? new Uint32Array(builder.indices) : new Uint16Array(builder.indices)) as Uint16Array;
+  const scanned = solid.mesh.scanGains !== undefined && solid.mesh.scanColors !== undefined;
+  return {
+    mesh: {
+      ...solid.mesh,
+      ...streams,
+      positions,
+      normals: new Float32Array(builder.normals),
+      indices,
+      ...(scanned && {
+        scanGains: new Float32Array(builder.gains),
+        scanColors: new Float32Array(builder.colors),
+        scanShares: new Float32Array(builder.shares)
+      }),
+      // Measures of the whole rock stay, since stains, bands and moss are laid out by them.
+      metrics: { ...solid.mesh.metrics, vertexCount, triangleCount: indices.length / 3, fingerprint: fingerprintMesh(positions, streams.tones) }
+    },
+    fresh: new Float32Array(builder.fresh),
+    ...(solid.occlusion && { occlusion: new Float32Array(builder.occlusion) })
+  };
+}
+
+/** Copy the skin among a set of triangles as it is; gives the vertex each copy was made of. */
+function addSkin(builder: ShardBuilder, { corners, tags }: Pick<Lump, 'corners' | 'tags'>): number[] {
   const copies = new Map<number, number>();
   tags.forEach((tag, triangle) => {
     if (tag > 0) {
@@ -178,31 +206,27 @@ export function finishShard(solid: Solid, rubble: Rubble, lump: Lump, id: string
       builder.indices.push(copy);
     }
   });
+  return [...copies.keys()];
+}
+
+/** A mesh of skin alone, in the space of its solid, with the vertices it was made of. */
+export function skinMesh(solid: Solid, rubble: Rubble, skin: Pick<Lump, 'corners' | 'tags'>): ShardStreams & { readonly sources: readonly number[] } {
+  const builder = new ShardBuilder(rubble);
+  const sources = addSkin(builder, skin);
+  return { ...meshOf(solid, builder, [0, 0, 0]), sources };
+}
+
+/** Turn a lump into a piece with a mesh of its own. */
+export function finishShard(solid: Solid, rubble: Rubble, lump: Lump, id: string, index: number, touching: readonly number[]): RockShard {
+  const { breaking, materials, styles } = MATERIAL_CONFIG;
+  const material = materials[solid.material];
+  const { center, volume } = lump;
+  const builder = new ShardBuilder(rubble);
+  addSkin(builder, lump);
   const origin = solid.origin ?? [0, 0, 0];
   addFreshFaces(builder, rubble, lump, solid.seed | 0, styles[material.breaks].layers, origin);
 
-  const vertexCount = builder.fresh.length;
-  const positions = Float32Array.from(builder.positions, (value, at) => value - center[at % 3]);
-  const tones = new Float32Array(builder.scalars.tones);
-  // Whole formations may exceed what 16 bits count; hosts take either width.
-  const indices = (vertexCount > MOST_VERTICES ? new Uint32Array(builder.indices) : new Uint16Array(builder.indices)) as Uint16Array;
-  const { scanGains, scanShares, scanShare, scanColors, ...plain } = solid.mesh;
-  const mesh: StoneMeshData = {
-    ...plain,
-    ...(Object.fromEntries(Rubble.scalars.map((name) => [name, new Float32Array(builder.scalars[name])])) as Record<(typeof Rubble.scalars)[number], Float32Array>),
-    positions,
-    normals: new Float32Array(builder.normals),
-    indices,
-    ...(scanGains && scanColors && {
-      scanShare,
-      scanGains: new Float32Array(builder.gains),
-      scanColors: new Float32Array(builder.colors),
-      scanShares: new Float32Array(builder.shares)
-    }),
-    // Measures of the whole rock stay, since stains, bands and moss are laid out by them.
-    metrics: { ...solid.mesh.metrics, vertexCount, triangleCount: indices.length / 3, fingerprint: fingerprintMesh(positions, tones) }
-  };
-  void scanShares;
+  const { mesh, fresh, occlusion } = meshOf(solid, builder, center);
   const generation = solid.generation + 1;
   return {
     id,
@@ -214,8 +238,9 @@ export function finishShard(solid: Solid, rubble: Rubble, lump: Lump, id: string
     center,
     volume,
     mass: volume * material.density,
-    fresh: new Float32Array(builder.fresh),
-    hull: hullOf(positions),
+    fresh,
+    ...(occlusion && { occlusion }),
+    hull: hullOf(mesh.positions),
     touching,
     pickup: volume < breaking.smallest || generation >= breaking.generations
   };

@@ -21,6 +21,10 @@ export interface Fracture {
 /** Smallest share that a break may leave on one side. */
 const LEAST_SHARE = 0.07;
 const ATTEMPTS = 6;
+/** Volume over surface to the power 1.5 below which a piece is a thin sliver; a cube has 0.068. */
+const SLENDER = 0.034;
+/** Attempts that hold out for sturdy pieces. */
+const CHOOSY = 4;
 const SPREAD = 0.45;
 const DEFAULT_DIRECTION: Vector = [0, -1, 0];
 
@@ -57,7 +61,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     throw new RangeError(`Unknown rock material "${solid.material}".`);
   }
   const style = styles[material.breaks];
-  const rubble = new Rubble(solid.mesh, solid.fresh);
+  const rubble = new Rubble(solid.mesh, solid.fresh, solid.occlusion);
   let lumps = rubble.whole();
   const volume = lumps.reduce((sum, lump) => sum + lump.volume, 0);
   const breaks = new Map<number, Break>();
@@ -66,7 +70,9 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   }
   const random = StoneRandom.fromSeed(solid.seed).fork('pieces');
   const [fewest, most] = material.pieces;
-  const wanted = Math.min(breaking.most, Math.max(2, Math.round(random.range(fewest, most) * volume ** breaking.growth)));
+  // Bodies that only lean on each other come apart by themselves.
+  const pieces = Math.round(random.range(fewest, most) * volume ** breaking.growth) + lumps.length - 1;
+  const wanted = Math.min(breaking.most + lumps.length, Math.max(2, pieces));
   const size = Math.cbrt(volume);
   const top: Vector = [lumps[0].center[0], rubble.extent(lumps[0], [0, 1, 0])[1], lumps[0].center[2]];
   const settings: BreakSettings = {
@@ -80,7 +86,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   };
 
   let tag = 0;
-  const part = (lump: Lump, surface: Break, least: number): Lump[] | undefined => {
+  const part = (lump: Lump, surface: Break, least: number, sturdy = 0): Lump[] | undefined => {
     const parting = rubble.part(lump, surface);
     if (parting === undefined) {
       return undefined;
@@ -90,11 +96,15 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     if (Math.abs(below + above - lump.volume) > lump.volume * 0.004 || Math.min(below, above) < lump.volume * least) {
       return undefined;
     }
+    if (sturdy > 0 && [...parting.below, ...parting.above].some(({ volume: own, area }) => own / area ** 1.5 < sturdy)) {
+      return undefined;
+    }
     breaks.set(surface.tag, surface);
     return [...parting.below, ...parting.above];
   };
 
-  if (style.along === 'axis' && solid.generation === 0) {
+  // A pile of bodies is in columns already, or too broken up for them.
+  if (style.along === 'axis' && solid.generation === 0 && lumps[0].volume > volume * 0.6) {
     const { grain } = settings;
     const [least, greatest] = rubble.extent(lumps[0], grain.up);
     const height = greatest - least;
@@ -146,6 +156,8 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   const open = lumps.map((lump) => grade(lump, 0));
   const done: Lump[] = [];
   const smallest = (volume / wanted) * 0.12;
+  const [thin, wide] = [Math.min(...style.stretch), Math.max(...style.stretch)];
+  const sturdy = SLENDER * Math.sqrt(thin / wide);
   while (open.length > 0 && open.length + done.length < wanted) {
     open.sort((a, b) => b.wish - a.wish);
     const { lump, depth } = open.shift()!;
@@ -153,7 +165,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     if (lump.volume > smallest * 2) {
       tag += 1;
       for (let attempt = 0; attempt < ATTEMPTS && pieces === undefined; attempt += 1) {
-        pieces = part(lump, planBreak(rubble, lump, settings, depth, tag, attempt), LEAST_SHARE);
+        pieces = part(lump, planBreak(rubble, lump, settings, depth, tag, attempt), LEAST_SHARE, attempt < CHOOSY ? sturdy * (1 - attempt * 0.12) : 0);
       }
     }
     if (pieces === undefined) {

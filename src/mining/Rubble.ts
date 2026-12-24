@@ -9,12 +9,13 @@ type Scalar = (typeof SCALARS)[number];
 const NORMAL = 0;
 const FIRST_SCALAR = 3;
 const FRESH = FIRST_SCALAR + SCALARS.length;
-const SCAN = FRESH + 1;
+const OCCLUSION = FRESH + 1;
+const SCAN = OCCLUSION + 1;
 const SCAN_WIDTH = 7;
 const WELD = 1e5;
-const PAIR = 2 ** 26;
+export const PAIR = 2 ** 26;
 /** Components below this share of their piece are grit. */
-const GRIT = 4e-4;
+const GRIT = 1.5e-3;
 const REFINING_PASSES = 7;
 
 /** A closed part of the solid: triangles over the shared vertices. */
@@ -23,6 +24,7 @@ export interface Lump {
   /** By triangle: 0 on the skin the solid came with, else the break it belongs to. */
   readonly tags: number[];
   readonly volume: number;
+  readonly area: number;
   readonly center: Vector;
 }
 
@@ -43,7 +45,7 @@ export interface Parting {
   readonly above: Lump[];
 }
 
-const pairKey = (a: number, b: number): number => (a < b ? a * PAIR + b : b * PAIR + a);
+export const pairKey = (a: number, b: number): number => (a < b ? a * PAIR + b : b * PAIR + a);
 
 function jitter(row: number, column: number, salt: number): number {
   let value = Math.imul(row, 374761393) ^ Math.imul(column, 668265263) ^ Math.imul(salt + 1, 1274126177);
@@ -62,8 +64,12 @@ export class Rubble {
   private levels = new Float64Array(0);
   private seen = new Int32Array(0);
   private round = 0;
+  /** Points at the ends of edges being split, by pass. */
+  private ends = new Int32Array(0);
+  private mark = 0;
+  private parents = new Int32Array(0);
 
-  constructor(private readonly mesh: StoneMeshData, fresh?: Float32Array) {
+  constructor(private readonly mesh: StoneMeshData, fresh?: Float32Array, occlusion?: Float32Array) {
     const scanned = mesh.scanGains !== undefined && mesh.scanColors !== undefined;
     this.width = scanned ? SCAN + SCAN_WIDTH : SCAN;
     const rows = new Map<number, number[]>();
@@ -84,7 +90,7 @@ export class Rubble {
       for (const name of SCALARS) {
         this.data.push(mesh[name][vertex]);
       }
-      this.data.push(fresh?.[vertex] ?? 0);
+      this.data.push(fresh?.[vertex] ?? 0, occlusion?.[vertex] ?? 0);
       if (scanned) {
         for (const stream of [mesh.scanGains!, mesh.scanColors!]) {
           this.data.push(stream[vertex * 3], stream[vertex * 3 + 1], stream[vertex * 3 + 2]);
@@ -114,7 +120,7 @@ export class Rubble {
     return true;
   }
 
-  private addPoint(x: number, y: number, z: number): number {
+  addPoint(x: number, y: number, z: number): number {
     this.points.push(x, y, z);
     return this.points.length / 3 - 1;
   }
@@ -242,24 +248,30 @@ export class Rubble {
 
   /** Bodies of a set of triangles that hang together; inner shells stay with the largest. */
   private separate(corners: number[], tags: number[], least: number): Lump[] {
-    const parent = new Map<number, number>();
+    const { pointOf } = this;
+    if (this.parents.length < this.points.length / 3) {
+      this.parents = new Int32Array(this.points.length);
+    }
+    const parent = this.parents;
+    for (const vertex of corners) {
+      parent[pointOf[vertex]] = pointOf[vertex];
+    }
     const root = (point: number): number => {
       let top = point;
-      for (let next = parent.get(top); next !== undefined && next !== top; next = parent.get(top)) {
-        top = next;
-      }
-      for (let step = point; step !== top; ) {
-        const next = parent.get(step)!;
-        parent.set(step, top);
-        step = next;
+      while (parent[top] !== top) {
+        parent[top] = parent[parent[top]];
+        top = parent[top];
       }
       return top;
     };
     for (let at = 0; at < corners.length; at += 3) {
-      const a = root(this.pointOf[corners[at]]);
-      parent.set(a, a);
-      parent.set(root(this.pointOf[corners[at + 1]]), a);
-      parent.set(root(this.pointOf[corners[at + 2]]), a);
+      const a = root(pointOf[corners[at]]);
+      parent[root(pointOf[corners[at + 1]])] = a;
+      parent[root(pointOf[corners[at + 2]])] = a;
+    }
+    const whole = root(pointOf[corners[0]]);
+    if (corners.every((vertex) => root(pointOf[vertex]) === whole)) {
+      return [this.measured(corners, tags)];
     }
     const bodies = new Map<number, { corners: number[]; tags: number[] }>();
     for (let at = 0; at < corners.length; at += 3) {
@@ -271,9 +283,6 @@ export class Rubble {
       }
       body.corners.push(corners[at], corners[at + 1], corners[at + 2]);
       body.tags.push(tags[at / 3]);
-    }
-    if (bodies.size === 1) {
-      return [this.measured(corners, tags)];
     }
     const lumps = [...bodies.values()].map((body) => this.measured(body.corners, body.tags)).sort((a, b) => b.volume - a.volume);
     const [largest, ...others] = lumps;
@@ -291,21 +300,40 @@ export class Rubble {
 
   private measured(corners: number[], tags: number[]): Lump {
     const { points, pointOf } = this;
-    const [ox, oy, oz] = [0, 1, 2].map((axis) => points[pointOf[corners[0]] * 3 + axis]);
-    let [volume, x, y, z] = [0, 0, 0, 0];
+    const first = pointOf[corners[0]] * 3;
+    const ox = points[first];
+    const oy = points[first + 1];
+    const oz = points[first + 2];
+    let volume = 0;
+    let area = 0;
+    let x = 0;
+    let y = 0;
+    let z = 0;
     for (let at = 0; at < corners.length; at += 3) {
-      const [a, b, c] = [pointOf[corners[at]] * 3, pointOf[corners[at + 1]] * 3, pointOf[corners[at + 2]] * 3];
-      const [ax, ay, az] = [points[a] - ox, points[a + 1] - oy, points[a + 2] - oz];
-      const [bx, by, bz] = [points[b] - ox, points[b + 1] - oy, points[b + 2] - oz];
-      const [cx, cy, cz] = [points[c] - ox, points[c + 1] - oy, points[c + 2] - oz];
+      const a = pointOf[corners[at]] * 3;
+      const b = pointOf[corners[at + 1]] * 3;
+      const c = pointOf[corners[at + 2]] * 3;
+      const ax = points[a] - ox;
+      const ay = points[a + 1] - oy;
+      const az = points[a + 2] - oz;
+      const bx = points[b] - ox;
+      const by = points[b + 1] - oy;
+      const bz = points[b + 2] - oz;
+      const cx = points[c] - ox;
+      const cy = points[c + 1] - oy;
+      const cz = points[c + 2] - oz;
       const part = (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
       volume += part;
+      const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+      const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+      const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      area += Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
       x += (part * (ax + bx + cx)) / 4;
       y += (part * (ay + by + cy)) / 4;
       z += (part * (az + bz + cz)) / 4;
     }
     const inverse = Math.abs(volume) > 1e-15 ? 1 / volume : 0;
-    return { corners, tags, volume, center: [ox + x * inverse, oy + y * inverse, oz + z * inverse] };
+    return { corners, tags, volume, area, center: [ox + x * inverse, oy + y * inverse, oz + z * inverse] };
   }
 
   /** Least and greatest reach of a lump along a direction. */
@@ -327,7 +355,9 @@ export class Rubble {
       return this.levels[point];
     }
     const { points } = this;
-    const [x, y, z] = [points[point * 3], points[point * 3 + 1], points[point * 3 + 2]];
+    const x = points[point * 3];
+    const y = points[point * 3 + 1];
+    const z = points[point * 3 + 2];
     const height =
       x * normal[0] + y * normal[1] + z * normal[2] - offset - relief(x * u[0] + y * u[1] + z * u[2], x * v[0] + y * v[1] + z * v[2]);
     this.seen[point] = this.round;
@@ -340,7 +370,9 @@ export class Rubble {
     if (room * 2 > this.seen.length) {
       this.seen = new Int32Array(room * 3 + 4096);
       this.levels = new Float64Array(room * 3 + 4096);
+      this.ends = new Int32Array(room * 3 + 4096);
       this.round = 1;
+      this.mark = 0;
     }
   }
 
@@ -353,80 +385,113 @@ export class Rubble {
     for (let pass = 0; pass < REFINING_PASSES; pass += 1) {
       const middles = new Map<number, number>();
       const source = current.corners;
-      for (let at = 0; at < source.length; at += 3) {
-        const [a, b, c] = [pointOf[source[at]], pointOf[source[at + 1]], pointOf[source[at + 2]]];
-        const [p, q, r] = [this.levelOf(a, surface), this.levelOf(b, surface), this.levelOf(c, surface)];
-        if (Math.min(p, q, r) > margin || Math.max(p, q, r) < -margin) {
-          continue;
-        }
-        for (const [from, to] of [[a, b], [b, c], [c, a]] as const) {
-          const [dx, dy, dz] = [0, 1, 2].map((axis) => points[from * 3 + axis] - points[to * 3 + axis]);
-          if (dx * dx + dy * dy + dz * dz > longest && !middles.has(pairKey(from, to))) {
-            const [x, y, z] = [0, 1, 2].map((axis) => (points[from * 3 + axis] + points[to * 3 + axis]) / 2);
-            middles.set(pairKey(from, to), this.addPoint(x, y, z));
+      const mark = (from: number, to: number): void => {
+        const [p, q] = [from * 3, to * 3];
+        const dx = points[p] - points[q];
+        const dy = points[p + 1] - points[q + 1];
+        const dz = points[p + 2] - points[q + 2];
+        if (dx * dx + dy * dy + dz * dz > longest) {
+          const key = pairKey(from, to);
+          if (!middles.has(key)) {
+            middles.set(key, this.addPoint((points[p] + points[q]) / 2, (points[p + 1] + points[q + 1]) / 2, (points[p + 2] + points[q + 2]) / 2));
           }
         }
+      };
+      for (let at = 0; at < source.length; at += 3) {
+        const a = pointOf[source[at]];
+        const b = pointOf[source[at + 1]];
+        const c = pointOf[source[at + 2]];
+        const p = this.levelOf(a, surface);
+        const q = this.levelOf(b, surface);
+        const r = this.levelOf(c, surface);
+        if ((p > margin && q > margin && r > margin) || (p < -margin && q < -margin && r < -margin)) {
+          continue;
+        }
+        mark(a, b);
+        mark(b, c);
+        mark(c, a);
       }
       if (middles.size === 0) {
         break;
       }
       this.growRound();
-      const halves = new Map<number, number>();
-      const half = (a: number, b: number): number => {
-        const point = middles.get(pairKey(pointOf[a], pointOf[b]));
-        if (point === undefined) {
-          return -1;
-        }
-        const key = pairKey(a, b);
-        let vertex = halves.get(key);
-        if (vertex === undefined) {
-          vertex = this.addBetween(a, b, 0.5, point);
-          halves.set(key, vertex);
-        }
-        return vertex;
-      };
-      const next = { corners: [] as number[], tags: [] as number[] };
-      for (let at = 0; at < source.length; at += 3) {
-        const tag = current.tags[at / 3];
-        const add = (a: number, b: number, c: number): void => {
-          next.corners.push(a, b, c);
-          next.tags.push(tag);
-        };
-        let [a, b, c] = [source[at], source[at + 1], source[at + 2]];
-        let [ab, bc, ca] = [half(a, b), half(b, c), half(c, a)];
-        const split = (ab >= 0 ? 1 : 0) + (bc >= 0 ? 1 : 0) + (ca >= 0 ? 1 : 0);
-        if (split === 0) {
-          add(a, b, c);
-        } else if (split === 3) {
-          add(a, ab, ca);
-          add(ab, b, bc);
-          add(ca, bc, c);
-          add(ab, bc, ca);
-        } else {
-          // Turn the triangle until its only split, or only whole, edge comes first.
-          while (split === 1 ? ab < 0 : ab >= 0) {
-            [a, b, c, ab, bc, ca] = [b, c, a, bc, ca, ab];
-          }
-          if (split === 1) {
-            add(a, ab, c);
-            add(ab, b, c);
-          } else {
-            add(ca, bc, c);
-            add(a, b, bc);
-            add(a, bc, ca);
-          }
-        }
-      }
-      current = next;
+      current = this.splitEdges(current, middles);
     }
     return current;
   }
 
-  private growRound(): void {
+  /** Split edges at the given points, by pair of ends; triangles on both sides follow. */
+  splitEdges({ corners, tags }: Pick<Lump, 'corners' | 'tags'>, middles: ReadonlyMap<number, number>): Pick<Lump, 'corners' | 'tags'> {
+    const { pointOf } = this;
+    this.mark += 1;
+    for (const key of middles.keys()) {
+      this.ends[Math.floor(key / PAIR)] = this.mark;
+      this.ends[key % PAIR] = this.mark;
+    }
+    const halves = new Map<number, number>();
+    const half = (a: number, b: number): number => {
+      const [p, q] = [pointOf[a], pointOf[b]];
+      if (this.ends[p] !== this.mark || this.ends[q] !== this.mark) {
+        return -1;
+      }
+      const point = middles.get(pairKey(p, q));
+      if (point === undefined) {
+        return -1;
+      }
+      const key = pairKey(a, b);
+      let vertex = halves.get(key);
+      if (vertex === undefined) {
+        vertex = this.addBetween(a, b, 0.5, point);
+        halves.set(key, vertex);
+      }
+      return vertex;
+    };
+    const next = { corners: [] as number[], tags: [] as number[] };
+    let tag = 0;
+    const add = (a: number, b: number, c: number): void => {
+      next.corners.push(a, b, c);
+      next.tags.push(tag);
+    };
+    for (let at = 0; at < corners.length; at += 3) {
+      tag = tags[at / 3];
+      let a = corners[at];
+      let b = corners[at + 1];
+      let c = corners[at + 2];
+      let ab = half(a, b);
+      let bc = half(b, c);
+      let ca = half(c, a);
+      const split = (ab >= 0 ? 1 : 0) + (bc >= 0 ? 1 : 0) + (ca >= 0 ? 1 : 0);
+      if (split === 0) {
+        add(a, b, c);
+      } else if (split === 3) {
+        add(a, ab, ca);
+        add(ab, b, bc);
+        add(ca, bc, c);
+        add(ab, bc, ca);
+      } else {
+        // Turn the triangle until its only split, or only whole, edge comes first.
+        while (split === 1 ? ab < 0 : ab >= 0) {
+          [a, b, c, ab, bc, ca] = [b, c, a, bc, ca, ab];
+        }
+        if (split === 1) {
+          add(a, ab, c);
+          add(ab, b, c);
+        } else {
+          add(ca, bc, c);
+          add(a, b, bc);
+          add(a, bc, ca);
+        }
+      }
+    }
+    return next;
+  }
+
+  growRound(): void {
     if (this.points.length / 3 > this.seen.length) {
       const [seen, levels] = [this.seen, this.levels];
       this.seen = new Int32Array(this.points.length);
       this.levels = new Float64Array(this.points.length);
+      this.ends = new Int32Array(this.points.length);
       this.seen.set(seen);
       this.levels.set(levels);
     }
@@ -476,10 +541,14 @@ export class Rubble {
       return index;
     };
     for (let at = 0; at < corners.length; at += 3) {
-      let [a, b, c] = [corners[at], corners[at + 1], corners[at + 2]];
+      let a = corners[at];
+      let b = corners[at + 1];
+      let c = corners[at + 2];
       const tag = tags[at / 3];
-      const above = [a, b, c].map((vertex) => this.levelOf(pointOf[vertex], surface) > 0);
-      const count = (above[0] ? 1 : 0) + (above[1] ? 1 : 0) + (above[2] ? 1 : 0);
+      const overA = this.levelOf(pointOf[a], surface) > 0;
+      const overB = this.levelOf(pointOf[b], surface) > 0;
+      const overC = this.levelOf(pointOf[c], surface) > 0;
+      const count = (overA ? 1 : 0) + (overB ? 1 : 0) + (overC ? 1 : 0);
       if (count === 0 || count === 3) {
         const side = sides[count === 0 ? 0 : 1];
         side.corners.push(a, b, c);
@@ -487,9 +556,9 @@ export class Rubble {
         continue;
       }
       // Turn the triangle until the corner that is alone on its side comes first.
-      const single = above.indexOf(count === 1);
-      for (let turn = 0; turn < single; turn += 1) {
-        [a, b, c] = [b, c, a];
+      const alone = count === 1;
+      if (overA !== alone) {
+        [a, b, c] = overB === alone ? [b, c, a] : [c, a, b];
       }
       const [ab, ca] = [cross(a, b), cross(c, a)];
       const [own, rest] = count === 1 ? [sides[1], sides[0]] : [sides[0], sides[1]];
@@ -544,7 +613,7 @@ export class Rubble {
       this.pointOf.push(point);
       data.push(...facing);
       for (let at = FIRST_SCALAR; at < width; at += 1) {
-        data.push(at >= FRESH && at < SCAN + 3 ? 1 : 0);
+        data.push(at === FRESH || (at >= SCAN && at < SCAN + 3) ? 1 : 0);
       }
       return this.pointOf.length - 1;
     };
@@ -592,7 +661,7 @@ function scatter(xs: number[], ys: number[], outline: readonly number[], spacing
   const [columns, rows] = [Math.ceil((right - left) / spacing) + 2, Math.ceil((top - bottom) / lift) + 1];
   const taken = new Uint8Array(columns * rows);
   const crossings: number[][] = Array.from({ length: rows }, () => []);
-  const clear = spacing * 0.6;
+  const clear = spacing * 0.55;
   const rowAt = (y: number): number => (y - bottom) / lift;
   const startOf = (row: number): number => left + (row % 2) * spacing * 0.5;
   for (let at = 0; at < outline.length; at += 2) {

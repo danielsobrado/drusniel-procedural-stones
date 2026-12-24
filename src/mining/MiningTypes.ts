@@ -15,6 +15,8 @@ export interface Solid {
   readonly origin?: Point;
   /** By vertex: 0 on the weathered skin, 1 on a fresh face; absent for a whole rock. */
   readonly fresh?: Float32Array;
+  /** By vertex, if the host baked it: how closed in the surface is. Pieces carry it on; fresh faces lie open. */
+  readonly occlusion?: Float32Array;
 }
 
 /** A piece of broken rock, around its own centre of mass. */
