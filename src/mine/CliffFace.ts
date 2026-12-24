@@ -22,6 +22,8 @@ interface Face {
 }
 
 const FAR = 1;
+/** Ends the names of obstacles that mining has made. */
+export const CUT = ':cut';
 
 const isGrown = ({ geometry }: THREE.Mesh): boolean => (geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
 
@@ -204,7 +206,7 @@ export class CliffFace {
       const pose = { position: [x, y, z] as const, rotation: [0, 0, 0, 1] as const };
       return [
         { id: `cliff:${index}`, shape: shapeOf(mesh.geometry), pose, material: this.rock },
-        ...(patch === undefined ? [] : [{ id: `cliff:${index}:cut`, shape: shapeOf(patch.geometry), pose, material: this.rock }])
+        ...(patch === undefined ? [] : [{ id: `cliff:${index}${CUT}`, shape: shapeOf(patch.geometry), pose, material: this.rock }])
       ];
     });
   }

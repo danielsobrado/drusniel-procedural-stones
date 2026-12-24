@@ -81,8 +81,9 @@ break:
 # Rock that loses its hold: seconds it still hangs, and until the next part follows; puffs for each piece,
 # how much longer they hang than after a blow, and the largest of them in metres.
 # `kin` and `shade`: how far the inside of a plain cliff takes the hue of its skin, and how much darker it is.
-# `crack.time`: seconds in which cracks run round a chunk before it comes out.
-cliff: { crack: { time: 0.12 }, kin: 0.62, shade: 0.82, falls: { wait: 0.35, next: 0.6, dust: 4, hang: 1.7, largest: 2.6 } }
+# `crack.time`: seconds in which cracks run round a chunk before it comes out, `free` those until
+# the walls of its hole can hold a piece back.
+cliff: { crack: { time: 0.12, free: 0.3 }, kin: 0.75, shade: 0.66, falls: { wait: 0.35, next: 0.6, dust: 4, hang: 1.7, largest: 2.6 } }
 
 # Knocks between pieces and whatever they hit: momentum that sounds as loud as can be, and chips and puffs for a tenth of it.
 knocks: { loudest: 420, chips: 1.6, dust: 0.5, heard: 4 }

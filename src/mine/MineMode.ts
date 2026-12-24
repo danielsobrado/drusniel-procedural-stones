@@ -13,7 +13,7 @@ import type { RockShard, Strike } from '../mining/MiningTypes';
 import { meshVolume, strikeRock } from '../mining/strikeRock';
 import { withoutPiece } from '../mining/withoutPiece';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
-import { CliffFace, type CliffStage } from './CliffFace';
+import { CliffFace, CUT, type CliffStage } from './CliffFace';
 import { CrackLines } from './CrackLines';
 import type { BrokenRock } from './MineExport';
 import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
@@ -222,6 +222,8 @@ export class MineMode {
   private cliffBlows: CliffBlow[] = [];
   private coming: Coming[] = [];
   private readonly cracks = new CrackLines();
+  /** Seconds until the walls of a new hole are solid. */
+  private walls: number | null = null;
   /** Work of a steady tool on a cliff since the last blow that was sent. */
   private ground = 0;
 
@@ -1081,6 +1083,13 @@ export class MineMode {
         this.openHole(blow);
       }
     }
+    if (this.walls !== null && this.rubble !== null) {
+      this.walls -= time;
+      if (this.walls <= 0) {
+        this.walls = null;
+        this.cliff?.obstacles().filter(({ id }) => id.endsWith(CUT)).forEach((obstacle) => this.rubble!.place(obstacle));
+      }
+    }
     this.cracks.advance(time, 1.1 / MINING_CONFIG.cliff.crack.time);
     for (const entry of [...this.coming]) {
       entry.wait -= time;
@@ -1178,7 +1187,11 @@ export class MineMode {
     }
     const { x, y, z, w } = this.cliffRock()!.quaternion;
     const pose: Pose = { position: this.cliffRock()!.position.toArray(), rotation: [x, y, z, w] };
-    const surroundings = this.cliff!.obstacles();
+    // Hulls are rounder than the pieces they stand for and would wedge in the hole they came from,
+    // so its walls turn solid once the chunk is under way.
+    const all = this.cliff!.obstacles();
+    const surroundings = fall ? all : all.filter(({ id }) => !id.endsWith(CUT));
+    this.walls = fall ? null : MINING_CONFIG.cliff.crack.free;
     this.rubble!.add({ shards, blow, name: pieceKey(CLIFF_KEY, ''), pose, surroundings });
     const out = blow === undefined ? UP.clone() : new THREE.Vector3(...(blow.strike.facing ?? blow.strike.direction));
     for (const shard of shards) {
@@ -1294,7 +1307,7 @@ export class MineMode {
 
   private get idle(): boolean {
     return (
-      !this.cracks.running && this.cliffBlows.length === 0 && this.coming.length === 0 && this.cliff?.busy !== true && this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
+      !this.cracks.running && this.cliffBlows.length === 0 && this.walls === null && this.coming.length === 0 && this.cliff?.busy !== true && this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
       !this.tool.busy && !this.particles.busy && this.rubble?.settled !== false && this.kicked.lengthSq() < 1e-10 &&
       Math.abs(this.exploded - this.settings.explode) < 1e-3 &&
       ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || (!pickup && reach > material.reach + 1e-3))
@@ -1559,6 +1572,7 @@ export class MineMode {
     this.cliff = null;
     this.cliffBlows = [];
     this.coming = [];
+    this.walls = null;
     this.materials.forEach((material) => material.dispose());
     this.materials.clear();
     this.withering = [];

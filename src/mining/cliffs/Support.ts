@@ -55,7 +55,7 @@ export class Support {
   public constructor(
     bounds: { readonly min: Point; readonly max: Point },
     private readonly distance: (x: number, y: number, z: number) => number,
-    whole: (x: number, y: number, z: number) => number
+    private readonly whole: (x: number, y: number, z: number) => number
   ) {
     const { cell, most } = CLIFF_CONFIG.support;
     const size = [0, 1, 2].map((axis) => bounds.max[axis] - (axis === 1 ? 0 : bounds.min[axis]));
@@ -107,12 +107,15 @@ export class Support {
         return;
       }
       const [x, y, z] = this.centre(index);
-      let left = 0;
+      let [left, had] = [0, 0];
       for (let sample = 0; sample < SAMPLES ** 3; sample += 1) {
         const [dx, dy, dz] = [sample & 1, (sample >> 1) & 1, sample >> 2].map((side) => (side - 0.5) * 0.55 * this.cell);
-        left += this.distance(x + dx, y + dy, z + dz) < 0 ? 1 : 0;
+        const was = this.whole(x + dx, y + dy, z + dz) < 0;
+        had += was ? 1 : 0;
+        left += was && this.distance(x + dx, y + dy, z + dz) < 0 ? 1 : 0;
       }
-      this.solid[index] = left >= 4 ? 1 : 0;
+      // Rock that only grazes the cell is judged by what it has lost, not by how little it was.
+      this.solid[index] = left * 2 > had || (had === 0 && this.distance(x, y, z) < 0) ? 1 : 0;
     });
   }
 

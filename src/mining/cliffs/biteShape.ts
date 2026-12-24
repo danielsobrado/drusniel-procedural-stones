@@ -120,13 +120,15 @@ export function biteShape(bite: Bite, material: string, grain: CliffGrain): Cutt
     }
   } else {
     const axes = grainAxes(grain);
+    const even = Math.cbrt(style.stretch[0] * style.stretch[1] * style.stretch[2]);
+    const stretch = style.stretch.map((value) => value / even);
     axes.forEach((axis, way) => {
-      const pitch = chunk.pitch * style.stretch[way];
+      const pitch = chunk.pitch * stretch[way];
       const planeAt = (index: number): number => (index + (chance(index, way, grain.seed + 101) - 0.5) * chunk.uneven * (style.along === 'grid' ? 0 : 1)) * pitch;
       const out = dot(facing, axis);
       const level = dot(point as Vector, axis);
       // The struck face lies in front; the chunk reaches into the rock behind it.
-      const middle = level - out * size * style.stretch[way] * chunk.inset;
+      const middle = level - out * size * stretch[way] * chunk.inset;
       const span = Math.max(1, Math.round((size * (0.75 + chance(own, way, 23) * 0.5)) / chunk.pitch));
       let first = Math.floor(middle / pitch - (span - 1) / 2);
       while (planeAt(first) > middle - pitch * 0.12) first -= 1;

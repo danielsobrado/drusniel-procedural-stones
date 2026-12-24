@@ -10,7 +10,7 @@ chunk:
   # Work that frees one cubic metre of granite from a cliff, in full blows of the pickaxe.
   work: 2.6
   # Smallest and largest chunk of one blow, as the edge of a cube.
-  size: [0.5, 1.5]
+  size: [0.5, 1.25]
   # Mean distance of joints and beds, before a style stretches it, and how unevenly they lie.
   pitch: 0.46
   uneven: 0.55
