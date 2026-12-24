@@ -70,15 +70,16 @@
       "sky": "sky",
       "caveSky": "golden",
       "light": {
-        "azimuth": 187.4,
-        "elevation": 2.1,
+        "azimuth": 186.2,
+        "elevation": 2,
+        "sun": 1,
         "exposure": 1
       },
       "post": {
         "bloom": 0.35,
         "bloomThreshold": 0.88,
         "bloomSpread": 0.7,
-        "shafts": 0.35,
+        "shafts": 0.04,
         "shaftLength": 0.6,
         "contrast": 1.05,
         "saturation": 1.1,
@@ -136,7 +137,7 @@
       "environment": "cold",
       "sky": "sky",
       "caveSky": "lantern",
-      "lamp": 1.4,
+      "lamp": 2,
       "light": {
         "azimuth": 172,
         "elevation": 9,

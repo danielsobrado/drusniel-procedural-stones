@@ -58,7 +58,11 @@ vec3 caveSky(vec3 d) {
   float streak = caveNoise(cloud * vec2(0.5, 1.7)) * 0.6 + caveNoise(cloud * vec2(1.4, 4.3) + 7.0) * 0.4;
   sky = mix(sky, low * 1.25 + uCaveGlow * 0.15, smoothstep(0.52, 0.82, streak) * smoothstep(0.015, 0.08, up) * smoothstep(0.7, 0.15, up) * 0.5);
   sky += uCaveGlow * (pow(near, 200.0) * 0.14 + pow(near, 1600.0) * 2.0);
-  sky += uCaveSunColor * smoothstep(0.99965, 0.99985, near) * 6.0;
+  sky += uCaveSunColor * smoothstep(0.99972, 0.99988, near) * 6.0;
+  // Rays that a lens draws round a sun half hidden by an edge.
+  vec3 aside = d - uCaveSun * dot(d, uCaveSun);
+  float spoke = atan(aside.y, dot(aside, vec3(uCaveSun.z, 0.0, -uCaveSun.x)));
+  sky += uCaveSunColor * pow(abs(cos(spoke * 5.0)), 40.0) * exp(-length(aside) * 38.0) * 0.5;
   if (uCaveAir.y > 0.0 && up > 0.0) {
     vec2 star = vec2(atan(d.x, d.z) * 90.0, d.y * 110.0);
     float twinkle = step(0.988, caveHash(floor(star))) * smoothstep(0.45, 0.1, length(fract(star) - 0.5));
@@ -69,7 +73,7 @@ vec3 caveSky(vec3 d) {
   for (int range = 0; range < 3; range += 1) {
     float r = float(range);
     vec2 at = vec2(turn * (0.8 + r * 0.7), 1.0 + r * 4.0);
-    float ridge = (0.052 - r * 0.02) * (0.35 + caveNoise(at) * 0.8 + (abs(caveNoise(at * 3.1) - 0.5) - 0.2) * 0.6 + caveNoise(at * 9.0) * 0.12);
+    float ridge = (0.034 - r * 0.012) * (0.35 + caveNoise(at) * 0.8 + (abs(caveNoise(at * 3.1) - 0.5) - 0.2) * 0.6 + caveNoise(at * 9.0) * 0.12);
     float inside = smoothstep(0.0016, -0.0016, d.y - ridge);
     float snow = smoothstep(0.35, 0.75, caveNoise(vec2(turn * 9.0 + d.y * 160.0, d.y * 330.0 + r)));
     vec3 land = mix(uCaveHorizon * vec3(0.24, 0.31, 0.42), uCaveHorizon * vec3(0.62, 0.7, 0.85), snow * (0.3 + 0.7 * smoothstep(0.0, ridge, d.y)));
@@ -93,7 +97,7 @@ vec3 caveLampAt(vec3 p) {
 vec3 caveGlow(vec3 p, vec4 at) {
   vec3 light = uCaveRoof * caveThrough(at.y);
   light += (uCaveMouth * at.z * 1.4 + uCaveRoof * at.w * 0.7) * caveThrough(1.3);
-  return light + caveLampAt(p) * vec3(0.2, 0.3, 0.34) * 0.3;
+  return light + caveLampAt(p) * vec3(0.2, 0.3, 0.34) * 0.5;
 }
 
 /** 1 where the sun shines in through the mouth or a hole. */
@@ -269,7 +273,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     vec3 glow = uCaveRoof * caveThrough(thick + deep * 0.8);
     // Clear ice throws light forwards: most of it goes on the way it came.
     glow += (uCaveMouth * at.z * (0.7 + 2.6 * ahead) + uCaveRoof * at.w * 0.9) * caveThrough(1.7 + deep * 2.4);
-    glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
+    glow += caveLampAt(q) * caveThrough(0.25 + deep * 0.7) * 0.4;
     float cloud = smoothstep(0.42, 0.75, inside.a * 0.3 + other.a * 0.7) * 0.7;
     float patchy = smoothstep(0.4, 0.6, broad * 0.6 + other.a * 0.4);
     float fibre = inside.r * inside.r * 1.3 * patchy * (1.0 - 0.75 * share) * uIceInside.x;
@@ -298,12 +302,17 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
 
   // Deep ice stays dark; what is bright is brighter still.
   float level = dot(light, vec3(0.25, 0.5, 0.25));
-  light *= min(pow(max(level, 1e-3) / 0.36, 1.05), 1.9);
+  float usual = dot(uCaveRoof, vec3(0.043, 0.086, 0.043)) + 0.4 * dot(caveLampAt(p), vec3(0.05, 0.1, 0.05));
+  light *= clamp(level / max(usual, 1e-4), 0.0, 1.9);
+  // Thin, bright ice pales instead of glaring in one colour.
+  float shine = dot(light, vec3(0.25, 0.5, 0.25));
+  light = mix(light, vec3(shine) * vec3(0.82, 1.03, 1.07), smoothstep(0.5, 2.2, shine) * 0.62);
   light += hairline;
 
 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
+  light += uCaveGlow * ridge * pow(max(dot(face, toMouth), 0.0), 1.5) * here.z * 0.9;
   light += uCaveSunColor * sun * (turned * 0.09 + ridge * 0.06 * pow(max(dot(view, uCaveSun), 0.0), 2.0)) * (1.0 + 2.0 * rime);
 
   vec3 frost = caveFall(p, n, here) * 0.75 + uCaveSunColor * sun * turned * 0.5;

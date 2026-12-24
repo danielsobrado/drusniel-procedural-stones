@@ -164,6 +164,29 @@ function stoneForm(form: number): THREE.BufferGeometry {
   return geometry;
 }
 
+/** A small storm lantern that stands on the bank. */
+function buildLantern(): THREE.Group {
+  const group = new THREE.Group();
+  const metal = new THREE.MeshBasicMaterial({ color: 0x0b0908 });
+  const flame = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.4, 0.8) });
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number): void => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = y;
+    group.add(mesh);
+  };
+  add(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 16), metal, 0.03);
+  add(new THREE.SphereGeometry(0.05, 14, 10).scale(1, 1.5, 1), flame, 0.14);
+  add(new THREE.CylinderGeometry(0.03, 0.072, 0.05, 16), metal, 0.25);
+  add(new THREE.TorusGeometry(0.07, 0.006, 6, 20), metal, 0.31);
+  for (let side = 0; side < 4; side += 1) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), metal);
+    rod.position.set(Math.cos((side * Math.PI) / 2) * 0.07, 0.14, Math.sin((side * Math.PI) / 2) * 0.07);
+    group.add(rod);
+  }
+  group.name = `${CAVE_NAME}-lantern`;
+  return group;
+}
+
 function plainTone(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   geometry.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 4), 4));
   return geometry;
@@ -176,6 +199,7 @@ export class CaveView {
   public readonly sunDirection = new THREE.Vector3(0, 0.1, -1);
   private structure: THREE.DataTexture | undefined;
   private ripple: THREE.DataTexture | undefined;
+  private readonly lantern = buildLantern();
   private volume: THREE.Data3DTexture | undefined;
   private water: THREE.Mesh | undefined;
   private cave: CaveShape | undefined;
@@ -235,9 +259,14 @@ export class CaveView {
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);
-    const lampX = stream - wide - 0.7;
+    let lampX = stream - wide - 0.7;
+    while (cave.ice(lampX, 0.5, lampZ) < 0.7 && lampX < stream) {
+      lampX += 0.1;
+    }
     uniforms.uCaveLamp.value.set(lampX, this.floor.height(lampX, lampZ) + 0.32, lampZ, uniforms.uCaveLamp.value.w);
     this.group.add(this.buildSky(), this.buildFloor(cave, this.floor), ...this.buildStones(this.floor));
+    this.group.add(this.lantern);
+    this.lantern.position.set(lampX, this.floor.height(lampX, lampZ), lampZ);
     if (controls.stream > 0) {
       this.water = this.buildWater(cave, this.floor);
       this.group.add(this.water);
@@ -303,6 +332,7 @@ export class CaveView {
     uniforms.uCaveRoof.value.set(...sky.roof);
     uniforms.uCaveMouth.value.set(...sky.mouth);
     uniforms.uCaveLamp.value.w = look.lamp;
+    this.lantern.visible = look.lamp > 0;
     uniforms.uCaveAir.value.set(look.mist, sky.stars);
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
     uniforms.uIceSkin.value.set(look.dirt, look.frost, look.wet, look.size);

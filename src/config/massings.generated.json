@@ -2860,11 +2860,11 @@
       },
       "view": {
         "azimuth": -2.3,
-        "elevation": 0,
+        "elevation": 0.3,
         "distance": 7,
         "target": [
           0.48,
-          1.5,
+          1.47,
           -0.4
         ],
         "fov": 56
