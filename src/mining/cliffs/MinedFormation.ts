@@ -7,12 +7,15 @@ import { StoneRandom } from '../../world/stones/StoneRandom';
 import { formationSolids, type FormationPiece, type FormationSolids } from '../../world/stones/formation/FormationMesh';
 import { breakSolid } from '../breakSolid';
 import type { Point, RockShard, Solid, Strike } from '../MiningTypes';
+import { Rubble } from '../Rubble';
+import { finishShard } from '../ShardMesh';
 import { meshVolume } from '../strikeRock';
 import { biteShape, type Bite, type CliffGrain } from './biteShape';
 import { cellMesh, connected, type CellMesh } from './cellMesh';
 import { LatticeSolid, type CellTriangle, type Cutter } from './LatticeSolid';
 import { bodiesOf, meshPart } from './looseBodies';
 import { Support, type Fall } from './Support';
+import { surfaceCracks } from './surfaceCracks';
 
 /** What a formation is planned from. */
 export interface FormationSource {
@@ -64,6 +67,8 @@ export interface FormationBiteResult {
   /** Snow and moss that came off, in cubic metres. */
   readonly cover: number;
   readonly change?: FormationChange;
+  /** Stretches of the cracks round the chunk, on the rock as it was before; `CRACK_STRIDE` numbers each. */
+  readonly cracks?: Float32Array;
 }
 
 /** What a host has to draw anew, by the index of the piece in the formation. */
@@ -102,7 +107,9 @@ const PRECISION = 1e4;
 /** Step at which the way a cliff faces is felt, in metres. */
 const FEEL = 0.3;
 /** Chunks smaller than this share of the smallest piece are dust. */
-const DUST = 0.25;
+const DUST = 0.1;
+/** Chunks up to so many of the smallest pieces come out whole. */
+const CRUMB = 3;
 const MOST_FALLS = 4;
 /** Blows closer than this work on the same chunk. */
 const SAME = 0.8;
@@ -126,6 +133,8 @@ export class MinedFormation {
   private readonly heaps: { readonly piece: number; readonly stones: readonly { readonly indices: Uint32Array; readonly min: Point; readonly max: Point }[]; readonly gone: Set<number> }[] = [];
   private readonly solids: FormationSolids;
   private readonly boxes: { readonly min: Point; readonly max: Point }[] = [];
+  /** What has been made anew on every piece, as it was last shown. */
+  private readonly patch = new Map<number, CellMesh>();
   private support: Support | undefined;
   private cuts: Cut[] = [];
   /** Grown things that the blow under way has taken off. */
@@ -200,6 +209,28 @@ export class MinedFormation {
     }
   }
 
+  /** What would fall now; nothing does in a formation that has settled. */
+  public unsettled(): Fall | undefined {
+    const { density, hardness } = MATERIAL_CONFIG.materials[this.material];
+    return this.minable.length === 0 ? undefined : this.weighed().next(this.boxes, density, hardness);
+  }
+
+  /** Indices of the trails whose ground has been broken. */
+  public brokenTrails(): number[] {
+    const { trails } = this.solids;
+    if (trails === undefined || this.boxes.length === 0) {
+      return [];
+    }
+    return trails.plan.trails.flatMap(({ points }, index) => {
+      const broken = points.some(({ x, y, z }) => {
+        const near = this.boxes.some(({ min, max }) => x > min[0] && x < max[0] && y > min[1] - 1 && y < max[1] + 1 && z > min[2] && z < max[2]);
+        // The bed lies on rock or on made ground; only rock that was there can be missing.
+        return near && [0.35, 0.7].some((below) => this.minable.some(({ solid }) => solid.whole(x, y - below, z) < -0.05) && this.distance(x, y - below, z) > 0.05);
+      });
+      return broken ? [index] : [];
+    });
+  }
+
   /** Way out of the rock at a point of its surface. */
   private facingAt([x, y, z]: Point): Point {
     const { distance } = this;
@@ -264,10 +295,12 @@ export class MinedFormation {
     const size = Math.min(most, Math.sqrt(work / (CLIFF_CONFIG.chunk.work * material.hardness)));
     if (size < least) {
       this.strain = [...others, { point: near?.point ?? rounded(strike.point), work: Math.round(work * PRECISION) / PRECISION }].slice(-24);
-      return { ...still(undefined, (size / least) ** 2), damage: this.damage };
+      const { point } = this.strain[this.strain.length - 1];
+      return { ...still(undefined, (size / least) ** 2), damage: this.damage, cracks: this.cracksOf(this.biteAt(point, strike, least), open) };
     }
     this.strain = others;
-    const bite: Bite = { point: rounded(near?.point ?? strike.point), facing: rounded(this.facingAt(strike.point)), direction: rounded(strike.direction), size: Math.round(size * 1e3) / 1e3 };
+    const bite = this.biteAt(near?.point ?? strike.point, strike, size);
+    const cracks = this.cracksOf(bite, open);
     const cut: Cut = { kind: 'bite', ...bite };
     this.off.clear();
     const min = [Infinity, Infinity, Infinity];
@@ -305,11 +338,28 @@ export class MinedFormation {
     return {
       damage: this.damage,
       strain: 0,
+      cracks,
       chunk: { ...taken.chunk, strike: { ...strike, facing: bite.facing } },
       falls,
       cover,
       change: { ...this.changeOf([...touched].sort((a, b) => a - b)), min: min as unknown as Point, max: max as unknown as Point }
     };
+  }
+
+  private biteAt(point: Point, { direction }: Strike, size: number): Bite {
+    return { point: rounded(point), facing: rounded(this.facingAt(point)), direction: rounded(direction), size: Math.round(size * 1e3) / 1e3 };
+  }
+
+  private cracksOf(bite: Bite, open: boolean): Float32Array {
+    const cutter = this.cutterOf({ kind: 'bite', ...bite }, open);
+    return Float32Array.from(
+      this.minable.filter(({ solid }) => solid.overlaps(cutter.min, cutter.max)).flatMap(({ solid, piece }) => {
+        const own = surfaceCracks(this.all[piece].mesh, cutter, bite, solid.standing);
+        const { patch } = this;
+        const made = patch.get(piece);
+        return made === undefined ? own : [...own, ...surfaceCracks(made.mesh, cutter, bite)];
+      })
+    );
   }
 
   /** Rock under a trail stays up, however little holds it. */
@@ -409,6 +459,10 @@ export class MinedFormation {
 
   private shardsOf(mesh: StoneMeshData, fresh: Float32Array, id: string, cut: Cut, occlusion?: Float32Array): RockShard[] {
     const solid: Solid = { mesh, fresh, material: this.material, seed: (this.seed * 31 + this.cuts.length * 7919 + 1) >>> 0, generation: 0, id, occlusion: occlusion ?? new Float32Array(fresh.length) };
+    if (meshVolume(mesh) < MATERIAL_CONFIG.breaking.smallest * CRUMB) {
+      const rubble = new Rubble(mesh, fresh, solid.occlusion);
+      return rubble.whole().map((lump, index) => finishShard(solid, rubble, lump, `${id}.${index}`, index, []));
+    }
     const strike = cut.kind === 'bite' ? { point: cut.point, direction: cut.direction, tool: '' } : undefined;
     return breakSolid(solid, { strike });
   }
@@ -467,6 +521,9 @@ export class MinedFormation {
           return { piece, indices: kept };
         }
         const patch = this.shaded(cellMesh(solid, made, this.material, this.seed, this.all[piece].occlusion));
+        if (!mantle) {
+          this.patch.set(piece, patch);
+        }
         // Broken snow is snow all through.
         const own = mantle ? { mesh: { ...patch.mesh, mosses: patch.mesh.mosses.map(() => mesh.mosses[0]) }, occlusion: patch.occlusion, fresh: new Float32Array(patch.fresh.length) } : patch;
         return { piece, indices: kept, patch: own };

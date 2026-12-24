@@ -37,7 +37,8 @@ export function pieceExtras({ material, mass, volume, generation, pickup, ...sha
 export function brokenRocks(
   pieces: ReadonlyMap<string, RockShard>,
   rocks: ReadonlyMap<string, BrokenRock>,
-  surface: StoneSurfaceTexture | undefined
+  surface: StoneSurfaceTexture | undefined,
+  cliff: readonly THREE.Mesh[] = []
 ): { readonly root: THREE.Group; dispose(): void } {
   const skin = createExportSkin(surface);
   const root = new THREE.Group();
@@ -69,6 +70,19 @@ export function brokenRocks(
     piece.userData = pieceExtras(shard);
     group.add(piece);
   }
+  if (cliff.length > 0) {
+    const group = new THREE.Group();
+    group.name = 'mined_cliff';
+    cliff.forEach((mesh, index) => {
+      const geometry = skin.geometry(mesh);
+      const part = new THREE.Mesh(geometry, skin.material);
+      part.name = `cliff_${index}`;
+      mesh.updateWorldMatrix(true, false);
+      mesh.matrixWorld.decompose(part.position, part.quaternion, part.scale);
+      group.add(part);
+    });
+    root.add(group);
+  }
   return {
     root,
     dispose: () => {
@@ -81,9 +95,10 @@ export function brokenRocks(
 export async function exportBroken(
   pieces: ReadonlyMap<string, RockShard>,
   rocks: ReadonlyMap<string, BrokenRock>,
-  surface: StoneSurfaceTexture | undefined
+  surface: StoneSurfaceTexture | undefined,
+  cliff: readonly THREE.Mesh[] = []
 ): Promise<ArrayBuffer> {
-  const { root, dispose } = brokenRocks(pieces, rocks, surface);
+  const { root, dispose } = brokenRocks(pieces, rocks, surface, cliff);
   try {
     if (root.children.length === 0) {
       throw new Error('Break a rock first; its pieces are what is exported.');

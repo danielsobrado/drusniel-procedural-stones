@@ -1,10 +1,12 @@
 import { isFormationId } from '../config/formationConfig';
 import { MATERIAL_CONFIG } from '../config/materialConfig';
-import { MinedFormation, type FormationBiteResult, type FormationDamage, type FormationSource } from '../mining/cliffs/MinedFormation';
+import type { CliffSpec } from '../mining/cliffs/cliffJob';
+import { MinedFormation, type CliffPiece, type FormationBiteResult, type FormationDamage, type FormationSource } from '../mining/cliffs/MinedFormation';
 import type { Strike } from '../mining/MiningTypes';
 import { buildShardSurface } from '../mining/shardSurface';
 import { pathPlan } from '../settlement/PathSettings';
 import { recipeAtSize } from '../stones/SceneSize';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { RockRecipe } from './RockRecipe';
 import type { RockPart, RockScene } from './rockScene';
 
@@ -21,9 +23,26 @@ export function minedMaterial({ material }: RockRecipe, plain = 'granite'): stri
   return material === null ? plain : MATERIAL_CONFIG.materials[material.key].host ?? material.key;
 }
 
+const pieceOf = ({ mesh, place, grid, worn, home, material }: RockPart): CliffPiece => ({ mesh, place, grid, worn, home, grown: material?.solid });
+
+/** All that `RockBuilder.mine` needs to mine a scene in its worker. */
+export function cliffSpec({ recipe, parts }: Pick<RockScene, 'recipe' | 'parts'>, { material }: Pick<BiteOptions, 'material'> = {}, damage?: FormationDamage): CliffSpec {
+  const source = formationSourceOf(recipe);
+  if (source === undefined) {
+    throw new Error('Only generated formations can be mined.');
+  }
+  return { source, material: damage?.material ?? minedMaterial(recipe, material), pieces: parts.map(pieceOf), damage };
+}
+
 function open(recipe: RockRecipe, parts: readonly RockPart[], material: string): MinedFormation | undefined {
   const source = formationSourceOf(recipe);
-  return source && new MinedFormation(source, material, parts.map(({ mesh, place, grid, worn, home, material: own }) => ({ mesh, place, grid, worn, home, grown: own?.solid })));
+  return source && new MinedFormation(source, material, parts.map(pieceOf));
+}
+
+/** Trails with those marked that mining has cut. */
+function trailsOf(mined: MinedFormation, trails: TrailPlan | undefined): TrailPlan | undefined {
+  const broken = trails === undefined ? [] : mined.brokenTrails();
+  return trails && broken.length > 0 ? { ...trails, trails: trails.trails.map((trail, index) => (broken.includes(index) ? { ...trail, broken: true } : trail)) } : trails;
 }
 
 function partsOf(mined: MinedFormation, recipe: RockRecipe, parts: readonly RockPart[]): RockPart[] {
@@ -33,14 +52,14 @@ function partsOf(mined: MinedFormation, recipe: RockRecipe, parts: readonly Rock
   });
 }
 
-/** The parts of a formation with a damage carried out on them; every other rock stays as it is. */
-export function minedParts(recipe: RockRecipe, parts: readonly RockPart[], damage: FormationDamage): readonly RockPart[] {
+/** Parts and trails of a formation with a damage carried out on them; every other rock stays as it is. */
+export function minedParts(recipe: RockRecipe, parts: readonly RockPart[], damage: FormationDamage, trails?: TrailPlan): Pick<RockScene, 'parts' | 'trails'> {
   const mined = open(recipe, parts, damage.material);
   if (mined === undefined) {
-    return parts;
+    return { parts, trails };
   }
   mined.replay(damage);
-  return partsOf(mined, recipe, parts);
+  return { parts: partsOf(mined, recipe, parts), trails: trailsOf(mined, trails) };
 }
 
 export interface BiteOptions {
@@ -88,7 +107,7 @@ export class FormationMine {
   public toScene(): RockScene {
     const { scene, mined } = this;
     const { recipe, parts } = scene;
-    return { ...scene, recipe: { ...recipe, mined: mined.damage }, parts: partsOf(mined, recipe, parts) };
+    return { ...scene, recipe: { ...recipe, mined: mined.damage }, parts: partsOf(mined, recipe, parts), trails: trailsOf(mined, scene.trails) };
   }
 }
 

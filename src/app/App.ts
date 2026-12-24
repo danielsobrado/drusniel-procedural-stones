@@ -35,6 +35,8 @@ import { WALK_CONFIG } from '../config/walkConfig';
 import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
+import { kinOf, skinOf } from '../mine/CliffInside';
+import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { MineSession } from '../mine/MineSession';
 import { formationSourceOf } from '../library/minedScene';
 import { onTrail } from '../walk/TrailWalk';
@@ -175,6 +177,8 @@ export class App {
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
   private readonly mining: MineSession;
+  /** Mean colour of the rock on stage. */
+  private skinTone: readonly [number, number, number] = [0.5, 0.5, 0.5];
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
   private readonly levels = new LevelStore();
@@ -513,9 +517,15 @@ export class App {
       maxSlope: state.walk.maxSlope,
       sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
-      material: state.mode === 'field' ? null : state.material,
+      material: state.mode === 'field' ? null : state.material ?? this.insideOf(state),
       floor: this.renderer.floor.stoneUniforms
     };
+  }
+
+  /** What the broken faces of a plain cliff show, where some of it has been mined. */
+  private insideOf({ mined, mode }: ProjectState): MaterialSettings | null {
+    const kind = mined === null || mode === 'single' || this.mining?.wanted ? null : normalizeMaterial(mined.damage.material);
+    return kind && kinOf(kind, this.skinTone);
   }
 
   private applyLighting(state: ProjectState): void {
@@ -737,6 +747,9 @@ export class App {
   ): Promise<void> {
     const placeholder = this.material;
     const built = packet?.meshes.map((mesh) => unpackMesh(mesh, placeholder));
+    if (built !== undefined && state.mined !== null) {
+      this.skinTone = skinOf(built.filter(({ userData }) => userData.home === undefined && userData.worn !== true));
+    }
     const material = await this.prepareLook(state, built ?? this.stonesOnStage());
     const current = packet ?? this.shown?.packet;
     if (material === null || current === undefined) {

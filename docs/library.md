@@ -482,6 +482,64 @@ how a loose piece behaves. For another engine or a baked animation, implement `B
 method, `begin`, that returns a `RunningBreak`. `createBallisticAnimator()` is a small one without any engine, in
 which pieces fly, bounce off the surroundings and come to rest without minding each other: a fallback, and an example.
 
+## Mining cliffs
+
+Formations lose chunks blow by blow, down to caves and tunnels, and parts that nothing holds up any more come down.
+A chunk and the hole it leaves share every face between them, so what the cliff loses is exactly what comes out.
+
+```ts
+import { createRockRecipe, generateRockScene } from '@drusniel/procedural-stone';
+import { biteFormation, type FormationDamage } from '@drusniel/procedural-stone/mining';
+import { createChangedCollision } from '@drusniel/procedural-stone/collision';
+
+const recipe = createRockRecipe('red-basin');
+const scene = generateRockScene(recipe); // the whole formation
+let damage: FormationDamage | null = null;
+
+function hit(point, direction) {
+  // In the space of the scene, `direction` of length 1.
+  const result = biteFormation(scene, damage, { point, direction, tool: 'pickaxe' }, { material: 'sandstone' });
+  damage = result.damage; // plain JSON, worth saving
+  if (result.refused) return glance(result.refused); // 'weak', 'trail', 'home' or 'miss'
+  if (!result.change) return showCracks(result.cracks, result.strain); // not enough work yet
+  for (const { piece, indices, patch } of result.change.pieces) {
+    // scene.parts[piece] keeps its vertices and goes on with these triangles;
+    // `patch` is everything new on it so far and replaces the last one.
+  }
+  for (const body of createChangedCollision(scene, result.change)) physics.replace(body.id, body.positions, body.indices);
+  drop(result.chunk.shards, result.chunk.strike); // RockShards, as from strikeRock
+  for (const fall of result.falls) drop(fall.shards); // rock that lost its hold
+}
+
+const reloaded = generateRockScene({ ...recipe, mined: damage }); // the same cliff again
+```
+
+| | |
+|---|---|
+| Shape | Sandstone, slate, granite and the like come out along the beds and joints of the whole cliff, which stay the same from blow to blow. Glassy and crumbling rock comes out in shells and wedges. |
+| Size | A blow frees as much as its work can cut loose: about 0.45 m³ of limestone or 0.25 m³ of granite with a pickaxe. Weaker blows add up in `strain`; `cracks` holds the lines to draw meanwhile, `CRACK_STRIDE` numbers each. |
+| Vertices | Away from the hole they stay the very same, and the new rock is joined to them without a gap. New faces have `fresh` 1, no moss or lichen, and `occlusion`, which darkens caves. |
+| Snow and moss | The layer over a chunk goes with it; `cover` is its volume. Loose stones and grown crystals that stood on it come along. |
+| Support | After every blow the formation is weighed in cells of half a metre. A part falls when nothing joins it to the ground, or when a section bears too much for its material and 3.5 times what it bore before. An untouched formation never falls. |
+| Trails and homes | Their ground is protected and glances blows off; `{ free: true }` allows it. in the scene made from the recipe, `trails.trails` marks those that were cut as `broken`. |
+| Levels of detail | The damage is carried out on every level by itself, each on its own lattice. Distant levels show the same holes in fewer triangles. Take chunks from the nearest one. |
+| Scanned pieces | Formations with `source.kind: 'pieces'` cannot be mined: `biteFormation` throws, and `mined` in their recipe is left aside. |
+
+- `FormationMine` keeps the state between blows; `biteFormation` uses one per scene. `toScene()` gives the scene as it is now,
+  ready for `createRockMeshes` or an export.
+- In a break by `./mining/physics`, pass `blow: { strike: chunk.strike }`: it knows the way out of the cliff, along which the
+  chunk is levered. Falls take no blow; what they stood on decides how they topple.
+- `config/cliffs.yaml` holds the sizes of chunks, the strength of necks and the width of protected ground.
+
+A blow takes from 200 to 600 milliseconds, the first one a little more. In a worker:
+
+```ts
+const mine = await builder.mine(cliffSpec(scene, { material: 'sandstone' }, damage)); // `cliffSpec` is in ./mining
+const result = await mine.bite(strike); // answered in order; `mine.close()` when done
+```
+
+Ask when the swing starts, and the chunk is ready when the tool lands.
+
 ## Workers
 
 ```ts

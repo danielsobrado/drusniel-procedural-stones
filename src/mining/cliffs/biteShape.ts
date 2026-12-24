@@ -53,8 +53,7 @@ function grainAxes({ azimuth, dip }: CliffGrain): readonly [Vector, Vector, Vect
   return [unit(cross(up, across)), up, across];
 }
 
-function boxOf(faces: readonly Face[], point: Point, reach: number): Pick<Cutter, 'min' | 'max'> {
-  void faces;
+function boxOf(point: Point, reach: number): Pick<Cutter, 'min' | 'max'> {
   return { min: [point[0] - reach, point[1] - reach, point[2] - reach], max: [point[0] + reach, point[1] + reach, point[2] + reach] };
 }
 
@@ -104,6 +103,8 @@ export function biteShape(bite: Bite, material: string, grain: CliffGrain): Cutt
     add(unit(mix([inwards, 1], [u, (chance(own, 1, 3) - 0.5) * 0.5], [v, (chance(own, 2, 3) - 0.5) * 0.5])), dot(tip, inwards), seedOf(1), size * 1.3, point as Vector);
     const base = faces[0];
     faces[0] = { ...base, offset: dot(tip, base.normal) - base.relief(dot(tip, base.u), dot(tip, base.v)) };
+    // Behind the one who strikes nothing comes off, however narrow the hole is.
+    add(facing, dot(point as Vector, facing) + size * chunk.front, 0, 1, point as Vector, 0);
     const sides = 5 + Math.floor(chance(own, 3, 5) * 3);
     const start = chance(own, 4, 7) * Math.PI * 2;
     for (let index = 0; index < sides; index += 1) {
@@ -135,7 +136,7 @@ export function biteShape(bite: Bite, material: string, grain: CliffGrain): Cutt
         const plane = planeAt(index);
         if (out * sign > chunk.open) {
           // Nothing holds the chunk on this side but the skin itself.
-          add(mix([axis, sign]), Math.max(plane * sign, level * sign + size * 0.55), 0, 1, point as Vector, 0);
+          add(mix([axis, sign]), level * sign + size * chunk.front, 0, 1, point as Vector, 0);
           return;
         }
         add(axis, plane, grain.seed + index * 7919 + way * 104729, scale, [0, 0, 0]);
@@ -180,5 +181,5 @@ export function biteShape(bite: Bite, material: string, grain: CliffGrain): Cutt
     return value;
   };
   // The planes close the shape well within this.
-  return { ...boxOf(faces, point, size * chunk.reach), distance };
+  return { ...boxOf(point, size * chunk.reach), distance };
 }

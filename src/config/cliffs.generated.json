@@ -19,13 +19,14 @@
     "bowl": 1.6,
     "finest": 0.05,
     "inset": 0.34,
+    "front": 0.4,
     "open": 0.45,
     "corners": 3,
     "corner": 0.56,
     "shell": 0.42,
     "wedge": 0.6,
     "breadth": 0.78,
-    "reach": 2.6,
+    "reach": 1.9,
     "least": 0.012
   },
   "support": {

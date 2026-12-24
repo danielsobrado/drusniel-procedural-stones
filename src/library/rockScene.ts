@@ -138,7 +138,7 @@ export function sceneFromComposition(
   detail = 1
 ): RockScene {
   const parts = withMaterial(rocks.map(toPart), recipe, rocks);
-  return { recipe, detail, parts: recipe.mined === null ? parts : minedParts(recipe, parts, recipe.mined), radius, height, stand, view, trails };
+  return { recipe, detail, radius, height, stand, view, ...(recipe.mined === null ? { parts, trails } : minedParts(recipe, parts, recipe.mined, trails)) };
 }
 
 /** Generate everything a recipe describes: a rock, collection, tor, cluster or formation. */

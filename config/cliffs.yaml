@@ -23,6 +23,8 @@ chunk:
   finest: 0.05
   # How far behind the struck face the middle of a chunk lies, in sizes.
   inset: 0.34
+  # How far a chunk reaches out in front of the struck point, where the rock bulges.
+  front: 0.4
   # Faces that look this much along the way out are left to the skin.
   open: 0.45
   # Corners broken off, and their distance from the middle.
@@ -33,7 +35,7 @@ chunk:
   wedge: 0.6
   breadth: 0.78
   # Nothing of a chunk lies farther from the blow.
-  reach: 2.6
+  reach: 1.9
   # A blow that would free less than this gets no more than a crack.
   least: 0.012
 

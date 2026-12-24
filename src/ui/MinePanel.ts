@@ -69,7 +69,8 @@ export class MinePanel {
       ${BARS.map(scrubField).join('')}
       <label class="field toggle-field"><span class="field-label">Sound</span><input class="switch" type="checkbox" role="switch" data-mine-switch="sound"></label>
       <label class="field toggle-field"><span class="field-label">Collision hulls</span><input class="switch" type="checkbox" role="switch" data-mine-switch="hulls"></label>
-      <button class="button" type="button" data-mine="export">${icon('cube')}Export pieces (GLB)</button>`;
+      <label class="field toggle-field"><span class="field-label">Mine trails and homes</span><input class="switch" type="checkbox" role="switch" data-mine-switch="free"></label>
+      <button class="button" type="button" data-mine="export">${icon('cube')}Export mined rock (GLB)</button>`;
     this.card.hidden = window.matchMedia(COMPACT).matches;
     parent.append(this.card, this.dock);
     new ScrubFields(this.card, {
@@ -99,7 +100,7 @@ export class MinePanel {
       field.classList.toggle('is-idle', control.id === 'explode' && !this.broken);
     }
     for (const input of this.card.querySelectorAll<HTMLInputElement>('[data-mine-switch]')) {
-      input.checked = settings[input.dataset.mineSwitch as 'sound' | 'hulls'];
+      input.checked = settings[input.dataset.mineSwitch as 'sound' | 'hulls' | 'free'];
     }
     this.dock.querySelector('[data-mine="settings"]')!.setAttribute('aria-expanded', String(!this.card.hidden));
   }

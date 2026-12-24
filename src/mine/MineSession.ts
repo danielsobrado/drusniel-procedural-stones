@@ -12,7 +12,6 @@ import { RockBuilder } from '../library/three/RockBuilder';
 import type { Obstacle } from '../mining/BreakAnimator';
 import type { FormationDamage, FormationSource } from '../mining/cliffs/MinedFormation';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
-import { defineMaterial } from '../mining/OwnMaterials';
 import { yieldOf } from '../mining/strikeRock';
 import { oreVolume } from '../mining/VeinField';
 import { meshInPlace } from '../mining/ShardMesh';
@@ -22,6 +21,7 @@ import { MinePanel } from '../ui/MinePanel';
 import { downloadBlob } from '../utils/download';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import type { Worth } from './MineLedger';
+import { kinOf } from './CliffInside';
 import { MineMode } from './MineMode';
 import { guessMaterial, normalizeMineSettings, type MineSettings } from './MineSettings';
 import { MineSound } from './MineSound';
@@ -66,18 +66,6 @@ function surroundingsOf(renderer: LabRenderer, standing: readonly THREE.Mesh[], 
     }
   }
   return near;
-}
-
-/** Plain rock of a cliff inside: its material in the hue of the skin, as red cliffs are red all through. */
-function kinOf(kind: MaterialSettings, skin: readonly [number, number, number]): MaterialSettings {
-  const { look } = MATERIAL_CONFIG.materials[kind.key];
-  const own = new THREE.Color().setRGB(...skin);
-  const light = (color: THREE.Color): number => color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
-  const fresh = look.fresh.map((hex) => {
-    const color = new THREE.Color(hex);
-    return `#${color.lerp(own.clone().multiplyScalar(light(color) / Math.max(light(own), 1e-3)), MINING_CONFIG.cliff.kin).multiplyScalar(MINING_CONFIG.cliff.shade).getHexString()}`;
-  }) as unknown as typeof look.fresh;
-  return normalizeMaterial({ ...kind, own: defineMaterial(`${kind.key}Cliff`, { from: kind.key, look: { fresh } }) }) ?? kind;
 }
 
 /** What the pieces of a stone are worth when ore runs through it. */
@@ -288,9 +276,9 @@ export class MineSession {
     try {
       const { exportBroken } = await import('./MineExport');
       const { stages, textureKey, archetype, seed } = this.host.project();
-      const data = await exportBroken(mode.log.pieces(), mode.broken, resolveSurfaceTexture(stages, textureKey, LAB_TEXTURES));
+      const data = await exportBroken(mode.log.pieces(), mode.broken, resolveSurfaceTexture(stages, textureKey, LAB_TEXTURES), mode.mined?.damage == null ? [] : mode.mined.meshes);
       downloadBlob(new Blob([data], { type: GLB_TYPE }), `${archetype}-${seed}-broken.glb`);
-      this.host.say('Pieces exported, each with its mass and yield.');
+      this.host.say('Mined rock exported; each piece has its mass and yield.');
     } catch (error) {
       console.error(error);
       this.host.complain(error instanceof Error ? error.message : 'The pieces could not be exported.');

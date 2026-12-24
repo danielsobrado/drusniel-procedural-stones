@@ -21,6 +21,8 @@ export interface TrailPoint {
 
 /** One trail from the ground to its viewpoint. */
 export interface Trail {
+  /** Mining has cut the ground from under it; absent for a whole trail. */
+  readonly broken?: true;
   readonly points: readonly TrailPoint[];
   /** Metres walked. */
   readonly length: number;

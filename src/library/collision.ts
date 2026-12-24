@@ -1,5 +1,6 @@
 import { LAB_CONFIG } from '../config/labConfig';
 import { analyseWalkability, type WalkabilityReport } from '../walk/Walkability';
+import type { FormationChange } from '../mining/cliffs/MinedFormation';
 import type { RockScene } from './rockScene';
 
 export type { WalkabilityReport };
@@ -33,6 +34,36 @@ export function createRockCollision({ parts }: Pick<RockScene, 'parts'>): RockCo
     }
   }
   return { positions, indices };
+}
+
+/** A body whose triangles mining has changed: a part of the scene, or what is new on it. */
+export interface ChangedCollision extends RockCollision {
+  /** Stays the same from blow to blow; replace the body that had it before. */
+  readonly id: string;
+}
+
+/**
+ * Collision of what a bite has changed, and of nothing else. Start with a body for each part, named
+ * `part:<index>`. With `reach`, in metres, only triangles that near to the change are given, for hosts
+ * that keep the ground in tiles.
+ */
+export function createChangedCollision({ parts }: Pick<RockScene, 'parts'>, change: FormationChange, reach = Infinity): ChangedCollision[] {
+  const near = (positions: Float32Array, indices: ArrayLike<number>): Uint32Array =>
+    reach === Infinity
+      ? Uint32Array.from(indices)
+      : Uint32Array.from(
+          Array.from({ length: indices.length / 3 }, (_, face) => [indices[face * 3], indices[face * 3 + 1], indices[face * 3 + 2]])
+            .filter((corners) => [0, 1, 2].every((axis) => corners.some((vertex) => positions[vertex * 3 + axis] > change.min[axis] - reach) && corners.some((vertex) => positions[vertex * 3 + axis] < change.max[axis] + reach)))
+            .flat()
+        );
+  return change.pieces.flatMap(({ piece, indices, patch }) => {
+    const { mesh, position: [x, y, z] } = parts[piece];
+    const placed = (positions: Float32Array): Float32Array => (x === 0 && y === 0 && z === 0 ? positions : positions.map((value, at) => value + [x, y, z][at % 3]));
+    return [
+      { id: `part:${piece}`, positions: placed(mesh.positions), indices: near(mesh.positions, indices) },
+      ...(patch === undefined ? [] : [{ id: `part:${piece}:cut`, positions: placed(patch.mesh.positions), indices: near(patch.mesh.positions, patch.mesh.indices) }])
+    ];
+  });
 }
 
 /** How much of a scene a walker can stand on, and at which heights. */

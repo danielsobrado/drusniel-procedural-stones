@@ -213,6 +213,9 @@
     "hang": 2.6
   },
   "cliff": {
+    "crack": {
+      "time": 0.12
+    },
     "kin": 0.62,
     "shade": 0.82,
     "falls": {

@@ -14,6 +14,7 @@ import { meshVolume, strikeRock } from '../mining/strikeRock';
 import { withoutPiece } from '../mining/withoutPiece';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { CliffFace, type CliffStage } from './CliffFace';
+import { CrackLines } from './CrackLines';
 import type { BrokenRock } from './MineExport';
 import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
 import { MineMaterial } from './MineMaterial';
@@ -149,6 +150,8 @@ interface CliffBlow {
   readonly strike: Strike;
   impact: Impact | null;
   result: FormationBiteResult | null;
+  /** Seconds since it landed. */
+  since: number;
 }
 
 /** Pieces that come loose a moment after what held them. */
@@ -218,6 +221,7 @@ export class MineMode {
   private cliff: CliffFace | null = null;
   private cliffBlows: CliffBlow[] = [];
   private coming: Coming[] = [];
+  private readonly cracks = new CrackLines();
   /** Work of a steady tool on a cliff since the last blow that was sent. */
   private ground = 0;
 
@@ -265,6 +269,8 @@ export class MineMode {
     this.cliff = cliff;
     this.cliffReady = false;
     this.stage.scene.add(cliff.group);
+    cliff.group.add(this.cracks.mesh);
+    this.cracks.clear();
     cliff.open(this.settings.damage ?? undefined).then(
       () => {
         if (this.cliff === cliff) {
@@ -1002,7 +1008,7 @@ export class MineMode {
   /** The chunk is worked out while the tool is still in the air. */
   private foreseeCliff(hit: Hit, tool: string, force = MINING_CONFIG.tools[tool].work): CliffBlow {
     const strike: Strike = { ...this.strikeOf(hit), tool, force };
-    const blow: CliffBlow = { hit, tool, strike, impact: null, result: null };
+    const blow: CliffBlow = { hit, tool, strike, impact: null, result: null, since: 0 };
     this.cliffBlows.push(blow);
     this.cliff!.strike(strike, this.settings.free).then(
       (result) => {
@@ -1062,9 +1068,20 @@ export class MineMode {
   }
 
   private feedCliff(time: number): void {
-    while (this.cliffBlows.length > 0 && this.cliffBlows[0].impact !== null && this.cliffBlows[0].result !== null && this.rubble !== null) {
-      this.openHole(this.cliffBlows.shift()!);
+    const [blow] = this.cliffBlows;
+    if (blow !== undefined && blow.impact !== null && blow.result !== null && this.rubble !== null) {
+      const { cracks, change } = blow.result;
+      if (blow.since === 0 && cracks !== undefined) {
+        this.cracks.show(cracks, blow.hit.point.toArray(), change === undefined ? blow.result.strain : 1.05);
+      }
+      blow.since += time;
+      // Cracks run round the chunk before it lets go.
+      if (change === undefined || blow.since >= MINING_CONFIG.cliff.crack.time) {
+        this.cliffBlows.shift();
+        this.openHole(blow);
+      }
     }
+    this.cracks.advance(time, 1.1 / MINING_CONFIG.cliff.crack.time);
     for (const entry of [...this.coming]) {
       entry.wait -= time;
       if (entry.wait <= 0) {
@@ -1093,6 +1110,7 @@ export class MineMode {
       }
       return;
     }
+    this.cracks.clear();
     const grown = cliff.apply(change, damage);
     cliff.obstacles(change).forEach(({ id }) => this.rubble!.remove(id));
     this.reports.onCliff?.(damage);
@@ -1276,7 +1294,7 @@ export class MineMode {
 
   private get idle(): boolean {
     return (
-      this.cliffBlows.length === 0 && this.coming.length === 0 && this.cliff?.busy !== true && this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
+      !this.cracks.running && this.cliffBlows.length === 0 && this.coming.length === 0 && this.cliff?.busy !== true && this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
       !this.tool.busy && !this.particles.busy && this.rubble?.settled !== false && this.kicked.lengthSq() < 1e-10 &&
       Math.abs(this.exploded - this.settings.explode) < 1e-3 &&
       ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || (!pickup && reach > material.reach + 1e-3))
@@ -1584,6 +1602,7 @@ export class MineMode {
     this.particles.dispose();
     this.tool.dispose();
     this.hullLine.dispose();
+    this.cracks.dispose();
     this.group.removeFromParent();
   }
 }
