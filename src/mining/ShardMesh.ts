@@ -23,11 +23,13 @@ const HULL_DIRECTIONS: readonly Point[] = HULL_BANDS.flatMap((count, band) => {
 function hullOf(positions: Float32Array): Float32Array {
   const corners = new Set<number>();
   for (const [x, y, z] of HULL_DIRECTIONS) {
-    let [furthest, most] = [0, -Infinity];
+    let furthest = 0;
+    let most = -Infinity;
     for (let at = 0; at < positions.length; at += 3) {
       const reach = positions[at] * x + positions[at + 1] * y + positions[at + 2] * z;
       if (reach > most) {
-        [furthest, most] = [at, reach];
+        furthest = at;
+        most = reach;
       }
     }
     corners.add(furthest);
@@ -64,7 +66,9 @@ class ShardBuilder {
     const at = pointOf[vertex] * 3;
     this.positions.push(points[at], points[at + 1], points[at + 2]);
     this.normals.push(data[normal], data[normal + 1], data[normal + 2]);
-    Rubble.scalars.forEach((name, index) => this.scalars[name].push(data[scalars + index]));
+    for (let index = 0; index < Rubble.scalars.length; index += 1) {
+      this.scalars[Rubble.scalars[index]].push(data[scalars + index]);
+    }
     this.fresh.push(data[fresh]);
     this.occlusion.push(data[fresh + 1]);
     if (scan >= 0) {
@@ -84,6 +88,7 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
   const { positions, normals, scalars } = builder;
   /** How far the face around a point lies above or below it, and the length that was measured over. */
   const bend = { rise: [] as number[], reach: [] as number[] };
+  const first = builder.fresh.length;
   const rim = new Set<number>();
   tags.forEach((tag, index) => {
     if (tag === 0) {
@@ -93,31 +98,43 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
     }
   });
   triangles.forEach((at) => {
-    const [a, b, c] = [0, 1, 2].map((corner) => pointOf[corners[at + corner]] * 3);
-    const [ux, uy, uz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]];
-    const [vx, vy, vz] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
-    let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const a = pointOf[corners[at]] * 3;
+    const b = pointOf[corners[at + 1]] * 3;
+    const c = pointOf[corners[at + 2]] * 3;
+    const ux = points[b] - points[a];
+    const uy = points[b + 1] - points[a + 1];
+    const uz = points[b + 2] - points[a + 2];
+    const vx = points[c] - points[a];
+    const vy = points[c + 1] - points[a + 1];
+    const vz = points[c + 2] - points[a + 2];
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
     const area = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
     nx /= area;
     ny /= area;
     nz /= area;
-    const made = [0, 1, 2].map((corner) => {
+    for (let corner = 0; corner < 3; corner += 1) {
       const source = corners[at + corner];
       const point = pointOf[source];
-      const found = groups.get(point) ?? [];
-      groups.set(point, found);
+      let found = groups.get(point);
+      if (found === undefined) {
+        found = [];
+        groups.set(point, found);
+      }
       let group = found.find((other) => other.x * nx + other.y * ny + other.z * nz > SMOOTH);
       if (group === undefined) {
         group = { x: nx, y: ny, z: nz, vertex: builder.add(source) };
         normals.fill(0, group.vertex * 3, group.vertex * 3 + 3);
         found.push(group);
+        bend.rise.push(0);
+        bend.reach.push(0);
       }
       normals[group.vertex * 3] += nx * area;
       normals[group.vertex * 3 + 1] += ny * area;
       normals[group.vertex * 3 + 2] += nz * area;
-      return group.vertex;
-    });
-    builder.indices.push(...made);
+      builder.indices.push(group.vertex);
+    }
   });
   for (const at of triangles) {
     for (let corner = 0; corner < 3; corner += 1) {
@@ -128,8 +145,8 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
       const dz = points[to * 3 + 2] - points[from * 3 + 2];
       const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
       for (const { x, y, z, vertex } of groups.get(from)!) {
-        bend.rise[vertex] = (bend.rise[vertex] ?? 0) + x * dx + y * dy + z * dz;
-        bend.reach[vertex] = (bend.reach[vertex] ?? 0) + length;
+        bend.rise[vertex - first] += x * dx + y * dy + z * dz;
+        bend.reach[vertex - first] += length;
       }
     }
   }
@@ -144,7 +161,7 @@ function addFreshFaces(builder: ShardBuilder, rubble: Rubble, { corners, tags }:
       const [x, y, z] = [positions[at] + origin[0], positions[at + 1] + origin[1], positions[at + 2] + origin[2]];
       const patch = fieldNoise(x * 3.1, y * 3.1 * layers, z * 3.1, seed);
       const speck = fieldNoise(x * 19, y * 19, z * 19, seed + 7);
-      const hollow = Math.max(-1, Math.min(1, (bend.rise[vertex] / Math.max(bend.reach[vertex], 1e-9)) * 4));
+      const hollow = Math.max(-1, Math.min(1, (bend.rise[vertex - first] / Math.max(bend.reach[vertex - first], 1e-9)) * 4));
       scalars.tones[vertex] = FRESH.tone + (patch - 0.5) * 0.16 + (speck - 0.5) * 0.14 - hollow * 0.12;
       scalars.minerals[vertex] = FRESH.mineral + (patch - 0.5) * 0.24;
       scalars.weatherings[vertex] = FRESH.weathering;
@@ -164,7 +181,10 @@ interface ShardStreams {
 
 function meshOf(solid: Solid, builder: ShardBuilder, center: Point): ShardStreams {
   const vertexCount = builder.fresh.length;
-  const positions = Float32Array.from(builder.positions, (value, at) => value - center[at % 3]);
+  const positions = new Float32Array(builder.positions);
+  for (let at = 0; at < positions.length; at += 1) {
+    positions[at] = builder.positions[at] - center[at % 3];
+  }
   const streams = Object.fromEntries(Rubble.scalars.map((name) => [name, new Float32Array(builder.scalars[name])])) as Record<(typeof Rubble.scalars)[number], Float32Array>;
   // Whole formations may exceed what 16 bits count; hosts take either width.
   const indices = (vertexCount > MOST_VERTICES ? new Uint32Array(builder.indices) : new Uint16Array(builder.indices)) as Uint16Array;

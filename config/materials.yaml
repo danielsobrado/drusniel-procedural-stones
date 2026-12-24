@@ -53,6 +53,6 @@ breaking:
   growth: 0.45
   most: 26
   # Vertices across a fresh face of an average piece.
-  resolution: 10
+  resolution: 9
   # How many times smaller pieces get right at the first blow.
   shatter: 3

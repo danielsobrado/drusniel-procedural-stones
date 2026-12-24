@@ -28,9 +28,12 @@ const CHOOSY = 4;
 const SPREAD = 0.45;
 /** Thin tips snap off: where along a piece they start, and the most of its surface they hold. */
 const TIP = { from: 0.72, surface: 0.085, most: 0.5 } as const;
-const TIP_DIRECTIONS: readonly Vector[] = [-1, 0, 1].flatMap((x) =>
-  [-1, 0, 1].flatMap((y) => [-1, 0, 1].flatMap((z) => (x === 0 && y === 0 && z === 0 ? [] : [unit([x, y, z])])))
-);
+/** Ways to look for tips, each for both of its ends. */
+const TIP_DIRECTIONS: readonly Vector[] = [
+  [1, 0, 0], [0, 1, 0], [0, 0, 1],
+  [1, 1, 0], [1, -1, 0], [0, 1, 1], [0, 1, -1], [1, 0, 1], [1, 0, -1],
+  [1, 1, 1], [1, 1, -1], [1, -1, 1], [-1, 1, 1]
+].map(([x, y, z]) => unit([x, y, z]));
 const DEFAULT_DIRECTION: Vector = [0, -1, 0];
 
 /** Bearing of the main joints: the generator's, or that of the largest upright faces. */
@@ -182,14 +185,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   lumps = [...done, ...open.map(({ lump }) => lump)];
 
   const tips = lumps
-    .map((lump, index) => {
-      const ends = TIP_DIRECTIONS.map((direction) => {
-        const [least, greatest] = rubble.extent(lump, direction);
-        const reach = least + (greatest - least) * TIP.from;
-        return { direction, reach, share: rubble.surfaceBeyond(lump, direction, reach) };
-      });
-      return { index, ...ends.reduce((a, b) => (b.share < a.share ? b : a)) };
-    })
+    .map((lump, index) => ({ index, ...rubble.thinnestEnd(lump, TIP_DIRECTIONS, TIP.from) }))
     .filter(({ share }) => share < TIP.surface)
     .sort((a, b) => a.share - b.share)
     .slice(0, Math.ceil(wanted * TIP.most));

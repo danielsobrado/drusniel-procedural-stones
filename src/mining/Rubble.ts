@@ -17,6 +17,8 @@ export const PAIR = 2 ** 26;
 /** Crumbs below this share of a piece stay with the neighbour they lie against. */
 const CRUMB = 0.008;
 const REFINING_PASSES = 7;
+/** Triangles that are enough to tell the outline of a lump. */
+const SAMPLES = 400;
 
 /** A closed part of the solid: triangles over the shared vertices. */
 export interface Lump {
@@ -335,12 +337,14 @@ export class Rubble {
     return { corners, tags, volume, area, center: [ox + x * inverse, oy + y * inverse, oz + z * inverse] };
   }
 
-  /** Least and greatest reach of a lump along a direction. */
+  /** Least and greatest reach of a lump along a direction, to within a triangle. */
   extent({ corners }: Lump, [x, y, z]: Vector): readonly [number, number] {
     const { points, pointOf } = this;
-    let [least, most] = [Infinity, -Infinity];
-    for (const vertex of corners) {
-      const at = pointOf[vertex] * 3;
+    let least = Infinity;
+    let most = -Infinity;
+    // One corner a triangle meets nearly every point; all three meet each about six times.
+    for (let corner = 0; corner < corners.length; corner += 3) {
+      const at = pointOf[corners[corner]] * 3;
       const reach = points[at] * x + points[at + 1] * y + points[at + 2] * z;
       least = reach < least ? reach : least;
       most = reach > most ? reach : most;
@@ -348,21 +352,56 @@ export class Rubble {
     return [least, most];
   }
 
-  /** Share of a lump's surface that lies beyond a reach along a direction. */
-  surfaceBeyond({ corners, area }: Lump, [x, y, z]: Vector, reach: number): number {
+  /** The end of a lump with the least surface beyond a share of its length, among both ends of some directions. */
+  thinnestEnd({ corners }: Lump, directions: readonly Vector[], from: number): { readonly direction: Vector; readonly reach: number; readonly share: number } {
     const { points, pointOf } = this;
-    let sum = 0;
-    for (let at = 0; at < corners.length; at += 3) {
+    const step = Math.max(1, Math.floor(corners.length / 3 / SAMPLES));
+    const samples: number[] = [];
+    let total = 0;
+    for (let at = 0; at < corners.length; at += step * 3) {
       const a = pointOf[corners[at]] * 3;
-      if (points[a] * x + points[a + 1] * y + points[a + 2] * z > reach) {
-        const b = pointOf[corners[at + 1]] * 3;
-        const c = pointOf[corners[at + 2]] * 3;
-        const [ux, uy, uz] = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]];
-        const [vx, vy, vz] = [points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2]];
-        sum += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      const b = pointOf[corners[at + 1]] * 3;
+      const c = pointOf[corners[at + 2]] * 3;
+      const ux = points[b] - points[a];
+      const uy = points[b + 1] - points[a + 1];
+      const uz = points[b + 2] - points[a + 2];
+      const vx = points[c] - points[a];
+      const vy = points[c + 1] - points[a + 1];
+      const vz = points[c + 2] - points[a + 2];
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const area = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      total += area;
+      samples.push(points[a], points[a + 1], points[a + 2], area);
+    }
+    let best = { direction: directions[0], reach: 0, share: Infinity };
+    for (const direction of directions) {
+      const [x, y, z] = direction;
+      let least = Infinity;
+      let most = -Infinity;
+      for (let at = 0; at < samples.length; at += 4) {
+        const reach = samples[at] * x + samples[at + 1] * y + samples[at + 2] * z;
+        least = reach < least ? reach : least;
+        most = reach > most ? reach : most;
+      }
+      const high = least + (most - least) * from;
+      const low = most - (most - least) * from;
+      let above = 0;
+      let below = 0;
+      for (let at = 0; at < samples.length; at += 4) {
+        const reach = samples[at] * x + samples[at + 1] * y + samples[at + 2] * z;
+        above += reach > high ? samples[at + 3] : 0;
+        below += reach < low ? samples[at + 3] : 0;
+      }
+      if (above / total < best.share) {
+        best = { direction, reach: high, share: above / total };
+      }
+      if (below / total < best.share) {
+        best = { direction: [-x, -y, -z], reach: -low, share: below / total };
       }
     }
-    return sum / area;
+    return best;
   }
 
   /** Height of a point over a break, worked out once a round. */
