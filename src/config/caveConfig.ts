@@ -18,6 +18,10 @@ export interface CaveQuality {
   readonly steps: number;
   /** Size of the mirrored picture as a share of the canvas; 0 mirrors the coarse light instead. */
   readonly mirror: number;
+  /** Metres between the points of the ground. */
+  readonly ground: number;
+  /** Divisions of pebbles and of larger stones. */
+  readonly stones: readonly [number, number];
 }
 
 interface CaveConfig {

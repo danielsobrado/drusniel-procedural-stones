@@ -52,8 +52,9 @@ skies:
     stars: 1
 
 # Layers looked at inside the ice, and the size of the mirrored picture on the stream as a share of
-# the canvas; 0 mirrors the coarse light of the cave instead.
+# the canvas; 0 mirrors the coarse light of the cave instead. Ground: metres between its points. Stones:
+# how finely pebbles and larger stones are divided. Low stays under 250,000 drawn triangles.
 quality:
-  low: { steps: 3, mirror: 0 }
-  medium: { steps: 5, mirror: 0.4 }
-  high: { steps: 6, mirror: 0.5 }
+  low: { steps: 3, mirror: 0, ground: 0.34, stones: [2, 4] }
+  medium: { steps: 5, mirror: 0.4, ground: 0.2, stones: [4, 7] }
+  high: { steps: 6, mirror: 0.5, ground: 0.14, stones: [5, 9] }

@@ -426,8 +426,8 @@ export class LabRenderer {
   }
 
   /** Go into a cave, or back to the open stage. */
-  public enterCave(scene: CaveScene | undefined): void {
-    this.cave.show(scene);
+  public enterCave(scene: CaveScene | undefined, quality: QualityLevel = 'auto'): void {
+    this.cave.show(scene, CAVE_CONFIG.quality[this.qualityLevel(quality)]);
     const inside = scene !== undefined;
     this.floor.mesh.visible = !inside;
     this.sun.castShadow = !inside;
@@ -1044,9 +1044,13 @@ export class LabRenderer {
     this.updateListener?.(elapsed / 1000);
     this.controls.update();
     this.keepAboveGround();
+    let wanted: THREE.Vector3 | undefined;
     if (this.cave.shown) {
       this.cave.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
-      this.cave.confine(this.camera.position, this.controls.target);
+      // Behind a walker the camera only comes closer for the moment; it falls back again where there is room.
+      const target = this.followTarget ? this.controls.target.clone() : this.controls.target;
+      wanted = this.followTarget ? this.camera.position.clone() : undefined;
+      this.cave.confine(this.camera.position, target);
       this.camera.lookAt(this.controls.target);
       this.cave.flare(this.camera);
     }
@@ -1058,6 +1062,9 @@ export class LabRenderer {
     this.gpuTimer.begin();
     this.draw();
     this.gpuTimer.end();
+    if (wanted !== undefined) {
+      this.camera.position.copy(wanted);
+    }
     const finished = performance.now();
     this.disposeRetired();
 

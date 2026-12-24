@@ -2,6 +2,7 @@ import { LevelStore, type BuiltLevels } from '../preview/LevelStore';
 import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelView';
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
+import { exportCave } from '../cave/CaveExport';
 import { exportLevels, trianglesOf, zipFiles } from '../export/LevelExport';
 import { withAddedLevel } from '../stones/DetailLevels';
 import { floorAtSize, recipeAtSize, viewAtSize } from '../stones/SceneSize';
@@ -799,11 +800,11 @@ export class App {
     }
     this.trails = current.trails;
     if (built !== undefined || (current.cave !== undefined) !== this.renderer.cave.shown) {
-      this.renderer.enterCave(current.cave);
+      this.renderer.enterCave(current.cave, state.surface.quality);
     }
     if (state.mode === 'walk') {
       const meshes = this.stonesOnStage();
-      const scene = buildSceneCollision(meshes, current.bounds.radius);
+      const scene = current.cave === undefined ? buildSceneCollision(meshes, current.bounds.radius) : this.caveCourse(meshes, current.bounds.radius);
       const trail = current.trails?.trails[0];
       this.enterWalk(state, trail === undefined ? scene : onTrail(scene, trail), current);
     } else {
@@ -814,6 +815,18 @@ export class App {
     if (this.mining.wanted && !current.draft) {
       this.mining.resume();
     }
+  }
+
+  /** Walk in from the back of a cave, towards the light. */
+  private caveCourse(meshes: readonly THREE.Mesh[], radius: number): WalkableCourse {
+    const { cave } = this.renderer;
+    const [ground, stones] = cave.solids(0.3, [3, 4], 0.12);
+    const { x, y, z } = cave.entrance;
+    return {
+      ...buildSceneCollision(meshes, radius, [ground, ...(stones ? [stones] : [])]),
+      spawn: new THREE.Vector3(x, y + 0.3, z),
+      view: new THREE.Vector3(0.5, 1.7, 3.4)
+    };
   }
 
   /** Credit keys of the outside works that are on stage. */
@@ -1119,7 +1132,7 @@ export class App {
     const floor = this.walkFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
     // Baking shade for a whole course would outlast the walk.
-    if (state.arena.place === 'course') {
+    if (state.arena.place === 'course' || this.renderer.cave.shown) {
       this.renderer.undress();
     } else {
       this.dress(state, floor, bounds.radius, true);
@@ -1839,7 +1852,8 @@ export class App {
           triangles,
           from: reach * size,
           spare: index > 0 && triangles >= levels[index - 1].triangles
-        }))
+        })),
+        this.renderer.cave.shown
       );
     } catch (error) {
       console.error(error);
@@ -1848,14 +1862,15 @@ export class App {
     }
   }
 
-  private async exportChosen({ levels: chosen, ...options }: ExportChoice): Promise<void> {
+  private async exportChosen({ levels: chosen, lit, ...options }: ExportChoice): Promise<void> {
     const { state } = this.state;
     this.exportDialog.setWorking(true);
     try {
       const { levels } = await this.levels.build(state);
       const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
       const name = preset?.archetype === state.archetype ? preset.id : state.archetype;
-      const files = await exportLevels(chosen.map((index) => levels[index]), {
+      const picked = chosen.map((index) => levels[index]);
+      const files = this.renderer.cave.shown ? await exportCave(picked, this.renderer.cave, { ...options, name, lit }) : await exportLevels(picked, {
         ...options,
         name,
         places: this.trails,

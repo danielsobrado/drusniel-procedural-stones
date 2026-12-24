@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CaveFloor, type CaveStone } from '../world/cave/CaveFloor';
 import { stoneBody } from '../world/cave/CaveBodies';
 import { LIGHT_SPAN, type CaveLight } from '../world/cave/CaveLight';
@@ -13,6 +14,8 @@ type Colour = readonly [number, number, number];
 /** Red dies first in ice, blue last; per metre at depth 1. */
 const ABSORB: Colour = [1.1, 0.175, 0.075];
 const FORMS = 6;
+/** Stones up to this radius are pebbles, which need few triangles. */
+const PEBBLE = 0.13;
 /** Light of the lantern at strength 1. */
 const LAMP = 3.5;
 export const CAVE_NAME = 'ice-cave';
@@ -195,8 +198,8 @@ void main() {
 }
 `;
 
-function stoneForm(form: number): THREE.BufferGeometry {
-  const { positions, normals, indices } = stoneBody(form, false);
+function stoneForm(form: number, parts: number): THREE.BufferGeometry {
+  const { positions, normals, indices } = stoneBody(form, false, parts);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -312,7 +315,7 @@ export class CaveView {
   }
 
   /** The cave on stage; none leaves the stage as it was. */
-  public show(scene: CaveScene | undefined): void {
+  public show(scene: CaveScene | undefined, quality: CaveQuality = CAVE_CONFIG.quality.high): void {
     this.clear();
     if (scene === undefined) {
       return;
@@ -352,14 +355,49 @@ export class CaveView {
       lampX += 0.1;
     }
     uniforms.uCaveLamp.value.set(lampX, this.floor.height(lampX, lampZ) + 0.32, lampZ, uniforms.uCaveLamp.value.w);
-    this.group.add(this.buildSky(), this.buildFloor(cave, this.floor), ...this.buildStones(this.floor));
+    this.group.add(this.buildSky(), this.buildFloor(cave, this.floor, quality.ground), ...this.buildStones(this.floor, quality.stones));
     this.group.add(this.lantern);
     this.lantern.position.set(lampX, this.floor.height(lampX, lampZ), lampZ);
     if (controls.stream > 0) {
-      this.water = this.buildWater(cave, this.floor);
+      this.water = this.buildWater(cave, this.floor, quality.ground);
       this.group.add(this.water);
     }
     this.setMirror();
+  }
+
+  /** Ground, stones and water as plain geometry in the space of the scene, for collision and export. */
+  public solids(pitch: number, [pebbles, boulders]: readonly [number, number], least = 0): [THREE.BufferGeometry, THREE.BufferGeometry | undefined, THREE.BufferGeometry | undefined] {
+    const { cave, floor } = this;
+    if (cave === undefined || floor === undefined) {
+      throw new Error('There is no cave on stage.');
+    }
+    const plain = (geometry: THREE.BufferGeometry): THREE.BufferGeometry => geometry.deleteAttribute('tone');
+    const forms = Array.from({ length: FORMS }, (_, form) => [stoneForm(form, pebbles), stoneForm(form, boulders)] as const);
+    const placed = floor.stones().filter(({ ice, radius }) => ice === 0 && radius >= least).map((stone) => forms[stone.form][stone.radius > PEBBLE ? 1 : 0].clone().applyMatrix4(this.placeOf(stone)));
+    const stones = placed.length === 0 ? undefined : mergeGeometries(placed);
+    [...placed, ...forms.flat()].forEach((one) => one.dispose());
+    return [
+      plain(this.sheet(cave, (x, z) => floor.height(x, z), () => 0, pitch)),
+      stones,
+      cave.controls.stream > 0 ? plain(this.sheet(cave, () => 0, (x, z) => -floor.height(x, z), pitch, true)) : undefined
+    ];
+  }
+
+  /** A dry place near the back to start a walk from. */
+  public get entrance(): THREE.Vector3 {
+    const { cave, floor } = this;
+    const z = cave!.half * 0.5;
+    const [stream, wide] = floor!.stream(z);
+    let x = stream - wide - 0.5;
+    while (cave!.ice(x, 0.8, z) < 0.6 && x < stream + 3) {
+      x += 0.1;
+    }
+    return new THREE.Vector3(x, floor!.height(x, z), z);
+  }
+
+  /** The coarse light of the whole cave. */
+  public get lightData(): CaveLight {
+    return this.light!;
   }
 
   /** How bright white things look inside, 0.2 to 1. */
@@ -576,9 +614,8 @@ export class CaveView {
   }
 
   /** A sheet over the ground, fine inside the cave and wide outside. */
-  private sheet(cave: CaveShape, height: (x: number, z: number) => number, tone: (x: number, z: number) => number): THREE.BufferGeometry {
+  private sheet(cave: CaveShape, height: (x: number, z: number) => number, tone: (x: number, z: number) => number, pitch: number, wet = false): THREE.BufferGeometry {
     const wide = cave.controls.width / 2 + cave.controls.bend * 1.4 + 1.5;
-    const pitch = 0.14;
     const xs: number[] = [];
     const zs: number[] = [];
     for (let far = 60; far > wide; far *= 0.72) xs.push(-far);
@@ -597,6 +634,10 @@ export class CaveView {
     for (let row = 0; row < zs.length - 1; row += 1) {
       for (let column = 0; column < xs.length - 1; column += 1) {
         const at = column + row * xs.length;
+        // Water is laid only where the ground lies under it.
+        if (wet && [at, at + 1, at + xs.length, at + xs.length + 1].every((corner) => tones[corner * 4] <= 0)) {
+          continue;
+        }
         indices.push(at, at + xs.length, at + 1, at + 1, at + xs.length, at + xs.length + 1);
       }
     }
@@ -605,33 +646,39 @@ export class CaveView {
     geometry.setAttribute('tone', new THREE.BufferAttribute(tones, 4));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    this.owned.push(geometry);
     return geometry;
   }
 
-  private buildFloor(cave: CaveShape, floor: CaveFloor): THREE.Mesh {
-    const mesh = new THREE.Mesh(this.sheet(cave, (x, z) => floor.height(x, z), () => 0), this.shader(FLOOR_FRAGMENT));
+  private keep<T extends { dispose(): void }>(one: T): T {
+    this.owned.push(one);
+    return one;
+  }
+
+  private buildFloor(cave: CaveShape, floor: CaveFloor, pitch: number): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.keep(this.sheet(cave, (x, z) => floor.height(x, z), () => 0, pitch)), this.shader(FLOOR_FRAGMENT));
     mesh.name = 'ice-cave-floor';
     return mesh;
   }
 
-  private buildWater(cave: CaveShape, floor: CaveFloor): THREE.Mesh {
+  private buildWater(cave: CaveShape, floor: CaveFloor, pitch: number): THREE.Mesh {
     const material = this.shader(WATER_FRAGMENT, {
       uMirror: { value: this.mirrorTarget.texture }, uMirrorView: { value: new THREE.Matrix4() }, uMirrored: { value: 0 }
     });
     material.transparent = true;
-    const mesh = new THREE.Mesh(this.sheet(cave, () => 0, (x, z) => -floor.height(x, z)), material);
+    const mesh = new THREE.Mesh(this.keep(this.sheet(cave, () => 0, (x, z) => -floor.height(x, z), pitch, true)), material);
     mesh.name = 'ice-cave-water';
     mesh.renderOrder = 5;
     return mesh;
   }
 
-  private buildStones(floor: CaveFloor): THREE.Mesh[] {
+  private buildStones(floor: CaveFloor, [pebbles, boulders]: readonly [number, number]): THREE.Mesh[] {
     const stones = floor.stones().filter(({ ice }) => ice === 0);
     const material = this.shader(STONE_FRAGMENT);
-    return Array.from({ length: FORMS }, (_, form) => {
-      const own = stones.filter((stone) => stone.form === form);
-      const geometry = stoneForm(form);
+    return Array.from({ length: FORMS * 2 }, (_, index) => {
+      const form = index % FORMS;
+      const large = index >= FORMS;
+      const own = stones.filter((stone) => stone.form === form && stone.radius > PEBBLE === large);
+      const geometry = stoneForm(form, large ? boulders : pebbles);
       const count = geometry.getAttribute('position').count;
       const tones = new Float32Array(count * 4);
       for (let vertex = 0; vertex < count; vertex += 1) {
