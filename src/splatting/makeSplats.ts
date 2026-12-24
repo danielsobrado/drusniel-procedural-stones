@@ -83,9 +83,9 @@ function areaOf({ position, index }: SplatSurface): number {
 }
 
 /** Turns of a view about where it stands, most of them level and some up to the roof. */
-function viewsAbout({ eye, target }: PlannedView): PlannedView[] {
+function viewsAbout({ eye, target }: PlannedView, turns: readonly (readonly [number, number])[]): PlannedView[] {
   const way = new THREE.Vector3(...target).sub(new THREE.Vector3(...eye)).setY(0).normalize();
-  return SPLAT_CONFIG.capture.about.map(([turn, rise]) => {
+  return turns.map(([turn, rise]) => {
     const aim = way.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(turn));
     aim.y = Math.tan(THREE.MathUtils.degToRad(rise));
     return { eye, target: aim.normalize().multiplyScalar(ABOUT).add(new THREE.Vector3(...eye)).toArray() };
@@ -162,6 +162,7 @@ export async function makeSplats(
   const points = sampleSurface(surface, { count: plan.probes, detail: 1 });
   const spacing = Math.sqrt(areaOf(surface) / options.count);
   const capture = new SceneCapture(stage, size);
+  const large = new SceneCapture(stage, size * 2);
   const views: CapturedView[] = [];
   try {
     const watch = new ViewPlan(points, { spacing, focal: capture.focal, clearance });
@@ -174,7 +175,8 @@ export async function makeSplats(
       target: stage.controls.target.clone().applyMatrix4(toStones).toArray()
     };
     // Inside a cave one looks about from where one stands; from outside it is seen from all round.
-    const queue = [look, ...(stage.cave.shown ? viewsAbout(look) : ringViews(middle, radius * plan.distance, plan.rings))];
+    const front = [look, ...viewsAbout(look, plan.front)];
+    const queue = [...front, ...(stage.cave.shown ? viewsAbout(look, plan.about) : ringViews(middle, radius * plan.distance, plan.rings))];
     // From inside a cave the rings see only the outside, so at least half of the views are for what is still missing.
     const rings = Math.min(queue.length, Math.ceil(most * 0.5));
     const lift = new THREE.Vector3();
@@ -186,7 +188,8 @@ export async function makeSplats(
       }
       lift.fromArray(next.eye).applyMatrix4(stage.stoneGroup.matrixWorld);
       lift.y = Math.max(lift.y, (stage.cave.shown ? stage.cave.groundAt(lift.x, lift.z) : stage.floor.landAt(lift.x, lift.z)) + plan.ground);
-      const view = capture.shoot({ eye: lift.applyMatrix4(toStones).toArray(), target: next.target }, radius);
+      // What one looks at first is what one looks at most, so it is taken larger.
+      const view = (views.length < front.length ? large : capture).shoot({ eye: lift.applyMatrix4(toStones).toArray(), target: next.target }, radius);
       views.push(view);
       watch.add(view);
       onReport({ stage: `Picture ${views.length} of ${most}`, share: (PICTURES * views.length) / most });
@@ -212,6 +215,7 @@ export async function makeSplats(
     return { ...baked, views: views.length, seen: any, sharp, spacing, times: { pictures, splats: performance.now() - began - pictures } };
   } finally {
     capture.dispose();
+    large.dispose();
     geometry.dispose();
   }
 }

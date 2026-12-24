@@ -14,6 +14,8 @@ interface SplatConfig {
   readonly capture: Readonly<Record<Tier, { readonly size: number; readonly views: number }>> & {
     readonly fov: number;
     readonly rings: readonly (readonly [number, number])[];
+    /** Turns and rises of the larger views beside the first one. */
+    readonly front: readonly (readonly [number, number])[];
     /** Turns and rises in degrees of the views from inside a cave. */
     readonly about: readonly (readonly [number, number])[];
     readonly distance: number;
