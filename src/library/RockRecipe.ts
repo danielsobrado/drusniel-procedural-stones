@@ -9,6 +9,8 @@ import {
 } from '../config/rockTextureConfig';
 import { isSculptLayer } from '../sculpt/SculptCodec';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
+import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { createDefaultStages, type StoneStage } from '../stones/StoneStages';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
@@ -86,6 +88,10 @@ export interface RockRecipe {
   readonly model: string | null;
   /** What the rocks are made of; the host supplies the geometry of detail pieces. */
   readonly source: RockSource;
+  /** Size of a whole scene; a single rock has its `scale`. */
+  readonly scene: SceneSettings;
+  /** Levels of detail, nearest first; `reach` is in multiples of the scene's size. */
+  readonly levels: readonly LevelSpec[];
 }
 
 export class UnsupportedRockRecipeError extends Error {
@@ -228,7 +234,9 @@ export function normalizeRockRecipe(input: unknown): RockRecipe {
     ground: normalizeGround(raw.ground),
     sculpt: normalizeSculpt(raw.sculpt),
     model: choice<string>(raw.model, ROCK_TEXTURE_CONFIG.models, '') || null,
-    source: normalizeRockSource(raw.source)
+    source: normalizeRockSource(raw.source),
+    scene: normalizeScene(raw.scene),
+    levels: normalizeLevels(raw.levels)
   };
 }
 

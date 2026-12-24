@@ -50,7 +50,9 @@ const FALLEN = -1;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
-const MINIMUM_DETAIL = 0.2;
+const MINIMUM_DETAIL = 0.06;
+/** Blocks lose their worn edges and chips below this detail. */
+const WORN_DETAIL = 0.6;
 /** Cells grow this much more than a mesh that is too fine asks for. */
 const OVERFLOW_ROOM = 1.04;
 /** Bodies whose box is larger than this share of the vertices are tried at a coarser scale first; creases then add to them. */
@@ -438,7 +440,7 @@ export function generateFormation(
     wind === undefined ? bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0) : CARVED_COVER;
   const meshes = [
     ...bodies.map((body, at) => ({ part: body.part, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover) })),
-    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, distant: false, mesh: meshLoose(chunk, part === 'rubble' ? undefined : index) })))
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, distant: false, mesh: meshLoose(chunk.map((block) => blockAt(block, controls.detail)), part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const subject = meshes.filter(({ distant }) => !distant);
   const height = Math.max(1, ...subject.map(({ mesh }) => measureBody(mesh.positions).height));
@@ -470,6 +472,11 @@ export function generateFormation(
     height,
     radius: Math.max(1, ...pieces.filter((_, at) => !meshes[at]?.distant).map(({ mesh }) => mesh.metrics.footprintRadius))
   };
+}
+
+/** A block as far as it can be told from the distance that a mesh density is meant for. */
+function blockAt(block: RockBlock, detail: number): RockBlock {
+  return detail >= WORN_DETAIL ? block : { ...block, bevel: 0, chips: 0, dome: 0 };
 }
 
 /** Blocks per mesh, so that indices stay within 16 bits. */

@@ -17,6 +17,8 @@ import {
 import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
+import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
 import {
@@ -197,6 +199,10 @@ export interface ProjectState {
   modelKey: string | null;
   /** What the rocks are made of, and the detail pieces chosen for them. */
   source: Mutable<RockSource>;
+  /** Size of a composed scene as a multiple of the authored one. */
+  scene: Mutable<SceneSettings>;
+  /** Levels of detail that exports and games get, nearest first. */
+  levels: LevelSpec[];
   surface: SurfaceSettings;
   floor: Mutable<FloorSettings>;
   light: LightSettings;
@@ -273,6 +279,8 @@ export function createDefaultProject(): ProjectState {
     formation: tableDefaults<FormationControls>('formation'),
     modelKey: null,
     source: normalizeRockSource({}),
+    scene: normalizeScene({}),
+    levels: normalizeLevels(undefined),
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
     light: tableDefaults<LightSettings>('light'),
@@ -396,6 +404,16 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Whether a composed scene is on stage, and not a single stone, a field or a walking course. */
+export function hasSceneSize({ mode, arena }: ProjectState): boolean {
+  return mode === 'cluster' || (mode === 'walk' && arena.place === 'scene');
+}
+
+/** Size of what is on stage as a multiple of its design. */
+export function stageSize(state: ProjectState): number {
+  return hasSceneSize(state) ? state.scene.size : 1;
+}
+
 /** Coerce arbitrary JSON into a valid project, falling back to defaults. */
 export function normalizeProject(raw: unknown): ProjectState {
   const base = createDefaultProject();
@@ -474,6 +492,8 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);
   base.source = normalizeRockSource(raw.source);
+  base.scene = normalizeScene(raw.scene);
+  base.levels = normalizeLevels(raw.levels);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);

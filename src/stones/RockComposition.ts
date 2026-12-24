@@ -39,6 +39,7 @@ import {
   type ClippedStoneSettings,
   type StoneBuildSettings
 } from './StoneGeneration';
+import { recipeAtSize, viewAtSize } from './SceneSize';
 import { stageParam } from './StoneStages';
 import { composeTor } from './TorComposition';
 
@@ -454,8 +455,22 @@ function composeClippedCluster(recipe: RockRecipe, detail: number, groundAt: Gro
   return compositionOf({ rocks, radius, height });
 }
 
-/** Place every rock a recipe describes around the origin. */
+/** Place every rock a recipe describes around the origin, at the size of its scene. */
 export function composeRocks(recipe: RockRecipe, options: CompositionOptions = {}): Composition {
+  const { recipe: sized, density } = recipeAtSize(recipe);
+  if (sized === recipe) {
+    return composeAuthored(recipe, options);
+  }
+  const composition = composeAuthored(sized, { ...options, detail: (options.detail ?? 1) * density });
+  const { view, remeshed } = composition;
+  return {
+    ...composition,
+    view: view && viewAtSize(view, recipe.scene.size),
+    remeshed: (detail) => remeshed(detail * density)
+  };
+}
+
+function composeAuthored(recipe: RockRecipe, options: CompositionOptions): Composition {
   const { archetype, layout } = recipe;
   const detail = options.detail ?? 1;
   const groundAt = options.groundAt ?? (() => 0);

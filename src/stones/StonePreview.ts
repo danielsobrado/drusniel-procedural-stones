@@ -12,6 +12,7 @@ import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { createLabWorldConfig, type WorldConfig } from '../world/WorldConfig';
 import { formationFor, type FormationRequest } from './FormationLoader';
 import { readyModel } from './ImportedModels';
+import { recipeAtSize } from './SceneSize';
 import { buildSettings, composeRocks, type Composition } from './RockComposition';
 import { stoneShaderConfig } from './StoneMaterial';
 import type { StoneBuildSettings } from './StonePipeline';
@@ -86,28 +87,39 @@ function preview(
   };
 }
 
-/** One stone, optionally shown as its mated formation pair. */
-export function buildSinglePreview(
-  state: ProjectState,
-  material: THREE.Material
-): StonePreviewResult {
+/** One stone, optionally as its mated formation pair. */
+function composeStone(state: ProjectState): readonly [RockRecipe, Composition] {
   const recipe = recipeFromProject({ ...state, mode: 'single' });
   const model = state.modelKey === null ? undefined : readyModel(state.modelKey);
   // Brushes need their fine mesh before the first stroke.
   const { resolution } = state.brush;
   const sculpt = recipe.sculpt ?? (state.sculpt.active ? { key: '', offsets: '', resolution } : null);
-  return preview(recipe, composeRocks({ ...recipe, sculpt }, { model }), material);
+  return [recipe, composeRocks({ ...recipe, sculpt }, { model, detail: state.levels[0].detail })];
 }
 
-/** What to build for a project; `detail` scales the mesh density for the device or a draft. */
-export function formationRequest(state: ProjectState, detail = 1): FormationRequest | undefined {
-  return isFormationId(state.archetype)
-    ? {
-        id: state.archetype,
-        seed: state.seed,
-        controls: { ...state.formation, detail: state.formation.detail * detail }
-      }
+export function buildSinglePreview(state: ProjectState, material: THREE.Material): StonePreviewResult {
+  return preview(...composeStone(state), material);
+}
+
+/** What to build for a recipe; `detail` scales the mesh density for the device or a draft. */
+function formationRequest(recipe: RockRecipe, detail: number): FormationRequest | undefined {
+  const { recipe: { archetype, seed, formation }, density } = recipeAtSize(recipe);
+  return isFormationId(archetype)
+    ? { id: archetype, seed, controls: { ...formation, detail: formation.detail * detail * density } }
     : undefined;
+}
+
+function composeCluster(state: ProjectState, rockDetail: number): readonly [RockRecipe, Composition] {
+  const recipe = recipeFromProject({ ...state, mode: 'cluster', modelKey: null });
+  const nearest = state.levels[0].detail;
+  const request = formationRequest(recipe, nearest * rockDetail);
+  const { relief } = state.floor;
+  const composition = composeRocks(recipe, {
+    detail: nearest * (isFacetedRockId(recipe.archetype) ? rockDetail : 1),
+    groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
+    formation: request && formationFor(request)
+  });
+  return [recipe, composition];
 }
 
 export function buildClusterPreview(
@@ -115,13 +127,14 @@ export function buildClusterPreview(
   material: THREE.Material,
   rockDetail = 1
 ): StonePreviewResult {
-  const recipe = recipeFromProject({ ...state, mode: 'cluster', modelKey: null });
-  const request = formationRequest(state, rockDetail);
-  const { relief } = state.floor;
-  const composition = composeRocks(recipe, {
-    detail: isFacetedRockId(recipe.archetype) ? rockDetail : 1,
-    groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
-    formation: request && formationFor(request)
-  });
-  return preview(recipe, composition, material);
+  return preview(...composeCluster(state, rockDetail), material);
+}
+
+/** The scene on stage at every level of detail, nearest first, at full quality. */
+export function buildLevelPreviews(state: ProjectState, material: THREE.Material): StonePreviewResult[] {
+  const [recipe, composition] = state.mode === 'single' ? composeStone(state) : composeCluster(state, 1);
+  const { remeshed } = composition;
+  return state.levels.map(({ detail }, index) =>
+    preview(recipe, index === 0 ? composition : { ...composition, rocks: remeshed(detail) }, material)
+  );
 }

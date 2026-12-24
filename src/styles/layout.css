@@ -146,6 +146,23 @@
 
 .compare-bar .segmented button { min-width: 48px; font-weight: 700; }
 
+.level-bar {
+  position: absolute;
+  z-index: 3;
+  top: 60px;
+  left: 12px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px;
+  align-items: center;
+  padding: 4px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--overlay);
+}
+
+.level-bar .segmented button { min-width: 40px; font-weight: 640; }
+.level-bar output { grid-column: 1 / -1; padding: 0 6px 3px; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+
 .performance-hud {
   position: absolute;
   z-index: 2;
@@ -182,6 +199,7 @@
 .sculpt-tools { display: flex; padding: 4px; }
 .sculpt-tools .tab { height: 52px; }
 
+.is-sculpting .level-bar,
 [data-on-stage="walk"] .tool-rail,
 [data-on-stage="walk"] .stage-label { display: none; }
 
@@ -278,6 +296,7 @@
   .tool-rail { top: calc(var(--bar) + 10px); right: 8px; }
   .tool-rail .icon-button { width: 46px; height: 46px; }
   .compare-bar { top: calc(var(--bar) + 10px); }
+  .level-bar { top: calc(var(--bar) + 58px); }
   .viewport:has(.compare-bar:not([hidden])) .stage-label { display: none; }
 
   .sheet {
@@ -365,7 +384,7 @@
     border-right: 1px solid var(--line);
   }
 
-  .stage-label { left: calc(var(--side) + 12px); }
+  .stage-label, .level-bar { left: calc(var(--side) + 12px); }
   .tool-rail { transition: right 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
 
   .sheet {

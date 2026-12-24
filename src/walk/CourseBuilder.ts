@@ -86,13 +86,13 @@ export function buildSceneCollision(stones: readonly THREE.Mesh[], reach: number
   });
   return {
     platforms: [],
-    collision: joinWithFloor(parts),
+    collision: joinWithFloor(parts, Math.max(FLOOR_HALF_SIZE, reach * 2)),
     spawn: new THREE.Vector3(0, SPAWN_LIFT, reach + SPAWN_DISTANCE)
   };
 }
 
-function joinWithFloor(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const floor = new THREE.PlaneGeometry(FLOOR_HALF_SIZE * 2, FLOOR_HALF_SIZE * 2);
+function joinWithFloor(parts: THREE.BufferGeometry[], half = FLOOR_HALF_SIZE): THREE.BufferGeometry {
+  const floor = new THREE.PlaneGeometry(half * 2, half * 2);
   floor.rotateX(-Math.PI / 2);
   const plain = new THREE.BufferGeometry();
   plain.setAttribute('position', floor.getAttribute('position'));

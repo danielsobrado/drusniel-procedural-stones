@@ -75,16 +75,17 @@ export function generateRockScene(recipe: unknown, options: CompositionOptions =
 export const DEFAULT_ROCK_LEVELS: readonly number[] = LIBRARY_CONFIG.levels.map(({ detail }) => detail);
 
 /**
- * Generate a recipe at several mesh densities, nearest first. Every level keeps
+ * Generate a recipe at several mesh densities, nearest first; its own levels
+ * unless others are given. Every level keeps
  * the places of the first, so switching between them moves nothing.
  */
 export function generateRockLevels(
   recipe: unknown,
-  details: readonly number[] = DEFAULT_ROCK_LEVELS,
+  details?: readonly number[],
   options: Omit<CompositionOptions, 'detail'> = {}
 ): RockScene[] {
   const normal = normalizeRockRecipe(recipe);
-  const [nearest = 1, ...coarser] = details;
+  const [nearest = 1, ...coarser] = details ?? normal.levels.map(({ detail }) => detail);
   const composition = composeRocks(normal, { ...options, detail: nearest });
   return [
     sceneFromComposition(normal, composition, nearest),

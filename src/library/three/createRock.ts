@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isFacetedRockId } from '../../config/facetedRockConfig';
 import { isFormationId } from '../../config/formationConfig';
-import { LIBRARY_CONFIG, type LevelSpec } from '../../config/libraryConfig';
+import type { LevelSpec } from '../../config/libraryConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../../engine/OutlineMaterial';
 import type { StageDressing } from '../../dressing/StageDressing';
 import { resolveCarpet, resolveSheeting } from '../../stones/StoneLayerSettings';
@@ -26,7 +26,7 @@ export interface RockOptions extends Omit<RockMaterialOptions, 'ground'> {
   /** Where the rock stands; its height follows the ground. */
   readonly position?: { readonly x: number; readonly z: number };
   readonly ground?: RockGround;
-  /** Levels of detail, nearest first. One level gives a plain group. */
+  /** Levels of detail, nearest first, instead of the recipe's own. One level gives a plain group. */
   readonly levels?: readonly LevelSpec[];
   /** Shared builder with a worker; without one, geometry is built on the calling thread. */
   readonly builder?: RockBuilder;
@@ -63,7 +63,7 @@ function addOutlines(group: THREE.Group, material: THREE.Material): void {
 /** Build a recipe into an object for a three.js scene, shaded as the Lab shades it. */
 export async function createRock(recipe: unknown, options: RockOptions = {}): Promise<Rock> {
   const normal = normalizeRockRecipe(recipe);
-  const { ground = {}, levels = LIBRARY_CONFIG.levels, dressing = true, position = { x: 0, z: 0 } } = options;
+  const { ground = {}, levels = normal.levels, dressing = true, position = { x: 0, z: 0 } } = options;
   const worldHeight = ground.heightAt ?? (() => 0);
   const origin = new THREE.Vector3(position.x, worldHeight(position.x, position.z), position.z);
   const heightAt: GroundHeight = (x, z) => worldHeight(x + origin.x, z + origin.z) - origin.y;

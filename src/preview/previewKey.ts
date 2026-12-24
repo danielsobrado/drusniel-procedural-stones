@@ -1,4 +1,4 @@
-import type { ProjectState } from '../app/ProjectState';
+import { stageSize, type ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { isFormationId } from '../config/formationConfig';
 import type { StoneStageKind } from '../stones/StoneStages';
@@ -34,6 +34,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
     isFormationId(archetype) && state.formation,
     detail,
     state.source.kind === 'pieces' && state.source,
+    [stageSize(state), state.levels[0].detail],
     mode === 'walk' && [state.walk, state.arena]
   ]);
 }

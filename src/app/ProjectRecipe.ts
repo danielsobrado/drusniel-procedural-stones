@@ -25,6 +25,8 @@ export function recipeFromProject(state: ProjectState): RockRecipe {
     ground: floor,
     sculpt: sculptLayer && !cluster ? { ...sculptLayer, resolution: brush.resolution } : null,
     model: cluster ? null : modelKey,
-    source: state.source
+    source: state.source,
+    scene: state.scene,
+    levels: state.levels
   });
 }

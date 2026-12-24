@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import type { ProjectState } from '../app/ProjectState';
+import { stageSize, type ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
 import { groundFieldOptions } from '../floor/FloorSystem';
 import { computeGroundField } from '../floor/GroundField';
+import { floorAtSize } from '../stones/SceneSize';
 import { generateStoneFormMesh } from '../stones/StoneGeneration';
 import { buildStoneGeometry } from '../stones/StonePipeline';
 import {
   buildClusterPreview,
+  buildLevelPreviews,
   buildSinglePreview,
   settingsFromProject,
   type StonePreviewResult
@@ -19,6 +21,7 @@ import {
   packGeometry,
   packMesh,
   type CoursePacket,
+  type LevelsPacket,
   type PreviewPacket
 } from './PreviewPacket';
 
@@ -35,6 +38,7 @@ export interface PreviewJob {
 export interface JobResults {
   readonly preview: PreviewPacket;
   readonly course: CoursePacket;
+  readonly levels: LevelsPacket;
 }
 
 export type JobKind = keyof JobResults;
@@ -67,7 +71,7 @@ function buildPreview({ state, draft, detail, turn }: PreviewJob): PreviewPacket
         matrix: new THREE.Matrix4().multiplyMatrices(turned, mesh.matrix).elements
       };
     }),
-    groundFieldOptions(state.floor, bounds.radius)
+    groundFieldOptions(floorAtSize(state.floor, stageSize(state)), bounds.radius)
   );
   const [first] = meshes;
   return {
@@ -128,6 +132,16 @@ function buildWalkCourse({ state, detail }: PreviewJob): CoursePacket {
   };
 }
 
+function buildLevels({ state }: PreviewJob): LevelsPacket {
+  const levels = buildLevelPreviews(state, placeholder);
+  return { levels: levels.map(({ meshes }) => meshes.map(packMesh)), bounds: levels[0].bounds };
+}
+
 export function runJob<Kind extends JobKind>(kind: Kind, job: PreviewJob): JobResults[Kind] {
-  return (kind === 'preview' ? buildPreview(job) : buildWalkCourse(job)) as JobResults[Kind];
+  const jobs: { readonly [Key in JobKind]: (job: PreviewJob) => JobResults[Key] } = {
+    preview: buildPreview,
+    course: buildWalkCourse,
+    levels: buildLevels
+  };
+  return jobs[kind](job);
 }

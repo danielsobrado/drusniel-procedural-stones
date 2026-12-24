@@ -3,6 +3,8 @@ import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
+import type { LevelSpec } from './DetailLevels';
+import type { SceneSettings } from './SceneSize';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
@@ -46,6 +48,10 @@ export interface StonePreset {
   readonly stages?: Partial<Record<StoneStageKind, StonePresetStageOverride>>;
   /** Detail pieces, and how they are laid, when the rock is built from scans. */
   readonly source?: Readonly<Partial<RockSource>>;
+  /** Size of the scene; as designed when absent. */
+  readonly scene?: SceneSettings;
+  /** Levels of detail; the usual ones when absent. */
+  readonly levels?: readonly LevelSpec[];
 }
 
 /** Formations carry their own moss mask, so the shader's colonies stay in the background. */

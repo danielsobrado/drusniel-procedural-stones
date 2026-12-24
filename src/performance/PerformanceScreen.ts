@@ -32,6 +32,8 @@ export interface PerformanceSource {
   readonly renderer: LabRenderer;
   /** Textures in use, which shaders bind outside the material's own slots. */
   textures(): Iterable<THREE.Texture>;
+  /** Triangles of each level of detail, once built. */
+  levels(): readonly number[];
   benchmark(
     onProgress: (rows: readonly BenchmarkRow[]) => void,
     signal: AbortSignal
@@ -342,7 +344,15 @@ export class PerformanceScreen {
         <thead><tr><th>Mesh</th><th>Vertices</th><th>Triangles</th><th>KB</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${this.levelsNote()}
       ${hidden > 0 ? `<p class="performance-note">${hidden} smaller meshes not listed.</p>` : ''}`;
+  }
+
+  private levelsNote(): string {
+    const levels = this.source.levels();
+    return levels.length === 0
+      ? ''
+      : `<p class="performance-note">Levels of detail: ${levels.map((triangles, index) => `${index + 1}: ${count(triangles)}`).join(' · ')} triangles.</p>`;
   }
 
   private renderBenchmark(): void {

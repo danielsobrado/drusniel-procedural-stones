@@ -48,6 +48,14 @@ export class CameraRig {
     this.controls.update();
   }
 
+  /** Step back or closer with a scene that grew or shrank round the origin. */
+  public scale(ratio: number): void {
+    this.stop();
+    this.camera.position.multiplyScalar(ratio);
+    this.controls.target.multiplyScalar(ratio);
+    this.controls.update();
+  }
+
   /** Swing round the target, so a flight never cuts through the stone. */
   public fly({ position, target }: CameraView): void {
     this.stop();

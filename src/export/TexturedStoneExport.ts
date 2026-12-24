@@ -7,53 +7,77 @@ const ROUGHNESS = 0.92;
 /** Headroom kept in the 8-bit map for detail brighter than the palette colour. */
 const DETAIL_HEADROOM = DETAIL_RANGE[1];
 
-type UvProjection = (x: number, y: number, z: number) => readonly [number, number];
-
-function dominantProjection(normal: THREE.Vector3): UvProjection {
-  const x = Math.abs(normal.x);
-  const y = Math.abs(normal.y);
-  const z = Math.abs(normal.z);
-  if (x >= y && x >= z) {
-    const side = normal.x >= 0 ? 1 : -1;
-    return (_, py, pz) => [-side * pz, py];
+/** Side of a box whose face a triangle looks out of most: two per axis. */
+function dominantSide({ x, y, z }: THREE.Vector3): number {
+  const [across, up, along] = [Math.abs(x), Math.abs(y), Math.abs(z)];
+  if (across >= up && across >= along) {
+    return x >= 0 ? 0 : 1;
   }
-  if (y >= z) {
-    const side = normal.y >= 0 ? 1 : -1;
-    return (px, _, pz) => [px, -side * pz];
+  if (up >= along) {
+    return y >= 0 ? 2 : 3;
   }
-  const side = normal.z >= 0 ? 1 : -1;
-  return (px, py) => [side * px, py];
+  return z >= 0 ? 4 : 5;
 }
 
-/** Split triangles and give each one box-projected UVs in metres. */
+const SIDES = 6;
+
+function projected(side: number, { x, y, z }: THREE.Vector3): readonly [number, number] {
+  const sign = side % 2 === 0 ? 1 : -1;
+  return [
+    [-sign * z, y],
+    [x, -sign * z],
+    [sign * x, y]
+  ][side >> 1] as [number, number];
+}
+
+/**
+ * Copy a stone with box-projected UVs in metres. Corners are parted only where
+ * neighbouring triangles take their texture from different sides.
+ */
 function projectGeometry(source: THREE.BufferGeometry, scale: number, size: number): THREE.BufferGeometry {
-  const split = source.toNonIndexed();
-  const position = split.getAttribute('position');
-  const uvs = new Float32Array(position.count * 2);
-  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const position = source.getAttribute('position');
+  const index = source.getIndex();
+  const corners = index?.count ?? position.count;
+  const vertexAt = (corner: number): number => index?.getX(corner) ?? corner;
+  const places = new Int32Array(position.count * SIDES).fill(-1);
+  const indices = new Uint32Array(corners);
+  const origins: number[] = [];
+  const uvs: number[] = [];
+  const points = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const triangle = new THREE.Triangle();
   const normal = new THREE.Vector3();
-  for (let start = 0; start < position.count; start += 3) {
-    corners.forEach((corner, index) => corner.fromBufferAttribute(position, start + index));
-    triangle.set(corners[0], corners[1], corners[2]).getNormal(normal);
-    const project = dominantProjection(normal);
-    corners.forEach((corner, index) => {
-      const uv = project(corner.x, corner.y, corner.z);
-      uvs[(start + index) * 2] = (uv[0] * scale) / size;
-      uvs[(start + index) * 2 + 1] = (uv[1] * scale) / size;
+  for (let start = 0; start < corners; start += 3) {
+    points.forEach((point, corner) => point.fromBufferAttribute(position, vertexAt(start + corner)));
+    const side = dominantSide(triangle.set(points[0], points[1], points[2]).getNormal(normal));
+    points.forEach((point, corner) => {
+      const vertex = vertexAt(start + corner);
+      const place = vertex * SIDES + side;
+      if (places[place] < 0) {
+        places[place] = origins.length;
+        origins.push(vertex);
+        const [u, v] = projected(side, point);
+        uvs.push((u * scale) / size, (v * scale) / size);
+      }
+      indices[start + corner] = places[place];
     });
   }
-
-  const colors = split.getAttribute('color').clone();
-  for (let index = 0; index < colors.array.length; index += 1) {
-    colors.array[index] = Math.min(1, colors.array[index] * DETAIL_HEADROOM);
-  }
+  const picked = (name: string, change: (value: number) => number = (value) => value): THREE.BufferAttribute => {
+    const attribute = source.getAttribute(name);
+    const values = new Float32Array(origins.length * 3);
+    origins.forEach((vertex, target) => {
+      for (let axis = 0; axis < 3; axis += 1) {
+        values[target * 3 + axis] = change(attribute.getComponent(vertex, axis));
+      }
+    });
+    return new THREE.BufferAttribute(values, 3);
+  };
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', position);
-  geometry.setAttribute('normal', split.getAttribute('normal'));
-  geometry.setAttribute('color', colors);
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute('position', picked('position'));
+  geometry.setAttribute('normal', picked('normal'));
+  geometry.setAttribute('color', picked('color', (value) => Math.min(1, value * DETAIL_HEADROOM)));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return geometry;
 }
 
@@ -109,6 +133,49 @@ function bakeDetailMap(surface: StoneSurfaceTexture): THREE.CanvasTexture {
   return texture;
 }
 
+/** How stones are written for viewers without the Lab's shader. */
+export interface ExportSkin {
+  /** One material for every stone and level, so that its textures are written once. */
+  readonly material: THREE.MeshStandardMaterial;
+  /** Geometry of a stone in its own space. */
+  geometry(stone: THREE.Mesh): THREE.BufferGeometry;
+  dispose(): void;
+}
+
+/** Vertex colours, over the scan when the stones show one. */
+export function createExportSkin(surface: StoneSurfaceTexture | undefined): ExportSkin {
+  const plain = { vertexColors: true, roughness: ROUGHNESS, metalness: 0 };
+  if (surface === undefined) {
+    const material = new THREE.MeshStandardMaterial(plain);
+    return {
+      material,
+      geometry: ({ geometry }) => {
+        const copy = new THREE.BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          copy.setAttribute(name, (geometry as THREE.BufferGeometry).getAttribute(name));
+        }
+        return copy.setIndex((geometry as THREE.BufferGeometry).getIndex());
+      },
+      dispose: () => material.dispose()
+    };
+  }
+  const map = bakeDetailMap(surface);
+  const material = new THREE.MeshStandardMaterial({
+    ...plain,
+    map,
+    normalMap: surface.normal,
+    normalScale: new THREE.Vector2(surface.normalStrength, surface.normalStrength)
+  });
+  return {
+    material,
+    geometry: ({ geometry, scale }) => projectGeometry(geometry, scale.x, surface.size),
+    dispose: () => {
+      material.dispose();
+      map.dispose();
+    }
+  };
+}
+
 export interface TexturedExport {
   readonly meshes: readonly THREE.Mesh[];
   dispose(): void;
@@ -119,20 +186,9 @@ export function createTexturedExport(
   sources: readonly THREE.Mesh[],
   surface: StoneSurfaceTexture
 ): TexturedExport {
-  const map = bakeDetailMap(surface);
-  const material = new THREE.MeshStandardMaterial({
-    map,
-    normalMap: surface.normal,
-    normalScale: new THREE.Vector2(surface.normalStrength, surface.normalStrength),
-    vertexColors: true,
-    roughness: ROUGHNESS,
-    metalness: 0
-  });
+  const skin = createExportSkin(surface);
   const meshes = sources.map((source) => {
-    const mesh = new THREE.Mesh(
-      projectGeometry(source.geometry, source.scale.x, surface.size),
-      material
-    );
+    const mesh = new THREE.Mesh(skin.geometry(source), skin.material);
     mesh.name = source.name;
     source.updateWorldMatrix(true, false);
     source.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
@@ -141,11 +197,8 @@ export function createTexturedExport(
   return {
     meshes,
     dispose: () => {
-      for (const mesh of meshes) {
-        mesh.geometry.dispose();
-      }
-      material.dispose();
-      map.dispose();
+      meshes.forEach(({ geometry }) => geometry.dispose());
+      skin.dispose();
     }
   };
 }

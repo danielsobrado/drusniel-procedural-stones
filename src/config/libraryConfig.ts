@@ -8,8 +8,24 @@ export interface LevelSpec {
   readonly reach: number;
 }
 
+export interface LevelSet {
+  readonly label: string;
+  readonly levels: readonly LevelSpec[];
+}
+
 interface LibraryConfig {
   readonly levels: readonly LevelSpec[];
+  readonly mostLevels: number;
+  readonly levelSets: Readonly<Record<string, LevelSet>>;
+  readonly fitTriangles: readonly number[];
+  /** Shares of the last level's values that an added one starts with; `first` is the distance after a lone level. */
+  readonly addedLevel: LevelSpec & { readonly first: number };
+  readonly sceneSize: {
+    readonly sizes: Readonly<Record<string, { readonly label: string; readonly size: number }>>;
+    readonly thrift: number;
+    readonly columnGrowth: number;
+    readonly mostRocks: number;
+  };
   readonly leastSubdivision: number;
   readonly chipDetail: number;
   readonly quality: Exclude<QualityLevel, 'auto'>;
