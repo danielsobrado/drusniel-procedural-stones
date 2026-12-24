@@ -127,6 +127,7 @@ labels:
     cover: Rock face cover
     size: Piece size
     sink: Sink into the rock
+    bridge: Bridge joints
     boulders: Boulders
     loose: Loose rock at the foot
     colour: Colour of the scans

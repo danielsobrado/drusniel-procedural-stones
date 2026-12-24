@@ -5,7 +5,7 @@ import { dress, dressMantle, planFormationCore, type Formation, type FormationCo
 import { drape } from './Drape';
 import { hashStoneCell } from '../StoneRandom';
 import type { StoneMeshData } from '../StoneGeometry';
-import { cladBody, levelsWithin, prepareBodies, type PreparedBody } from './Cladding';
+import { cladBody, levelsWithin, NEAR_LEVELS, prepareBodies, type PreparedBody } from './Cladding';
 import { joinPieces, type LaidPiece } from './LaidBuilder';
 import { layBoulders, layLoose, standPiece } from './LoosePieces';
 import type { PieceShelf } from './PieceShelf';
@@ -40,9 +40,9 @@ const DISTANT_CELL = 2.5;
 const SMOOTH_CORE = Math.cos(Math.PI / 3);
 
 /** Everything about a formation that no kit changes. */
-export function prepareFormation(id: FormationId, seed: number, controls: FormationControls, loose = 1): PreparedFormation {
+export function prepareFormation(id: FormationId, seed: number, controls: FormationControls, loose = 1, bridge = 0): PreparedFormation {
   const core = planFormationCore(id, seed, { ...controls, rubble: controls.rubble * loose });
-  return { core, bodies: prepareBodies(core.bodies, seed), controls, seed };
+  return { core, bodies: prepareBodies(core.bodies, seed, bridge), controls, seed };
 }
 
 /** Give laid pieces their surface streams and the colours of their scans. */
@@ -74,12 +74,12 @@ export function standWithin(
   return items.map(({ shape, stance }, index) => standPiece(shape, stance, levels[index]));
 }
 
-/** As many of the largest stones as a number of triangles allows at their coarsest, in their own order. */
-function largest<Item extends { readonly shape: PieceShape; readonly longest: number }>(items: readonly Item[], budget: number): Item[] {
+/** As many of the largest stones as a number of triangles allows in a level, in their own order. */
+function largest<Item extends { readonly shape: PieceShape; readonly longest: number }>(items: readonly Item[], budget: number, level: number): Item[] {
   let left = budget;
   const kept = new Set(
     [...items].sort((a, b) => b.longest - a.longest).filter(({ shape: { levels } }) => {
-      left -= levels[levels.length - 1].length / 3;
+      left -= levels[Math.min(level, levels.length - 1)].length / 3;
       return left >= 0;
     })
   );
@@ -94,7 +94,10 @@ export function buildPieceFormation(
   detail: number,
   reserved?: ReservedSpace
 ): Formation {
-  const { budget, distantShare } = PIECE_CONFIG.laying;
+  const { budget, distantShare, densest, far } = PIECE_CONFIG.laying;
+  /** What a coarser level may spend, and how much larger the cells of its core and mantles are. */
+  const spent = detail ** far.thrift;
+  const growth = Math.min(far.mostGrowth, Math.max(1, spent ** -0.5));
   const near = bodies.filter(({ body }) => !body.distant);
   const height = Math.max(1, ...near.map((body) => body.height));
   const weights = bodies.map(({ area, body }) => area * (body.distant ? distantShare : 1));
@@ -117,7 +120,7 @@ export function buildPieceFormation(
     const { size, colour } = laying;
     const own = hashStoneCell(laying.seed, place, seed) >>> 0;
     const share = weights[place] / whole;
-    const allowed = (role: PieceRole): number => budget[role] * detail * share;
+    const allowed = (role: PieceRole): number => budget[role] * spent * share;
     const stones = shelf.standing(laying.pieces, 'boulder');
     const boulders = body.distant ? [] : layBoulders(prepared, stones, own, laying.boulders, size);
     const mine = lying.filter((item) => item.place === place);
@@ -130,9 +133,11 @@ export function buildPieceFormation(
     };
     const part = body.part === 'prism' ? 'block' : body.part;
     const faces = cladBody(prepared, shelf.fronts(laying.pieces), stones, {
-      seed: own, cover: laying.cover, size, sink: laying.sink, budget: allowed('face'), reserved
+      seed: own, cover: laying.cover, size, sink: laying.sink,
+      budget: spent < 1 ? Math.min(allowed('face'), prepared.area * densest * spent) : allowed('face'),
+      near: budget.face * share, kept: 1 - far.bare * Math.max(0, 1 - detail) ** 2, reserved
     });
-    const hidden = splitCreases(prepared.core, SMOOTH_CORE);
+    const hidden = splitCreases(prepared.core(growth), SMOOTH_CORE);
     const clear = (laid: readonly LaidPiece[]): readonly LaidPiece[] =>
       reserved === undefined ? laid : laid.filter(({ positions }) => !intrudes(positions, reserved));
     const finish = (laid: readonly LaidPiece[], as: FormationPiece['part'], settings: Surroundings): FormationPiece[] =>
@@ -140,22 +145,25 @@ export function buildPieceFormation(
     const mantles = (rocks: readonly FormationPiece[]): FormationPiece[] =>
       (['moss', 'snow'] as const).flatMap((kind) => {
         const layer = drape(
-          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, body.distant ? DISTANT_CELL : 1
+          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, growth * (body.distant ? DISTANT_CELL : 1)
         );
         return layer === undefined ? [] : [{ part: 'block' as const, place, mesh: dressMantle(kind, layer, { index, seed, height }) }];
       });
-    const scree = (budget.loose * detail * mine.length) / Math.max(1, lying.length);
+    const scree = (budget.loose * mine.length) / Math.max(1, lying.length);
+    // Every level draws from the stones of the nearest one, so that none appears from afar.
+    const standing = (items: ReturnType<typeof layLoose>, whole: number): readonly LaidPiece[] =>
+      clear(standWithin(largest(largest(items, whole, NEAR_LEVELS - 1), whole * spent, NEAR_LEVELS), whole * spent));
     const rocks = [
       ...(hidden.indices.length > 0 ? [{ part, place, mesh: dress(hidden, part, surroundings) }] : []),
       ...finish(
         [
           ...faces,
-          ...clear(standWithin(largest(boulders, allowed('boulder')), allowed('boulder')))
+          ...standing(boulders, budget.boulder * share)
         ],
         part,
         surroundings
       ),
-      ...finish(clear(standWithin(largest(loose, scree), scree)), 'rubble', { ...surroundings, wind: undefined })
+      ...finish(standing(loose, scree), 'rubble', { ...surroundings, wind: undefined })
     ];
     return [...rocks, ...mantles(rocks)];
   });

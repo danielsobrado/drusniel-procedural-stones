@@ -52,6 +52,11 @@ laying:
   budget: { face: 285000, boulder: 45000, loose: 45000 }
   # Far scenery needs this share of the triangles per square metre.
   distantShare: 0.12
+  # Most triangles per square metre that faces are worth on levels below detail 1.
+  densest: 750
+  # Coarser levels spend this power of their detail, and the cells of the core behind the
+  # pieces, of snow and of moss grow up to `mostGrowth` times. They leave up to `bare` of the rock to the core.
+  far: { thrift: 1.2, mostGrowth: 2, bare: 0.2 }
   face:
     # Largest patch relative to the width of the face it lies on, and its smallest side.
     around: 2.4

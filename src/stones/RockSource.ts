@@ -24,6 +24,8 @@ export interface PieceControls {
   readonly size: number;
   /** How deep pieces sit in the rock. */
   readonly sink: number;
+  /** Joints of a formation narrower than this many metres are clad as if they were closed. */
+  readonly bridge: number;
   readonly boulders: number;
   readonly loose: number;
   /** Share of the pieces' own colour over the palette. */

@@ -4,7 +4,7 @@ import type { CoreBody } from '../formation/FormationMesh';
 import { StoneRandom } from '../StoneRandom';
 import { smoothstep } from '../StoneVertexShading';
 import type { LaidPiece } from './LaidBuilder';
-import { standPiece } from './LoosePieces';
+import { standPiece, type Stance } from './LoosePieces';
 import { finestNormals, type PieceFront, type PieceShape } from './PieceShape';
 import { intrudes, RESERVED_SLACK, type Point, type ReservedSpace } from './PieceTypes';
 import { cross, SmoothSurface, unit, walkSurface, type SurfaceNet } from './SurfaceWrap';
@@ -27,6 +27,8 @@ const OVERLAP_MARGIN = 0.12;
 const SEAM_REACH = 0.3;
 const SEAM_SHADE = 0.75;
 const BELOW_CORE = 0.05;
+/** How much farther back the core stands for every size its cells grow by. */
+const COARSE_INSET = 0.04;
 const BELOW_GROUND = -0.12;
 /** Pieces laid nearby whose kind and turn are not repeated. */
 const REMEMBERED = 4;
@@ -65,7 +67,8 @@ export interface PreparedBody {
   /** Square metres in sight. */
   readonly area: number;
   readonly height: number;
-  readonly core: FacetNet;
+  /** The rock behind the pieces, meshed in cells this many times the usual ones. */
+  readonly core: (growth: number) => FacetNet;
 }
 
 /** One of the ways a front can be laid: a window of it, mirrored or not. */
@@ -79,7 +82,7 @@ interface Section {
 interface Patch {
   readonly section: Section;
   readonly positions: Float32Array;
-  readonly normals: Float32Array;
+  readonly normals: () => Float32Array;
   /** Height over the rough shape per vertex, and the cell of its foot. */
   readonly rise: Float32Array;
   readonly cells: Float64Array;
@@ -103,11 +106,11 @@ function within(bounds: CoreBody['bounds'], x: number, y: number, z: number, mar
   );
 }
 
-/** Smooth every body, mesh its hidden core and scatter spots over what can be seen of it. */
-export function prepareBodies(bodies: readonly CoreBody[], seed: number): PreparedBody[] {
+/** Smooth every body, closing joints narrower than `bridge`, mesh its hidden core and scatter spots over what can be seen of it. */
+export function prepareBodies(bodies: readonly CoreBody[], seed: number, bridge = 0): PreparedBody[] {
   const { pitch, inset, floor } = PIECE_CONFIG.laying;
   const surfaces = bodies.map(({ distance, bounds, distant }) =>
-    new SmoothSurface(distance, bounds, distant ? pitch * 2 : pitch, floor, REACH)
+    new SmoothSurface(distance, bounds, distant ? pitch * 2 : pitch, floor, REACH, bridge)
   );
   return bodies.map((body, place) => {
     const surface = surfaces[place];
@@ -117,34 +120,52 @@ export function prepareBodies(bodies: readonly CoreBody[], seed: number): Prepar
           index === place || !within(other.bounds, x, y, z, REACH) ? nearest : Math.min(nearest, other.distance(x, y, z)),
         REACH
       );
-    const cell = body.distant ? pitch * 2 : pitch;
-    const inside = (x: number, y: number, z: number): number => surface.distance(x, y, z) + inset;
     const { min, max } = body.bounds;
-    const field: SolidField<number> = {
-      parts: [0],
-      bounds: { min: [min[0] - cell, CORE_FLOOR, min[2] - cell], max: [max[0] + cell, max[1] + cell, max[2] + cell] },
-      slack: 0,
-      boxOf: () => [[-Infinity, -Infinity, -Infinity], [Infinity, Infinity, Infinity]],
-      shape: inside,
-      surface: inside
+    /** The core and the middles of its triangles, without what other rock hides. */
+    const mesh = (growth: number): { net: FacetNet; faces: readonly { corners: readonly Point[]; middle: Point }[] } => {
+      const cell = pitch * growth * (body.distant ? 2 : 1);
+      // Coarse cells cut corners, so their core stands farther back.
+      const back = inset + (growth - 1) * COARSE_INSET;
+      const inside = (x: number, y: number, z: number): number => surface.distance(x, y, z) + back;
+      const field: SolidField<number> = {
+        parts: [0],
+        bounds: { min: [min[0] - cell, CORE_FLOOR, min[2] - cell], max: [max[0] + cell, max[1] + cell, max[2] + cell] },
+        slack: 0,
+        boxOf: () => [[-Infinity, -Infinity, -Infinity], [Infinity, Infinity, Infinity]],
+        shape: inside,
+        surface: inside
+      };
+      const net = meshField(field, cell, CORE_FLOOR);
+      const indices: number[] = [];
+      const facings: number[] = [];
+      const faces: { corners: readonly Point[]; middle: Point }[] = [];
+      for (let face = 0; face < net.indices.length; face += 3) {
+        const corners = [0, 1, 2].map((corner) => {
+          const at = net.indices[face + corner] * 3;
+          return [net.positions[at], net.positions[at + 1], net.positions[at + 2]] as Point;
+        });
+        const [a, b, c] = corners;
+        const middle: Point = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+        if (around(...middle) < -BURIED) {
+          continue;
+        }
+        indices.push(net.indices[face], net.indices[face + 1], net.indices[face + 2]);
+        facings.push(net.facings[face], net.facings[face + 1], net.facings[face + 2]);
+        faces.push({ corners, middle });
+      }
+      return { net: { positions: net.positions, indices, facings }, faces };
     };
-    const net = meshField(field, cell, CORE_FLOOR);
+    const { net, faces } = mesh(1);
+    const cores = new Map([[1, net]]);
+    const core = (growth: number): FacetNet => {
+      const known = cores.get(growth) ?? mesh(growth).net;
+      cores.set(growth, known);
+      return known;
+    };
     const random = StoneRandom.fromSeed(seed).fork(`spots:${place}`);
-    const indices: number[] = [];
-    const facings: number[] = [];
     const spots: SurfaceSpot[] = [];
     let area = 0;
-    for (let face = 0; face < net.indices.length; face += 3) {
-      const [a, b, c] = [0, 1, 2].map((corner) => {
-        const at = net.indices[face + corner] * 3;
-        return [net.positions[at], net.positions[at + 1], net.positions[at + 2]] as Point;
-      });
-      const middle: Point = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-      if (around(...middle) < -BURIED) {
-        continue;
-      }
-      indices.push(net.indices[face], net.indices[face + 1], net.indices[face + 2]);
-      facings.push(net.facings[face], net.facings[face + 1], net.facings[face + 2]);
+    for (const { corners: [a, b, c], middle } of faces) {
       const size = Math.hypot(...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]])) / 2;
       if (middle[1] < 0) {
         continue;
@@ -159,7 +180,7 @@ export function prepareBodies(bodies: readonly CoreBody[], seed: number): Prepar
         spots.push({ point: own, normal: surface.normal(own) });
       }
     }
-    return { body, surface, around, spots, area, height: Math.max(1, max[1]), core: { positions: net.positions, indices, facings } };
+    return { body, surface, around, spots, area, height: Math.max(1, max[1]), core };
   });
 }
 
@@ -298,7 +319,7 @@ function layPatch(prepared: PreparedBody, net: SurfaceNet, section: Section, { w
     positions[vertex * 3 + 1] = foot[1] + normal[1] * stand;
     positions[vertex * 3 + 2] = foot[2] + normal[2] * stand;
   }
-  return { section, positions, normals: finestNormals(positions, front.from[first].levels, (level) => oriented(level, mirror)), rise, cells, feet, barred, area: width * height, first, stretch: Math.max(width / (to - from), height / natural), middle };
+  return { section, positions, normals: () => finestNormals(positions, front.from[first].levels, (level) => oriented(level, mirror)), rise, cells, feet, barred, area: width * height, first, stretch: Math.max(width / (to - from), height / natural), middle };
 }
 
 /** Weight of the knot `side` steps from the nearest one, for a point `offset` past it. */
@@ -335,17 +356,89 @@ export interface FaceWish {
   readonly sink: number;
   /** Triangles this body may use. */
   readonly budget: number;
+  /** The same at the nearest level, whose pieces the coarser ones share. */
+  readonly near: number;
+  /** Share of the nearest level's covered rock that is still clad; the core shows on the rest. */
+  readonly kept: number;
   /** Relief sinks into the rock where it would enter this space. */
   readonly reserved?: ReservedSpace;
 }
 
+/** A patch before it is bent: where it goes and how large it is. */
+interface PlannedPatch {
+  readonly section: Section;
+  readonly spot: SurfaceSpot;
+  readonly heading: Point;
+  readonly level: boolean;
+  readonly lay: Omit<Lay, 'first'>;
+  /** Spots that were covered before it. */
+  readonly after: number;
+}
+
+interface PlannedCap {
+  readonly shape: PieceShape;
+  readonly stance: Stance;
+}
+
+/** What is laid on a body, the same at every level of detail. */
+interface Plan {
+  readonly patches: readonly PlannedPatch[];
+  readonly caps: readonly PlannedCap[];
+  readonly covered: number;
+}
+
+const plans = new WeakMap<PreparedBody, { readonly key: string; readonly plan: Plan }>();
+
+/** Finest level of a section that its budget can pay for, before overlaps are cut away. */
+function firstLevel({ front, from, to }: Section, { width, height }: Omit<Lay, 'first'>, area: number, budget: number): number {
+  const needed = (budget / Math.max(1, area)) * OVERLAPS;
+  const share = (to - from) / front.shape.size[0];
+  return Math.max(0, front.levels.filter(({ length }) => ((length / 3) * share) / (width * height) >= needed).length - 1);
+}
+
+function bend(prepared: PreparedBody, { section, spot, heading, level, lay }: PlannedPatch, first: number, reserved?: ReservedSpace): Patch {
+  const net = walkSurface(prepared.surface, spot.point, heading, netOf(lay.width / 2), netOf(lay.height / 2), level);
+  return layPatch(prepared, net, section, { ...lay, first }, reserved);
+}
+
 /** Lay faces over a body until they cover it. */
 export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], stones: readonly PieceShape[], wish: FaceWish): LaidPiece[] {
+  const { budget, near, kept, reserved, seed, cover, size, sink } = wish;
+  const bent = new Map<PlannedPatch, Patch>();
+  const key = JSON.stringify([seed, cover, size, sink, near, [...fronts.map(({ shape }) => shape), ...stones].map((shape) => shape.key)]);
+  let plan = plans.get(prepared)?.key === key ? plans.get(prepared)?.plan : undefined;
+  if (plan === undefined) {
+    plan = planBody(prepared, fronts, stones, wish, (planned) => {
+      const first = firstLevel(planned.section, planned.lay, prepared.area, near);
+      const patch = bend(prepared, planned, first, reserved);
+      if (first === firstLevel(planned.section, planned.lay, prepared.area, budget)) {
+        bent.set(planned, patch);
+      }
+      return patch.middle;
+    });
+    plans.set(prepared, { key, plan });
+  }
+  const { patches, caps, covered } = plan;
+  const laid = patches
+    .filter(({ after }) => after <= covered * kept)
+    .map((planned) => bent.get(planned) ?? bend(prepared, planned, firstLevel(planned.section, planned.lay, prepared.area, budget), reserved));
+  const level = budget < near ? CAP_LEVEL + 1 : CAP_LEVEL;
+  const standing = caps
+    .map(({ shape, stance }) => standPiece(shape, stance, level))
+    .filter(({ positions }) => reserved === undefined || !intrudes(positions, reserved));
+  return [...trimPatches(prepared, laid, budget), ...standing];
+}
+
+/** Deal faces out over a body; `lay` bends one and returns the cells that it covers. */
+function planBody(
+  prepared: PreparedBody, fronts: readonly PieceFront[], stones: readonly PieceShape[], wish: FaceWish,
+  lay: (planned: PlannedPatch) => ReadonlySet<number>
+): Plan {
   const { face } = PIECE_CONFIG.laying;
-  const { surface, spots } = prepared;
+  const { spots } = prepared;
   const sections = sectionsOf(fronts);
   if (sections.length === 0 || spots.length === 0) {
-    return [];
+    return { patches: [], caps: [], covered: 0 };
   }
   const random = StoneRandom.fromSeed(wish.seed).fork('faces');
   const nearby = new Map<number, number[]>();
@@ -358,16 +451,13 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
       list.push(index);
     }
   });
-  /** Triangles per square metre that the budget can pay for at the most, before overlaps are cut away. */
-  const needed = (wish.budget / Math.max(1, prepared.area)) * OVERLAPS;
   const covered = new Uint8Array(spots.length);
   let done = 0;
-  const patches: Patch[] = [];
-  const laid: { section: Section; at: Point }[] = [];
+  const patches: PlannedPatch[] = [];
   const order = spots.map((_, index) => ({ index, turn: random.next() })).sort((a, b) => a.turn - b.turn);
 
   /** Stand a whole stone round rock too slim to clad. Returns how many spots it takes. */
-  const caps: LaidPiece[] = [];
+  const caps: PlannedCap[] = [];
   const capWith = ({ point, normal }: SurfaceSpot, thick: number, stream: StoneRandom): number => {
     const reach = Math.max(thick, face.thinnest / 2) * CAP_ROOM;
     const middle: Point = [point[0] - normal[0] * thick, point[1] - normal[1] * thick, point[2] - normal[2] * thick];
@@ -375,9 +465,9 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
       const shape = stones[stream.integer(0, stones.length - 1)];
       const wide = (reach * 2) / Math.max(shape.size[0], shape.size[2]);
       const high = Math.min(wide * CAP_TALL, (reach * 2 * CAP_TALL) / shape.size[1]);
-      caps.push(standPiece(shape, {
+      caps.push({ shape, stance: {
         at: [middle[0], middle[1] - (shape.size[1] * high) / 2, middle[2]], scale: [wide, high, wide], yaw: stream.range(0, Math.PI * 2), tilt: [0, 0]
-      }, CAP_LEVEL));
+      } });
     }
     let taken = 0;
     spots.forEach((other, at) => {
@@ -398,8 +488,8 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
     }
     const spot = spots[index];
     const stream = random.fork(`patch:${index}`);
-    const near = laid
-      .map(({ section, at }) => ({ section, away: Math.hypot(at[0] - spot.point[0], at[1] - spot.point[1], at[2] - spot.point[2]) }))
+    const near = patches
+      .map(({ section, spot: { point: at } }) => ({ section, away: Math.hypot(at[0] - spot.point[0], at[1] - spot.point[1], at[2] - spot.point[2]) }))
       .sort((a, b) => a.away - b.away)
       .slice(0, Math.min(REMEMBERED, sections.length - 1))
       .map(({ section }) => section);
@@ -441,14 +531,9 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
     const calm = level ? 1 : face.topRelief;
     const deep = calm * Math.min(even * face.relief, Math.max(face.leastRelief, thick * face.mostRelief) / Math.max(high - low, 0.01));
 
-    const share = natural[0] / front.shape.size[0];
-    const dense = front.levels.filter(({ length }) => ((length / 3) * share) / (width * tall) >= needed);
-    const first = Math.max(0, dense.length - 1);
-    const net = walkSurface(surface, spot.point, heading, netOf(width / 2), netOf(tall / 2), level);
-    patches.push(layPatch(prepared, net, section, { width, height: tall, deep, base: -low * deep, first }, wish.reserved));
-    laid.push({ section, at: spot.point });
-
-    for (const key of patches[patches.length - 1].middle) {
+    const planned = { section, spot, heading, level, lay: { width, height: tall, deep, base: -low * deep }, after: done };
+    patches.push(planned);
+    for (const key of lay(planned)) {
       for (const other of nearby.get(key) ?? []) {
         covered[other] = 1;
         done += 1;
@@ -456,7 +541,7 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
       nearby.delete(key);
     }
   }
-  return [...trimPatches(prepared, patches, wish.budget), ...caps.filter(({ positions }) => wish.reserved === undefined || !intrudes(positions, wish.reserved))];
+  return { patches, caps, covered: done };
 }
 
 /** Drop what lies under other pieces, under the core or in other rock, and pick levels that fit the budget. */
@@ -536,7 +621,7 @@ function trimPatches({ around }: PreparedBody, patches: readonly Patch[], budget
   return patches.map(({ section, positions, normals }, patch) => ({
     shape: section.front.shape,
     positions,
-    normals,
+    normals: normals(),
     seams: kept[patch].seams,
     indices: kept[patch].levels[chosen[patch]]
   }));
@@ -568,24 +653,32 @@ function torn(positions: Float32Array, a: number, b: number, c: number, longest:
   return apart(positions, a, b) > longest || apart(positions, b, c) > longest || apart(positions, c, a) > longest;
 }
 
+/** Levels that pieces show from near by; coarser ones are for far scenery, or a last resort. */
+export const NEAR_LEVELS = 3;
+
 /** The finest levels that stay within a number of triangles; the densest pieces give way first. */
 export function levelsWithin(
   pieces: readonly { readonly counts: readonly number[]; readonly area: number }[], budget: number
 ): number[] {
   const chosen = pieces.map(() => 0);
   let total = pieces.reduce((sum, { counts }) => sum + counts[0], 0);
+  let coarsest = NEAR_LEVELS;
   while (total > budget) {
     let densest = -1;
     let most = 0;
     pieces.forEach(({ counts, area }, index) => {
       const level = chosen[index];
-      if (level + 1 < counts.length && counts[level] / area > most) {
+      if (level + 1 < Math.min(coarsest, counts.length) && counts[level] / area > most) {
         most = counts[level] / area;
         densest = index;
       }
     });
     if (densest < 0) {
-      break;
+      if (coarsest === Infinity) {
+        break;
+      }
+      coarsest = Infinity;
+      continue;
     }
     const { counts } = pieces[densest];
     total += counts[chosen[densest] + 1] - counts[chosen[densest]];

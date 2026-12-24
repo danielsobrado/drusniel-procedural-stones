@@ -13,9 +13,11 @@ const EDGE_DROP = 2.6;
 const LARGEST_GRID = 60000;
 const PATCHY = 0.3;
 /** Smoothing passes for the rock below the layer and for its depth. */
-const PASSES = { ground: 6, depth: 3 } as const;
+const PASSES = { ground: 6, depth: 5 } as const;
 /** Depth at which the border of the layer passes into the rock. */
 const SUNK = 0.05;
+/** Depth of the smoothed layer at which it ends. */
+const HEM = 0.02;
 /** Share of the full depth from which the layer hides the shape of the rock. */
 const WHOLE = 0.5;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -111,16 +113,26 @@ export function drape(
 
   const positions: number[] = [];
   const known = new Map<number, number>();
-  const put = (at: number): number => {
-    let vertex = known.get(at);
-    if (vertex === undefined) {
-      vertex = positions.length / 3;
-      const share = smoothstep(layer[at], 0, depth * WHOLE);
-      const y = (tops[at] - SUNK) * (1 - share) + (base[at] + layer[at]) * share;
-      positions.push(startX + (at % columns) * cell, y, startZ + Math.floor(at / columns) * cell);
-      known.set(at, vertex);
+  const keep = (key: number, x: number, y: number, z: number): number => {
+    const vertex = known.get(key) ?? positions.length / 3;
+    if (!known.has(key)) {
+      positions.push(x, y, z);
+      known.set(key, vertex);
     }
     return vertex;
+  };
+  const xOf = (at: number): number => startX + (at % columns) * cell;
+  const zOf = (at: number): number => startZ + Math.floor(at / columns) * cell;
+  const put = (at: number): number => {
+    const share = smoothstep(layer[at], HEM, depth * WHOLE);
+    return keep(at, xOf(at), (tops[at] - SUNK) * (1 - share) + (base[at] + layer[at]) * share, zOf(at));
+  };
+  /** Where the layer runs out between two points of the grid. The edge follows it, not the grid. */
+  const hem = (inner: number, outer: number): number => {
+    const share = Math.min(0.98, Math.max(0.02, (layer[inner] - HEM) / (layer[inner] - layer[outer])));
+    const mix = (from: number, to: number): number => from + (to - from) * share;
+    const key = columns * rows * (1 + Math.min(inner, outer)) + Math.max(inner, outer);
+    return keep(key, mix(xOf(inner), xOf(outer)), mix(tops[inner], tops[outer]) - SUNK, mix(zOf(inner), zOf(outer)));
   };
   const indices: number[] = [];
   for (let row = 0; row < rows - 1; row += 1) {
@@ -128,11 +140,17 @@ export function drape(
       const at = row * columns + column;
       const corners = [at, at + columns, at + columns + 1, at + 1];
       const heights = corners.map((corner) => base[corner]);
-      if (Math.max(...heights) - Math.min(...heights) > drop || !corners.some((corner) => layer[corner] > SUNK * 0.5)) {
+      if (Math.max(...heights) - Math.min(...heights) > drop) {
         continue;
       }
-      const ring = corners.map(put);
-      indices.push(ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]);
+      const ring = corners.flatMap((corner, index) => {
+        const next = corners[(index + 1) % corners.length];
+        const [own, other] = [layer[corner] > HEM, layer[next] > HEM];
+        return [...(own ? [put(corner)] : []), ...(own === other ? [] : [own ? hem(corner, next) : hem(next, corner)])];
+      });
+      for (let side = 2; side < ring.length; side += 1) {
+        indices.push(ring[0], ring[side - 1], ring[side]);
+      }
     }
   }
   if (indices.length === 0) {

@@ -26,11 +26,11 @@ export function formationFor(request: FormationRequest): Formation {
 let prepared: { readonly key: string; readonly formation: PreparedFormation } | undefined;
 
 /** The planned formation for a request; kits change often and leave it as it is. */
-export function preparedFor({ id, seed, controls }: FormationRequest, loose: number): PreparedFormation {
+export function preparedFor({ id, seed, controls }: FormationRequest, loose: number, bridge: number): PreparedFormation {
   // The density of generated meshes does not concern rock laid from pieces.
-  const key = JSON.stringify([keyOf({ id, seed, controls: { ...controls, detail: 1 } }), loose]);
+  const key = JSON.stringify([keyOf({ id, seed, controls: { ...controls, detail: 1 } }), loose, bridge]);
   if (prepared?.key !== key) {
-    prepared = { key, formation: prepareFormation(id, seed, controls, loose) };
+    prepared = { key, formation: prepareFormation(id, seed, controls, loose, bridge) };
   }
   return prepared.formation;
 }

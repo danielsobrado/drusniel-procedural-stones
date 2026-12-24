@@ -389,7 +389,7 @@ function composeFormationScene(
   const settings = buildSettings(recipe);
   const { source } = recipe;
   const prepared = source.kind === 'pieces'
-    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose))
+    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, source.bridge))
     : undefined;
   const { pieces, stand, radius, height } =
     prepared === undefined
