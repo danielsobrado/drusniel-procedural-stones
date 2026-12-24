@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ProjectState } from '../app/ProjectState';
 import { trianglesOf } from '../export/LevelExport';
 import type { LevelSpec } from '../stones/DetailLevels';
+import { loadPieces, piecesOf, readyPieces } from '../stones/DetailPieces';
 import { PreviewBuilder } from './PreviewBuilder';
 import { geometryKey } from './previewKey';
 import { unpackMesh } from './PreviewPacket';
@@ -61,13 +62,19 @@ export class LevelStore {
     this.key = '';
   }
 
-  private request(state: ProjectState, key: string): Promise<BuiltLevels> {
+  private async request(state: ProjectState, key: string): Promise<BuiltLevels> {
+    const needed = piecesOf(state);
+    await loadPieces(needed);
+    if (key !== this.key) {
+      return new Promise(() => undefined);
+    }
+    const pieces = readyPieces(needed);
     this.builder ??= new PreviewBuilder();
     const { builder } = this;
     return new Promise((resolve, reject) => {
       builder.request(
         'levels',
-        { state, draft: false, detail: 1, turn: 0 },
+        { state, draft: false, detail: 1, turn: 0, pieces },
         ({ levels, bounds }) => {
           if (key !== this.key) {
             return;

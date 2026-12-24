@@ -20,9 +20,9 @@ function buffersOf(scenes: readonly RockScene[]): ArrayBuffer[] {
 }
 
 /** One reply per request, in order. */
-host.onmessage = ({ data: { id, recipe, details, model } }) => {
+host.onmessage = ({ data: { id, recipe, details, model, pieces } }) => {
   try {
-    const scenes = generateRockLevels(recipe, details, { model });
+    const scenes = generateRockLevels(recipe, details, { model, pieces });
     host.postMessage({ id, scenes }, buffersOf(scenes));
   } catch (error) {
     host.postMessage({ id, error: error instanceof Error ? error.message : String(error) }, []);

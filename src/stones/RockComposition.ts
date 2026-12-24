@@ -41,7 +41,11 @@ import {
 } from './StoneGeneration';
 import { recipeAtSize, viewAtSize } from './SceneSize';
 import { stageParam } from './StoneStages';
+import { layingFor, pieceShelfFor, rockFromPieces } from './PieceRocks';
 import { composeTor } from './TorComposition';
+import type { PieceSet } from '../world/stones/pieces/PieceGeometry';
+import { intrudes, type ReservedSpace } from '../world/stones/pieces/PieceTypes';
+import { buildPieceFormation, prepareFormation, type PreparedFormation } from '../world/stones/pieces/PieceFormation';
 
 /** Stones from this size step down are too small for cracks and pits. */
 const PLAIN_TIER = 2;
@@ -53,6 +57,8 @@ const PAIR_LEAST_RADIUS = 0.8;
 
 export type GroundHeight = (x: number, z: number) => number;
 
+const LEVEL: GroundHeight = () => 0;
+
 export interface CompositionOptions {
   /** Mesh density relative to the authored one. */
   readonly detail?: number;
@@ -62,10 +68,18 @@ export interface CompositionOptions {
   readonly model?: IndexedPositions;
   /** The recipe's formation, when it is already built. */
   readonly formation?: Formation;
+  /** Geometry of the detail pieces that a recipe with the `pieces` source is built from. */
+  readonly pieces?: PieceSet;
+  /** The recipe's formation, when it is already planned for detail pieces. */
+  readonly prepared?: PreparedFormation;
+  /** Space that detail pieces keep clear of; nothing when absent. */
+  readonly reserved?: ReservedSpace;
 }
 
 /** A rock with its place in the scene. */
 export interface PlacedRock {
+  /** Index of the rock in its scene, by which a source names its kit; loose rock may have none. */
+  readonly place?: number;
   readonly settings: StoneBuildSettings;
   readonly mesh: StoneMeshData;
   readonly x: number;
@@ -163,6 +177,7 @@ function clippedAt<T extends StoneBuildSettings>(settings: T, detail: number): T
 }
 
 interface Spot {
+  readonly place: number;
   readonly x: number;
   readonly z: number;
   readonly yaw: number;
@@ -173,12 +188,25 @@ interface Spot {
 function placeRock(
   settings: StoneBuildSettings,
   mesh: StoneMeshData,
-  { x, z, yaw, scale, ground }: Spot,
+  { place, x, z, yaw, scale, ground }: Spot,
   remesh: RemeshableRock['remesh']
 ): RemeshableRock {
   const { metrics } = mesh;
   const sunk = -metrics.embed * metrics.height * scale * 0.5;
-  return { settings, mesh, x, y: ground + sunk, z, yaw, scale, ground, remesh };
+  return { place, settings, mesh, x, y: ground + sunk, z, yaw, scale, ground, remesh };
+}
+
+/** Makes the mesh of a rock at a share of its authored density. */
+type Mesher = (settings: StoneBuildSettings, place: number, scale: number, detail: number, base?: number) => StoneMeshData;
+
+/** Rocks as the recipe's source makes them: generated, or pieces fitted to the size of the generated rock. */
+function mesherFor({ source }: RockRecipe, { pieces }: CompositionOptions): Mesher {
+  if (source.kind === 'procedural') {
+    return (settings, _place, _scale, detail, base) => meshAt(settings, detail, base);
+  }
+  const shelf = pieceShelfFor(source, pieces);
+  return (settings, place, scale, detail, base) =>
+    rockFromPieces(shelf, layingFor(source, place), meshAt(settings, 1, base), settings, place, scale, detail);
 }
 
 /** Both halves of a split stone, parted along their break. */
@@ -226,8 +254,8 @@ function placePair(
 function composeSingle(recipe: RockRecipe, detail: number, options: CompositionOptions): Composition {
   const settings = buildSettings(recipe);
   const { scale, model, sculpt } = recipe;
-  const spot: Spot = { x: 0, z: 0, yaw: 0, scale, ground: options.groundAt?.(0, 0) ?? 0 };
-  if (recipe.formationPair && model === null && isClippedStone(settings)) {
+  const spot: Spot = { place: 0, x: 0, z: 0, yaw: 0, scale, ground: options.groundAt?.(0, 0) ?? 0 };
+  if (recipe.formationPair && model === null && recipe.source.kind === 'procedural' && isClippedStone(settings)) {
     const parent = resolveLabRecipe(settings);
     if (stoneFormationSplits(parent)) {
       const pair = placePair(settings, parent, spot, SINGLE_GAP_ROLL, createLabWorldConfig());
@@ -235,9 +263,10 @@ function composeSingle(recipe: RockRecipe, detail: number, options: CompositionO
     }
   }
 
+  const meshed = mesherFor(recipe, options);
   let mesh: StoneMeshData;
   if (model === null) {
-    mesh = meshAt(settings, sculpt === null ? detail : 1);
+    mesh = meshed(settings, 0, scale, sculpt === null ? detail : 1);
   } else if (options.model === undefined) {
     throw new Error(`The recipe is made from the outside model "${model}"; supply its geometry.`);
   } else {
@@ -249,7 +278,8 @@ function composeSingle(recipe: RockRecipe, detail: number, options: CompositionO
   }
   let base: SculptBase | undefined;
   if (sculpt !== null) {
-    const prepared = prepareSculptMesh(mesh, sculpt.resolution);
+    // Brushes weld and refine the mesh, which leaves the colours of a scan behind.
+    const prepared = prepareSculptMesh({ ...mesh, scanGains: undefined, scanColors: undefined }, sculpt.resolution);
     base = { mesh: prepared, key: sculptKey(prepared) };
     const offsets = decodeSculpt(sculpt, base.key, prepared.metrics.vertexCount);
     mesh = offsets === undefined ? prepared : applySculptOffsets(prepared, offsets);
@@ -259,12 +289,23 @@ function composeSingle(recipe: RockRecipe, detail: number, options: CompositionO
   const fixed = sculpt !== null || model !== null;
   return compositionOf(
     {
-      rocks: [placeRock(settings, mesh, spot, (at) => (fixed ? mesh : meshAt(settings, at)))],
+      rocks: [placeRock(settings, mesh, spot, (at) => (fixed ? mesh : meshed(settings, 0, scale, at)))],
       radius: Math.max(metrics.footprintRadius * scale, SINGLE_LEAST_RADIUS),
       height: metrics.height * scale
     },
     { sculpt: base }
   );
+}
+
+/** Rocks of pieces that stay out of reserved space; every rock keeps its place. */
+function clearRocks(rocks: readonly RemeshableRock[], { source }: RockRecipe, { reserved }: CompositionOptions): readonly RemeshableRock[] {
+  if (reserved === undefined || source.kind === 'procedural') {
+    return rocks;
+  }
+  return rocks.filter(({ mesh, x, y, z, yaw, scale }) => {
+    const [cos, sin] = [Math.cos(yaw) * scale, Math.sin(yaw) * scale];
+    return !intrudes(mesh.positions, reserved, (px, py, pz) => [x + px * cos + pz * sin, y + py * scale, z + pz * cos - px * sin]);
+  });
 }
 
 /** Footprint and top of rocks placed around the origin. */
@@ -282,28 +323,33 @@ function composeTorScene(
   recipe: RockRecipe,
   rock: FracturedRockId,
   detail: number,
-  groundAt: GroundHeight
+  options: CompositionOptions
 ): Composition {
+  const groundAt = options.groundAt ?? LEVEL;
+  const meshed = mesherFor(recipe, options);
   const { nearDetail, debrisDetail } = FRACTURED_ROCK_CONFIG.mesh;
-  const rocks = composeTor(rock, recipe.cluster).map((stone) => {
+  const rocks = composeTor(rock, recipe.cluster).map((stone, place) => {
     const settings = { ...buildSettings(recipe), archetype: stone.rock, seed: stone.seed };
     const base = stone.debris ? debrisDetail : nearDetail;
     return placeRock(
       settings,
-      meshAt(settings, detail, base),
-      { ...stone, ground: groundAt(stone.x, stone.z) },
-      (at) => meshAt(settings, at, base)
+      meshed(settings, place, stone.scale, detail, base),
+      { ...stone, place, ground: groundAt(stone.x, stone.z) },
+      (at) => meshed(settings, place, stone.scale, at, base)
     );
   });
-  return compositionOf({ rocks, ...extentOf(rocks, recipe.cluster.radius) });
+  return compositionOf({ rocks: clearRocks(rocks, recipe, options), ...extentOf(rocks, recipe.cluster.radius) });
 }
 
 function composeCollectionScene(
   recipe: RockRecipe,
   hero: FacetedRockId,
   detail: number,
-  groundAt: GroundHeight
+  options: CompositionOptions
 ): Composition {
+  const groundAt = options.groundAt ?? LEVEL;
+  const meshed = mesherFor(recipe, options);
+  const generated = recipe.source.kind === 'procedural';
   const authored = buildSettings(recipe);
   const plainStages = authored.stages.filter(({ kind }) => kind !== 'fissures');
   const settingsOf = (archetype: FacetedRockId, seed: number, tier: number): StoneBuildSettings => ({
@@ -324,14 +370,14 @@ function composeCollectionScene(
     recipe.cluster,
     (rock, seed, tier) => meshOf(rock, seed, tier).metrics.footprintRadius
   );
-  const rocks = stones.map((stone) => {
-    const { rock, seed, tier, x, z } = stone;
+  const rocks = stones.map((stone, place) => {
+    const { rock, seed, tier, x, z, scale } = stone;
     const settings = settingsOf(rock, seed, tier);
-    return placeRock(settings, meshOf(rock, seed, tier), { ...stone, ground: groundAt(x, z) }, (at) =>
-      meshAt(settings, at, tierDetail(tier))
-    );
+    const at = (wanted: number): StoneMeshData => meshed(settings, place, scale, wanted, tierDetail(tier));
+    const mesh = generated ? meshOf(rock, seed, tier) : at(detail);
+    return placeRock(settings, mesh, { ...stone, place, ground: groundAt(x, z) }, at);
   });
-  return compositionOf({ rocks, ...extentOf(rocks, 1) });
+  return compositionOf({ rocks: clearRocks(rocks, recipe, options), ...extentOf(rocks, 1) });
 }
 
 function composeFormationScene(
@@ -341,12 +387,19 @@ function composeFormationScene(
   options: CompositionOptions
 ): Composition {
   const settings = buildSettings(recipe);
+  const { source } = recipe;
+  const prepared = source.kind === 'pieces'
+    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose))
+    : undefined;
   const { pieces, stand, radius, height } =
-    options.formation ??
-    generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail });
+    prepared === undefined
+      ? (options.formation ??
+        generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }))
+      : buildPieceFormation(prepared, pieceShelfFor(source, options.pieces), (place) => layingFor(source, place), detail, options.reserved);
   const ground = options.groundAt?.(0, 0) ?? 0;
   return {
-    rocks: pieces.map(({ mesh, part }) => ({
+    rocks: pieces.map(({ mesh, part, place }) => ({
+      place,
       settings,
       mesh,
       part,
@@ -363,7 +416,7 @@ function composeFormationScene(
     view: FORMATION_CONFIG.kinds[id].view,
     // Coarse bodies may vanish into their neighbours, so the whole is built again.
     remeshed: (at) =>
-      composeFormationScene(recipe, id, at, { groundAt: options.groundAt }).rocks
+      composeFormationScene(recipe, id, at, { groundAt: options.groundAt, pieces: options.pieces, reserved: options.reserved, prepared }).rocks
   };
 }
 
@@ -406,7 +459,10 @@ function clusterDescriptor({ cluster, paletteKey }: RockRecipe): StoneClusterDes
 }
 
 /** An anchor, its companions and debris, as the world scatters them. */
-function composeClippedCluster(recipe: RockRecipe, detail: number, groundAt: GroundHeight): Composition {
+function composeClippedCluster(recipe: RockRecipe, detail: number, options: CompositionOptions): Composition {
+  const groundAt = options.groundAt ?? LEVEL;
+  const meshed = mesherFor(recipe, options);
+  const splits = recipe.source.kind === 'procedural';
   const descriptor = clusterDescriptor(recipe);
   const { majorRadius, minorRadius, direction, budget } = descriptor;
   const config = createLabWorldConfig({
@@ -435,15 +491,16 @@ function composeClippedCluster(recipe: RockRecipe, detail: number, groundAt: Gro
       spec.localU,
       spec.localV
     );
-    const spot: Spot = { x, z, yaw: spec.rotationY, scale: spec.scale, ground: groundAt(x, z) };
+    const place = spec.index;
+    const spot: Spot = { place, x, z, yaw: spec.rotationY, scale: spec.scale, ground: groundAt(x, z) };
     const parent = resolveLabRecipe(settings);
     let placed: PlacedGroup;
-    if (spec.splitEligible && stoneFormationSplits(parent)) {
+    if (splits && spec.splitEligible && stoneFormationSplits(parent)) {
       placed = placePair(settings, parent, spot, CLUSTER_GAP_ROLL, config);
     } else {
-      const mesh = meshAt(settings, detail);
+      const mesh = meshed(settings, place, spec.scale, detail);
       placed = {
-        rocks: [placeRock(settings, mesh, spot, (at) => meshAt(settings, at))],
+        rocks: [placeRock(settings, mesh, spot, (at) => meshed(settings, place, spec.scale, at))],
         radius: mesh.metrics.footprintRadius * spec.scale,
         height: mesh.metrics.height * spec.scale
       };
@@ -452,7 +509,7 @@ function composeClippedCluster(recipe: RockRecipe, detail: number, groundAt: Gro
     radius = Math.max(radius, Math.hypot(x, z) + placed.radius);
     height = Math.max(height, placed.height);
   }
-  return compositionOf({ rocks, radius, height });
+  return compositionOf({ rocks: clearRocks(rocks, recipe, options), radius, height });
 }
 
 /** Place every rock a recipe describes around the origin, at the size of its scene. */
@@ -473,7 +530,6 @@ export function composeRocks(recipe: RockRecipe, options: CompositionOptions = {
 function composeAuthored(recipe: RockRecipe, options: CompositionOptions): Composition {
   const { archetype, layout } = recipe;
   const detail = options.detail ?? 1;
-  const groundAt = options.groundAt ?? (() => 0);
   if (layout === 'single') {
     return composeSingle(recipe, detail, options);
   }
@@ -481,9 +537,9 @@ function composeAuthored(recipe: RockRecipe, options: CompositionOptions): Compo
     return composeFormationScene(recipe, archetype, detail, options);
   }
   if (isFacetedRockId(archetype)) {
-    return composeCollectionScene(recipe, archetype, detail, groundAt);
+    return composeCollectionScene(recipe, archetype, detail, options);
   }
   return isFracturedRockId(archetype)
-    ? composeTorScene(recipe, archetype, detail, groundAt)
-    : composeClippedCluster(recipe, detail, groundAt);
+    ? composeTorScene(recipe, archetype, detail, options)
+    : composeClippedCluster(recipe, detail, options);
 }

@@ -66,6 +66,7 @@ and optional scans. Run `npm run build:lib` in the repository, then `npm install
 | `dressing` | `true` | Bake occlusion and grow moss fronds |
 | `cover` | `false` | Plant ferns, grass and litter around the rock; needs `ground.map` |
 | `model` | none | Geometry for a recipe made from an outside model |
+| `pieces` | none | Geometry of the detail pieces that a recipe with the `pieces` source names |
 
 The result has `object`, `levels` (the generated data), `ready` and `dispose()`. The rock can be shown
 at once; `ready` settles when occlusion and plants are in place. That work runs on the calling thread
@@ -138,6 +139,40 @@ The Lab's export writes binary glTF with the levels you choose:
   `name-colonly`.
 
 Levels share one material, and in one file they share its textures.
+
+## Rocks from detail pieces
+
+A recipe's `source` says what its rocks are made of. `procedural`, the default, needs nothing from
+the host. `pieces` lays scanned or sculpted pieces over the same shapes, and the host supplies their
+geometry, because the package contains no assets and the library never loads files:
+
+```ts
+import { createRockRecipe, decodePiece, piecesNeeded, type PieceSet } from '@drusniel/procedural-stone';
+
+const recipe = createRockRecipe('red-basin', { source: { kind: 'pieces' } });
+const pieces: PieceSet = Object.fromEntries(
+  await Promise.all(
+    piecesNeeded(recipe.source).map(async (key) => {
+      const file = await fetch(urlOf(key)); // your copy of public/models/pieces
+      return [key, decodePiece(await file.arrayBuffer())] as const;
+    })
+  )
+);
+const rock = await createRock(recipe, { pieces });
+```
+
+`config/pieces.yaml` in the repository lists the keys and their files. `generateRockScene(recipe, { pieces })`
+takes the same set; reuse one set object, so that its pieces are measured once. Without a piece that
+the recipe names, building fails with an error that lists what is missing. A piece is plain arrays:
+`positions`, optional `colors` (three sRGB bytes per vertex) and `levels` of triangles, finest first.
+
+Every part carries `place`, the index of its rock in the scene (`mesh.userData.place` on the meshes of
+`createRock`). With `scope: 'rock'`, `source.rocks[place]` gives a rock its own pieces and seed, and the
+others stay as they are.
+
+`generateRockScene` also takes `reserved(x, y, z)`: the signed distance in metres to space that pieces
+keep clear of, negative inside, in the scene's own space. Faces sink back to the rough shape there and
+loose stones are left out. A function cannot reach a worker, so it only works on the calling thread.
 
 ## Geometry without three.js
 

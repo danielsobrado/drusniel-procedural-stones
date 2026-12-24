@@ -7,6 +7,7 @@ import type { StageDressing } from '../../dressing/StageDressing';
 import { resolveCarpet, resolveSheeting } from '../../stones/StoneLayerSettings';
 import type { IndexedPositions } from '../../world/stones/MeshSignals';
 import { isPhysicalStyle } from '../../world/stones/StoneStyle';
+import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
 import { normalizeRockRecipe, type RockGroundSettings } from '../RockRecipe';
 import { settleRockScene, type GroundHeight, type RockScene } from '../rockScene';
 import { createGroundContact, type GroundContact } from './groundContact';
@@ -36,6 +37,8 @@ export interface RockOptions extends Omit<RockMaterialOptions, 'ground'> {
   readonly cover?: boolean;
   /** Geometry of the outside mesh a recipe names. */
   readonly model?: IndexedPositions;
+  /** Geometry of the detail pieces that a recipe with the `pieces` source names. */
+  readonly pieces?: PieceSet;
 }
 
 export interface Rock {
@@ -71,9 +74,9 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
 
   const builder = options.builder ?? new RockBuilder();
   const { archetype } = normal;
-  const density = isFormationId(archetype) || isFacetedRockId(archetype) ? qualityTier(quality).rockDetail : 1;
+  const density = normal.source.kind === 'pieces' || isFormationId(archetype) || isFacetedRockId(archetype) ? qualityTier(quality).rockDetail : 1;
   const details = levels.map(({ detail }) => detail * density);
-  const built = await builder.build(normal, details, options.model);
+  const built = await builder.build(normal, details, options.model, options.pieces);
   const scenes = ground.heightAt ? built.map((scene) => settleRockScene(scene, heightAt)) : built;
   const [near] = scenes;
 

@@ -16,6 +16,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     paletteKey: 'alpineSlate',
     textureKey: 'granite',
     mode: 'cluster',
+    source: { pieces: ['seaCliff', 'crackedCliff', 'roundBoulder', 'splitBlocks', 'wedgeStone', 'chunkStone'] },
     ambience: 'northern-day',
     floor: {
       key: 'snow', apron: 'snow', relief: 1.1, normalStrength: 0.35, variation: 0.3, berm: 0.5, bermWidth: 1.8, blendHeight: 0.22, blendStrength: 1,
@@ -41,6 +42,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     paletteKey: 'coolBlue',
     textureKey: 'ice',
     mode: 'cluster',
+    source: { pieces: ['crackedCliff', 'saddleRock', 'leaningTooth', 'wedgeStone', 'brokenStone'] },
     backdrop: 'overcast-snow',
     environment: 'cold',
     sky: 'sky',
@@ -67,6 +69,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     paletteKey: 'graniteGrey',
     textureKey: 'crag',
     mode: 'cluster',
+    source: { pieces: ['blockWall', 'crackedCliff', 'perchedSlab', 'rustBoulder', 'roundBoulder', 'flatStone', 'wedgeStone'] },
     backdrop: 'overcast-snow',
     skyline: 'peaks',
     environment: 'overcast',

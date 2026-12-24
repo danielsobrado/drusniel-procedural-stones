@@ -3,7 +3,7 @@ import type { FacetNet } from './DualContour';
 export interface CreasedMesh {
   readonly positions: Float32Array;
   readonly normals: Float32Array;
-  readonly indices: readonly number[];
+  readonly indices: ArrayLike<number>;
   /** 0 on smooth surface, 1 where faces meet in a hard outward break. */
   readonly ridge: Float32Array;
   /** 0 on smooth surface, 1 where faces meet in a hard inward corner. */

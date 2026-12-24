@@ -21,7 +21,7 @@ import {
 } from '../StoneVertexShading';
 import { latticeOf } from './DistanceLattice';
 import { fieldNoise } from './FieldNoise';
-import { BodyField, type FormationBody } from './FormationField';
+import { BodyField, type Bounds, type FormationBody } from './FormationField';
 import { planFormation, type FormationStand } from './FormationLayout';
 import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
@@ -70,6 +70,8 @@ const MOSS_FINE_SHARE = 0.16;
 
 export interface FormationPiece {
   readonly part: FormationPart;
+  /** Index of the body the mesh belongs to; loose rock has none. */
+  readonly place?: number;
   /** Mesh in the formation's own space, standing on y = 0. */
   readonly mesh: StoneMeshData;
 }
@@ -82,7 +84,7 @@ export interface Formation {
 }
 
 /** Answers how far a point is from rock, optionally leaving out one body. */
-type NearbyRock = Pick<ShaftIndex, 'distance'>;
+export type NearbyRock = Pick<ShaftIndex, 'distance'>;
 
 /** Carved rock, and a quick smooth reading of it for shade. */
 interface CarvedRock extends NearbyRock {
@@ -183,7 +185,8 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
   }
 }
 
-interface Surroundings {
+/** What lies round a mesh and colours it. */
+export interface Surroundings {
   readonly index: NearbyRock;
   readonly seed: number;
   readonly height: number;
@@ -230,7 +233,7 @@ function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: num
 }
 
 /** Add every surface stream a stone material reads. */
-function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): StoneMeshData {
+export function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): StoneMeshData {
   const { surface } = FORMATION_CONFIG;
   const { index, seed, height, moss } = around;
   const { positions, normals, ridge, crease: creases } = mesh;
@@ -352,6 +355,14 @@ function meshMantle<Part>(
   }
 }
 
+/** Give a layer of moss or snow its streams, marked so that the material knows it. */
+export function dressMantle(kind: MantleKind, mesh: CreasedMesh, around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>): StoneMeshData {
+  return {
+    ...dress(mesh, 'block', { ...around, moss: 0, openGround: true, bedding: FALLEN }),
+    mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
+  };
+}
+
 /** Every moss and snow layer that the controls ask for. */
 function layMantles<Part>(
   bodies: readonly RockBody<Part>[], around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>, controls: FormationControls
@@ -362,14 +373,12 @@ function layMantles<Part>(
   ];
   return kinds.flatMap((kind) =>
     bodies
-      .map((body, index) => meshMantle(kind, body, around.seed + index, controls))
-      .filter(({ indices }) => indices.length > 0)
-      .map((mesh) => ({
+      .map((body, place) => ({ place, mesh: meshMantle(kind, body, around.seed + place, controls) }))
+      .filter(({ mesh }) => mesh.indices.length > 0)
+      .map(({ place, mesh }) => ({
         part: 'block' as const,
-        mesh: {
-          ...dress(mesh, 'block', { ...around, moss: 0, openGround: true, bedding: FALLEN }),
-          mosses: new Float32Array(mesh.positions.length / 3).fill(MANTLE_MARK[kind])
-        }
+        place,
+        mesh: dressMantle(kind, mesh, around)
       }))
   );
 }
@@ -388,7 +397,7 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
         const net = meshField(field, cell, -buried);
         const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack, resting));
         if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
-          return { part: loose ? ('rubble' as const) : ('block' as const), mesh };
+          return { part: loose ? ('rubble' as const) : ('block' as const), place: loose ? undefined : body, mesh };
         }
         cell *= growOnOverflow;
       }
@@ -396,8 +405,9 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
     .filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
   const dressed = [
-    ...pieces.map(({ part, mesh }) => ({
+    ...pieces.map(({ part, place, mesh }) => ({
       part,
+      place,
       mesh: dress(mesh, 'block', {
         index, seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
       })
@@ -439,8 +449,8 @@ export function generateFormation(
   const cover =
     wind === undefined ? bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0) : CARVED_COVER;
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover) })),
-    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, distant: false, mesh: meshLoose(part === 'prism' ? chunk.map((block) => blockAt(block, controls.detail)) : chunk, part === 'rubble' ? undefined : index) })))
+    ...bodies.map((body, at) => ({ part: body.part, place: at as number | undefined, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover) })),
+    ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, place: undefined, distant: false, mesh: meshLoose(part === 'prism' ? chunk.map((block) => blockAt(block, controls.detail)) : chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const subject = meshes.filter(({ distant }) => !distant);
   const height = Math.max(1, ...subject.map(({ mesh }) => measureBody(mesh.positions).height));
@@ -458,8 +468,9 @@ export function generateFormation(
     controls
   );
   const pieces = [
-    ...meshes.map(({ part, mesh }) => ({
+    ...meshes.map(({ part, place, mesh }) => ({
       part,
+      place,
       mesh: dress(mesh, part, {
         index: shade, wind: part === 'rubble' ? undefined : wind, bedTint: controls.bedTint, seed, height, moss: controls.moss
       })
@@ -489,6 +500,87 @@ function chunked(blocks: readonly RockBlock[]): (readonly RockBlock[])[] {
 /** Packed blocks hide each other; loose ones lie on carved ground, so all of their faces stay. */
 function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex | undefined): CreasedMesh {
   return meshBlocks(blocks, (x, y, z) => index !== undefined && index.distance(x, y, z) < 0);
+}
+
+/** One body of a formation as a plain shape, for rock that is laid over it. */
+export interface CoreBody {
+  readonly part: FormationPart;
+  readonly distant: boolean;
+  readonly bounds: Bounds;
+  readonly distance: (x: number, y: number, z: number) => number;
+}
+
+/** Where a loose rock lies: the middle of its foot, and its half width. */
+export interface LooseSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly size: number;
+}
+
+/** The plan of a formation without its meshes. */
+export interface FormationCore {
+  readonly bodies: readonly CoreBody[];
+  readonly loose: readonly LooseSpot[];
+  readonly stand: FormationStand;
+  readonly wind?: WindRelief;
+}
+
+function coreBody<Part>(part: FormationPart, field: SolidField<Part>, distant: boolean): CoreBody {
+  return { part, distant, bounds: field.bounds, distance: (x, y, z) => field.surface(x, y, z, field.parts) };
+}
+
+/** Loose or packed blocks as spots for other rock. */
+function blockSpots(blocks: readonly RockBlock[]): LooseSpot[] {
+  return blocks.map(({ centre: [x, y, z], sides, halfHeight }) => ({
+    x,
+    y: y - halfHeight,
+    z,
+    size: Math.max(...sides.map(({ reach }) => reach))
+  }));
+}
+
+/** Bodies and loose rock of a formation, in the order of its places. */
+export function planFormationCore(id: FormationId, seed: number, controls: FormationControls): FormationCore {
+  const { columnStyle } = FORMATION_CONFIG.kinds[id];
+  if (columnStyle === 'massive') {
+    const { bodies, stand } = planTor(seed, controls, torLayoutOf(id));
+    return {
+      bodies: bodies
+        .filter(({ loose }) => !loose)
+        .map(({ field }) => coreBody('block', field, coarsenessOf(field) > 1)),
+      loose: bodies
+        .filter(({ loose }) => loose)
+        .flatMap(({ field }) => field.parts.map(({ x, y, z, radii }) => ({ x, y: Math.max(0, y - radii[1]), z, size: radii[0] }))),
+      stand
+    };
+  }
+  const { bodies, groups, index, stand } = planFormation(id, seed, controls);
+  const rubble = groups.filter(({ part }) => part === 'rubble').flatMap(({ blocks }) => blockSpots(blocks));
+  if (columnStyle === 'prismatic') {
+    // Packed columns are too thin to clad one by one; the cluster is one body.
+    const [packed, ...fallen] = groups.filter(({ part }) => part === 'prism');
+    const spots = blockSpots(packed.blocks);
+    const reachOf = (axis: 'x' | 'z'): number => Math.max(...spots.map((spot) => Math.abs(spot[axis]) + spot.size));
+    const top = Math.max(...packed.blocks.map(({ centre, halfHeight }) => centre[1] + halfHeight));
+    const [x, z] = [reachOf('x'), reachOf('z')];
+    return {
+      bodies: [{
+        part: 'prism',
+        distant: false,
+        bounds: { min: [-x, 0, -z], max: [x, top, z] },
+        distance: (px, py, pz) => index.distance(px, py, pz)
+      }],
+      loose: [...fallen.flatMap(({ blocks }) => blockSpots(blocks)), ...rubble],
+      stand
+    };
+  }
+  return {
+    bodies: bodies.map((body) => coreBody(body.part, new BodyField(body), body.distant ?? false)),
+    loose: rubble,
+    stand,
+    wind: bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind
+  };
 }
 
 /** The leading piece of a formation on its own, centred on the origin. */

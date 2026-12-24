@@ -1038,7 +1038,7 @@
       "min": 0,
       "max": 1,
       "step": 0.01,
-      "default": 0.85
+      "default": 0.97
     },
     "size": {
       "min": 0.3,

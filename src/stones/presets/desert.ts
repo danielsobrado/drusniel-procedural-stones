@@ -17,6 +17,14 @@ const DESERT_FLOOR = {
   berm: 0.2, bermWidth: 2, apronWidth: 2, growth: 'desert', cover: 0.6, blendHeight: 0.5, blendStrength: 0.9
 } as const satisfies StonePreset['floor'];
 
+/** Bedded faces with worn blocks at their feet. */
+const BEDDED_KIT = {
+  pieces: ['layeredFace', 'beddedWall', 'rustBoulder', 'squareBlock', 'longSlab', 'wedgeStone', 'flatStone', 'brokenStone']
+} as const satisfies StonePreset['source'];
+
+/** The same beds broken by upright joints. */
+const JOINTED_KIT = { pieces: ['crackedCliff', ...BEDDED_KIT.pieces] } as const satisfies StonePreset['source'];
+
 const NOON = {
   ambience: 'desert-noon'
 } as const satisfies Partial<StonePreset>;
@@ -32,7 +40,8 @@ const DESERT_BASE = {
   mode: 'cluster',
   sky: 'sky',
   floor: DESERT_FLOOR,
-  stages: DESERT_STAGES
+  stages: DESERT_STAGES,
+  source: BEDDED_KIT
 } as const satisfies Partial<StonePreset>;
 
 export const DESERT_PRESETS: readonly StonePreset[] = [
@@ -74,7 +83,8 @@ export const DESERT_PRESETS: readonly StonePreset[] = [
     description: 'Fluted, bedded buttresses with a pierced fin running out into the sand.',
     tags: ['formation', 'desert', 'sandstone', 'cliff', 'arch', 'scene'],
     archetype: 'canyon-wall',
-    seed: 3
+    seed: 3,
+    source: JOINTED_KIT
   },
   {
     ...DESERT_BASE,
