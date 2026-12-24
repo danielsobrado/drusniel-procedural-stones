@@ -20,6 +20,8 @@ capture:
   fov: 50
   # Rings of cameras round the scene: height in degrees and how many.
   rings: [[8, 8], [32, 6], [65, 3]]
+  # Views from where one stands inside a cave: turn and rise in degrees.
+  about: [[42, 0], [-42, 0], [90, 5], [-90, 5], [180, 0], [0, 45], [135, 5], [-135, 5]]
   # Distance of the rings in radii of the scene.
   distance: 2.3
   # Points that keep count of what has been seen.

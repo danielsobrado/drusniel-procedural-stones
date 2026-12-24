@@ -5,7 +5,7 @@ import { hasSceneSize, type ProjectState } from '../app/ProjectState';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { DRESSING_CONFIG, GROUND_GROWTH } from '../config/dressingConfig';
-import { isFormationId } from '../config/formationConfig';
+import { CAVE_KEYS, isCaveId, isFormationId } from '../config/formationConfig';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
 import {
   humanise,
@@ -149,7 +149,7 @@ export interface ControlGroup {
   readonly restore?: (draft: ProjectState, start: ProjectState) => void;
 }
 
-type NumberSection = 'cluster' | 'formation' | 'paths' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'walk' | 'brush';
+type NumberSection = 'cluster' | 'formation' | 'paths' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'cave' | 'walk' | 'brush';
 
 /** Controls that trade speed for detail rather than change the design. */
 const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
@@ -166,6 +166,7 @@ const REASONS: Record<NumberSection, StateChangeReason> = {
   light: 'light',
   weather: 'light',
   post: 'light',
+  cave: 'light',
   walk: 'walk',
   brush: 'viewport'
 };
@@ -547,12 +548,31 @@ const FIGURE_CONTROL: ToggleControl = {
   }
 };
 
+const CAVE_SHAPE = new Set(['formation.height', 'formation.detail', ...CAVE_KEYS.map((key) => `formation.${key}`)]);
+
+const CAVE_GROUPS: readonly ControlGroup[] = [
+  {
+    id: 'formation',
+    tab: 'shape',
+    label: 'Ice cave',
+    note: 'A tunnel melted through a glacier, grown from one seed.',
+    controls: [stoneControl('seed'), ...sectionControls('formation').filter(({ id }) => CAVE_SHAPE.has(id))]
+  },
+  {
+    id: 'cave',
+    tab: 'surface',
+    label: 'Clear ice',
+    note: 'What is frozen in, how light dies away in it, and the lamp and mist inside.',
+    controls: sectionControls('cave')
+  }
+];
+
 const FORMATION_GROUP: ControlGroup = {
   id: 'formation',
   tab: 'shape',
   label: 'Formation',
   note: 'Columns, ledges and paving grown from one seed. Moss also needs the Moss stage.',
-  controls: [stoneControl('seed'), ...sectionControls('formation'), FIGURE_CONTROL]
+  controls: [stoneControl('seed'), ...sectionControls('formation').filter(({ id }) => id === 'formation.height' || id === 'formation.detail' || !CAVE_SHAPE.has(id)), FIGURE_CONTROL]
 };
 
 /** Settings that move nothing on stage but lights and people. */
@@ -940,7 +960,9 @@ function stoneFamily(state: ProjectState): StoneFamily {
  */
 export function controlGroups(state: ProjectState, picked: number | null = null): readonly ControlGroup[] {
   const family = stoneFamily(state);
-  const stages = STAGE_GROUPS.filter(({ stage }) => {
+  // Ice has a shader and a floor of its own.
+  const cave = state.mode !== 'field' && state.modelKey === null && isCaveId(state.archetype);
+  const stages = cave ? [] : STAGE_GROUPS.filter(({ stage }) => {
     const families = INTERFACE_CONFIG.stageFamilies[stage as string];
     return families === undefined || families.includes(family);
   }).filter(({ tab }) => state.mode !== 'field' || tab !== 'shape');
@@ -951,15 +973,15 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
     ...pieceGroups(state, picked),
     ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
     ...(state.mode === 'cluster' ? [levelGroup(state)] : []),
-    ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP, pathGroup(state)] : []),
-    ...(state.mode === 'field' ? [] : materialGroups(state)),
+    ...(family === 'formation' && state.mode !== 'field' ? (isCaveId(state.archetype) ? CAVE_GROUPS : [FORMATION_GROUP, pathGroup(state)]) : []),
+    ...(state.mode === 'field' || cave ? [] : materialGroups(state)),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,
     ...(state.mode === 'single' ? [levelGroup(state)] : []),
-    {
+    ...(cave ? [] : [{
       id: 'floor',
-      tab: 'floor',
+      tab: 'floor' as const,
       label: 'Ground',
       controls: [
         floorChoice('key', 'Surface'),
@@ -967,7 +989,7 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
         GROWTH_CONTROL,
         ...sectionControls('floor')
       ]
-    },
+    }]),
     ...lightGroups(state),
     ...sceneGroups(state)
   ];

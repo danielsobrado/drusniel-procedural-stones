@@ -22,8 +22,7 @@ const PATIENCE = 2;
 const PATCHES = 14;
 
 /** Views on rings round a scene, low ones first, since that is where people stand. */
-export function ringViews(center: readonly [number, number, number], radius: number, distance: number, rings: readonly (readonly [elevation: number, count: number])[]): PlannedView[] {
-  void radius;
+export function ringViews(center: readonly [number, number, number], distance: number, rings: readonly (readonly [elevation: number, count: number])[]): PlannedView[] {
   return rings.flatMap(([elevation, count], ring) =>
     Array.from({ length: count }, (_, index) => {
       const turn = ((index + (ring % 2) / 2) / count) * Math.PI * 2;

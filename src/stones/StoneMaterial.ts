@@ -18,6 +18,8 @@ const GROWTH_FADE = 140;
 const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'minerals', 'ice', 'dust', 'snow', 'fissures', 'paint']);
 
 export interface StoneAppearance extends LayerContext {
+  /** Clear ice seen from within, which has a shader of its own. */
+  readonly cave?: boolean;
   readonly stages: readonly StoneStage[];
   readonly textureKey: RockTextureKey;
 }
@@ -37,10 +39,11 @@ export function stoneMaterialSignature({
   maxSlope,
   rich,
   sheets,
-  material
+  material,
+  cave
 }: StoneAppearance): string {
   const surface = stages.filter(({ kind, enabled }) => enabled && SURFACE_STAGES.has(kind));
-  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material]);
+  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material, ...(cave ? ['cave'] : [])]);
 }
 
 export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {

@@ -24,6 +24,13 @@ function formationAtSize(recipe: RockRecipe, size: number): FormationControls {
   }
   const { columnStyle } = FORMATION_CONFIG.kinds[archetype];
   const grown = { ...formation, height: formation.height * size, rubble: formation.rubble * size };
+  if (columnStyle === 'cave') {
+    const { caveLength, caveWidth, caveBend, caveMouth, caveSkylight, caveRoof } = formation;
+    return {
+      ...formation, height: formation.height * size, caveLength: caveLength * size, caveWidth: caveWidth * size, caveBend: caveBend * size,
+      caveMouth: caveMouth * size, caveSkylight: caveSkylight * size, caveRoof: caveRoof * size
+    };
+  }
   if (columnStyle === 'prismatic') {
     const { columnGrowth } = LIBRARY_CONFIG.sceneSize;
     return {

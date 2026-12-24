@@ -25,6 +25,7 @@ const CONFIGURATIONS = [
   { source: 'config/worlds.yaml', output: 'src/config/worlds.generated.json' },
   { source: 'config/ambience.yaml', output: 'src/config/ambience.generated.json' },
   { source: 'config/splats.yaml', output: 'src/config/splats.generated.json' },
+  { source: 'config/caves.yaml', output: 'src/config/caves.generated.json' },
   { source: 'config/credits.yaml', output: 'src/config/credits.generated.json' }
 ];
 

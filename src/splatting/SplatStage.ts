@@ -229,9 +229,24 @@ export class SplatStage {
         material.stencilZPass = THREE.ReplaceStencilOp;
       });
     }
+    const { scene, camera } = this.stage;
+    const { onBeforeRender, onAfterRender } = scene;
+    // Pictures within the picture, such as mirror images in water, are of the rocks themselves.
+    const mirrored = (within: boolean) => (...[, , eye]: Parameters<typeof onBeforeRender>): void => {
+      if (eye !== camera && look !== 'shader') {
+        worn.forEach(([mesh, material]) => {
+          mesh.material = within ? material : this.blind;
+        });
+        this.group.visible = !within;
+        this.spark.visible = !within;
+      }
+    };
+    scene.onBeforeRender = mirrored(true);
+    scene.onAfterRender = mirrored(false) as typeof onAfterRender;
     try {
       paint();
     } finally {
+      Object.assign(scene, { onBeforeRender, onAfterRender });
       marked.forEach((material) => {
         material.stencilWrite = false;
       });

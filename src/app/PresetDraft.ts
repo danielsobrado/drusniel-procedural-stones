@@ -27,6 +27,8 @@ function applySetting(draft: ProjectState, setting: Setting): void {
   draft.surface.skyline = setting.skyline ?? BACKDROP_SKYLINE;
   draft.surface.sky = setting.sky ?? defaults.surface.sky;
   draft.environment = setting.environment ?? defaults.environment;
+  draft.cave.sky = setting.caveSky ?? defaults.cave.sky;
+  draft.cave.lamp = setting.lamp ?? defaults.cave.lamp;
   Object.assign(draft.light, defaults.light, setting.light);
   Object.assign(draft.weather, defaults.weather, setting.weather);
   Object.assign(draft.post, defaults.post, setting.post);
@@ -73,6 +75,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   if (preset.textureKey !== undefined) {
     draft.textureKey = preset.textureKey;
   }
+  Object.assign(draft.cave, createDefaultProject().cave, preset.cave);
   draft.ambience = PRESET_AMBIENCE;
   applySetting(draft, settingOf(preset));
   if (isFormationId(preset.archetype)) {

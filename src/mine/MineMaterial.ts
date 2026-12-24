@@ -9,6 +9,7 @@ const HEAT_STEP = 0.022;
 
 /** Reads that would swim over a piece as it tumbles. */
 const WORLD_READS: readonly (readonly [string, string])[] = [
+  ['vIceHome(vIceWorld)', 'vMineWorld'],
   ['stoneNoise3(vStoneWorldPosition', 'stoneNoise3(vMineWorld'],
   ['stoneGrowthProjection(vStoneWorldPosition', 'stoneGrowthProjection(vMineWorld'],
   ['uStoneGrain, vStoneWorldPosition', 'uStoneGrain, vMineWorld'],

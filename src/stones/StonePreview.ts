@@ -8,6 +8,7 @@ import type { RockRecipe } from '../library/RockRecipe';
 import { sceneFromComposition } from '../library/rockScene';
 import { createRockMeshes } from '../library/three/rockObject';
 import { pathPlan } from '../settlement/PathSettings';
+import type { CaveScene } from '../world/cave/CaveFormation';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
@@ -69,6 +70,8 @@ export interface StonePreviewResult {
   view?: FormationView;
   /** Trails and places for homes. */
   trails?: TrailPlan;
+  /** Light and furniture of a cave. */
+  cave?: CaveScene;
 }
 
 function preview(
@@ -76,7 +79,7 @@ function preview(
   composition: Composition,
   material: THREE.Material
 ): StonePreviewResult {
-  const { radius, height, stand, view, sculpt, trails } = composition;
+  const { radius, height, stand, view, sculpt, trails, cave } = composition;
   const meshes = createRockMeshes(sceneFromComposition(recipe, composition), material);
   return {
     meshes,
@@ -89,7 +92,8 @@ function preview(
     },
     stand,
     view,
-    trails
+    trails,
+    cave
   };
 }
 

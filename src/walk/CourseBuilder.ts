@@ -77,7 +77,7 @@ export function buildCourse(
 }
 
 /** Collision for walking freely among placed stones. */
-export function buildSceneCollision(stones: readonly THREE.Mesh[], reach: number): BuiltCourse {
+export function buildSceneCollision(stones: readonly THREE.Mesh[], reach: number, ground?: readonly THREE.BufferGeometry[]): BuiltCourse {
   const parts = stones.map((stone) => {
     stone.updateMatrixWorld(true);
     const source = stone.geometry as THREE.BufferGeometry;
@@ -88,7 +88,7 @@ export function buildSceneCollision(stones: readonly THREE.Mesh[], reach: number
   });
   return {
     platforms: [],
-    collision: joinWithFloor(parts, Math.max(FLOOR_HALF_SIZE, reach * 2)),
+    collision: ground === undefined ? joinWithFloor(parts, Math.max(FLOOR_HALF_SIZE, reach * 2)) : joined([...parts, ...ground.map(bare)]),
     spawn: new THREE.Vector3(0, SPAWN_LIFT, reach + SPAWN_DISTANCE)
   };
 }
@@ -100,6 +100,16 @@ function joinWithFloor(parts: THREE.BufferGeometry[], half = FLOOR_HALF_SIZE): T
   plain.setAttribute('position', floor.getAttribute('position'));
   plain.setIndex(new THREE.BufferAttribute(new Uint32Array(floor.getIndex()?.array ?? []), 1));
   parts.push(plain);
+  return joined(parts);
+}
+
+function bare(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const part = new THREE.BufferGeometry();
+  part.setAttribute('position', geometry.getAttribute('position'));
+  return part.setIndex(new THREE.BufferAttribute(new Uint32Array(geometry.getIndex()?.array ?? []), 1));
+}
+
+function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const collision = mergeGeometries(parts);
   for (const part of parts) {
     part.dispose();

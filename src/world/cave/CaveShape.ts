@@ -1,0 +1,384 @@
+import { fieldNoise } from '../stones/formation/FieldNoise';
+
+/** Everything that shapes an ice cave. Lengths are in metres. */
+export interface CaveControls {
+  readonly length: number;
+  readonly width: number;
+  readonly height: number;
+  /** How far the tunnel swings to either side. */
+  readonly bend: number;
+  /** Side rooms melted out of the walls. */
+  readonly chambers: number;
+  /** Width of the opening to the outside. */
+  readonly mouth: number;
+  /** Width of a shaft in the roof. */
+  readonly skylight: number;
+  /** Mean size and depth of the cups that running air has melted. */
+  readonly scallopSize: number;
+  readonly scallopDepth: number;
+  /** Depth between the sharp hoops that sweep round the vault. */
+  readonly ribs: number;
+  /** Relief and darkness of the dirty beds near the floor. */
+  readonly layers: number;
+  readonly icicles: number;
+  readonly pillars: number;
+  /** Masses of ice that bulge from the walls. */
+  readonly bulges: number;
+  /** Fallen blocks of ice. */
+  readonly blocks: number;
+  /** Ice over the vault. */
+  readonly roof: number;
+  readonly stream: number;
+  readonly stones: number;
+  readonly spires: number;
+  readonly teeth: number;
+  /** Steps of ice that climb towards the mouth. */
+  readonly steps: number;
+  readonly snow: number;
+  readonly frozen: number;
+}
+
+/** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
+const PROFILE: readonly (readonly [number, number, number])[] = [
+  [-0.2, 1.4, 0.95], [0, 0.66, 0.62], [0.07, 0.6, 0.57], [0.15, 0.84, 0.7], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
+  [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1, 0.34, 0.36], [1.2, 0.1, 0.1]
+];
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+export function smoothMin(a: number, b: number, reach: number): number {
+  const h = Math.max(reach - Math.abs(a - b), 0) / reach;
+  return Math.min(a, b) - h * h * reach * 0.25;
+}
+
+function hash(x: number, y: number, seed: number): number {
+  let value = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
+  value = Math.imul(value ^ (value >>> 13), 1274126177);
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
+}
+
+/** Squared distance to the nearest middle of a cup: parabolas that meet in crisp cusps, steep on one side and gentle on the other. */
+export function cups(u: number, v: number, seed: number): number {
+  const iu = Math.floor(u);
+  const iv = Math.floor(v);
+  let least = 9;
+  for (let dv = -2; dv <= 1; dv += 1) {
+    for (let du = -1; du <= 1; du += 1) {
+      const [cu, cv] = [iu + du, iv + dv];
+      const x = cu + 0.08 + 0.84 * hash(cu, cv, seed) - u;
+      // Every other row is shifted, as cups pack.
+      const y = cv + (cu & 1) * 0.5 + 0.12 + 0.76 * hash(cu, cv, seed + 17) - v;
+      const wide = 0.75 + 0.6 * hash(cu, cv, seed + 29);
+      const lean = x * (x > 0 ? 1.32 : 0.8);
+      least = Math.min(least, (lean * lean + y * y) * wide);
+    }
+  }
+  return least;
+}
+
+/** The same along one line. */
+function hoops(u: number, seed: number): number {
+  const at = Math.floor(u);
+  let least = 9;
+  for (let step = -1; step <= 1; step += 1) {
+    const away = at + step + 0.12 + 0.76 * hash(at + step, 3, seed) - u;
+    least = Math.min(least, away * away);
+  }
+  return least;
+}
+
+interface Bulb {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly rz: number;
+}
+
+interface Pillar {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly middle: number;
+  readonly lean: number;
+}
+
+const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz: number): number => {
+  const [dx, dy, dz] = [px - x, py - y, pz - z];
+  const k0 = Math.hypot(dx / rx, dy / ry, dz / rz);
+  const k1 = Math.hypot(dx / (rx * rx), dy / (ry * ry), dz / (rz * rz));
+  return k1 < 1e-6 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+};
+
+/** Side rooms, by share of the length, side, how far out, height and radii. */
+const ROOMS = [
+  [0.475, 1, 1.75, 0.26, 1.9, 1.5, 1.8], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+] as const;
+/** Bulging masses, by share of the length, side, how far out, height and radii. */
+const MASSES = [
+  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.4, 1, 0.92, 0.35, 0.6, 2.6, 0.62], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+] as const;
+const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
+
+/** Spires on the ground and teeth from the vault: share of the length, across, height and foot radius. */
+const SPIRES = [[0.58, -0.52, 0.62, 0.42], [0.55, 0.72, 0.36, 0.3], [0.64, 0.8, 0.3, 0.26], [0.45, -0.7, 0.42, 0.34], [0.46, 0.42, 0.24, 0.2], [0.69, -0.8, 0.34, 0.3], [0.38, 0.66, 0.4, 0.3], [0.61, 0.62, 0.2, 0.2]] as const;
+const TEETH = [
+  [0.52, 0.22, 0.42, 0.5], [0.57, -0.38, 0.34, 0.42], [0.44, 0.5, 0.5, 0.46], [0.6, 0.55, 0.5, 0.6], [0.4, -0.52, 0.42, 0.4],
+  [0.49, -0.1, 0.22, 0.34], [0.63, 0.05, 0.2, 0.4], [0.35, 0.3, 0.34, 0.36], [0.66, -0.66, 0.5, 0.5], [0.3, -0.4, 0.3, 0.3]
+] as const;
+/** Height and depth of a step. */
+const STEP_RISE = 0.2;
+const STEP_RUN = 0.52;
+
+export interface Cone {
+  readonly x: number;
+  readonly z: number;
+  /** Where it is thickest, and where it ends. */
+  readonly foot: number;
+  readonly tip: number;
+  readonly radius: number;
+}
+
+/** Surfaces and spaces of one cave: air is negative for `air`, ice is negative for `ice`. */
+export class CaveShape {
+  public readonly half: number;
+  private readonly rooms: readonly Bulb[];
+  /** Ways through the wall into the rooms. */
+  private readonly doors: readonly Bulb[];
+  private readonly masses: readonly Bulb[];
+  private readonly columns: readonly Pillar[];
+  private readonly cones: readonly Cone[];
+  /** Free spires on the ground, which are bodies of their own. */
+  public readonly spires: readonly Cone[];
+  /** z of the lowest step. */
+  public readonly stairs: number;
+  /** Middle of the shaft in the roof. */
+  public readonly shaft: { readonly x: number; readonly z: number; readonly radius: number };
+
+  public constructor(public readonly controls: CaveControls, public readonly seed: number) {
+    const { length, width, height, chambers, bulges, pillars, skylight } = controls;
+    this.half = length / 2;
+    this.stairs = -this.half + length * 0.47;
+    const jitter = (index: number, salt: number): number => hash(index, salt, seed) - 0.5;
+    const bulb = ([t, side, out, up, rx, ry, rz]: readonly number[], index: number, salt: number): Bulb => {
+      const z = -this.half + t * length + jitter(index, salt);
+      const [half, tall] = this.section(z);
+      return { x: this.middle(z) + side * half * out, y: tall * up, z, rx: (rx * width) / 10, ry: (ry * height) / 4.6, rz: (rz * length) / 26 };
+    };
+    this.rooms = ROOMS.slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
+    this.doors = this.rooms.map(({ x, y, z, rx }) => {
+      const wallAt = this.middle(z) + Math.sign(x - this.middle(z)) * this.section(z)[0];
+      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.3 * height, rz: 1.15 };
+    });
+    this.masses = MASSES.slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
+    this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
+      const z = -this.half + t * length + jitter(index, 21);
+      const [half, tall] = this.section(z);
+      return { x: this.middle(z) + across * half + jitter(index, 22) * 0.5, z, radius: radius * (1 + jitter(index, 23) * 0.5), middle: tall * 0.45, lean: jitter(index, 24) * 0.22 };
+    });
+    const cone = (hanging: boolean) => ([t, across, tall_, radius]: readonly number[], index: number): Cone => {
+      const at = -this.half + t * length + jitter(index, hanging ? 41 : 31);
+      const [half, tall] = this.section(at);
+      const lift = this.lift(at);
+      const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
+      return {
+        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.62) * (1 + jitter(index, 43) * 0.4),
+        foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
+      };
+    };
+    this.spires = SPIRES.slice(0, Math.round(controls.spires)).map(cone(false));
+    this.cones = [...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
+    const z = -this.half + 0.5 * length;
+    this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
+  }
+
+  /** Line that the tunnel follows. */
+  public middle(z: number): number {
+    const t = z / this.half;
+    return this.controls.bend * (Math.sin(t * 2.3 + 0.35) - 0.34);
+  }
+
+  /** Height of the ground's own level: it climbs with the steps. */
+  public lift(z: number): number {
+    const { steps } = this.controls;
+    return steps === 0 ? 0 : clamp01((this.stairs - z) / (STEP_RUN * steps)) * steps * STEP_RISE;
+  }
+
+  /** Tops of the steps, where there are any. */
+  private step(x: number, y: number, z: number): number {
+    const { steps } = this.controls;
+    const run = (this.stairs - z) / STEP_RUN + (fieldNoise(x * 1.1, 2, z * 0.4, this.seed + 95) - 0.5) * 0.7;
+    if (steps === 0 || run < -1 || run > steps + 1) {
+      return 9;
+    }
+    const at = Math.floor(run);
+    const top = Math.min(steps, Math.max(0, at + smooth(clamp01((run - at) / 0.16)))) * STEP_RISE + 0.03;
+    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z)) - 1.35 - (fieldNoise(x, y, z * 2, this.seed + 96) - 0.5) * 0.3, run - steps - 0.4);
+  }
+
+  /** Half width and height of the vault. */
+  public section(z: number): readonly [number, number] {
+    const { length, width, height, mouth } = this.controls;
+    const t = (z + this.half) / length;
+    let at = 0;
+    while (at < PROFILE.length - 2 && t > PROFILE[at + 1][0]) {
+      at += 1;
+    }
+    const [from, to] = [PROFILE[at], PROFILE[at + 1]];
+    const share = smooth(clamp01((t - from[0]) / (to[0] - from[0])));
+    // The mouth has its own width, which fades into the tunnel.
+    const open = 1 + ((mouth / (width * 0.6)) - 1) * (1 - smooth(clamp01((t - 0.05) / 0.3)));
+    return [
+      ((from[1] + (to[1] - from[1]) * share) * width * open) / 2,
+      (from[2] + (to[2] - from[2]) * share) * height * (0.35 + 0.65 * open)
+    ];
+  }
+
+  /** Outside of the glacier. */
+  public outer(x: number, y: number, z: number): number {
+    const { width, height, roof } = this.controls;
+    const swell = fieldNoise(x * 0.16 + 9, 0.5, z * 0.16, this.seed + 71);
+    const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
+    // Thinner to the right, where more daylight comes through.
+    const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
+    const over = height + Math.max(0.3 * roof, roof * (0.3 + 1.6 * swell - 0.62 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof);
+    // Little ice is left over the rooms, which fill with daylight.
+    const top = this.rooms.reduce((least, room) => {
+      const away = Math.hypot((x - room.x) / room.rx, (z - room.z) / room.rz);
+      return away > 2 ? least : Math.min(least, room.y + room.ry + 0.55 + Math.max(0, away - 0.75) ** 2 * 5);
+    }, over);
+    const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
+    const front = -this.half - z + y * 0.16 - swell * 0.7;
+    return Math.max((y - top) * 0.92, side, front, z - this.half - roof);
+  }
+
+  /** The hollow without its relief. */
+  public hollow(x: number, y: number, z: number): number {
+    const [half, tall] = this.section(z);
+    const dx = x - this.middle(z);
+    const base = tall * 0.24;
+    const dy = y - this.lift(z) - base;
+    const up = dy > 0 ? tall - base : tall * 1.15;
+    const k0 = Math.hypot(dx / half, dy / up);
+    const k1 = Math.hypot(dx / (half * half), dy / (up * up));
+    let air = k1 < 1e-6 ? -Math.min(half, up) : (k0 * (k0 - 1)) / k1;
+    for (const room of this.rooms) {
+      air = smoothMin(air, bulbDistance(room, x, y, z), 0.5);
+    }
+    const [lit] = this.rooms;
+    if (lit !== undefined) {
+      // The first room has fallen in at the top.
+      air = smoothMin(air, Math.max(Math.hypot(x - lit.x + 0.2, (z - lit.z) * 0.8) - lit.rx * 0.5 - (y - lit.y) * 0.08, lit.y + 0.4 - y), 0.5);
+    }
+    for (const door of this.doors) {
+      air = smoothMin(air, bulbDistance(door, x, y, z), 0.35);
+    }
+    if (this.shaft.radius > 0) {
+      const wander = (fieldNoise(x * 0.5, y * 0.6, z * 0.5, this.seed + 81) - 0.5) * 0.9;
+      const pipe = Math.hypot(x - this.shaft.x - y * 0.12, (z - this.shaft.z) * 0.72) - this.shaft.radius * (0.8 + Math.max(0, y - tall) * 0.06) + wander * 0.6;
+      air = smoothMin(air, Math.max(pipe, tall * 0.55 - y), 1.1);
+    }
+    for (const mass of this.masses) {
+      air = -smoothMin(-air, bulbDistance(mass, x, y, z), 0.7);
+    }
+    for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
+      const share = (y - foot) / (tip - foot);
+      if (share < 1.2 && Math.abs(x - px) < 2 && Math.abs(z - pz) < 2) {
+        const bumps = (fieldNoise(px * 3 + 1, y * 2.2, pz, this.seed + 92) - 0.5) * 0.3 + (fieldNoise(x * 1.7, y * 1.9, z * 1.7, this.seed + 93) - 0.5) * 0.22;
+        const along = clamp01(share);
+        const wide = radius * ((1 - along) ** 0.72 * (1 + (tip > foot ? 1.1 : 0.6) * Math.exp(-along * 7)) + 0.03);
+        const bent = (fieldNoise(px, y * 0.7, pz + 4, this.seed + 94) - 0.5) * 0.3 * share;
+        const cone = Math.max(Math.hypot(x - px - bent, z - pz) - wide * (1 + bumps), (share - 1) * Math.abs(tip - foot));
+        air = -smoothMin(-air, cone * 0.85, 0.28);
+      }
+    }
+    air = -smoothMin(-air, this.step(x, y, z), 0.06);
+    for (const { x: px, z: pz, radius, middle, lean } of this.columns) {
+      const away = (y - middle) / Math.max(middle, 0.5);
+      const wide = radius * (0.72 + 0.6 * away * away);
+      const bent = (fieldNoise(px + 5, y * 0.6, pz, this.seed + 91) - 0.5) * 0.5;
+      air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
+    }
+    // The tunnel is choked at its back.
+    return -smoothMin(-air, this.half - 0.6 - z, 0.8);
+  }
+
+  /** Place on the wall: along the flow, and round the vault from the floor on the right. */
+  public wall(x: number, y: number, z: number): readonly [number, number] {
+    const [half, tall] = this.section(z);
+    const angle = Math.atan2((y - tall * 0.2) * (half / tall), x - this.middle(z));
+    const sway = fieldNoise(x * 0.35, y * 0.35, z * 0.35, this.seed + 31) - 0.5;
+    const away = Math.hypot(x - this.middle(z), y);
+    return [z - y * 0.3 + away * 0.6 + sway * 1.7, angle * (half + tall) * 0.52 + sway * 0.8];
+  }
+
+  /** 1 on masses that stand in the stream of air, which wears them smooth. */
+  private stillness(x: number, y: number, z: number): number {
+    let near = 1;
+    for (const mass of this.masses) {
+      near = Math.min(near, bulbDistance(mass, x, y, z));
+    }
+    for (const { x: px, z: pz, radius } of this.columns) {
+      near = Math.min(near, Math.hypot(x - px, z - pz) - radius * 1.2);
+    }
+    for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
+      near = Math.min(near, Math.max(Math.hypot(x - px, z - pz) - radius, (y - Math.max(foot, tip)) * 0.5, (Math.min(foot, tip) - y) * 0.5));
+    }
+    near = Math.min(near, this.step(x, y, z));
+    return 1 - smooth(clamp01(near / 0.6));
+  }
+
+  /** How far the wall is melted back, in metres; negative where it stands proud. */
+  public relief(x: number, y: number, z: number): number {
+    const { scallopSize, scallopDepth, ribs, layers } = this.controls;
+    const [s, a] = this.wall(x, y, z);
+    const { seed } = this;
+    // The broadest hollows sweep across the vault at an angle.
+    const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
+    // Large cups in some stretches and small ones in others.
+    const small = cups((s + a * 0.2) / (scallopSize * 0.8), a / scallopSize, seed + 2);
+    const large = cups((s - a * 0.1) / (scallopSize * 1.7), (a + s * 0.2) / (scallopSize * 2), seed + 12) * 1.25;
+    const size = smooth(clamp01((fieldNoise(s * 0.42 + 7, a * 0.42, 4.5, seed + 13) - 0.4) * 5));
+    const cup = small + (large - small) * size;
+    const patch = fieldNoise(s * 0.33, a * 0.3, 2.5, seed + 5);
+    // A few long ribs, each sweeping round the vault at its own slant and dying out.
+    const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
+    const rib = Math.max(0, hoop - 0.05) * 5;
+    const swept = smooth(clamp01((patch - 0.35) * 3));
+    // Strong beds reach high up the walls.
+    const reach = Math.max(1, layers * 1.6 - 1.4);
+    const low = smooth(clamp01((1.5 * reach - y + this.lift(z)) / reach));
+    const still = this.stillness(x, y, z);
+    let back = (1 - 0.8 * still) * (
+      (0.32 - broad) * scallopDepth * 2.2 +
+      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
+      (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
+    if (layers > 0 && low > 0) {
+      const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
+      const at = Math.floor(bed);
+      const part = bed - at;
+      const hard = hash(at, 7, seed) - 0.45;
+      const edge = Math.min(part, 1 - part) * 2;
+      back -= low * (1 - 0.8 * still) * Math.min(1.35, layers) * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
+    }
+    return back;
+  }
+
+  /** Signed distance to the ice, relief included. */
+  public ice(x: number, y: number, z: number): number {
+    const outer = this.outer(x, y, z);
+    const air = this.hollow(x, y, z);
+    if (outer > 1 || air > 1.6 || air < -1.6) {
+      return Math.max(outer, -air);
+    }
+    return Math.max(outer, (this.relief(x, y, z) - air) * 0.86);
+  }
+
+  /** The same without relief, for coarse questions. */
+  public plain(x: number, y: number, z: number): number {
+    return Math.max(this.outer(x, y, z), -this.hollow(x, y, z));
+  }
+}

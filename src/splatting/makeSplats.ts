@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { SPLAT_CONFIG } from '../config/splatConfig';
 import type { LabRenderer } from '../engine/LabRenderer';
-import { ringViews, sampleSurface, ViewPlan, type BakeOptions, type CapturedView, type SplatCloud, type SplatSurface, type SurfaceProbes } from '../splats';
+import { ringViews, sampleSurface, ViewPlan, type BakeOptions, type CapturedView, type PlannedView, type SplatCloud, type SplatSurface, type SurfaceProbes } from '../splats';
 import { SceneCapture } from './SceneCapture';
 import type { SplatReply, SplatRequest } from './splat.worker';
 
@@ -35,6 +35,8 @@ export interface MadeSplats {
 /** Share of the whole that the pictures take in the progress. */
 const PICTURES = 0.6;
 const FARTHEST = 1e6;
+/** Metres to where a turned view aims. */
+const ABOUT = 3;
 
 /** The stones as one surface in the space of their group. */
 export function surfaceOf(stones: readonly THREE.Mesh[], snowLift = 0): SplatSurface {
@@ -78,6 +80,16 @@ function areaOf({ position, index }: SplatSurface): number {
     area += triangle.getArea();
   }
   return area;
+}
+
+/** Turns of a view about where it stands, most of them level and some up to the roof. */
+function viewsAbout({ eye, target }: PlannedView): PlannedView[] {
+  const way = new THREE.Vector3(...target).sub(new THREE.Vector3(...eye)).setY(0).normalize();
+  return SPLAT_CONFIG.capture.about.map(([turn, rise]) => {
+    const aim = way.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(turn));
+    aim.y = Math.tan(THREE.MathUtils.degToRad(rise));
+    return { eye, target: aim.normalize().multiplyScalar(ABOUT).add(new THREE.Vector3(...eye)).toArray() };
+  });
 }
 
 const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
@@ -161,7 +173,8 @@ export async function makeSplats(
       eye: stage.camera.position.clone().applyMatrix4(toStones).toArray(),
       target: stage.controls.target.clone().applyMatrix4(toStones).toArray()
     };
-    const queue = [look, ...ringViews(middle, radius, radius * plan.distance, plan.rings)];
+    // Inside a cave one looks about from where one stands; from outside it is seen from all round.
+    const queue = [look, ...(stage.cave.shown ? viewsAbout(look) : ringViews(middle, radius * plan.distance, plan.rings))];
     // From inside a cave the rings see only the outside, so at least half of the views are for what is still missing.
     const rings = Math.min(queue.length, Math.ceil(most * 0.5));
     const lift = new THREE.Vector3();
@@ -172,7 +185,7 @@ export async function makeSplats(
         break;
       }
       lift.fromArray(next.eye).applyMatrix4(stage.stoneGroup.matrixWorld);
-      lift.y = Math.max(lift.y, stage.floor.landAt(lift.x, lift.z) + plan.ground);
+      lift.y = Math.max(lift.y, (stage.cave.shown ? stage.cave.groundAt(lift.x, lift.z) : stage.floor.landAt(lift.x, lift.z)) + plan.ground);
       const view = capture.shoot({ eye: lift.applyMatrix4(toStones).toArray(), target: next.target }, radius);
       views.push(view);
       watch.add(view);

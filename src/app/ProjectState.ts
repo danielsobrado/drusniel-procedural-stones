@@ -14,7 +14,8 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
-import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
+import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook } from '../config/caveConfig';
+import { CAVE_KEYS, FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
 import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
@@ -225,6 +226,8 @@ export interface ProjectState {
   ambience: string;
   weather: WeatherSettings;
   post: PostSettings;
+  /** Look and light of an ice cave; other scenes ignore it. */
+  cave: Mutable<CaveLook>;
   sculpt: SculptSettings;
   brush: BrushSettings;
   sculptLayer: SculptLayer | null;
@@ -235,7 +238,7 @@ export interface ProjectState {
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
-type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'sculpt' | 'walk';
+type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'cave' | 'sculpt' | 'walk';
 
 function rangeDefault(table: RangeTable, key: string): number {
   const range = LAB_CONFIG[table][key];
@@ -308,6 +311,7 @@ export function createDefaultProject(): ProjectState {
     ambience: PRESET_AMBIENCE,
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
     post: tableDefaults<PostSettings>('post'),
+    cave: { ...tableDefaults<Omit<CaveLook, 'sky'>>('cave'), sky: USUAL_CAVE_SKY },
     sculpt: { active: false, tool: 'grab', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,
@@ -432,6 +436,10 @@ export function minedKey({ archetype, seed, formation, paths, scene, source, flo
   void [lights, villagers];
   const { detail, ...shape } = formation;
   void detail;
+  if (!isCaveId(archetype)) {
+    // Keys of formations that were mined before there were caves stay valid.
+    CAVE_KEYS.forEach((key) => Reflect.deleteProperty(shape, key));
+  }
   return JSON.stringify([archetype, seed, shape, paths.count > 0 && [laid, floor.key], scene, source.kind]);
 }
 
@@ -547,6 +555,10 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.light, raw.light, 'light');
   normalizeRanges(base.weather, raw.weather, 'weather');
   normalizeRanges(base.post, raw.post, 'post');
+  normalizeRanges(base.cave, raw.cave, 'cave');
+  if (isRecord(raw.cave) && typeof raw.cave.sky === 'string' && raw.cave.sky in CAVE_CONFIG.skies) {
+    base.cave.sky = raw.cave.sky;
+  }
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);

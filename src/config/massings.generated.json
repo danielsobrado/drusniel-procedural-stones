@@ -2810,6 +2810,65 @@
         ],
         "fov": 45
       }
+    },
+    "ice-cave": {
+      "label": "Ice cave",
+      "glyph": "◠",
+      "paletteKey": "coolBlue",
+      "textureKey": "ice",
+      "columnStyle": "cave",
+      "defaults": {
+        "columns": 1,
+        "height": 4.7,
+        "heightVariation": 0,
+        "columnWidth": 6,
+        "spread": 1,
+        "fluting": 0,
+        "fluteFrequency": 1,
+        "cleft": 0,
+        "crown": 0,
+        "taper": 0,
+        "lean": 0,
+        "erosion": 0,
+        "shoulders": 0,
+        "ledgeLevels": 0,
+        "ledgeHeight": 1,
+        "ledgeDepth": 1,
+        "walkability": 0,
+        "paving": 0,
+        "cracks": 0,
+        "moss": 0,
+        "rubble": 0,
+        "caveLength": 26,
+        "caveWidth": 9.6,
+        "caveBend": 0.9,
+        "caveChambers": 1,
+        "caveMouth": 5.8,
+        "caveSkylight": 0,
+        "caveScallops": 1.05,
+        "caveScallopDepth": 0.25,
+        "caveRibs": 0.2,
+        "caveLayers": 1,
+        "caveIcicles": 1,
+        "cavePillars": 0,
+        "caveBulges": 3,
+        "caveBlocks": 1,
+        "caveRoof": 4.6,
+        "caveStream": 1,
+        "caveStones": 1,
+        "detail": 1
+      },
+      "view": {
+        "azimuth": -2.3,
+        "elevation": 0.3,
+        "distance": 7,
+        "target": [
+          0.48,
+          1.47,
+          -0.4
+        ],
+        "fov": 56
+      }
     }
   }
 }
