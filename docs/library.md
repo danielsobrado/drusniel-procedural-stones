@@ -240,6 +240,38 @@ its coarse levels.
 in `./three` are the pieces `createRock` is made of. Materials can be shared by rocks with the same
 look, stages, scan and ground.
 
+## Materials and ore
+
+`material` says what a rock is made of, or what runs through it as ore. `config/materials.yaml` in the
+repository lists the keys: common rock (`granite`, `sandstone`, `limestone`, `basalt`), rock that is
+the material itself (`obsidian`, `ice`, `salt`) and ore in a host (`copper`, `tin`, `iron`, `silver`,
+`crystal`, `amber`, `glowOre`, `emberSand`).
+
+```ts
+const recipe = createRockRecipe('meadow-boulder', { material: { key: 'copper', amount: 0.7 } });
+const [rock, nuggets] = generateRockScene(recipe).parts;
+const { ore, volume } = partOre(rock, recipe); // cubic metres
+```
+
+| `material` | Default | Meaning |
+|---|---|---|
+| `key` | | Material; without one, or `material: null`, the rock is plain and stays exactly as it was |
+| `amount`, `thickness`, `richness` | 0.55, 1, 0.75 | How much of the rock veins reach, how thick and how pure they are |
+| `size` | 1 | Size of the whole pattern; raise it for cliffs |
+| `exposure` | 0.6 | Width veins keep on the weathered skin, as a share of their width inside |
+| `tarnish` | 1 | How dull weather has made the ore |
+| `growth` | 1 | Size of the crystals, cubes and lumps that stand out of the rock; 0 leaves them out |
+| `seed` | 1 | Another run of veins through the same rock |
+
+- Veins are a function of space, `veinShare(shape, x, y, z, depth)`, so they run on through every piece a
+  rock is cut into. `part.material.origin` is where the part lies in that space: add it to a point
+  of the part, scaled to metres. `depth` is 0 on the skin and 1 inside.
+- Among a few places for the veins, a rock takes one that shows ore on its skin.
+- Parts with `material.solid` are ore through and through, and stand on the part they grew from.
+- The rock material shows fresh faces where the vertex attribute `fresh` is 1. Geometry for your own
+  cuts needs `vein` too: `veinAttribute({ origin, solid: false }, vertexCount)` from `./three`.
+- The shader of rock without a material does not change.
+
 ## Physics and walking
 
 ```ts

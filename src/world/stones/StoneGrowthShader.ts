@@ -10,11 +10,22 @@ import {
 import {
   STONE_CARPET_COLOR,
   STONE_HEIGHT_NORMAL,
+  STONE_HEIGHT_SLOPE,
   STONE_MATTE,
   STONE_OCCLUSION,
   STONE_PATINA_COLOR,
   STONE_PATINA_SETUP,
 } from "./StonePatinaShader";
+import {
+  STONE_ORE_COMMON,
+  STONE_ORE_FRESH,
+  STONE_ORE_LIGHT,
+  STONE_ORE_METAL,
+  STONE_ORE_SHINE,
+  STONE_ORE_SKIN,
+  STONE_ORE_VERTEX,
+  STONE_ORE_VERTEX_COMMON,
+} from "./StoneOreShader";
 import {
   STONE_COVER_COLOR,
   STONE_LAYER_FRAGMENT_COMMON,
@@ -692,7 +703,9 @@ export function applyStoneSurfaceShader(
     }
 
     const defines = stoneLayerDefines(layers);
-    normalFragment += STONE_LAYER_NORMAL + STONE_HEIGHT_NORMAL;
+    // Rock without a material compiles exactly the shader it always had.
+    const ore = (code: string): string => (layers.ore ? code : "");
+    normalFragment += STONE_LAYER_NORMAL + (layers.ore ? STONE_HEIGHT_SLOPE : STONE_HEIGHT_NORMAL);
     colorFragment =
       STONE_LAYER_SETUP +
       STONE_PATINA_SETUP +
@@ -702,8 +715,10 @@ export function applyStoneSurfaceShader(
       STONE_VEIN_COLOR +
       STONE_ICE_COLOR +
       STONE_PATINA_COLOR +
+      ore(STONE_ORE_SKIN) +
       colorFragment +
-      STONE_COVER_COLOR;
+      STONE_COVER_COLOR +
+      ore(STONE_ORE_FRESH);
     const stylised = isPhysicalStyle(layers.style)
       ? ""
       : `${SKY_SIDE_AMBIENT}${LIGHTING_FLOOR}${SHEEN}`;
@@ -711,18 +726,18 @@ export function applyStoneSurfaceShader(
     shader.vertexShader = `${defines}\n${shader.vertexShader}`
       .replace(
         "#include <common>",
-        `#include <common>${VERTEX_COMMON}${STONE_LAYER_VERTEX_COMMON}`,
+        `#include <common>${VERTEX_COMMON}${STONE_LAYER_VERTEX_COMMON}${ore(STONE_ORE_VERTEX_COMMON)}`,
       )
       .replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>${STONE_LAYER_VERTEX_LIFT}${VERTEX_POSITION}${STONE_TEXTURE_VERTEX}`,
+        `#include <begin_vertex>${STONE_LAYER_VERTEX_LIFT}${VERTEX_POSITION}${STONE_TEXTURE_VERTEX}${ore(STONE_ORE_VERTEX)}`,
       );
     shader.fragmentShader = `${defines}\n${shader.fragmentShader}`
       .replace(
         "#include <common>",
         `#include <common>${fragmentCommon.replace(
           GROWTH_FRAGMENT_COMMON,
-          `${GROWTH_FRAGMENT_COMMON}${STONE_LAYER_FRAGMENT_COMMON}`,
+          `${GROWTH_FRAGMENT_COMMON}${STONE_LAYER_FRAGMENT_COMMON}${ore(STONE_ORE_COMMON)}`,
         )}`,
       )
       .replace(
@@ -739,7 +754,7 @@ export function applyStoneSurfaceShader(
       )
       .replace(
         "#include <lights_physical_fragment>",
-        `#include <lights_physical_fragment>${STONE_MATTE}`,
+        `#include <lights_physical_fragment>${STONE_MATTE}${ore(STONE_ORE_SHINE)}`,
       )
       .replace(
         "#include <aomap_fragment>",
@@ -747,7 +762,11 @@ export function applyStoneSurfaceShader(
       )
       .replace(
         "#include <opaque_fragment>",
-        `${stylised}${STONE_LAYER_OUTPUT}#include <opaque_fragment>`,
+        `${stylised}${ore(STONE_ORE_LIGHT)}${STONE_LAYER_OUTPUT}#include <opaque_fragment>`,
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>${ore(STONE_ORE_METAL)}`,
       );
   };
 

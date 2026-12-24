@@ -331,8 +331,7 @@ if (uStoneMossGrowth.x > 0.0 && vStoneMoss > 0.001) {
 `;
 
 /** Lean the normal along the slope of the accumulated height. */
-export const STONE_HEIGHT_NORMAL = `
-#if defined(STONE_CARPET) || defined(STONE_PATINA)
+export const STONE_HEIGHT_SLOPE = `
 {
   vec3 heightAcross = dFdx(-vViewPosition);
   vec3 heightDown = dFdy(-vViewPosition);
@@ -344,7 +343,10 @@ export const STONE_HEIGHT_NORMAL = `
   heightSlope *= min(1.0, heightLimit / max(length(heightSlope), 1e-9));
   normal = normalize(abs(heightArea) * normal - heightSlope);
 }
-#endif
+`;
+
+export const STONE_HEIGHT_NORMAL = `
+#if defined(STONE_CARPET) || defined(STONE_PATINA)${STONE_HEIGHT_SLOPE}#endif
 `;
 
 /** Dry stone barely mirrors the sky, and moss not at all; water does. */

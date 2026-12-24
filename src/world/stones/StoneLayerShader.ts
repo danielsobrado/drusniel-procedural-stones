@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { StoneSheeting } from './StoneSheeting';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
+import { stoneOreDefines, stoneOreUniforms, type StoneOre } from './StoneOreShader';
 import { isPhysicalStyle, type StoneStyle } from './StoneStyle';
 
 export { isPhysicalStyle, STONE_STYLES, type StoneStyle } from './StoneStyle';
@@ -105,6 +106,7 @@ export interface StoneLayers {
   readonly ice?: StoneIce;
   readonly dust?: StoneDust;
   readonly snow?: StoneSnow;
+  readonly ore?: StoneOre;
   /** Uniforms shared with the floor the stone stands on. */
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
 }
@@ -654,14 +656,15 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.dust ? '#define STONE_DUST' : '',
     layers.snow ? '#define STONE_SNOW' : '',
     layers.snow && layers.snow.tatter > 0 ? '#define STONE_SNOW_TATTER' : '',
-    layers.floor ? '#define STONE_FLOOR' : ''
+    layers.floor ? '#define STONE_FLOOR' : '',
+    layers.ore ? stoneOreDefines(layers.ore) : ''
   ]
     .filter(Boolean)
     .join('\n');
 }
 
 export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IUniform> {
-  const { fissures, paint, veins, ice, dust, snow, floor, patina, carpet, sheets } = layers;
+  const { fissures, paint, veins, ice, dust, snow, floor, patina, carpet, sheets, ore } = layers;
   return {
     ...stonePatinaUniforms(patina, carpet, sheets),
     uStoneWalkableUp: { value: Math.cos((layers.maxSlope * Math.PI) / 180) },
@@ -705,6 +708,7 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneSnowWind: { value: snow.wind },
       uStoneSnowHabit: { value: [snow.tatter, 1 / snow.patchSize, snow.cling] }
     }),
+    ...(ore && stoneOreUniforms(ore)),
     ...floor
   };
 }

@@ -478,6 +478,7 @@ export class App {
       maxSlope: state.walk.maxSlope,
       sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
+      material: state.mode === 'field' ? null : state.material,
       floor: this.renderer.floor.stoneUniforms
     };
   }

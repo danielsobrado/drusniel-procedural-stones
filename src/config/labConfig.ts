@@ -21,6 +21,7 @@ export interface LabConfig {
   readonly levels: Record<string, ControlRange>;
   readonly formation: Record<string, ControlRange>;
   readonly paths: Record<string, ControlRange>;
+  readonly material: Record<string, ControlRange>;
   readonly pieces: Record<string, ControlRange>;
   readonly field: Record<string, ControlRange>;
   readonly floor: Record<string, ControlRange>;
@@ -85,6 +86,7 @@ function parseLabConfig(source: unknown): LabConfig {
     levels: asRangeMap(raw.levels, 'levels'),
     formation: asRangeMap(raw.formation, 'formation'),
     paths: asRangeMap(raw.paths, 'paths'),
+    material: asRangeMap(raw.material, 'material'),
     pieces: asRangeMap(raw.pieces, 'pieces'),
     field: asRangeMap(raw.field, 'field'),
     floor: asRangeMap(raw.floor, 'floor'),

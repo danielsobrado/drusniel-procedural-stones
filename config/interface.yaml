@@ -83,6 +83,15 @@ walkPlaces:
   scene: Rock scene
 
 labels:
+  material:
+    amount: Vein amount
+    thickness: Vein thickness
+    size: Pattern size
+    richness: Richness
+    exposure: Shown outside
+    tarnish: Tarnish
+    growth: Crystals and lumps
+    seed: Vein seed
   paths:
     count: Trails
     width: Width (m)

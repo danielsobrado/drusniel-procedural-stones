@@ -4,11 +4,13 @@ import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { LevelSpec } from './DetailLevels';
+import type { MaterialSettings } from '../mining/MaterialSettings';
 import type { SceneSettings } from './SceneSize';
 import type { PathSettings } from '../settlement/PathSettings';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
+import { MINING_PRESETS } from './presets/mining';
 import { HAMLET_PRESETS } from './presets/hamlets';
 import { SNOW_PRESETS } from './presets/snow';
 import { WORLD_PRESETS } from './presets/worlds';
@@ -43,6 +45,8 @@ export interface StonePreset {
   readonly light?: Readonly<Record<string, number>>;
   /** Overrides of a formation's own values. */
   readonly formation?: Readonly<Partial<FormationControls>>;
+  /** Material of the rock, with settings that differ from the usual; plain rock when absent. */
+  readonly material?: Readonly<Partial<MaterialSettings>>;
   /** Trails and homes; none when absent. */
   readonly paths?: Readonly<Partial<PathSettings>>;
   /** Composed camera, instead of the one that suits its kind. */
@@ -601,6 +605,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     }
   },
   ...DESERT_PRESETS,
+  ...MINING_PRESETS,
   ...WORLD_PRESETS,
   ...SNOW_PRESETS,
   ...HAMLET_PRESETS
