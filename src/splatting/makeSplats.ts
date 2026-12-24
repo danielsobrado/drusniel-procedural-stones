@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { SPLAT_CONFIG } from '../config/splatConfig';
 import type { LabRenderer } from '../engine/LabRenderer';
-import { ringViews, sampleSurface, ViewPlan, type BakedSplats, type BakeOptions, type CapturedView, type SplatSurface, type SurfaceProbes } from '../splats';
+import { ringViews, sampleSurface, ViewPlan, type BakeOptions, type CapturedView, type SplatCloud, type SplatSurface, type SurfaceProbes } from '../splats';
 import { SceneCapture } from './SceneCapture';
 import type { SplatReply, SplatRequest } from './splat.worker';
 
@@ -18,7 +18,8 @@ export interface MakeReport {
   readonly share: number;
 }
 
-export interface MadeSplats extends BakedSplats {
+export interface MadeSplats {
+  readonly cloud: SplatCloud;
   readonly views: number;
   /** Shares of the surface that were seen at all, and sharply. */
   readonly seen: number;
@@ -193,7 +194,7 @@ export async function makeSplats(
       (share) => onReport({ stage: 'Laying splats', share: PICTURES + (1 - PICTURES) * share })
     );
     const { baked } = reply as Extract<SplatReply, { baked: unknown }>;
-    return { ...baked, views: views.length, seen: any, sharp, spacing, times: { pictures, splats: performance.now() - began - pictures } };
+    return { cloud: baked, views: views.length, seen: any, sharp, spacing, times: { pictures, splats: performance.now() - began - pictures } };
   } finally {
     capture.dispose();
     geometry.dispose();

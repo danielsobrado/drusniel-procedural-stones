@@ -7,24 +7,26 @@ import type { SplatCloud } from '../splats';
 import { SPLATS_NAME } from './SceneCapture';
 import { addAir, labUniforms, type LabUniforms } from './sparkShader';
 
+/** Mark that rocks leave in the stencil in the hybrid look. */
+const ROCK = 1;
 const SORT_TRIES = 200;
 const SORT_WAIT = 15;
 
 /** A cloud as something three.js can place. */
-export function splatMesh(cloud: SplatCloud, from = 0, to = cloud.count): SplatMesh {
-  const count = to - from;
+export function splatMesh(cloud: SplatCloud): SplatMesh {
+  const { count } = cloud;
   const { maxSplats } = utils.getTextureSize(Math.max(1, count));
   const arrays: [Uint32Array, Uint32Array] = [new Uint32Array(maxSplats * 4), new Uint32Array(maxSplats * 4)];
   const { position, scale, rotation, opacity, color, sh1 } = cloud;
   const shine = sh1 === null ? undefined : new Uint32Array(maxSplats * 4);
   for (let index = 0; index < count; index += 1) {
-    const [at, turn] = [(from + index) * 3, (from + index) * 4];
+    const [at, turn] = [index * 3, index * 4];
     utils.encodeExtSplat(
       arrays, index, position[at], position[at + 1], position[at + 2], scale[at], scale[at + 1], scale[at + 2],
-      rotation[turn], rotation[turn + 1], rotation[turn + 2], rotation[turn + 3], opacity[from + index], color[at], color[at + 1], color[at + 2]
+      rotation[turn], rotation[turn + 1], rotation[turn + 2], rotation[turn + 3], opacity[index], color[at], color[at + 1], color[at + 2]
     );
     if (shine !== undefined && sh1 !== null) {
-      utils.encodeExtSh1Rgb(shine, index, sh1.subarray((from + index) * 9, (from + index) * 9 + 9));
+      utils.encodeExtSh1Rgb(shine, index, sh1.subarray(index * 9, index * 9 + 9));
     }
   }
   const mesh = new SplatMesh({ extSplats: new ExtSplats({ extArrays: arrays, numSplats: count, extra: shine === undefined ? {} : { sh1: shine } }) });
@@ -35,8 +37,6 @@ export function splatMesh(cloud: SplatCloud, from = 0, to = cloud.count): SplatM
 
 export interface ShownSplats {
   readonly cloud: SplatCloud;
-  /** Splats that stand for the surface; the rest lies inside and is all that the hybrid look shows. */
-  readonly surface: number;
   /** Typical distance between neighbours in metres. */
   readonly spacing: number;
   /** How far inner splats lie under the surface, in metres. */
@@ -50,8 +50,7 @@ export class SplatStage {
   private readonly group = new THREE.Group();
   private readonly blind = new THREE.MeshBasicMaterial({ colorWrite: false });
   private shown: ShownSplats | null = null;
-  private outer: SplatMesh | null = null;
-  private inside: SplatMesh | null = null;
+  private mesh: SplatMesh | null = null;
   private present: SplatLook = 'shader';
   /** Share of the picture left of the divider, which shows the shader; null shows one look only. */
   public divider: number | null = null;
@@ -91,14 +90,13 @@ export class SplatStage {
   }
 
   public show(shown: ShownSplats | null): void {
-    [this.outer, this.inside].forEach((mesh) => {
-      mesh?.removeFromParent();
-      mesh?.dispose();
-    });
+    this.mesh?.removeFromParent();
+    this.mesh?.dispose();
     this.shown = shown;
-    this.outer = shown === null || shown.surface === 0 ? null : splatMesh(shown.cloud, 0, shown.surface);
-    this.inside = shown === null || shown.surface >= shown.cloud.count ? null : splatMesh(shown.cloud, shown.surface);
-    this.group.add(...[this.outer, this.inside].filter((mesh) => mesh !== null));
+    this.mesh = shown === null ? null : splatMesh(shown.cloud);
+    if (this.mesh !== null) {
+      this.group.add(this.mesh);
+    }
     this.stage.wake();
   }
 
@@ -162,9 +160,11 @@ export class SplatStage {
     uniforms.labPull.value = (shown?.spacing ?? 0) * SPLAT_CONFIG.draw.pull + (look === 'hybrid' ? (shown?.depth ?? 0) : 0);
     this.group.visible = look !== 'shader';
     this.spark.visible = look !== 'shader';
-    if (this.outer !== null) {
-      this.outer.visible = look === 'splats' || this.replacing;
-    }
+    // Light inside clear rock shows only where that rock is what one sees.
+    const { material } = this.spark;
+    material.stencilWrite = look === 'hybrid' && !this.replacing;
+    material.stencilRef = ROCK;
+    material.stencilFunc = THREE.EqualStencilFunc;
   }
 
   /** Paint in a look; meshes that splats stand for only leave their depth. */
@@ -185,9 +185,25 @@ export class SplatStage {
         }
       }
     }
+    const marked = new Set<THREE.Material>();
+    if (look === 'hybrid' && !this.replacing) {
+      for (const child of this.stage.stoneGroup.children) {
+        if (child instanceof THREE.Mesh && child.visible && child.name !== OUTLINE_NAME) {
+          marked.add(child.material as THREE.Material);
+        }
+      }
+      marked.forEach((material) => {
+        material.stencilWrite = true;
+        material.stencilRef = ROCK;
+        material.stencilZPass = THREE.ReplaceStencilOp;
+      });
+    }
     try {
       paint();
     } finally {
+      marked.forEach((material) => {
+        material.stencilWrite = false;
+      });
       worn.forEach(([mesh, material]) => {
         mesh.material = material;
       });

@@ -13,8 +13,8 @@ export interface InnerOptions {
 }
 
 /** Shares of the inner splats; the rest is soft glow. */
-const VEINS = 0.45;
-const BUBBLES = 0.3;
+const VEINS = 0.3;
+const BUBBLES = 0.25;
 const VEIN_LENGTH = 14;
 const BUBBLES_TOGETHER = 9;
 
@@ -79,8 +79,8 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
     for (let part = 0; part < steps && index < veins; part += 1) {
       // Broken here and there, and thinning out towards the end.
       if (random() > 0.18) {
-        const faint = amount * (0.35 + 0.4 * random()) * (1 - part / (steps * 1.3));
-        put(index, sunk(above, normal, by), [step * 0.55, step * 0.05, step * 0.22], faint, lighter(pale, 0.45), heading, normal);
+        const faint = amount * (0.12 + 0.2 * random()) * (1 - part / (steps * 1.3));
+        put(index, sunk(above, normal, by), [step * 0.55, step * 0.05, step * 0.22], faint, lighter(pale, 0.3), heading, normal);
         index += 1;
       }
       const bend = (random() - 0.5) * 0.9;
@@ -109,17 +109,17 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
     const across = acrossOf(normal);
     const string = 1 + Math.floor(BUBBLES_TOGETHER * random());
     for (let part = 0; part < string && index < bubbles; part += 1) {
-      const size = Math.max(0.0008, most * 0.02 * (0.4 + random()));
+      const size = Math.max(0.0008, most * 0.009 * (0.4 + random()));
       const by = most * (0.1 + (0.8 * part) / string);
       const shifted = sunk(at, normal, by).map((value, axis) => value + across[axis] * (random() - 0.5) * most * 0.12);
-      put(index, shifted, [size, size, size * 0.8], amount * (0.5 + 0.4 * random()), lighter(pale, 0.7), across, normal);
+      put(index, shifted, [size, size, size * 0.8], amount * (0.2 + 0.3 * random()), lighter(pale, 0.5), across, normal);
       index += 1;
     }
   }
   for (; index < cloud.count; index += 1) {
     const { at, normal, pale, room: most } = place();
     const size = Math.max(0.003, most * (0.18 + 0.3 * random()));
-    put(index, sunk(at, normal, most * (0.35 + 0.5 * random())), [size, size, size * 0.6], amount * 0.12, lighter(pale, 0.2), acrossOf(normal), normal);
+    put(index, sunk(at, normal, most * (0.35 + 0.5 * random())), [size, size, size * 0.6], amount * 0.05, lighter(pale, 0.15), acrossOf(normal), normal);
   }
   return cloud;
 }

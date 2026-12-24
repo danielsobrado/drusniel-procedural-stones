@@ -288,17 +288,21 @@ export class SplatSession {
     if (this.made === null) {
       throw new Error('The splats could not be made.');
     }
-    const { cloud, surface, backing } = this.made.splats;
-    const part = (from: number, to: number): SplatCloud => pickSplats(cloud, Uint32Array.from({ length: to - from }, (_, index) => from + index));
-    return backing === 0 && surface === cloud.count ? [cloud] : [part(0, surface), part(surface, surface + backing), part(surface + backing, cloud.count)];
+    return [this.made.splats.cloud];
+  }
+
+  /** Strength of the light inside the rock; at 0 there is nothing for the hybrid look to add. */
+  private strength(): number {
+    return Math.min(1, Math.max(0, this.host.clearness() * CLEAR_SHARE + this.host.project().splats.inner));
   }
 
   /** Everything that decides how the splats of the scene look. */
   private madeKey(): string {
     const project = this.host.project();
-    const { count, shine, detail, inner, depth } = project.splats;
+    const { look, count, shine, detail, inner, depth } = project.splats;
+    const own = look === 'hybrid' ? [inner, depth] : [shine, detail];
     const seen = Object.entries(project).filter(([key]) => !ASIDE.has(key));
-    return JSON.stringify([seen, count, shine, detail, inner, depth], (key, value: unknown) => (HAZE.has(key) ? undefined : value));
+    return JSON.stringify([seen, look === 'hybrid', count, own], (key, value: unknown) => (HAZE.has(key) ? undefined : value));
   }
 
   private fileKey(): string {
@@ -313,7 +317,10 @@ export class SplatSession {
     if (file !== null) {
       return file.name === this.missing ? null : this.fileKey();
     }
-    return look === 'shader' || !this.host.ready() ? null : this.madeKey();
+    if (look === 'shader' || !this.host.ready() || (look === 'hybrid' && this.strength() === 0)) {
+      return null;
+    }
+    return this.madeKey();
   }
 
   private onStageKey: string | null = null;
@@ -337,7 +344,8 @@ export class SplatSession {
     }
     this.bar.hide();
     this.comparing = false;
-    this.host.tell('The shader draws the scene.');
+    const solid = this.host.project().splats.look === 'hybrid' && this.strength() === 0;
+    this.host.tell(solid ? 'This rock is not clear, so there is nothing to add inside. The shader draws it.' : 'The shader draws the scene.');
   }
 
   private present(): void {
@@ -350,10 +358,9 @@ export class SplatSession {
     stage.replacing = file !== null;
     stage.divider = this.comparing ? this.share : null;
     this.bar.compare(this.comparing ? SPLAT_CONFIG.looks[stage.look].label : null, this.share);
-    const { cloud, surface } = stage.cloud;
-    const inside = cloud.count - surface;
+    const { cloud } = stage.cloud;
     const text = look === 'hybrid' && file === null
-      ? inside === 0 ? 'This rock is not clear, so nothing shows inside. Raise “Light inside”.' : `${inside.toLocaleString('en')} splats inside`
+      ? `${cloud.count.toLocaleString('en')} splats inside`
       : `${cloud.count.toLocaleString('en')} splats`;
     this.bar.rest(text);
     host.tell(text);
@@ -377,8 +384,8 @@ export class SplatSession {
         }
         if (this.made !== null && this.wanted() === wanted) {
           const stage = await this.open();
-          const { cloud, surface, backing, spacing } = this.made.splats;
-          stage.show({ cloud, surface: surface + backing, spacing, depth: this.host.project().splats.depth });
+          const { cloud, spacing } = this.made.splats;
+          stage.show({ cloud, spacing, depth: this.host.project().splats.depth });
           this.onStageKey = wanted;
         }
       }
@@ -419,7 +426,7 @@ export class SplatSession {
           count: splats.count === 0 ? SPLAT_CONFIG.automatic[tier] : splats.count,
           detail: splats.detail,
           shine: splats.shine,
-          inner: Math.min(1, Math.max(0, host.clearness() * CLEAR_SHARE + splats.inner)),
+          inner: splats.look === 'hybrid' ? this.strength() : 0,
           innerDepth: splats.depth,
           seed,
           snowLift: host.snowLift()
@@ -455,7 +462,7 @@ export class SplatSession {
     const solid = cloud.count === 0 ? null : await solidOf({ kind: 'solid', cloud, options: SPLAT_CONFIG.solid }, signal);
     const stage = await this.open();
     signal.throwIfAborted();
-    stage.show({ cloud, surface: cloud.count, spacing: 0, depth: 0 });
+    stage.show({ cloud, spacing: 0, depth: 0 });
     this.onStageKey = key;
     this.imported?.mesh?.geometry.dispose();
     let mesh: THREE.Mesh | null = null;

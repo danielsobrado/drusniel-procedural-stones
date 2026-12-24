@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bakeSplats, cloudBounds, ColourGather, colourSeen, createCloud, pickSplats, readPly, readSplatGlb, readSpz, sampleSurface, solidFromSplats,
+  bakeSplats, cloudBounds, ColourGather, colourSeen, createCloud, pickSplats, readPly, readSplatGlb, readSpz, sampleSurface, solidFromSplats, splitSurface,
   SPLAT_EXTENSION, thinnedCloud, turnedOver, writePly, writeSplatGlb, writeSpz, type CapturedView, type SplatCloud, type SplatSurface
 } from '../src/splats';
 import { numbersFrom } from '../src/splats/innerSplats';
@@ -236,22 +236,36 @@ describe('splats of a surface', () => {
     const probes = { ...first, seen: new Uint8Array(first.count).fill(1), room: new Float32Array(first.count).fill(2) };
     const options = { count: 5000, detail: 2, shine: false, inner: 0, innerDepth: 0.2, seed: 1 };
     const plain = bakeSplats(surface, probes, views, options);
-    expect(plain.cloud.count).toBeGreaterThan(4800);
-    for (let index = 0; index < plain.cloud.count; index += 1) {
-      const [x, y, z] = plain.cloud.position.subarray(index * 3, index * 3 + 3);
+    expect(plain.count).toBeGreaterThan(4800);
+    for (let index = 0; index < plain.count; index += 1) {
+      const [x, y, z] = plain.position.subarray(index * 3, index * 3 + 3);
       expect(Math.hypot(x, y - 1, z)).toBeCloseTo(1, 2);
-      expect(plain.cloud.scale[index * 3 + 2]).toBeLessThan(plain.cloud.scale[index * 3]);
-      const turn = plain.cloud.rotation.subarray(index * 4, index * 4 + 4);
+      expect(plain.scale[index * 3 + 2]).toBeLessThan(plain.scale[index * 3]);
+      const turn = plain.rotation.subarray(index * 4, index * 4 + 4);
       const up = [2 * (turn[0] * turn[2] + turn[3] * turn[1]), 2 * (turn[1] * turn[2] - turn[3] * turn[0]), 1 - 2 * (turn[0] ** 2 + turn[1] ** 2)];
       expect(up[0] * x + up[1] * (y - 1) + up[2] * z).toBeGreaterThan(0.98);
     }
-    expect(bakeSplats(surface, probes, views, options).cloud).toEqual(plain.cloud);
+    expect(bakeSplats(surface, probes, views, options)).toEqual(plain);
     const clear = bakeSplats(surface, probes, views, { ...options, inner: 0.6 });
-    expect(clear.cloud.count).toBeGreaterThan(clear.surface);
-    for (let index = clear.surface; index < clear.cloud.count; index += 1) {
-      const [x, y, z] = clear.cloud.position.subarray(index * 3, index * 3 + 3);
+    expect(clear.count).toBe(300);
+    for (let index = 0; index < clear.count; index += 1) {
+      const [x, y, z] = clear.position.subarray(index * 3, index * 3 + 3);
       expect(Math.hypot(x, y - 1, z)).toBeLessThan(1.02);
     }
+  });
+
+  it('leaves no large facet bare whose middle is out of sight', () => {
+    const facet = { position: Float32Array.of(0, 0, 0, 4, 0, 0, 0, 4, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1), index: Uint32Array.of(0, 1, 2) };
+    const split = splitSurface(facet, 0.5);
+    const samples = sampleSurface(split, { count: 500, detail: 0, density: (x) => (x > 1 ? 0 : 1) });
+    expect(samples.count).toBe(500);
+    expect(Math.max(...samples.position.filter((_, at) => at % 3 === 0))).toBeLessThan(1.5);
+    let area = 0;
+    for (let at = 0; at < split.index.length; at += 3) {
+      const [a, b, c] = [0, 1, 2].map((corner) => split.position.subarray(split.index[at + corner] * 3, split.index[at + corner] * 3 + 2));
+      area += ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    }
+    expect(area).toBeCloseTo(8, 4);
   });
 
   it('thins without leaving gaps in one place', () => {

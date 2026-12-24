@@ -246,6 +246,7 @@ export class LabRenderer {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
+      stencil: true,
       preserveDrawingBuffer: true
     });
     this.fullPixelRatio = Math.min(window.devicePixelRatio, 2);

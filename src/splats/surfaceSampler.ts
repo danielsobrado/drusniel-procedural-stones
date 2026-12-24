@@ -106,6 +106,55 @@ export class PointGrid {
   }
 }
 
+/**
+ * The same surface with no edge longer than this, so that what is asked of a triangle's
+ * middle holds for all of it. Corners between triangles need not meet, as points are only sampled.
+ */
+export function splitSurface({ position, normal, index }: SplatSurface, longest: number): SplatSurface {
+  const points = Array.from(position);
+  const normals = Array.from(normal);
+  const faces: number[] = [];
+  const middles = new Map<number, number>();
+  const room = 2 ** 26;
+  const between = (a: number, b: number): number => {
+    const key = Math.min(a, b) * room + Math.max(a, b);
+    let middle = middles.get(key);
+    if (middle === undefined) {
+      middle = points.length / 3;
+      middles.set(key, middle);
+      const way = [0, 1, 2].map((axis) => normals[a * 3 + axis] + normals[b * 3 + axis]);
+      const length = Math.hypot(...way) || 1;
+      for (let axis = 0; axis < 3; axis += 1) {
+        points.push((points[a * 3 + axis] + points[b * 3 + axis]) / 2);
+        normals.push(way[axis] / length);
+      }
+    }
+    return middle;
+  };
+  const span = (a: number, b: number): number => Math.hypot(points[a * 3] - points[b * 3], points[a * 3 + 1] - points[b * 3 + 1], points[a * 3 + 2] - points[b * 3 + 2]);
+  const waiting: number[] = [];
+  for (let at = 0; at < index.length; at += 3) {
+    waiting.push(index[at], index[at + 1], index[at + 2]);
+    while (waiting.length > 0) {
+      const [c, b, a] = [waiting.pop() as number, waiting.pop() as number, waiting.pop() as number];
+      const [ab, bc, ca] = [span(a, b), span(b, c), span(c, a)];
+      if (Math.max(ab, bc, ca) <= longest) {
+        faces.push(a, b, c);
+      } else if (ab >= bc && ab >= ca) {
+        const m = between(a, b);
+        waiting.push(a, m, c, m, b, c);
+      } else if (bc >= ca) {
+        const m = between(b, c);
+        waiting.push(b, m, a, m, c, a);
+      } else {
+        const m = between(c, a);
+        waiting.push(c, m, b, m, a, b);
+      }
+    }
+  }
+  return { position: Float32Array.from(points), normal: Float32Array.from(normals), index: Uint32Array.from(faces) };
+}
+
 interface Weighed {
   /** Running sum of the weights up to and with each triangle. */
   readonly sums: Float64Array;
