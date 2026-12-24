@@ -345,11 +345,11 @@
       "yield": 18,
       "vein": {
         "spacing": 0.62,
-        "sheets": 0.09,
+        "sheets": 0.06,
         "web": 0.006,
-        "nodules": 0.08,
-        "dip": 9,
-        "wander": 0.35
+        "nodules": 0.12,
+        "dip": 13,
+        "wander": 0.6
       },
       "look": {
         "fresh": [
@@ -361,8 +361,8 @@
           0.32,
           0.2
         ],
-        "skin": "#7a3620",
-        "cover": 0.8,
+        "skin": "#6e3a24",
+        "cover": 0.7,
         "coat": 0,
         "stain": 0.75,
         "habit": "grains",
@@ -457,16 +457,16 @@
       },
       "look": {
         "fresh": [
-          "#8d9dbb",
-          "#dfe6f4",
-          "#3d3166"
+          "#7480b0",
+          "#c3c9e8",
+          "#2b2159"
         ],
         "mix": [
           0.3,
           0.2
         ],
-        "skin": "#cfc8d8",
-        "cover": 0.12,
+        "skin": "#a79fb8",
+        "cover": 0.14,
         "coat": 0,
         "stain": 0.3,
         "habit": "crystals",
@@ -508,9 +508,9 @@
           0.3,
           0.3
         ],
-        "skin": "#3f3b3c",
-        "cover": 0.35,
-        "coat": 0.95,
+        "skin": "#3a3638",
+        "cover": 0.06,
+        "coat": 1,
         "stain": 0,
         "habit": "glass",
         "grain": 0.3,
@@ -590,16 +590,16 @@
       "yield": 12,
       "look": {
         "fresh": [
-          "#7cc4e8",
-          "#d8f2fc",
-          "#1c5f94"
+          "#4f9fcb",
+          "#b5dff2",
+          "#134a7c"
         ],
         "mix": [
           0.3,
           0.25
         ],
-        "skin": "#d5e6ee",
-        "cover": 0.35,
+        "skin": "#b9d6e4",
+        "cover": 0.1,
         "coat": 1,
         "stain": 0,
         "habit": "glass",

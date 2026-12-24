@@ -23,7 +23,7 @@ export interface VeinShape {
 }
 
 /** Thickness of the second set of flat veins, as a share of the first. */
-export const ACROSS = 0.55;
+export const ACROSS = 0.4;
 /** Largest radius and half thickness, in spacings, for which neighbouring cells suffice. */
 const WIDEST = 0.4;
 /** Distances beyond this many spacings are not told apart. */

@@ -178,7 +178,7 @@ OreFace oreFace(vec3 point) {
     vec3 origin = point - (cell.yzw - 0.5) * uOreGrain.z * 1.6;
     vec3 spring = fract(origin / uOreGrain.z + 0.5) - 0.5;
     float away = length(spring) + 0.06 * stoneNoise3(point * 14.0);
-    float ripple = sin(away * 46.0) * exp(-away * 3.2);
+    float ripple = sin(away * 34.0) * exp(-away * 3.2) * smoothstep(0.16, 0.42, away);
     float flow = stoneNoise3(vec3(bent.x * 2.0, bent.y * 11.0, bent.z * 2.0) / (uOreGrain.z * 5.0));
     face.color = mix(uOreColors[0], uOreColors[1], smoothstep(0.55, 0.8, flow) * min(1.0, uOreGrain.x * 2.0));
     face.color = mix(face.color, uOreColors[2], smoothstep(0.45, 0.2, flow) * min(1.0, uOreGrain.y * 2.0));
@@ -248,7 +248,9 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
   float share = 1.0;
 #ifdef STONE_ORE_HOST
   if (vOrePoint.w < 1.5) {
-    float depth = oreDepth(point, 0.0) + (ragged - 0.5) * 0.014;
+    // Weather eats into the edge of a vein unevenly.
+    float eaten = stoneNoise3(point * 11.0 + 3.0) * 0.6 + stoneNoise3(point * 27.0 + 8.0) * 0.4 - 0.5;
+    float depth = oreDepth(point, 0.0) + (ragged - 0.5) * 0.014 + eaten * uVeinSize.x * 0.045;
     float soft = max(${EDGE}, orePixel * 0.75);
     share = smoothstep(-soft, soft, depth);
     // Weather carries the ore's colour out into the rock, and down it.
@@ -273,16 +275,18 @@ if (vOrePoint.w > 0.5 && vOreFresh < 0.995) {
     float sheltered = (1.0 - stoneOpen) * 0.5 + (0.5 - stoneRelief) * 0.35;
     float dull = stoneNoise3(point * 5.7 + 61.0) * 0.45 + stoneNoise3(point * 19.0 + 5.0) * 0.3 + ragged * 0.25 + sheltered;
     float tarnish = smoothstep(0.86 - 0.8 * uOreWeather.x, 1.04 - 0.8 * uOreWeather.x, dull + 0.12) * step(0.001, uOreWeather.x);
-    color = mix(color, uOreSkin * mix(0.55, 1.3, ragged) * mix(0.85, 1.15, face.color.r), tarnish * 0.94);
+    color = mix(color, uOreSkin * mix(0.55, 1.3, ragged) * mix(0.45, 1.35, smoothstep(0.25, 0.75, stoneNoise3(point * 3.3 + 37.0) * 0.6 + stoneNoise3(point * 12.0 + 11.0) * 0.4)) * mix(0.85, 1.15, face.color.r), tarnish * 0.94);
     // The grain of the skin's own scan ties ore and rock together.
-    color *= mix(1.0, 0.62 + 0.76 * stoneRelief, 0.6);
+    color *= mix(1.0, 0.62 + 0.76 * stoneRelief, 0.6 * (1.0 - uOreLight.y * 0.7));
     diffuseColor.rgb = mix(diffuseColor.rgb, color, share);
     stoneRoughness = mix(stoneRoughness, mix(face.rough + 0.1, 0.86, tarnish), share);
     oreMetal = uOreLight.x * share * (1.0 - tarnish);
     oreShine = share * (1.0 - tarnish * 0.85);
     oreClear = uOreLight.y * share * (1.0 - tarnish * 0.7);
-    stoneTilt = mix(stoneTilt, face.tilt * (1.0 - tarnish * 0.6) + stoneTilt * 0.35, share);
-    stoneHeight += (face.height + 0.004 + ragged * 0.004) * share;
+    // Clean faces are smoother than the rock that the scan and the grit were made for.
+    float polished = (1.0 - tarnish) * share * (STONE_ORE_HABIT == 0 ? 0.4 : 0.92);
+    stoneTilt = mix(stoneTilt * (1.0 - polished), face.tilt * (1.0 - tarnish * 0.6) + stoneTilt * 0.35 * (1.0 - polished), share);
+    stoneHeight = stoneHeight * (1.0 - polished) + (face.height + 0.004 + ragged * 0.004 * (1.0 - polished)) * share;
     stoneGlow += color * uOreLight.w * share * (1.0 - tarnish * 0.8) * mix(0.3, 1.1, dot(color, STONE_LUMA));
   }
 }
@@ -342,7 +346,7 @@ if (vOreFresh > 0.005) {
   float ridge = (1.0 - smoothstep(0.0, 0.1, slabs.x)) * 0.6 + (1.0 - smoothstep(0.0, 0.14, chips.x)) * 0.25;
   tilt += ((slabs.yzw - 0.5) * 0.5 + (chips.yzw - 0.5) * 0.32) * chipNear;
   color *= 1.0 + (slabs.w - 0.5) * 0.22 * chipNear;
-  float hackle = (slabs.z * 0.6 + chips.z * 0.2 + ridge * 0.25 + stoneNoise3(torn * 61.0) * 0.12) * chipNear;
+  float hackle = (slabs.z * 0.6 + chips.z * 0.2 + ridge * 0.1 + stoneNoise3(torn * 61.0) * 0.12) * chipNear;
   // Water has crept in along flaws and left its colour.
   color *= mix(vec3(1.0), vec3(0.86, 0.72, 0.56), smoothstep(0.56, 0.8, stoneNoise3(torn * 2.3 + 77.0)) * 0.55 * (1.0 - share));
   diffuseColor.rgb = mix(diffuseColor.rgb, color * mix(0.72, 1.0, stoneOpen), broken);

@@ -6,7 +6,8 @@ import { hash3, veinDepth, veinShape } from './VeinField';
 
 /** Pieces of ore that stand proud of the skin where veins come out: crystals, cubes, blades and nuggets. */
 
-const MOST_VERTICES = 60_000;
+/** Clusters on one rock, the richest first. */
+const MOST_CLUSTERS = 150;
 /** Samples on the skin between one cluster and the next. */
 const PROBES = 3;
 /** Share of the places that bear a cluster on rock that is the material itself. */
@@ -41,10 +42,6 @@ interface Spot {
 class PieceBuilder {
   public readonly positions: number[] = [];
   public readonly normals: number[] = [];
-
-  public get full(): boolean {
-    return this.positions.length / 3 > MOST_VERTICES;
-  }
 
   public face(corners: readonly Vector[], normals?: readonly Vector[]): void {
     const flat = unit(cross(add(corners[1], corners[0], -1), add(corners[2], corners[0], -1)));
@@ -102,8 +99,8 @@ function addPrism(builder: PieceBuilder, { base, axis, length, radius, sides, ti
   }
 }
 
-const RINGS = 5;
-const SPOKES = 8;
+const RINGS = 4;
+const SPOKES = 6;
 
 /** A lump with dents, round enough to look worn by its own growth. */
 function addNugget(builder: PieceBuilder, middle: Vector, axis: Vector, radius: number, roll: (index: number) => number): void {
@@ -183,15 +180,18 @@ function spotsOn(mesh: StoneMeshData, scale: number, settings: MaterialSettings,
           continue;
         }
         const place = add(point, origin);
+        const depth = shape === undefined ? 0 : veinDepth(shape, ...place, 0);
+        if (shape !== undefined && depth < 0.004) {
+          continue;
+        }
         const cell: Vector = [Math.floor(place[0] / every), Math.floor(place[1] / every), Math.floor(place[2] / every)];
+        if (hash3(cell[0], cell[1], cell[2] + 9) > (shape === undefined ? BARE_SHARE : ORE_SHARE)) {
+          continue;
+        }
         const wanted: Vector = [0.25 + 0.5 * hash3(...cell), 0.25 + 0.5 * hash3(cell[0] + 5, cell[1], cell[2]), 0.25 + 0.5 * hash3(cell[0], cell[1] + 5, cell[2])];
         const away = Math.hypot(...([0, 1, 2] as const).map((axis) => place[axis] / every - cell[axis] - wanted[axis]));
         const key = cell.join();
         if ((best.get(key)?.away ?? Infinity) <= away) {
-          continue;
-        }
-        const depth = shape === undefined ? 0 : veinDepth(shape, ...place, 0);
-        if (hash3(cell[0], cell[1], cell[2] + 9) > (shape === undefined ? BARE_SHARE : ORE_SHARE) || (shape !== undefined && depth < 0.004)) {
           continue;
         }
         const normal = unit(([0, 1, 2] as const).map((axis) =>
@@ -206,7 +206,7 @@ function spotsOn(mesh: StoneMeshData, scale: number, settings: MaterialSettings,
       }
     }
   }
-  return [...best.values()];
+  return [...best.values()].sort((a, b) => b.rich - a.rich || a.away - b.away).slice(0, MOST_CLUSTERS);
 }
 
 /** Ore standing out of a rock, in the rock's own space, or nothing. */
@@ -219,9 +219,6 @@ export function growOutcrops(mesh: StoneMeshData, scale: number, settings: Mater
   const habit = { ...grows, every, size: grows.size * settings.size * settings.growth };
   const builder = new PieceBuilder();
   for (const spot of spotsOn(mesh, scale, settings, origin, every)) {
-    if (builder.full) {
-      break;
-    }
     addCluster(builder, habit, spot);
   }
   const vertexCount = builder.positions.length / 3;
