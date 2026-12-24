@@ -148,9 +148,9 @@ export function createIceStructure(seed = 5): THREE.DataTexture {
 export function createIceWisps(seed = 21): THREE.DataTexture {
   const random = StoneRandom.fromSeed(seed);
   const [coarse, middling] = [tiled(seed + 1, 4), tiled(seed + 2, 9)];
-  const stream = (x: number, y: number): number => coarse((x / SIZE) * 4, (y / SIZE) * 4) + middling((x / SIZE) * 9, (y / SIZE) * 9) * 0.28;
+  const stream = (x: number, y: number): number => coarse((x / SIZE) * 4, (y / SIZE) * 4) + middling((x / SIZE) * 9, (y / SIZE) * 9) * 0.1;
   const [threads, ribbons] = [new Layer(), new Layer()];
-  for (let bundle = 0; bundle < 74; bundle += 1) {
+  for (let bundle = 0; bundle < 60; bundle += 1) {
     const [bx, by] = [random.range(0, SIZE), random.range(0, SIZE)];
     const bright = random.range(0.3, 1);
     const wide = 6 + random.range(0, 1) ** 2 * 44;
@@ -165,11 +165,15 @@ export function createIceWisps(seed = 21): THREE.DataTexture {
       const width = random.range(0.5, 1.15);
       const own = part * fan + random.signed(0.05);
       let pause = 0;
+      let heading = Math.atan2(-(stream(x + 2, y) - stream(x - 2, y)), stream(x, y + 2) - stream(x, y - 2)) + own;
       for (let far = 0; far < long; far += 0.8) {
         // Threads run along the contours of the noise, so they curl instead of combing one way.
         const slopeX = stream(x + 2, y) - stream(x - 2, y);
         const slopeY = stream(x, y + 2) - stream(x, y - 2);
-        const heading = Math.atan2(-slopeX, slopeY) + own * (far / long);
+        const wanted = Math.atan2(-slopeX, slopeY) + own * (far / long);
+        // A thread is stiff: it cannot follow every small whirl.
+        const turn = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
+        heading += Math.max(-0.006, Math.min(0.006, turn * 0.05));
         x += Math.cos(heading) * 0.8;
         y += Math.sin(heading) * 0.8;
         pause -= 0.8;

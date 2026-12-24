@@ -41,7 +41,7 @@ export class CaveFloor {
     const bank = stream > 0 ? smooth(clamp01((away + 0.5) / 2.6)) * 0.42 * (1 - outside * 0.75) : 0.12;
     const bed = stream > 0 ? -0.2 * (1 - smooth(clamp01((away + 0.9) / 1.2))) : 0;
     // Snow lies deeper towards the walls, in soft drifts.
-    const drift = snow * smooth(clamp01((away + 0.2) / 1.6)) * (0.1 + 0.34 * fieldNoise(x * 0.42, 6, z * 0.42, seed + 203));
+    const drift = snow * smooth(clamp01((away + 0.2) / 1.6)) * (0.1 + 0.34 * fieldNoise(x * 0.42, 6, z * 0.42, seed + 203) + 0.13 * fieldNoise(x * 1.15, 6, z * 0.8, seed + 206));
     // The ground stays under the steps.
     const lift = this.cave.lift(z);
     const under = lift === 0 ? 0 : 0.62 * (1 - smooth(clamp01((Math.abs(x - this.cave.middle(z)) - 1.05) / 0.5))) * smooth(clamp01((z - this.cave.stairs + 0.52 * steps + 0.6) / 0.8));
@@ -83,7 +83,7 @@ export class CaveFloor {
       const z = half * (0.36 - index * 0.17);
       const [middle, wide] = this.stream(z);
       const x = middle + (index % 2 === 0 ? -0.35 : 0.3) * wide + random.signed(0.2);
-      all.push({ x, z, radius: random.range(0.42, 0.72), ice: 2, y: 0.05, yaw: random.range(0, Math.PI * 2), tilt: random.signed(0.03), form: index });
+      all.push({ x, z, radius: random.range(0.42, 0.72), ice: 2, y: 0.09, yaw: random.range(0, Math.PI * 2), tilt: random.signed(0.03), form: index });
     }
     for (let index = 0; index < 14 * blocks; index += 1) {
       const z = -half * 0.95 + random.range(0, 1) * length * 0.75;

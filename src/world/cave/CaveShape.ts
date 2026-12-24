@@ -115,7 +115,7 @@ const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz:
 
 /** Side rooms, by share of the length, side, how far out, height and radii. */
 const ROOMS = [
-  [0.535, 1, 1.66, 0.26, 1.9, 1.5, 1.7], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+  [0.475, 1, 1.75, 0.26, 1.9, 1.5, 1.8], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
@@ -133,7 +133,7 @@ const TEETH = [
 const STEP_RISE = 0.2;
 const STEP_RUN = 0.52;
 
-interface Cone {
+export interface Cone {
   readonly x: number;
   readonly z: number;
   /** Where it is thickest, and where it ends. */
@@ -151,6 +151,8 @@ export class CaveShape {
   private readonly masses: readonly Bulb[];
   private readonly columns: readonly Pillar[];
   private readonly cones: readonly Cone[];
+  /** Free spires on the ground, which are bodies of their own. */
+  public readonly spires: readonly Cone[];
   /** z of the lowest step. */
   public readonly stairs: number;
   /** Middle of the shaft in the roof. */
@@ -183,11 +185,12 @@ export class CaveShape {
       const lift = this.lift(at);
       const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
       return {
-        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.9 + 0.12) * (1 + jitter(index, 43) * 0.4),
-        foot: hanging ? roofAt + 0.3 : lift - 0.45, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
+        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.62) * (1 + jitter(index, 43) * 0.4),
+        foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
       };
     };
-    this.cones = [...SPIRES.slice(0, Math.round(controls.spires)).map(cone(false)), ...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
+    this.spires = SPIRES.slice(0, Math.round(controls.spires)).map(cone(false));
+    this.cones = [...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
     const z = -this.half + 0.5 * length;
     this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
   }

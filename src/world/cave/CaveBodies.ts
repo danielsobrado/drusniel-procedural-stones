@@ -79,9 +79,9 @@ export function stoneBody(form: number, sharp: boolean, parts = 9, slab = false)
     return [Math.cos(turn) * ring, up, Math.sin(turn) * ring, random.range(0.52, sharp ? 0.8 : 0.88)] as const;
   });
   if (slab) {
-    cuts.push([0, 1, 0, 0.2], [0, -1, 0, 0.2]);
+    cuts.push([0, 1, 0, 0.27], [0, -1, 0, 0.27]);
   }
-  const soft = slab ? 0.07 : sharp ? 0.035 : 0.2;
+  const soft = slab ? 0.045 : sharp ? 0.035 : 0.2;
   const [flat, slim] = slab ? [1, 0.85] : [0.62 + 0.16 * (form % 3), 0.78 + 0.08 * (form % 4)];
   for (let at = 0; at < positions.length; at += 3) {
     const [x, y, z] = [positions[at], positions[at + 1], positions[at + 2]];
@@ -147,6 +147,43 @@ function icicle(x: number, y: number, z: number, length: number, radius: number,
     [indices[at + 1], indices[at + 2]] = [indices[at + 2], indices[at + 1]];
   }
   return { positions, normals: smoothNormals(positions, indices), indices };
+}
+
+/** A spire that drips have built up from the ground, wide at the foot and ringed in uneven bulges. */
+export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => number): PlainMesh[] {
+  const sides = 26;
+  return cave.spires.map(({ x, z, foot, tip, radius }, index) => {
+    const from = Math.min(foot, ground(x, z) - 0.25);
+    const tall = tip - from;
+    const rings = Math.round(tall / 0.07);
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const seed = cave.seed + 60 + index;
+    for (let ring = 0; ring <= rings; ring += 1) {
+      const share = ring / rings;
+      const y = from + share * tall;
+      const bulge = 1 + (fieldNoise(index * 5.3, y * 3.4, 1.5, seed) - 0.5) * 0.5 + (fieldNoise(index * 3.1, y * 11, 4.5, seed) - 0.5) * 0.16;
+      const wide = radius * ((1 - share) ** 0.85 * bulge + 2.1 * Math.exp(-share * tall * 3.4)) + 0.008;
+      const [leanX, leanZ] = [(fieldNoise(index, y * 0.8, 7.5, seed) - 0.5) * 0.3 * share, (fieldNoise(index, y * 0.8, 2.5, seed) - 0.5) * 0.3 * share];
+      for (let side = 0; side < sides; side += 1) {
+        const turn = (side / sides) * Math.PI * 2;
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+        const rough = 1 + (fieldNoise(cos * 1.8 + index * 9, y * 1.7, sin * 1.8, seed + 1) - 0.5) * 0.55 + (fieldNoise(cos * 5 + index, y * 6, sin * 5, seed + 2) - 0.5) * 0.14;
+        positions.push(x + leanX + cos * wide * rough, y, z + leanZ + sin * wide * rough);
+        if (ring < rings) {
+          const [a, b] = [ring * sides + side, ring * sides + ((side + 1) % sides)];
+          indices.push(a, a + sides, b, b, a + sides, b + sides);
+        }
+      }
+    }
+    const last = positions.length / 3;
+    positions.push(x, from, z, positions[rings * sides * 3], tip + 0.02, positions[rings * sides * 3 + 2]);
+    for (let side = 0; side < sides; side += 1) {
+      const next = (side + 1) % sides;
+      indices.push(last, side, next, last + 1, rings * sides + next, rings * sides + side);
+    }
+    return { positions, normals: smoothNormals(positions, indices), indices };
+  });
 }
 
 /** Icicles along the mouth, under a hole in the roof, and here and there from the ridges of the vault. */

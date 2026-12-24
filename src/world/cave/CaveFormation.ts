@@ -5,7 +5,7 @@ import { splitCreases } from '../stones/formation/CreaseNormals';
 import { meshField, type SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
-import { hangIcicles, join, stoneBody, type PlainMesh } from './CaveBodies';
+import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
 import { CaveField } from './CaveField';
 import { CaveFloor } from './CaveFloor';
 import { bakeCaveLight, type CaveLight } from './CaveLight';
@@ -169,6 +169,8 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const lining = meshLining(cave, controls.detail);
   const glacier = meshGlacier(cave, controls.detail);
   const icicles = hangIcicles(cave);
+  const ground = new CaveFloor(cave);
+  const spires = raiseSpires(cave, (x, z) => ground.height(x, z));
   const blocks = fallenBlocks(cave);
   const standZ = -cave.half * 0.25;
   const [streamAt, wide] = new CaveFloor(cave).stream(standZ);
@@ -178,6 +180,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
       { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
       ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), 0.75) }] : []),
+      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(spires), 0.15) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
