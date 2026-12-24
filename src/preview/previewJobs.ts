@@ -16,6 +16,7 @@ import {
 } from '../stones/StonePreview';
 import type { PieceSet } from '../world/stones/pieces/PieceGeometry';
 import { buildCourse, platformMatrix } from '../walk/CourseBuilder';
+import { groundOfTrails } from '../world/stones/trails/TrailBed';
 import { analyseWalkability } from '../walk/Walkability';
 import { geometryKey } from './previewKey';
 import {
@@ -63,10 +64,10 @@ function stonesOf(state: ProjectState, detail: number, pieces?: PieceSet): Stone
 }
 
 function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): PreviewPacket {
-  const { meshes, bounds, sculpt, stand, view } = stonesOf(state, detail, pieces);
+  const { meshes, bounds, sculpt, stand, view, trails } = stonesOf(state, detail, pieces);
   const turned = new THREE.Matrix4().makeRotationY(turn);
   const ground = computeGroundField(
-    meshes.map((mesh) => {
+    meshes.filter(({ userData }) => userData.worn !== true).map((mesh) => {
       mesh.updateMatrix();
       return {
         positions: mesh.geometry.getAttribute('position').array,
@@ -74,7 +75,7 @@ function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): Previ
         matrix: new THREE.Matrix4().multiplyMatrices(turned, mesh.matrix).elements
       };
     }),
-    groundFieldOptions(floorAtSize(state.floor, stageSize(state)), bounds.radius)
+    { ...groundFieldOptions(floorAtSize(state.floor, stageSize(state)), bounds.radius), worn: trails && turn === 0 ? groundOfTrails(trails) : undefined }
   );
   const [first] = meshes;
   return {
@@ -84,6 +85,7 @@ function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): Previ
     ground,
     stand,
     view,
+    trails,
     sculpt: sculpt && { base: sculpt.base, key: sculpt.key },
     walkability:
       state.mode === 'single'

@@ -18,6 +18,7 @@ import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../conf
 import { normalizeStages } from '../library/StoneAssetRecipe';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { STONE_PALETTES, type StonePaletteKey } from '../world/stones/StonePalette';
@@ -201,6 +202,8 @@ export interface ProjectState {
   source: Mutable<RockSource>;
   /** Size of a composed scene as a multiple of the authored one. */
   scene: Mutable<SceneSettings>;
+  /** Trails up a formation, and the homes beside them. */
+  paths: Mutable<PathSettings>;
   /** Levels of detail that exports and games get, nearest first. */
   levels: LevelSpec[];
   surface: SurfaceSettings;
@@ -280,6 +283,7 @@ export function createDefaultProject(): ProjectState {
     modelKey: null,
     source: normalizeRockSource({}),
     scene: normalizeScene({}),
+    paths: normalizePaths({}),
     levels: normalizeLevels(undefined),
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
@@ -493,6 +497,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeChoices(base, raw);
   base.source = normalizeRockSource(raw.source);
   base.scene = normalizeScene(raw.scene);
+  base.paths = normalizePaths(raw.paths);
   base.levels = normalizeLevels(raw.levels);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {

@@ -11,6 +11,8 @@ import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import type { RockRecipe } from '../library/RockRecipe';
 import { decodeSculpt } from '../sculpt/SculptCodec';
 import { applySculptOffsets, prepareSculptMesh, sculptKey } from '../sculpt/SculptMesh';
+import { pathPlan } from '../settlement/PathSettings';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
 import type { IndexedPositions } from '../world/stones/MeshSignals';
@@ -90,6 +92,8 @@ export interface PlacedRock {
   /** Height of the ground it was placed on. */
   readonly ground: number;
   readonly part?: FormationPart;
+  /** Trodden ground of a trail. */
+  readonly worn?: boolean;
 }
 
 /** A rock that can be meshed again at another density without moving. */
@@ -118,6 +122,8 @@ export interface Composition {
   /** Camera placement that suits a formation. */
   readonly view?: FormationView;
   readonly sculpt?: SculptBase;
+  /** Trails and places for homes, on the ground at 0. */
+  readonly trails?: TrailPlan;
   /** The same rocks in the same places at another mesh density. */
   readonly remeshed: (detail: number) => readonly PlacedRock[];
 }
@@ -388,18 +394,20 @@ function composeFormationScene(
 ): Composition {
   const settings = buildSettings(recipe);
   const { source } = recipe;
+  const paths = pathPlan(recipe.paths, recipe.ground.key);
   const prepared = source.kind === 'pieces'
-    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose))
+    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, paths))
     : undefined;
-  const { pieces, stand, radius, height } =
+  const { pieces, stand, radius, height, trails } =
     prepared === undefined
       ? (options.formation ??
-        generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }))
+        generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }, paths))
       : buildPieceFormation(prepared, pieceShelfFor(source, options.pieces), (place) => layingFor(source, place), detail, options.reserved);
   const ground = options.groundAt?.(0, 0) ?? 0;
   return {
-    rocks: pieces.map(({ mesh, part, place }) => ({
+    rocks: pieces.map(({ mesh, part, place, worn }) => ({
       place,
+      worn,
       settings,
       mesh,
       part,
@@ -413,6 +421,7 @@ function composeFormationScene(
     radius,
     height,
     stand: { ...stand, y: stand.y + ground },
+    trails,
     view: FORMATION_CONFIG.kinds[id].view,
     // Coarse bodies may vanish into their neighbours, so the whole is built again.
     remeshed: (at) =>

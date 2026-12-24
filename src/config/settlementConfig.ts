@@ -1,0 +1,42 @@
+import data from './settlement.generated.json';
+
+export const TRAIL_SURFACES = ['soil', 'sand', 'snow'] as const;
+export type TrailSurface = (typeof TRAIL_SURFACES)[number];
+
+export const HOME_STYLES = ['snow', 'desert', 'valley'] as const;
+export type HomeStyle = (typeof HOME_STYLES)[number];
+
+type Range = readonly [number, number];
+type LinearColour = readonly [number, number, number];
+
+export interface SettlementConfig {
+  readonly trail: {
+    readonly map: { readonly pitch: number; readonly mostCells: number; readonly margin: number };
+    readonly terrain: { readonly slope: number; readonly fill: number; readonly smooth: number };
+    readonly cost: { readonly cut: number; readonly fill: number; readonly turn: number; readonly behind: number; readonly wander: number };
+    readonly goal: { readonly perMetre: number; readonly overhead: number; readonly leastAway: number; readonly apart: number };
+    /** Distance between the points of a trail. */
+    readonly sample: number;
+    readonly headroom: number;
+    readonly leastRoof: number;
+    readonly sides: { readonly fill: number; readonly cut: number };
+    readonly verge: { readonly room: number; readonly ragged: number };
+    /** Half widths of the level places at rests and at the viewpoint. */
+    readonly rest: number;
+    readonly viewpoint: number;
+    readonly mesh: { readonly cell: number; readonly bank: number; readonly reach: number };
+    readonly relief: { readonly bed: number; readonly rut: number };
+    readonly bank: { readonly breaks: number; readonly block: Range; readonly crack: number; readonly swell: number };
+    readonly stones: { readonly perMetre: number; readonly size: Range };
+  };
+  readonly surfaces: Readonly<Record<TrailSurface, { readonly label: string; readonly middle: LinearColour; readonly edge: LinearColour }>>;
+  /** Grounds that mark a scene as snowy or dry. */
+  readonly scenes: Readonly<Record<'snow' | 'desert', readonly string[]>>;
+  readonly homes: {
+    readonly site: { readonly radius: number; readonly headroom: number; readonly clear: number };
+    readonly most: { readonly cut: number; readonly fill: number };
+    readonly styles: Readonly<Record<HomeStyle, { readonly label: string }>>;
+  };
+}
+
+export const SETTLEMENT_CONFIG = data as unknown as SettlementConfig;

@@ -1,0 +1,138 @@
+{
+  "trail": {
+    "map": {
+      "pitch": 0.75,
+      "mostCells": 110,
+      "margin": 6.5
+    },
+    "terrain": {
+      "slope": 44,
+      "fill": 0.14,
+      "smooth": 2
+    },
+    "cost": {
+      "cut": 0.35,
+      "fill": 1.1,
+      "turn": 5,
+      "behind": 0.7,
+      "wander": 1.6
+    },
+    "goal": {
+      "perMetre": 45,
+      "overhead": 6,
+      "leastAway": 6,
+      "apart": 5
+    },
+    "sample": 0.45,
+    "headroom": 2.7,
+    "leastRoof": 1.6,
+    "sides": {
+      "fill": 2.5,
+      "cut": 3.4
+    },
+    "verge": {
+      "room": 0.35,
+      "ragged": 0.3
+    },
+    "rest": 1.5,
+    "viewpoint": 2.1,
+    "mesh": {
+      "cell": 0.22,
+      "bank": 0.27,
+      "reach": 0.75
+    },
+    "relief": {
+      "bed": 0.045,
+      "rut": 0.07
+    },
+    "bank": {
+      "breaks": 0.38,
+      "block": [
+        1.5,
+        0.62
+      ],
+      "crack": 0.2,
+      "swell": 0.6
+    },
+    "stones": {
+      "perMetre": 1.6,
+      "size": [
+        0.1,
+        0.42
+      ]
+    }
+  },
+  "surfaces": {
+    "soil": {
+      "label": "Packed soil",
+      "middle": [
+        0.235,
+        0.158,
+        0.092
+      ],
+      "edge": [
+        0.12,
+        0.085,
+        0.05
+      ]
+    },
+    "sand": {
+      "label": "Trodden sand",
+      "middle": [
+        0.52,
+        0.31,
+        0.17
+      ],
+      "edge": [
+        0.38,
+        0.2,
+        0.105
+      ]
+    },
+    "snow": {
+      "label": "Trodden snow",
+      "middle": [
+        0.6,
+        0.64,
+        0.7
+      ],
+      "edge": [
+        0.78,
+        0.82,
+        0.88
+      ]
+    }
+  },
+  "scenes": {
+    "snow": [
+      "snow"
+    ],
+    "desert": [
+      "sand",
+      "dryEarth",
+      "mud"
+    ]
+  },
+  "homes": {
+    "site": {
+      "radius": 3.3,
+      "headroom": 6.5,
+      "clear": 1.1
+    },
+    "most": {
+      "cut": 3.5,
+      "fill": 0.9
+    },
+    "styles": {
+      "snow": {
+        "label": "Stone and hide"
+      },
+      "desert": {
+        "label": "Mud brick"
+      },
+      "valley": {
+        "label": "Timber"
+      }
+    }
+  }
+}

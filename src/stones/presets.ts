@@ -5,6 +5,7 @@ import type { StoneFormId } from './StoneForm';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { LevelSpec } from './DetailLevels';
 import type { SceneSettings } from './SceneSize';
+import type { PathSettings } from '../settlement/PathSettings';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
@@ -41,6 +42,8 @@ export interface StonePreset {
   readonly light?: Readonly<Record<string, number>>;
   /** Overrides of a formation's own values. */
   readonly formation?: Readonly<Partial<FormationControls>>;
+  /** Trails and homes; none when absent. */
+  readonly paths?: Readonly<Partial<PathSettings>>;
   /** Composed camera, instead of the one that suits its kind. */
   readonly view?: FormationView;
   readonly mode?: 'single' | 'cluster';

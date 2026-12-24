@@ -10,6 +10,7 @@ import {
 import { isSculptLayer } from '../sculpt/SculptCodec';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
 import { createDefaultStages, type StoneStage } from '../stones/StoneStages';
@@ -82,6 +83,8 @@ export interface RockRecipe {
   readonly stages: readonly StoneStage[];
   readonly cluster: RockCluster;
   readonly formation: FormationControls;
+  /** Trails up a formation, and the homes and people beside them. */
+  readonly paths: PathSettings;
   readonly ground: RockGroundSettings;
   readonly sculpt: RockSculpt | null;
   /** Outside mesh the rock is made from; the host supplies its geometry. */
@@ -231,6 +234,7 @@ export function normalizeRockRecipe(input: unknown): RockRecipe {
     stages: raw.stages === undefined ? createDefaultStages() : normalizeStages(raw.stages),
     cluster: normalizeCluster(raw.cluster),
     formation: normalizeFormation(raw.formation, archetype),
+    paths: normalizePaths(raw.paths),
     ground: normalizeGround(raw.ground),
     sculpt: normalizeSculpt(raw.sculpt),
     model: choice<string>(raw.model, ROCK_TEXTURE_CONFIG.models, '') || null,

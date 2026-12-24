@@ -55,6 +55,8 @@ export interface StoneMeshData {
   /** Linear RGB of that scan, and the share it takes over the palette. */
   readonly scanColors?: Float32Array;
   readonly scanShare?: number;
+  /** That share by vertex, where it varies over the mesh. */
+  readonly scanShares?: Float32Array;
 }
 
 export interface StoneMeshMetrics {

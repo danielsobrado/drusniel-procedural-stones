@@ -22,6 +22,7 @@ export function recipeFromProject(state: ProjectState): RockRecipe {
     stages: state.stages,
     cluster: state.cluster,
     formation: state.formation,
+    paths: state.paths,
     ground: floor,
     sculpt: sculptLayer && !cluster ? { ...sculptLayer, resolution: brush.resolution } : null,
     model: cluster ? null : modelKey,

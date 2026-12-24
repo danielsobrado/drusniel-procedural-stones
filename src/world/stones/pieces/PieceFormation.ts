@@ -1,5 +1,6 @@
 import type { FormationControls, FormationId } from '../../../config/formationConfig';
 import { PIECE_CONFIG, type PieceRole } from '../../../config/pieceConfig';
+import type { PathPlan } from '../../../settlement/PathSettings';
 import { splitCreases } from '../formation/CreaseNormals';
 import { dress, dressMantle, planFormationCore, type Formation, type FormationCore, type FormationPiece, type NearbyRock, type Surroundings } from '../formation/FormationMesh';
 import { drape } from './Drape';
@@ -40,8 +41,8 @@ const DISTANT_CELL = 2.5;
 const SMOOTH_CORE = Math.cos(Math.PI / 3);
 
 /** Everything about a formation that no kit changes. */
-export function prepareFormation(id: FormationId, seed: number, controls: FormationControls, loose = 1): PreparedFormation {
-  const core = planFormationCore(id, seed, { ...controls, rubble: controls.rubble * loose });
+export function prepareFormation(id: FormationId, seed: number, controls: FormationControls, loose = 1, paths?: PathPlan): PreparedFormation {
+  const core = planFormationCore(id, seed, { ...controls, rubble: controls.rubble * loose }, paths);
   return { core, bodies: prepareBodies(core.bodies, seed), controls, seed };
 }
 
@@ -92,8 +93,11 @@ export function buildPieceFormation(
   shelf: PieceShelf,
   layingOf: (place: number) => PieceLaying,
   detail: number,
-  reserved?: ReservedSpace
+  kept?: ReservedSpace
 ): Formation {
+  const { trails } = core;
+  const reserved: ReservedSpace | undefined =
+    trails === undefined ? kept : (x, y, z) => Math.min(trails.reserved(x, y, z), kept?.(x, y, z) ?? Infinity);
   const { budget, distantShare } = PIECE_CONFIG.laying;
   const near = bodies.filter(({ body }) => !body.distant);
   const height = Math.max(1, ...near.map((body) => body.height));
@@ -159,10 +163,14 @@ export function buildPieceFormation(
     ];
     return [...rocks, ...mantles(rocks)];
   });
+  const nearest: NearbyRock = {
+    distance: (x, y, z) => bodies.reduce((least, { surface }) => Math.min(least, surface.distance(x, y, z)), Infinity)
+  };
   return {
-    pieces,
+    pieces: [...pieces, ...(trails?.pieces({ index: nearest, seed, height, moss: 0 }, detail) ?? [])],
     stand: core.stand,
     height,
+    trails: trails?.plan,
     radius: Math.max(1, ...pieces.filter(({ place = 0 }) => !bodies[place].body.distant).map(({ mesh }) => mesh.metrics.footprintRadius))
   };
 }

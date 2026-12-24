@@ -4,6 +4,7 @@ import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
 import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
 import { normalizeLevels } from '../stones/DetailLevels';
+import { normalizePaths } from '../settlement/PathSettings';
 import { normalizeScene } from '../stones/SceneSize';
 import { normalizeRockSource } from '../stones/RockSource';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -82,6 +83,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
   Object.assign(draft.cluster, preset.cluster);
   draft.scene = normalizeScene(preset.scene);
+  draft.paths = normalizePaths(preset.paths);
   if (preset.levels !== undefined) {
     draft.levels = normalizeLevels(preset.levels);
   }

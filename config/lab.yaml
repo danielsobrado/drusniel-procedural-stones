@@ -336,6 +336,20 @@ sculpt:
   strength: { min: 0.02, max: 1, step: 0.01, default: 0.4 }
   resolution: { min: 1000, max: 20000, step: 500, default: 6000 }
 
+# Trails up a formation, and who lives beside them; off until a scene asks for them.
+paths:
+  count: { min: 0, max: 3, step: 1, default: 0 }
+  width: { min: 0.9, max: 3, step: 0.05, default: 1.5 }
+  grade: { min: 8, max: 30, step: 1, default: 19 }
+  winding: { min: 0, max: 1, step: 0.01, default: 0.5 }
+  wear: { min: 0, max: 1, step: 0.01, default: 0.6 }
+  climb: { min: 0.1, max: 1, step: 0.01, default: 0.6 }
+  rests: { min: 0, max: 4, step: 1, default: 2 }
+  homes: { min: 0, max: 8, step: 1, default: 0 }
+  homeSize: { min: 0.7, max: 1.5, step: 0.01, default: 1 }
+  lights: { min: 0, max: 1, step: 0.01, default: 0.7 }
+  villagers: { min: 0, max: 12, step: 1, default: 0 }
+
 walk:
   levels: { min: 0, max: 10, step: 1, default: 3 }
   levelRise: { min: 0.2, max: 2, step: 0.01, default: 0.85 }

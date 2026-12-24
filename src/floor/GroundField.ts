@@ -14,6 +14,11 @@ const WIND_BAND = 0.7;
 const OCCLUSION_REACH = 0.45;
 const DIAGONAL = Math.SQRT2;
 const EDGE_FADE_CELLS = 6;
+/** Room beside a trail that the ground stays under, reach over which it eases back, its depth, and the height up to which it carries the trail. */
+const TRAIL_ROOM = 0.35;
+const TRAIL_REACH = 3;
+const TRAIL_DEPTH = 0.07;
+const TRAIL_LOW = 0.4;
 
 /** A placed stone: body-space mesh and its column-major world matrix. */
 export interface FootprintSource {
@@ -36,6 +41,8 @@ export interface GroundFieldOptions {
   readonly drift?: DriftSettings;
   /** Ground under the stones; the rolling floor when absent. */
   readonly heightAt?: (x: number, z: number) => number;
+  /** Trails the ground runs up to: metres to the edge of the nearest, negative on it, and its height. */
+  readonly worn?: (x: number, z: number) => { readonly edge: number; readonly height: number };
 }
 
 export interface GroundField {
@@ -196,6 +203,18 @@ function scoopAt(metres: number, x: number, z: number, scoop: GroundFieldOptions
   return scoop.depth * (0.3 + 1.1 * uneven) * (Math.exp(-(away ** 2)) - 0.45 * Math.exp(-((away - 2) ** 2) * 1.6));
 }
 
+/** Ground kept just under a trail, and running back to its own height beside it. */
+function besideTrail(height: number, { edge, height: bed }: { readonly edge: number; readonly height: number }): number {
+  if (edge > TRAIL_REACH) {
+    return height;
+  }
+  const away = Math.min(1, Math.max(0, edge - TRAIL_ROOM) / (TRAIL_REACH - TRAIL_ROOM));
+  const share = away * away * (3 - 2 * away);
+  // A trail that has left the ground only keeps drifts off.
+  const wanted = bed < TRAIL_LOW ? bed - TRAIL_DEPTH : Math.min(height, bed - TRAIL_DEPTH);
+  return wanted + (height - wanted) * share;
+}
+
 /** Bake what the floor and the stones need to know about each other. */
 export function computeGroundField(
   sources: readonly FootprintSource[],
@@ -232,6 +251,9 @@ export function computeGroundField(
         berm * Math.exp(-((metres / bermWidth) ** 2)) * fade +
         (drift === undefined ? 0 : drift[index] * fade) -
         scoopAt(metres, worldX, worldZ, options.scoop) * fade;
+      if (options.worn !== undefined) {
+        data[offset] = besideTrail(data[offset], options.worn(worldX, worldZ));
+      }
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
       data[offset + 3] = metres;

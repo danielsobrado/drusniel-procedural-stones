@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GroundField } from '../floor/GroundField';
 import type { PreviewBounds, SculptTarget, StonePreviewResult } from '../stones/StonePreview';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { WalkabilityReport } from '../walk/Walkability';
 import type { PlacedPlatform } from '../walk/WalkCourse';
 
@@ -30,6 +31,8 @@ export interface PreviewPacket {
   readonly ground: GroundField;
   readonly stand?: StonePreviewResult['stand'];
   readonly view?: StonePreviewResult['view'];
+  /** Trails of a formation and places for homes. */
+  readonly trails?: TrailPlan;
   readonly sculpt?: Omit<SculptTarget, 'mesh'>;
   /** Only for a single stone. */
   readonly walkability?: WalkabilityReport;

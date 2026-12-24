@@ -7,6 +7,8 @@ import { floorRelief } from '../floor/GroundField';
 import type { RockRecipe } from '../library/RockRecipe';
 import { sceneFromComposition } from '../library/rockScene';
 import { createRockMeshes } from '../library/three/rockObject';
+import { pathPlan } from '../settlement/PathSettings';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import type { PieceSet } from '../world/stones/pieces/PieceGeometry';
@@ -65,6 +67,8 @@ export interface StonePreviewResult {
   stand?: FormationStand;
   /** Camera placement that shows the whole scene. */
   view?: FormationView;
+  /** Trails and places for homes. */
+  trails?: TrailPlan;
 }
 
 function preview(
@@ -72,7 +76,7 @@ function preview(
   composition: Composition,
   material: THREE.Material
 ): StonePreviewResult {
-  const { radius, height, stand, view, sculpt } = composition;
+  const { radius, height, stand, view, sculpt, trails } = composition;
   const meshes = createRockMeshes(sceneFromComposition(recipe, composition), material);
   return {
     meshes,
@@ -84,7 +88,8 @@ function preview(
       key: sculpt.key
     },
     stand,
-    view
+    view,
+    trails
   };
 }
 
@@ -113,7 +118,7 @@ export function buildSinglePreview(
 function formationRequest(recipe: RockRecipe, detail: number): FormationRequest | undefined {
   const { recipe: { archetype, seed, formation }, density } = recipeAtSize(recipe);
   return isFormationId(archetype)
-    ? { id: archetype, seed, controls: { ...formation, detail: formation.detail * detail * density } }
+    ? { id: archetype, seed, controls: { ...formation, detail: formation.detail * detail * density }, paths: pathPlan(recipe.paths, recipe.ground.key) }
     : undefined;
 }
 

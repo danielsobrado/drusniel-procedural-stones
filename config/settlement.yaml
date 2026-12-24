@@ -1,0 +1,49 @@
+# Trails and homes on a formation. Lengths are in metres, angles in degrees.
+
+trail:
+  # Spacing of the map a route is searched on, and room kept round the rock.
+  map: { pitch: 0.75, mostCells: 110, margin: 6.5 }
+  # Steepest that the walked terrain rises, and how far it leans from cutting (0) to filling (1).
+  terrain: { slope: 44, fill: 0.14, smooth: 2 }
+  # Extra cost per metre walked: per metre of rock cut away or built up, per half turn, behind the rock, and beside another trail.
+  cost: { cut: 0.35, fill: 1.1, turn: 5, behind: 0.7, wander: 1.6 }
+  # Metres worth walking for each metre gained, and what tells against a viewpoint with rock overhead.
+  goal: { perMetre: 45, overhead: 6, leastAway: 6, apart: 5 }
+  sample: 0.45
+  headroom: 2.7
+  # Rock over a trail thinner than this is taken away.
+  leastRoof: 1.6
+  # Steepness of a built-up side and of a cut one, as rise per metre.
+  sides: { fill: 2.5, cut: 3.4 }
+  # Room carved beside the bed, and how far that wavers.
+  verge: { room: 0.35, ragged: 0.3 }
+  rest: 1.5
+  viewpoint: 2.1
+  # Cells of the trodden ground and of the rock built up under it, and how far the ground reaches past its edge.
+  mesh: { cell: 0.22, bank: 0.27, reach: 0.75 }
+  # Rise and fall of the trodden bed, and depth of its worn middle.
+  relief: { bed: 0.045, rut: 0.07 }
+  # Broken sides of the built-up rock: how deep blocks are set back, their width and height, open joints, and broad bulges.
+  bank: { breaks: 0.38, block: [1.5, 0.62], crack: 0.2, swell: 0.6 }
+  stones: { perMetre: 1.6, size: [0.1, 0.42] }
+
+# Trodden ground by scene: linear colour of the middle and of the edge.
+surfaces:
+  soil: { label: Packed soil, middle: [0.235, 0.158, 0.092], edge: [0.12, 0.085, 0.05] }
+  sand: { label: Trodden sand, middle: [0.52, 0.31, 0.17], edge: [0.38, 0.2, 0.105] }
+  snow: { label: Trodden snow, middle: [0.6, 0.64, 0.7], edge: [0.78, 0.82, 0.88] }
+
+# How grounds of a scene choose the trodden surface and the style of homes; anything else is a valley.
+scenes:
+  snow: [snow]
+  desert: [sand, dryEarth, mud]
+
+homes:
+  # Half the length of a site for a home of size 1, and the room kept free over it.
+  site: { radius: 3.3, headroom: 6.5, clear: 1.1 }
+  # Most rock that is cut away or built up for a site.
+  most: { cut: 3.5, fill: 0.9 }
+  styles:
+    snow: { label: Stone and hide }
+    desert: { label: Mud brick }
+    valley: { label: Timber }

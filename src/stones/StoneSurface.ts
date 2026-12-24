@@ -28,13 +28,13 @@ function clamp(value: number, minimum: number, maximum: number): number {
 }
 
 /** Lay the colour of the scan a mesh was made of over its palette. */
-function tintByScan(colors: Float32Array, { scanGains, scanColors, scanShare = 0 }: StoneMeshData): void {
+function tintByScan(colors: Float32Array, { scanGains, scanColors, scanShare = 0, scanShares }: StoneMeshData): void {
   if (scanGains === undefined || scanColors === undefined) {
     return;
   }
   for (let at = 0; at < colors.length; at += 1) {
     const tinted = colors[at] * scanGains[at];
-    colors[at] = tinted + (scanColors[at] - tinted) * scanShare;
+    colors[at] = tinted + (scanColors[at] - tinted) * (scanShares?.[Math.floor(at / 3)] ?? scanShare);
   }
 }
 

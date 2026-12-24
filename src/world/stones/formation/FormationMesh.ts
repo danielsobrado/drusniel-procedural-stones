@@ -29,6 +29,9 @@ import { meshField, type FacetNet, type SolidField } from './DualContour';
 import { MantleField, settleMantle, type RockDistance } from './MantleField';
 import { MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
+import { layTrails, type TrailBody, type TrailWork } from '../trails/TrailWork';
+import type { TrailPlan } from '../trails/TrailPlan';
+import type { PathPlan } from '../../../settlement/PathSettings';
 import type { TorField } from './TorField';
 import { planTor, torDistance } from './TorLayout';
 import { bedMineral, bedShade, type WindRelief } from './WindRelief';
@@ -72,6 +75,8 @@ export interface FormationPiece {
   readonly part: FormationPart;
   /** Index of the body the mesh belongs to; loose rock has none. */
   readonly place?: number;
+  /** Trodden ground, which the floor runs up to instead of piling against it. */
+  readonly worn?: boolean;
   /** Mesh in the formation's own space, standing on y = 0. */
   readonly mesh: StoneMeshData;
 }
@@ -81,6 +86,8 @@ export interface Formation {
   readonly stand: FormationStand;
   readonly radius: number;
   readonly height: number;
+  /** Trails cut into the rock and places for homes beside them. */
+  readonly trails?: TrailPlan;
 }
 
 /** Answers how far a point is from rock, optionally leaving out one body. */
@@ -128,7 +135,7 @@ function withFaces({ positions, indices, facings }: FacetNet, keep: (face: numbe
 }
 
 /** Drop undersides and triangles hidden inside other bodies. */
-function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: number, restingDepth = 0): FacetNet {
+export function withoutHidden(net: FacetNet, body: number, index: NearbyRock, depth: number, restingDepth = 0): FacetNet {
   const { positions, indices } = net;
   const hidden = Uint8Array.from({ length: positions.length / 3 }, (_, vertex) =>
     index.distance(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2], body) < -depth ? 1 : 0
@@ -159,9 +166,10 @@ function roomyCell(field: BodyField, cell: number, floor: number): number {
 }
 
 /** `cover` is the depth below the uncarved rock at which nothing can show. */
-function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: number, cover: number): CreasedMesh {
+function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: number, cover: number, trails?: TrailWork): CreasedMesh {
   const { cells, buriedDepth, growOnOverflow } = FORMATION_CONFIG.mesh;
   const field = new BodyField(body);
+  const cut = trails?.cut(field) ?? field;
   const floor = Math.max(-buriedDepth, field.bounds.min[1]);
   // A bed or roof that rests on others has no foot in the floor of its own.
   const lowest = body.shafts.reduce((least, { foot }) => Math.min(least, foot), Infinity);
@@ -176,7 +184,7 @@ function meshBody(body: FormationBody, at: number, index: NearbyRock, detail: nu
     cell = roomyCell(field, cell, floor);
   }
   for (;;) {
-    const solid = withoutLoose(meshField(field, cell, floor), Math.max(loose, 0));
+    const solid = withoutLoose(meshField(cut, cell, floor), Math.max(loose, 0));
     const mesh = splitCreases(withoutHidden(solid, at, index, cover), smooth);
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return mesh;
@@ -200,7 +208,7 @@ export interface Surroundings {
 }
 
 /** Nearby rock as the wind has carved it, so that beds shade each other. */
-function carvedRock(bodies: readonly FormationBody[], index: ShaftIndex): CarvedRock {
+function carvedRock(bodies: readonly FormationBody[], index: NearbyRock): CarvedRock {
   const fields = bodies.map((body) => new BodyField(body));
   const carved: NearbyRock = {
     distance: (x, y, z, except = -1) => {
@@ -330,18 +338,20 @@ interface RockBody<Part> {
   readonly around: RockDistance;
   readonly floor: number;
   readonly coarse: number;
+  readonly trails?: TrailWork;
 }
 
 /** The part of a moss or snow layer over one body that shows above the rock. */
 function meshMantle<Part>(
-  kind: MantleKind, { field, around, floor, coarse }: RockBody<Part>, seed: number, controls: FormationControls
+  kind: MantleKind, { field, around, floor, coarse, trails }: RockBody<Part>, seed: number, controls: FormationControls
 ): CreasedMesh {
   const { cushion, snowpack, snowPillow, snowSlip, detail } = controls;
   const depth = kind === 'moss' ? cushion : snowpack;
   const settled = settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0);
   const slip = kind === 'snow' ? snowSlip : 0;
   const form = { ...settled, hold: [settled.hold[0] + slip, settled.hold[1] + slip] as const };
-  const mantle = new MantleField(field, around, form, depth, seed);
+  const settledOn = new MantleField(field, around, form, depth, seed);
+  const mantle = trails?.cut(settledOn) ?? settledOn;
   const rock: NearbyRock = {
     distance: (x, y, z) => Math.min(field.surface(x, y, z, field.parts), around(x, y, z))
   };
@@ -384,17 +394,19 @@ function layMantles<Part>(
 }
 
 /** A tor: rounded masses parted by sheet joints, with loose rock at the foot. */
-function generateTor(id: FormationId, seed: number, controls: FormationControls): Formation {
+function generateTor(id: FormationId, seed: number, controls: FormationControls, paths?: PathPlan): Formation {
   const layout = torLayoutOf(id);
   const plan = planTor(seed, controls, layout);
-  const index: NearbyRock = { distance: torDistance(plan) };
+  const trails = paths && layTrails(plan.bodies.filter(({ loose }) => !loose).map(({ field }) => coreBody('block', field, coarsenessOf(field) > 1)), seed, paths);
+  const whole: NearbyRock = { distance: torDistance(plan) };
+  const index = trails?.around(whole) ?? whole;
   const { cells, buried, resting } = layout;
   const { growOnOverflow } = FORMATION_CONFIG.mesh;
   const pieces = plan.bodies
     .map(({ field, loose }, body) => {
       let cell = (cells[loose ? 2 : Math.min(body, 1)] * coarsenessOf(field)) / Math.max(MINIMUM_DETAIL, controls.detail);
       for (;;) {
-        const net = meshField(field, cell, -buried);
+        const net = meshField(trails?.cut(field) ?? field, cell, -buried);
         const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack, resting));
         if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
           return { part: loose ? ('rubble' as const) : ('block' as const), place: loose ? undefined : body, mesh };
@@ -414,49 +426,68 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls)
     })),
     ...layMantles(
       plan.bodies.map(({ field }, body) => ({
-        field,
+        field: trails?.cut(field) ?? field,
+        trails,
         around: (x: number, y: number, z: number) => index.distance(x, y, z, body),
         floor: -buried,
         coarse: coarsenessOf(field)
       })),
       { index, seed, height },
       controls
-    )
+    ),
+    ...(trails === undefined ? [] : [
+      ...trails.bankPieces({ index, seed, height, moss: controls.moss, openGround: true }, controls.detail),
+      ...trails.pieces({ index, seed, height, moss: 0 }, controls.detail)
+    ])
   ];
   return {
     pieces: dressed,
     stand: plan.stand,
     height,
+    trails: trails?.plan,
     radius: Math.max(1, ...dressed.map(({ mesh }) => mesh.metrics.footprintRadius))
   };
+}
+
+/** Bodies of a formation as trails see them; packed columns are one. */
+function trailBodies({ bodies, groups, index }: ReturnType<typeof planFormation>): TrailBody[] {
+  const packed = groups.find(({ part }) => part === 'prism');
+  const solid = bodies.map((body) => coreBody(body.part, new BodyField(body), body.distant ?? false));
+  return packed === undefined ? solid : [...solid, coreBody('prism', packedField(packed.blocks, index), false)];
 }
 
 /** Generate every piece of a rock formation. */
 export function generateFormation(
   id: FormationId,
   seed: number,
-  controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
+  controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults,
+  paths?: PathPlan
 ): Formation {
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
-    return generateTor(id, seed, controls);
+    return generateTor(id, seed, controls, paths);
   }
-  const { bodies, groups, index, stand } = planFormation(id, seed, controls);
+  const plan = planFormation(id, seed, controls);
+  const { bodies, stand } = plan;
+  const trails = paths && layTrails(trailBodies(plan), seed, paths);
+  const groups = trails?.clear(plan.groups) ?? plan.groups;
+  const index = trails?.around(plan.index) ?? plan.index;
   const wind = bodies.find(({ relief }) => relief.wind !== undefined)?.relief.wind;
-  const carved = wind === undefined ? undefined : carvedRock(bodies, index);
-  const around: NearbyRock = carved ?? index;
-  const shade = carved?.soft ?? index;
+  const eaten = wind === undefined ? undefined : carvedRock(bodies, plan.index);
+  const around: NearbyRock = eaten === undefined ? index : trails?.around(eaten) ?? eaten;
+  const shade = eaten?.soft ?? index;
   // Wind carves too deep to tell from the uncarved rock what stays hidden.
   const cover =
     wind === undefined ? bodies.reduce((most, body) => Math.max(most, new BodyField(body).slack), 0) : CARVED_COVER;
   const meshes = [
-    ...bodies.map((body, at) => ({ part: body.part, place: at as number | undefined, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover) })),
+    ...bodies.map((body, at) => ({ part: body.part, place: at as number | undefined, distant: body.distant, mesh: meshBody(body, at, around, controls.detail, cover, trails) })),
     ...groups.flatMap(({ part, blocks }) => chunked(blocks).map((chunk) => ({ part, place: undefined, distant: false, mesh: meshLoose(part === 'prism' ? chunk.map((block) => blockAt(block, controls.detail)) : chunk, part === 'rubble' ? undefined : index) })))
   ].filter(({ mesh }) => mesh.indices.length > 0);
   const subject = meshes.filter(({ distant }) => !distant);
   const height = Math.max(1, ...subject.map(({ mesh }) => measureBody(mesh.positions).height));
   const mantled = layMantles(
     bodies.map((body, at) => ({
-      field: new BodyField(body),
+      field: trails?.cut(new BodyField(body)) ?? new BodyField(body),
+      trails,
       around: (x: number, y: number, z: number) => {
         const distance = around.distance(x, y, z, at);
         return distance >= OCCLUSION_REACH ? Infinity : distance;
@@ -475,12 +506,17 @@ export function generateFormation(
         index: shade, wind: part === 'rubble' ? undefined : wind, bedTint: controls.bedTint, seed, height, moss: controls.moss
       })
     })),
-    ...mantled
+    ...mantled,
+    ...(trails === undefined ? [] : [
+      ...trails.bankPieces({ index: shade, wind, bedTint: controls.bedTint, seed, height, moss: controls.moss }, controls.detail),
+      ...trails.pieces({ index: shade, seed, height, moss: 0 }, controls.detail)
+    ])
   ];
   return {
     pieces,
     stand,
     height,
+    trails: trails?.plan,
     radius: Math.max(1, ...pieces.filter((_, at) => !meshes[at]?.distant).map(({ mesh }) => mesh.metrics.footprintRadius))
   };
 }
@@ -498,7 +534,7 @@ function chunked(blocks: readonly RockBlock[]): (readonly RockBlock[])[] {
 }
 
 /** Packed blocks hide each other; loose ones lie on carved ground, so all of their faces stay. */
-function meshLoose(blocks: readonly RockBlock[], index: ShaftIndex | undefined): CreasedMesh {
+function meshLoose(blocks: readonly RockBlock[], index: NearbyRock | undefined): CreasedMesh {
   return meshBlocks(blocks, (x, y, z) => index !== undefined && index.distance(x, y, z) < 0);
 }
 
@@ -524,6 +560,8 @@ export interface FormationCore {
   readonly loose: readonly LooseSpot[];
   readonly stand: FormationStand;
   readonly wind?: WindRelief;
+  /** Trails that the bodies are already cut by. */
+  readonly trails?: TrailWork;
 }
 
 function coreBody<Part>(part: FormationPart, field: SolidField<Part>, distant: boolean): CoreBody {
@@ -540,8 +578,38 @@ function blockSpots(blocks: readonly RockBlock[]): LooseSpot[] {
   }));
 }
 
+/** Packed columns as one solid. */
+function packedField(blocks: readonly RockBlock[], index: ShaftIndex): SolidField<number> {
+  const spots = blockSpots(blocks);
+  const reachOf = (axis: 'x' | 'z'): number => Math.max(...spots.map((spot) => Math.abs(spot[axis]) + spot.size));
+  const top = Math.max(...blocks.map(({ centre, halfHeight }) => centre[1] + halfHeight));
+  const [x, z] = [reachOf('x'), reachOf('z')];
+  const distance = (px: number, py: number, pz: number): number => index.distance(px, py, pz);
+  const bounds: Bounds = { min: [-x, 0, -z], max: [x, top, z] };
+  return { parts: [0], bounds, slack: 0, boxOf: () => [bounds.min, bounds.max], shape: distance, surface: distance };
+}
+
 /** Bodies and loose rock of a formation, in the order of its places. */
-export function planFormationCore(id: FormationId, seed: number, controls: FormationControls): FormationCore {
+export function planFormationCore(id: FormationId, seed: number, controls: FormationControls, paths?: PathPlan): FormationCore {
+  const core = uncutCore(id, seed, controls);
+  const trails = paths && layTrails(core.bodies, seed, paths);
+  return trails === undefined
+    ? core
+    : {
+        ...core,
+        trails,
+        bodies: [
+          ...core.bodies.map((body) => ({
+            ...body,
+            distance: (x: number, y: number, z: number) => Math.max(body.distance(x, y, z), -trails.reserved(x, y, z))
+          })),
+          coreBody('ledge', trails.bank, false)
+        ],
+        loose: core.loose.filter(({ x, y, z, size }) => trails.reserved(x, y + size * 0.5, z) > size)
+      };
+}
+
+function uncutCore(id: FormationId, seed: number, controls: FormationControls): FormationCore {
   const { columnStyle } = FORMATION_CONFIG.kinds[id];
   if (columnStyle === 'massive') {
     const { bodies, stand } = planTor(seed, controls, torLayoutOf(id));
@@ -560,17 +628,8 @@ export function planFormationCore(id: FormationId, seed: number, controls: Forma
   if (columnStyle === 'prismatic') {
     // Packed columns are too thin to clad one by one; the cluster is one body.
     const [packed, ...fallen] = groups.filter(({ part }) => part === 'prism');
-    const spots = blockSpots(packed.blocks);
-    const reachOf = (axis: 'x' | 'z'): number => Math.max(...spots.map((spot) => Math.abs(spot[axis]) + spot.size));
-    const top = Math.max(...packed.blocks.map(({ centre, halfHeight }) => centre[1] + halfHeight));
-    const [x, z] = [reachOf('x'), reachOf('z')];
     return {
-      bodies: [{
-        part: 'prism',
-        distant: false,
-        bounds: { min: [-x, 0, -z], max: [x, top, z] },
-        distance: (px, py, pz) => index.distance(px, py, pz)
-      }],
+      bodies: [coreBody('prism', packedField(packed.blocks, index), false)],
       loose: [...fallen.flatMap(({ blocks }) => blockSpots(blocks)), ...rubble],
       stand
     };

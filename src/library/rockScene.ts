@@ -10,6 +10,7 @@ import {
 import type { StoneFormId } from '../stones/StoneForm';
 import { buildStoneSurfaceData, type StoneSurfaceData } from '../stones/StoneSurface';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import { normalizeRockRecipe, type RockRecipe } from './RockRecipe';
 
 export type { CompositionOptions as RockSceneOptions, GroundHeight };
@@ -29,6 +30,8 @@ export interface RockPart {
   readonly ground: number;
   /** What the part is within a formation. */
   readonly role?: FormationPart;
+  /** Trodden ground of a trail. */
+  readonly worn?: boolean;
 }
 
 /** A recipe turned into geometry around the origin, with y up and lengths in metres. */
@@ -41,11 +44,13 @@ export interface RockScene {
   readonly height: number;
   /** A spot on a formation where a person can stand. */
   readonly stand?: { readonly x: number; readonly y: number; readonly z: number };
+  /** Trails of a formation and the sites beside them, in the scene's own space. */
+  readonly trails?: TrailPlan;
   /** Camera placement that shows a formation well; angles in degrees. */
   readonly view?: FormationView;
 }
 
-function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part }: PlacedRock): RockPart {
+function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn }: PlacedRock): RockPart {
   return {
     place,
     archetype: settings.archetype,
@@ -55,17 +60,18 @@ function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part }: Pl
     yaw,
     scale,
     ground,
-    role: part
+    role: part,
+    worn
   };
 }
 
 /** Finish a composition with its surface attributes. */
 export function sceneFromComposition(
   recipe: RockRecipe,
-  { rocks, radius, height, stand, view }: Omit<Composition, 'remeshed'>,
+  { rocks, radius, height, stand, view, trails }: Omit<Composition, 'remeshed'>,
   detail = 1
 ): RockScene {
-  return { recipe, detail, parts: rocks.map(toPart), radius, height, stand, view };
+  return { recipe, detail, parts: rocks.map(toPart), radius, height, stand, view, trails };
 }
 
 /** Generate everything a recipe describes: a rock, collection, tor, cluster or formation. */

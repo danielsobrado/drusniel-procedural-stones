@@ -32,6 +32,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
       ? [state.formationPair, sculpted && [state.brush.resolution, state.sculptLayer]]
       : [state.cluster, state.floor.relief],
     isFormationId(archetype) && state.formation,
+    isFormationId(archetype) && state.paths.count > 0 && [state.paths, state.floor.key],
     detail,
     state.source.kind === 'pieces' && state.source,
     [stageSize(state), state.levels[0].detail],
