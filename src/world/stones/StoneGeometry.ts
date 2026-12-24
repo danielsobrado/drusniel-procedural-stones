@@ -57,7 +57,7 @@ export interface StoneMeshData {
   readonly scanShare?: number;
   /** That share by vertex, where it varies over the mesh. */
   readonly scanShares?: Float32Array;
-  /** Clear ice, two by vertex: how far it stands out between its hollows, and 1 on fresh faces or -1 under snow. */
+  /** Clear ice, two by vertex: how far it stands out between its hollows, and 1 on fresh faces, more by the metres they lay deep, or -1 under snow. */
   readonly ice?: Float32Array;
   /** A building rather than rock: nothing grows on it. */
   readonly home?: boolean;

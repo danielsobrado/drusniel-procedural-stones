@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CaveFloor, type CaveStone } from '../world/cave/CaveFloor';
 import { stoneBody } from '../world/cave/CaveBodies';
+import { LIGHT_SPAN, type CaveLight } from '../world/cave/CaveLight';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
@@ -203,6 +204,12 @@ function stoneForm(form: number): THREE.BufferGeometry {
   return geometry;
 }
 
+/** How far a point lies inside a mined hole; negative outside. */
+function holeRoom(place: THREE.Vector3, middle: THREE.Vector3, reach: THREE.Vector3): number {
+  const share = place.clone().sub(middle).divide(reach).length();
+  return (1 - share) * Math.min(reach.x, reach.y, reach.z);
+}
+
 /** Glare and rays of a sun that looks past an edge. */
 function buildBurst(): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
@@ -270,6 +277,8 @@ export class CaveView {
   private readonly burst = buildBurst();
   private readonly lantern = buildLantern();
   private volume: THREE.Data3DTexture | undefined;
+  private light: CaveLight | undefined;
+  private holes: { readonly middle: THREE.Vector3; readonly reach: THREE.Vector3 }[] = [];
   private water: THREE.Mesh | undefined;
   private cave: CaveShape | undefined;
   private floor: CaveFloor | undefined;
@@ -309,6 +318,8 @@ export class CaveView {
       return;
     }
     const { controls, seed, light: { count, min, size, data } } = scene;
+    this.light = scene.light;
+    this.holes = [];
     const cave = new CaveShape(controls, seed);
     this.cave = cave;
     this.floor = new CaveFloor(cave);
@@ -316,7 +327,7 @@ export class CaveView {
     this.ripple ??= createRippleMap();
     this.wisps ??= createIceWisps();
     this.group.add(this.burst);
-    this.volume = new THREE.Data3DTexture(data as Uint8Array<ArrayBuffer>, ...count);
+    this.volume = new THREE.Data3DTexture(data.slice() as Uint8Array<ArrayBuffer>, ...count);
     this.volume.minFilter = THREE.LinearFilter;
     this.volume.magFilter = THREE.LinearFilter;
     this.volume.needsUpdate = true;
@@ -365,9 +376,10 @@ export class CaveView {
     const [wide, tall] = cave.section(target.z);
     const middle = cave.middle(target.z);
     target.x = THREE.MathUtils.clamp(target.x, middle - wide * 0.8, middle + wide * 0.8);
-    target.y = THREE.MathUtils.clamp(target.y, 0.2, tall * 0.8);
-    if (this.room(target) < WALL_CLEARANCE) {
-      target.set(middle, Math.min(1.4, tall * 0.5), target.z);
+    target.y = THREE.MathUtils.clamp(target.y, 0.2, cave.lift(target.z) + tall * 0.8);
+    const heart = new THREE.Vector3(middle, cave.lift(target.z) + Math.min(1.4, tall * 0.5), target.z);
+    for (let tries = 0; tries < 24 && this.room(target) < WALL_CLEARANCE; tries += 1) {
+      target.lerp(heart, 0.12);
     }
     const way = position.clone().sub(target);
     const far = way.length();
@@ -390,6 +402,44 @@ export class CaveView {
     }
   }
 
+  /** Let air and light into a hole that has been mined, given the box round it; without one the ice is whole again. */
+  public dig(hole?: { readonly min: readonly number[]; readonly max: readonly number[] }): void {
+    const { volume, light } = this;
+    if (volume === undefined || light === undefined) {
+      return;
+    }
+    const data = volume.image.data as Uint8Array;
+    if (hole === undefined) {
+      this.holes = [];
+      data.set(light.data);
+      volume.needsUpdate = true;
+      return;
+    }
+    const middle = new THREE.Vector3(...hole.min).add(new THREE.Vector3(...hole.max)).multiplyScalar(0.5);
+    const reach = new THREE.Vector3(...hole.max).sub(middle).multiplyScalar(0.82);
+    this.holes.push({ middle, reach });
+    const { count, min, size } = light;
+    const place = new THREE.Vector3();
+    for (let z = 0, at = 0; z < count[2]; z += 1) {
+      for (let y = 0; y < count[1]; y += 1) {
+        for (let x = 0; x < count[0]; x += 1, at += 4) {
+          place.set(...min).add(new THREE.Vector3((x * size[0]) / (count[0] - 1), (y * size[1]) / (count[1] - 1), (z * size[2]) / (count[2] - 1)));
+          const inside = holeRoom(place, middle, reach);
+          if (inside > -0.5) {
+            data[at] = Math.max(data[at], Math.round(THREE.MathUtils.clamp(inside / LIGHT_SPAN / 2 + 0.5, 0, 1) * 255));
+          }
+        }
+      }
+    }
+    volume.needsUpdate = true;
+  }
+
+  /** Free space in the cave and in what has been mined out of it. */
+  private hollowAt(x: number, y: number, z: number): number {
+    const place = new THREE.Vector3(x, y, z);
+    return this.holes.reduce((room, { middle, reach }) => Math.max(room, holeRoom(place, middle, reach)), this.cave!.ice(x, y, z));
+  }
+
   /** Let the sun flare in the lens as far as its disc shows past the ice. */
   public flare(camera: THREE.PerspectiveCamera): void {
     const { cave, burst, sunDirection } = this;
@@ -406,7 +456,7 @@ export class CaveView {
       const place = camera.position.clone();
       let open = true;
       for (let step = 0; step < 48 && open && place.z > -cave.half - 1.5; step += 1) {
-        const room = cave.ice(place.x, place.y, place.z);
+        const room = this.hollowAt(place.x, place.y, place.z);
         open = room > 0.015 && place.y < 40;
         place.addScaledVector(way, Math.max(0.05, room * 0.8));
       }
@@ -426,7 +476,7 @@ export class CaveView {
   /** Free space round a point: to the ice, to the ground, and to the end of the land outside. */
   private room({ x, y, z }: THREE.Vector3): number {
     const ground = y - this.floor!.height(x, z);
-    return z < -this.cave!.half - 1.5 ? Math.min(ground, z + this.cave!.half + OUTSIDE_REACH, 6 - y, 9 - Math.abs(x)) : Math.min(ground, this.cave!.ice(x, y, z));
+    return z < -this.cave!.half - 1.5 ? Math.min(ground, z + this.cave!.half + OUTSIDE_REACH, 6 - y, 9 - Math.abs(x)) : Math.min(ground, this.hollowAt(x, y, z));
   }
 
   /** Light and look of the cave; angles of the sun in degrees. */

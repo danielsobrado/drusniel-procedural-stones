@@ -202,7 +202,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
     streams.cavities[vertex] = Math.max(0, hollow) * 0.45;
     streams.wears[vertex] = rim.has(vertex) ? FRESH.arris * (0.35 + 0.65 * speck) : Math.max(0, -hollow) * 0.4;
     streams.mosses[vertex] = FRESH.bare;
-    if (ice) ice.set([-hollow, 1], vertex * 2);
+    if (ice) ice.set([-hollow, 1 + Math.min(3, Math.max(0, -solid.whole(x, y, z)))], vertex * 2);
   }
   const placed = new Float32Array(positions);
   return {

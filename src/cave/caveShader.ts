@@ -243,7 +243,9 @@ mat2 iceScale(float x, float y) {
 }
 
 /** Light of clear ice as seen through its face. Proud: how far the face stands out between its hollows, -1 to 1. */
-vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, float cracked) {
+vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken, float cracked) {
+  float fresh = clamp(broken, -1.0, 1.0);
+  float buried = max(broken - 1.0, 0.0);
   vec3 view = normalize(p - eye);
   float far = length(p - eye);
   // A piece that has come loose keeps what is frozen into it.
@@ -351,7 +353,11 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, 
   // Broken faces are clean and clear, and bent like glass, with fine steps running out from the blow.
   if (fresh > 0.5) {
     float ledge = sin(length(home - floor(home * 1.6) / 1.6 - 0.3) * 95.0 + broad * 14.0);
-    light *= mix(vec3(0.62, 0.95, 1.12), vec3(1.0), 0.35) * (1.0 + 0.16 * ledge * smoothstep(0.45, 0.6, broad));
+    light *= vec3(0.7, 0.96, 1.1) * (1.0 + 0.2 * ledge * smoothstep(0.42, 0.6, broad));
+    // The deeper a hole goes, the bluer and darker its walls; planes of the break stand out by their bearing.
+    light *= exp(-uCaveAbsorb * buried * 4.5 - buried * 0.7) * mix(1.0, 0.55, smoothstep(0.0, 0.2, buried));
+    light += uCaveRoof * vec3(0.5, 0.9, 1.0) * 0.16 * smoothstep(0.35, 0.9, proud) * exp(-buried * 1.5);
+    light *= 0.55 + 0.75 * smoothstep(-0.8, 0.9, dot(face, normalize(vec3(0.35, 0.75, -0.35))));
   }
   // Cracks are white sheets that stand in the ice.
   light = mix(light, (uCaveRoof * 0.5 + uCaveMouth * (0.25 + here.z)) * vec3(0.8, 0.95, 1.0) + caveLampAt(p) * 0.4, clamp(cracked, 0.0, 0.96));
@@ -360,7 +366,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
   // Edges that look towards a low sun catch its colour, on the wall across from it above all.
-  light += uCaveGlow * smoothstep(0.1, 0.8, proud) * pow(max(dot(n, toMouth), 0.0), 1.6) * sqrt(here.z) * (0.3 + 0.7 * smoothstep(3.6, 0.4, p.y)) * 0.75;
+  light += uCaveGlow * (1.0 - max(fresh, 0.0)) * smoothstep(0.1, 0.8, proud) * pow(max(dot(n, toMouth), 0.0), 1.6) * sqrt(here.z) * (0.3 + 0.7 * smoothstep(3.6, 0.4, p.y)) * 0.75;
   light += uCaveSunColor * sun * (turned * 0.09 + ridge * 0.06 * pow(max(dot(view, uCaveSun), 0.0), 2.0)) * (1.0 + 2.0 * rime);
 
   vec3 frost = caveFall(p, n, here) * 0.75 + uCaveSunColor * sun * turned * 0.5;
@@ -384,12 +390,12 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, 
   vec3 back = reflect(view, slick);
   back = normalize(back + face * max(0.0, 0.06 - dot(back, face)));
   float bounce = 0.03 + 0.97 * pow(1.0 - facing, 4.2);
-  float wet = uIceSkin.z * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
+  float wet = uIceSkin.z * (1.0 - 0.55 * fresh * step(0.0, fresh)) * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
   vec3 mirror = min(caveMirror(p + face * 0.1, back), vec3(5.0));
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
   // The opening as a broad light, seen in every wet cup.
   float sheen = max(dot(back, toMouth), 0.0);
-  light += (uCaveMouth + uCaveGlow * 0.3) * 0.4 * pow(sheen, 9.0) * sqrt(here.z) * wet * (0.1 + bounce);
+  light += (uCaveMouth + uCaveGlow * 0.3 * (1.0 - max(fresh, 0.0))) * 0.4 * pow(sheen, 9.0) * sqrt(here.z) * wet * (0.1 + bounce);
   // A film of water with waves of its own, drawn out downwards, breaks that light into hard glints.
   vec3 glance = reflect(view, slick);
   float smoothWet = smoothstep(0.38, 0.6, iceMap(uIceStructure, home + 0.2, iceScale(3.7, 3.7)).a);

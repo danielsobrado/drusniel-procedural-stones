@@ -11,6 +11,10 @@ import { solidFromStage, stageGeometry, type RockLook } from './StageSolid';
 export interface CliffStage {
   readonly source: FormationSource;
   readonly stones: readonly THREE.Mesh[];
+  /** Clear ice, in which cracks are seen as sheets. */
+  readonly clear?: boolean;
+  /** Told of the box round every new hole, and of nothing once the cliff is whole again. */
+  readonly onHole?: (hole?: Pick<FormationChange, 'min' | 'max'>) => void;
 }
 
 /** The meshes of one piece of a cliff: the stage's own, and what mining has added. */
@@ -124,6 +128,7 @@ export class CliffFace {
   /** Show what a blow has left, and give the crystals that came off with it. */
   public apply(change: FormationChange, damage?: FormationDamage): THREE.BufferGeometry[] {
     this.damage = damage ?? this.damage;
+    this.stage.onHole?.(change);
     const grown: THREE.BufferGeometry[] = [];
     for (const { piece, indices, patch, gone } of change.pieces) {
       const face = this.faces[piece];
@@ -214,6 +219,7 @@ export class CliffFace {
   /** Put the stage's own rock back. */
   public dispose(): void {
     this.closed = true;
+    this.stage.onHole?.();
     this.mine?.close();
     for (const face of this.faces) {
       const { mesh, whole, patch } = face;

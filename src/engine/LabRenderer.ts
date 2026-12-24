@@ -14,7 +14,7 @@ import {
 } from '../app/WorldEnvironmentTuning';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { CaveView, CAVE_NAME } from '../cave/CaveView';
-import { CAVE_CONFIG, type CaveLook } from '../config/caveConfig';
+import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook } from '../config/caveConfig';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { PostChain } from '../ambience/PostChain';
 import { planPost } from '../ambience/PostPlan';
@@ -444,6 +444,14 @@ export class LabRenderer {
     this.cave.setQuality(CAVE_CONFIG.quality[quality]);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = exposure;
+    // Tools, dust and people inside are lit by the colour of the cave.
+    const { roof, mouth } = CAVE_CONFIG.skies[look.sky] ?? CAVE_CONFIG.skies[USUAL_CAVE_SKY];
+    this.hemisphere.color.setRGB(...roof).multiply(new THREE.Color(0.55, 0.8, 0.9));
+    this.hemisphere.groundColor.setRGB(...mouth).multiplyScalar(0.4);
+    this.hemisphere.intensity = 1;
+    this.sun.color.setRGB(...mouth);
+    this.sun.intensity = 0.8;
+    this.scene.environmentIntensity = 0.25;
     this.skyDome.hide();
     this.plainBackdrop = new THREE.Color(0);
     this.scene.background = this.plainBackdrop;

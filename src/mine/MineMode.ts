@@ -221,7 +221,7 @@ export class MineMode {
   private cliff: CliffFace | null = null;
   private cliffBlows: CliffBlow[] = [];
   private coming: Coming[] = [];
-  private readonly cracks = new CrackLines();
+  private readonly cracks: CrackLines;
   /** Seconds until the walls of a new hole are solid. */
   private walls: number | null = null;
   /** Work of a steady tool on a cliff since the last blow that was sent. */
@@ -234,6 +234,7 @@ export class MineMode {
     private readonly sound: MineSound,
     private readonly reports: MineReports
   ) {
+    this.cracks = new CrackLines(stage.formation?.clear);
     this.group.name = 'mining';
     this.group.matrixAutoUpdate = false;
     stage.stones.forEach((source, index) => this.survey(source, String(index)));
