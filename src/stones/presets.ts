@@ -65,6 +65,12 @@ const FORMATION_STAGES: StonePreset['stages'] = {
   grain: { enabled: true, params: { growthDetail: 0.25 } }
 };
 
+/** Upright cliffs clad as if their joints were closed, with whole blocks at the foot. */
+const JOINTED_CLIFF = {
+  pieces: ['crackedCliff', 'seaCliff', 'blockWall', 'squareBlock', 'splitBlocks', 'wedgeStone', 'flatStone'],
+  bridge: 0.7
+} as const satisfies StonePreset['source'];
+
 export const STONE_PRESETS: readonly StonePreset[] = [
   {
     id: 'cracked-collection',
@@ -76,6 +82,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     look: 'painted',
     backdrop: 'teal',
     mode: 'cluster',
+    source: { pieces: ['squareBlock', 'rustBoulder', 'splitBlocks', 'longSlab'], colour: 0.1 },
     cluster: { seed: 21, budget: 24, radius: 6, aspect: 0.85, tiers: 4, tierRatio: 0.52, spacing: 0.05 },
     environment: 'gallery',
     floor: { key: 'checker', apron: 'checker', relief: 0, berm: 0, variation: 0, tile: 5, occlusion: 1 },
@@ -199,6 +206,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'weatheredTaupe',
     textureKey: 'crag',
     mode: 'cluster',
+    source: { ...JOINTED_CLIFF, size: 1.4 },
     sky: 'sky',
     backdrop: 'dusk',
     valueScale: 0.85,
@@ -233,6 +241,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'basalt',
     textureKey: 'basalt',
     mode: 'cluster',
+    source: { pieces: ['crackedCliff', 'seaCliff', 'squareBlock', 'splitBlocks', 'chunkStone', 'brokenStone'], bridge: 0.6 },
     backdrop: 'haze',
     light: { azimuth: 304, elevation: 34, sun: 1.9, ambient: 1.4, sky: 0.9 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.35, blendHeight: 0.07 },
@@ -248,6 +257,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'weatheredTaupe',
     textureKey: 'crag',
     mode: 'cluster',
+    source: { ...JOINTED_CLIFF, size: 1.4 },
     backdrop: 'charcoal',
     light: { azimuth: 306, elevation: 42 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.3, blendHeight: 0.07 },

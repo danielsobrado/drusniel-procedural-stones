@@ -13,7 +13,9 @@ const EDGE_DROP = 2.6;
 const LARGEST_GRID = 60000;
 const PATCHY = 0.3;
 /** Smoothing passes for the rock below the layer and for its depth. */
-const PASSES = { ground: 6, depth: 5 } as const;
+const PASSES = { ground: 6, depth: 4, slope: 4, under: 2 } as const;
+/** Slopes over which the smoothed layer ends in a clean edge. */
+const EDGES: Readonly<Record<MantleKind, readonly [number, number]>> = { snow: [0.8, 1.5], moss: [0.65, 1.2] };
 /** Depth at which the border of the layer passes into the rock. */
 const SUNK = 0.05;
 /** Depth of the smoothed layer at which it ends. */
@@ -109,7 +111,17 @@ export function drape(
     const worn = (fieldNoise(x / patch, 0.5, z / patch, seed) - 0.5) * 2 * PATCHY * (2 - settled);
     return depth * (1 - smoothstep(slope + worn, begin, end));
   });
-  const layer = smooth(broadOnly(raw, base, columns, cell, drop), PASSES.depth);
+  // Seen from the side, an edge on steep rock would show every step of the grid.
+  const slopes = smooth(base.map((height, at) => {
+    const rise = (one: number, other: number): number => {
+      const [from, to] = [at + one, at + other].map((near) => (Math.abs((base[near] ?? BARE) - height) < drop ? base[near] : height));
+      return (to - from) / (2 * cell);
+    };
+    return height === BARE ? 0 : Math.hypot(rise(-1, 1), rise(-columns, columns));
+  }), PASSES.slope);
+  const layer = smooth(broadOnly(raw, base, columns, cell, drop), PASSES.depth)
+    .map((height, at) => height * (1 - smoothstep(slopes[at], ...EDGES[kind])));
+  const under = smooth(tops.map((height, at) => Math.min(height, base[at])), PASSES.under);
 
   const positions: number[] = [];
   const known = new Map<number, number>();
@@ -125,14 +137,14 @@ export function drape(
   const zOf = (at: number): number => startZ + Math.floor(at / columns) * cell;
   const put = (at: number): number => {
     const share = smoothstep(layer[at], HEM, depth * WHOLE);
-    return keep(at, xOf(at), (tops[at] - SUNK) * (1 - share) + (base[at] + layer[at]) * share, zOf(at));
+    return keep(at, xOf(at), (under[at] - SUNK) * (1 - share) + (base[at] + layer[at]) * share, zOf(at));
   };
   /** Where the layer runs out between two points of the grid. The edge follows it, not the grid. */
   const hem = (inner: number, outer: number): number => {
     const share = Math.min(0.98, Math.max(0.02, (layer[inner] - HEM) / (layer[inner] - layer[outer])));
     const mix = (from: number, to: number): number => from + (to - from) * share;
     const key = columns * rows * (1 + Math.min(inner, outer)) + Math.max(inner, outer);
-    return keep(key, mix(xOf(inner), xOf(outer)), mix(tops[inner], tops[outer]) - SUNK, mix(zOf(inner), zOf(outer)));
+    return keep(key, mix(xOf(inner), xOf(outer)), mix(under[inner], under[outer]) - SUNK, mix(zOf(inner), zOf(outer)));
   };
   const indices: number[] = [];
   for (let row = 0; row < rows - 1; row += 1) {

@@ -5,6 +5,8 @@ type Distance = (x: number, y: number, z: number) => number;
 
 /** Room round a body in which its distances are read from the lattice. */
 const MARGIN = 1.5;
+/** Rock with filled joints counts as this much deeper, since the distances within still end at them. */
+const FILLED = 2;
 const SETTLE_STEPS = 3;
 const LONGEST_PULL = 0.8;
 const LEAST_SLOPE = 0.15;
@@ -72,20 +74,23 @@ function boxedLattice(distance: Distance, { min, max }: Bounds, pitch: number, r
  */
 function closed(distance: Distance, bounds: Bounds, pitch: number, bridge: number, reach: number): Distance {
   const near = boxedLattice(distance, bounds, pitch, reach);
-  const steps = Math.max(1, Math.ceil(bridge / 2 / pitch));
+  const steps = Math.max(1, Math.round(bridge / 2 / pitch));
   const span = 2 * steps + 1;
   const step = bridge / 2 / steps;
   const offsets = Array.from({ length: span ** 3 }, (_, at): Point =>
     [((at % span) - steps) * step, ((Math.floor(at / span) % span) - steps) * step, (Math.floor(at / span ** 2) - steps) * step]);
   return (x, y, z) => {
+    const own = near(x, y, z);
+    if (Math.abs(own) > bridge) {
+      return own > 0 ? own : own * FILLED;
+    }
     let sum = 0;
     for (const [dx, dy, dz] of offsets) {
       // Open space counts only as far as the joints are wide, rock as deep as it is.
       sum += Math.min(bridge / 2, near(x + dx, Math.max(0, y + dy), z + dz));
     }
     const mean = sum / offsets.length;
-    const own = near(x, y, z);
-    return own > bridge ? own : mean + (own - mean) * Math.max(0, own / bridge);
+    return mean < 0 ? mean * FILLED : mean + (own - mean) * Math.max(0, own / bridge);
   };
 }
 
