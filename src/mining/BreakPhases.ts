@@ -39,11 +39,34 @@ function crack(reached: number, goal: number, seconds: number, breadth: number):
   return Math.min(goal, reached + (RUBBLE_CONFIG.crack.speed * seconds) / Math.max(breadth, 0.05));
 }
 
+/** Pieces of a chunk that is prised out of a cliff: outwards all together, the front ones ahead of those behind. */
+function levered(shards: readonly RockShard[], facing: Point): readonly Point[] {
+  const { speed, open, lift, spread } = RUBBLE_CONFIG.pry;
+  const level = Math.hypot(facing[0], facing[2]);
+  // From a roof or a floor the way out is not up or down but wherever there is room.
+  const out: Point = level > 0.2 ? [facing[0] / level, 0, facing[2] / level] : [0, 0, 0];
+  const along = shards.map(({ center }) => center[0] * facing[0] + center[1] * facing[1] + center[2] * facing[2]);
+  const [least, most] = [Math.min(...along), Math.max(...along)];
+  const middle = [0, 1, 2].map((axis) => shards.reduce((sum, { center }) => sum + center[axis], 0) / shards.length);
+  return shards.map(({ center }, index): Point => {
+    const front = most - least > 1e-6 ? (along[index] - least) / (most - least) : 1;
+    const fast = speed * (1 + open * front);
+    return [
+      out[0] * fast + (center[0] - middle[0]) * spread,
+      facing[1] < -0.5 ? 0 : lift * (1 + front),
+      out[2] * fast + (center[2] - middle[2]) * spread
+    ];
+  });
+}
+
 /**
  * Share the momentum out: most to what lies near, and speed by mass, so that heavy pieces hardly stir.
  * The strain a rock held on top of that opens it sideways, the outer pieces most.
  */
-function part(shards: readonly RockShard[], { point, direction }: Strike, { momentum }: Impact): readonly Point[] {
+function part(shards: readonly RockShard[], { point, direction, facing }: Strike, { momentum }: Impact): readonly Point[] {
+  if (facing !== undefined) {
+    return levered(shards, facing);
+  }
   const { momentum: weight, reach, fastest, away, lift } = RUBBLE_CONFIG.break;
   const volume = shards.reduce((sum, shard) => sum + shard.volume, 0);
   const breadth = Math.max(Math.cbrt(volume), 1e-3);

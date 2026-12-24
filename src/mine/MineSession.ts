@@ -10,7 +10,9 @@ import { GLB_TYPE } from '../export/exporters';
 import { obstaclesNear } from '../library/three/obstacles';
 import { RockBuilder } from '../library/three/RockBuilder';
 import type { Obstacle } from '../mining/BreakAnimator';
+import type { FormationDamage, FormationSource } from '../mining/cliffs/MinedFormation';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
+import { defineMaterial } from '../mining/OwnMaterials';
 import { yieldOf } from '../mining/strikeRock';
 import { oreVolume } from '../mining/VeinField';
 import { meshInPlace } from '../mining/ShardMesh';
@@ -27,6 +29,11 @@ import { MineSound } from './MineSound';
 export interface MineHost {
   readonly renderer: LabRenderer;
   readonly viewport: HTMLElement;
+  /** What the formation on stage was planned from; absent for anything else. */
+  formation?(): FormationSource | undefined;
+  /** What the cliff on stage has been through, and a place to keep it. */
+  damage?(): FormationDamage | null;
+  keepDamage?(damage: FormationDamage | null): void;
   project(): ProjectState;
   /** The rocks on stage. */
   stones(): readonly THREE.Mesh[];
@@ -59,6 +66,18 @@ function surroundingsOf(renderer: LabRenderer, standing: readonly THREE.Mesh[], 
     }
   }
   return near;
+}
+
+/** Plain rock of a cliff inside: its material in the hue of the skin, as red cliffs are red all through. */
+function kinOf(kind: MaterialSettings, skin: readonly [number, number, number]): MaterialSettings {
+  const { look } = MATERIAL_CONFIG.materials[kind.key];
+  const own = new THREE.Color().setRGB(...skin);
+  const light = (color: THREE.Color): number => color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
+  const fresh = look.fresh.map((hex) => {
+    const color = new THREE.Color(hex);
+    return `#${color.lerp(own.clone().multiplyScalar(light(color) / Math.max(light(own), 1e-3)), MINING_CONFIG.cliff.kin).multiplyScalar(MINING_CONFIG.cliff.shade).getHexString()}`;
+  }) as unknown as typeof look.fresh;
+  return normalizeMaterial({ ...kind, own: defineMaterial(`${kind.key}Cliff`, { from: kind.key, look: { fresh } }) }) ?? kind;
 }
 
 /** What the pieces of a stone are worth when ore runs through it. */
@@ -117,7 +136,7 @@ export class MineSession {
     // Plain rock has fresh faces too, so it is taken for the material it looks like.
     const kind = state.material ?? normalizeMaterial(guessMaterial(archetype, textureKey))!;
     const { host = kind.key } = MATERIAL_CONFIG.materials[kind.key];
-    this.settings = { ...this.settings, explode: 0 };
+    this.settings = { ...this.settings, explode: 0, damage: this.host.damage?.() ?? null };
     this.panel?.show(this.settings);
     this.panel?.describe(host, kind.key);
     this.builder ??= new RockBuilder(() => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }));
@@ -127,6 +146,8 @@ export class MineSession {
     const level = (['low', 'medium', 'high'] as const).find((key) => DRESSING_CONFIG.quality[key] === tier) ?? 'high';
     const stones = this.host.stones();
     const isOre = (stone: THREE.Mesh): boolean => (stone.geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
+    const source = this.host.formation?.();
+    const all = [...stones, ...this.host.standing()];
     const mode = new MineMode(
       {
         scene: renderer.scene,
@@ -135,6 +156,7 @@ export class MineSession {
         controls: renderer.controls,
         canvas: renderer.canvas,
         stones: stones.filter((stone) => !isOre(stone)),
+        formation: source !== undefined && stones.some(({ userData }) => userData.grid !== undefined) ? { source, stones: all } : undefined,
         shadowsOf: ({ geometry }) =>
           renderer.stoneGroup.children.filter((child) => child.name === OUTLINE_NAME && (child as THREE.Mesh).geometry === geometry),
         growth: renderer.growth,
@@ -145,8 +167,8 @@ export class MineSession {
         worthOf: (stone) => oreWorth(stone, kind),
         crystalsOf: ({ position }) => stones.find((other) => isOre(other) && other.position.equals(position)),
         budget: MINING_CONFIG.budget[level],
-        createMaterial: () => {
-          const material = this.host.createMaterial(kind);
+        createMaterial: (cliff) => {
+          const material = this.host.createMaterial(cliff === undefined || state.material !== null ? kind : kinOf(kind, cliff.skin));
           material.wireframe = this.host.project().wireframe;
           return material;
         },
@@ -161,6 +183,11 @@ export class MineSession {
         onSay: (message) => {
           this.panel?.say(message);
         },
+        onCliff: (damage) => {
+          this.settings = { ...this.settings, damage };
+          this.host.keepDamage?.(damage);
+        },
+        onReady: () => this.panel?.say('Tap the cliff to mine it.'),
         onBusy: (busy) => {
           renderer.onUpdate(busy ? (elapsed) => this.mode?.update(elapsed) : null);
           renderer.wake();
@@ -172,8 +199,12 @@ export class MineSession {
     this.sound.set(this.settings.volume, this.settings.sound);
     renderer.onUpdate((elapsed) => mode.update(elapsed));
     renderer.wake();
-    if (mode.scene.cliffs) {
-      this.panel?.say(mode.scene.stones > 0 ? 'Cliffs come next. The loose stones here can be mined.' : 'Cliffs come next. Choose a single rock or a cluster to mine.');
+    if (mode.cliffState === 'opening') {
+      this.panel?.say('Weighing the cliff.');
+    } else if (mode.scene.cliffs && state.mode === 'single') {
+      this.panel?.say('This is one part of a cliff. Show the whole scene to mine it.');
+    } else if (mode.scene.cliffs) {
+      this.panel?.say(mode.scene.stones > 0 ? 'This rock is laid from scanned pieces. The loose stones here can be mined.' : 'This rock is laid from scanned pieces. Generated ones can be mined.');
     }
   }
 
@@ -220,7 +251,8 @@ export class MineSession {
   }
 
   private reset(): void {
-    this.settings = { ...this.settings, explode: 0 };
+    this.settings = { ...this.settings, explode: 0, damage: null };
+    this.host.keepDamage?.(null);
     this.panel?.show(this.settings);
     this.mode?.apply(this.settings);
     this.mode?.reset();

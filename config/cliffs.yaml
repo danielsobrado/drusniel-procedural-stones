@@ -43,9 +43,9 @@ support:
   most: 160000
   # Pressure in kilopascals under which granite gives way, times the hardness of the material. Far below
   # nature's, so that slender feet fail before they are gone.
-  strength: 420
+  strength: 600
   # Nothing falls unless it bears this many times what it bore before.
-  worse: 2.2
+  worse: 3.5
   # Parts smaller than this many cells are crumbs.
   crumb: 2
   # Largest chunk that falls in one piece before it breaks up, in cubic metres.

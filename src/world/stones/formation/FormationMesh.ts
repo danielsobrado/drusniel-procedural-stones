@@ -77,14 +77,14 @@ const MOSS_FINE_SHARE = 0.16;
 export interface MeshGrid {
   readonly cell: number;
   readonly floor: number;
+  /** Kind of layer that lies on the body, if it is not the body itself. */
+  readonly mantle?: MantleKind;
 }
 
 export interface FormationPiece {
   readonly part: FormationPart;
   /** Lattice of a body or of a layer on it; loose rock has none. */
   readonly grid?: MeshGrid;
-  /** Kind of layer that the piece is. */
-  readonly mantle?: MantleKind;
   /** Index of the body the mesh belongs to; loose rock has none. */
   readonly place?: number;
   /** Trodden ground, which the floor runs up to instead of piling against it. */
@@ -428,8 +428,7 @@ function layMantles<Part>(
       .map(({ place, mesh }) => ({
         part: 'block' as const,
         place,
-        grid: mesh.grid,
-        mantle: kind,
+        grid: mesh.grid && { ...mesh.grid, mantle: kind },
         mesh: dressMantle(kind, mesh, around)
       }))
   );

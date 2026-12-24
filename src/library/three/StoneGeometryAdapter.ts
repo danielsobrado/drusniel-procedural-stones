@@ -39,6 +39,8 @@ export function createStoneAssetGeometry(asset: {
   readonly mesh: StoneMeshData;
   readonly surface: StoneSurfaceData;
   readonly material?: PartMaterial;
+  readonly fresh?: Float32Array;
+  readonly occlusion?: Float32Array;
 }): THREE.BufferGeometry {
   const { mesh, surface, material } = asset;
   const geometry = new THREE.BufferGeometry();
@@ -58,6 +60,12 @@ export function createStoneAssetGeometry(asset: {
   );
   geometry.setAttribute('stoneMossColor', new THREE.BufferAttribute(surface.mossColor, 3));
   geometry.setAttribute('stoneLichenColor', new THREE.BufferAttribute(surface.lichenColor, 3));
+  if (asset.fresh !== undefined) {
+    geometry.setAttribute('fresh', new THREE.BufferAttribute(asset.fresh, 1));
+  }
+  if (asset.occlusion !== undefined) {
+    geometry.setAttribute('stoneOcclusion', new THREE.BufferAttribute(asset.occlusion, 1));
+  }
   if (material !== undefined) {
     geometry.setAttribute('vein', veinAttribute(material, mesh.positions.length / 3));
   }

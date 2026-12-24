@@ -117,6 +117,16 @@ export class MineLedger {
     return result;
   }
 
+  /** Take on pieces that came out of a cliff. */
+  public takeOn(rock: string, shards: readonly RockShard[], worth?: Worth): void {
+    if (worth !== undefined) {
+      this.worths.set(rock, worth);
+    }
+    for (const shard of shards) {
+      this.entries.set(pieceKey(rock, shard.id), { solid: shard, damage: NO_DAMAGE, shard });
+    }
+  }
+
   /** Let one of the pieces a rock is about to break into drop off early. */
   public loosen(key: string, piece: RockShard): void {
     const entry = this.entries.get(key);

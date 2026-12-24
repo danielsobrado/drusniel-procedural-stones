@@ -64,6 +64,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.archetype = preset.archetype;
   draft.modelKey = null;
   draft.sculptLayer = null;
+  draft.mined = null;
   draft.paletteKey = preset.paletteKey;
   draft.seed = preset.seed;
   if (preset.valueScale !== undefined) {

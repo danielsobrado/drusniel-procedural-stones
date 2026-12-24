@@ -37,6 +37,30 @@
     {
       "name": "dry",
       "material": "sandstone"
+    },
+    {
+      "name": "basin",
+      "material": "sandstone"
+    },
+    {
+      "name": "pillars",
+      "material": "sandstone"
+    },
+    {
+      "name": "arches",
+      "material": "sandstone"
+    },
+    {
+      "name": "canyon",
+      "material": "sandstone"
+    },
+    {
+      "name": "mushroom",
+      "material": "sandstone"
+    },
+    {
+      "name": "ice-",
+      "material": "ice"
     }
   ],
   "looks": {
@@ -187,6 +211,17 @@
     "dust": 2.4,
     "puff": 0.5,
     "hang": 2.6
+  },
+  "cliff": {
+    "kin": 0.62,
+    "shade": 0.82,
+    "falls": {
+      "wait": 0.35,
+      "next": 0.6,
+      "dust": 4,
+      "hang": 1.7,
+      "largest": 2.6
+    }
   },
   "knocks": {
     "loudest": 420,

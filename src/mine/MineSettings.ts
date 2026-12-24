@@ -1,4 +1,5 @@
 import { isMaterialKey, isToolKey, MATERIAL_CONFIG } from '../config/materialConfig';
+import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { MINING_CONFIG } from '../config/miningConfig';
 
 /** Choices in the mining panel. They are a matter of the session, so projects leave them out. */
@@ -11,6 +12,10 @@ export interface MineSettings {
   readonly hulls: boolean;
   readonly sound: boolean;
   readonly volume: number;
+  /** Trails and homes may be mined as well. */
+  readonly free: boolean;
+  /** What a cliff has been through already. */
+  readonly damage: FormationDamage | null;
 }
 
 /** The material a plain rock most likely is, by the names of its shape and of the texture it wears. */
@@ -39,6 +44,8 @@ export function normalizeMineSettings(raw: unknown): MineSettings {
     explode: within(controls.explode, source.explode),
     hulls: source.hulls === true,
     sound: source.sound !== false,
-    volume: within(sound.volume, source.volume)
+    volume: within(sound.volume, source.volume),
+    free: source.free === true,
+    damage: (source.damage as FormationDamage | null | undefined) ?? null
   };
 }

@@ -15,6 +15,8 @@ export interface CellMesh {
   readonly mesh: StoneMeshData;
   /** By vertex: 0 on the weathered skin, 1 on a broken face. */
   readonly fresh: Float32Array;
+  /** By vertex: how closed in the surface is. */
+  readonly occlusion: Float32Array;
 }
 
 interface Group {
@@ -58,7 +60,7 @@ export function connected(triangles: readonly CellTriangle[]): CellTriangle[][] 
  * all they carry; new skin takes its look from the nearest of them, and broken faces
  * get that of clean raw rock.
  */
-export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[], material: string, seed: number): CellMesh {
+export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[], material: string, seed: number, baked?: Float32Array): CellMesh {
   const { mesh: source } = solid;
   const { materials, styles } = MATERIAL_CONFIG;
   const { layers } = styles[materials[material].breaks];
@@ -212,6 +214,7 @@ export function cellMesh(solid: LatticeSolid, triangles: readonly CellTriangle[]
       ...(shares && { scanShares: shares }),
       metrics: { ...source.metrics, vertexCount: count, triangleCount: indices.length / 3, fingerprint: fingerprintMesh(placed, streams.tones) }
     },
-    fresh: Float32Array.from(looks, (look) => (look < 0 ? 1 : 0))
+    fresh: Float32Array.from(looks, (look) => (look < 0 ? 1 : 0)),
+    occlusion: Float32Array.from(looks, (look) => (look < 0 ? 0 : baked?.[look] ?? 0))
   };
 }

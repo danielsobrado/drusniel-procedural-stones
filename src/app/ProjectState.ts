@@ -19,6 +19,8 @@ import { normalizeStages } from '../library/StoneAssetRecipe';
 import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { checkMaterial } from '../mining/OwnMaterials';
+import { normalizeFormationDamage } from '../mining/cliffs/damage';
+import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
@@ -207,6 +209,8 @@ export interface ProjectState {
   material: Mutable<MaterialSettings> | null;
   /** Materials of the project's own, to choose from beside the built-in ones. */
   materials: OwnMaterial[];
+  /** What was mined out of the formation, and the formation it belongs to; another one starts whole. */
+  mined: { readonly key: string; readonly damage: FormationDamage } | null;
   /** Size of a composed scene as a multiple of the authored one. */
   scene: Mutable<SceneSettings>;
   /** Trails up a formation, and the homes beside them. */
@@ -291,6 +295,7 @@ export function createDefaultProject(): ProjectState {
     source: normalizeRockSource({}),
     material: null,
     materials: [],
+    mined: null,
     scene: normalizeScene({}),
     paths: normalizePaths({}),
     levels: normalizeLevels(undefined),
@@ -417,6 +422,20 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Tells formations apart that a damage would fit differently. */
+export function minedKey({ archetype, seed, formation, paths, scene, source, floor }: ProjectState): string {
+  const { lights, villagers, ...laid } = paths;
+  void [lights, villagers];
+  const { detail, ...shape } = formation;
+  void detail;
+  return JSON.stringify([archetype, seed, shape, paths.count > 0 && [laid, floor.key], scene, source.kind]);
+}
+
+function normalizeMined(raw: unknown): ProjectState['mined'] {
+  const damage = isRecord(raw) ? normalizeFormationDamage(raw.damage) : null;
+  return isRecord(raw) && typeof raw.key === 'string' && damage !== null ? { key: raw.key, damage } : null;
+}
+
 /** Own materials are listed once each; the one in use carries a copy, which follows the list. */
 function normalizeMaterials(base: ProjectState, raw: Record<string, unknown>): void {
   const settings = isRecord(raw.material) ? raw.material : {};
@@ -531,12 +550,16 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeMaterials(base, raw);
   base.scene = normalizeScene(raw.scene);
   base.paths = normalizePaths(raw.paths);
+  base.mined = normalizeMined(raw.mined);
   base.levels = normalizeLevels(raw.levels);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);
       base.field[key] = key === 'seed' ? Math.trunc(value) : value;
     }
+  }
+  if (base.mined !== null && base.mined.key !== minedKey(base)) {
+    base.mined = null;
   }
   return base;
 }

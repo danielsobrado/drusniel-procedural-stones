@@ -3,14 +3,29 @@ import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
 import { registeredMaterial } from '../../config/materialConfig';
 import { normalizeRockRecipe } from '../RockRecipe';
 import { previewBreak, type BreakPreview, type BreakReply, type BreakRequest } from '../../mining/breakJob';
-import type { RockDamage, Solid } from '../../mining/MiningTypes';
+import type { RockDamage, Solid, Strike } from '../../mining/MiningTypes';
+import { CliffDesk, type CliffAnswer, type CliffReply, type CliffRequest, type CliffSpec } from '../../mining/cliffs/cliffJob';
+import type { FormationBiteResult, FormationChange } from '../../mining/cliffs/MinedFormation';
 import type { RockReply, RockRequest } from '../rockMessages';
 import { generateRockLevels, type RockScene } from '../rockScene';
 
+type Request = RockRequest | BreakRequest | CliffRequest;
+type DistributiveOmit<T, Key extends PropertyKey> = T extends unknown ? Omit<T, Key> : never;
+type Reply = RockReply | BreakReply | CliffReply;
+
+/** A formation that is open for mining. Blows are answered in order. */
+export interface CliffMine {
+  /** What the damage it was opened with has changed. */
+  readonly change?: FormationChange;
+  /** Land a blow; `free` lets it go through trails and homes. */
+  bite(strike: Strike, free?: boolean): Promise<FormationBiteResult>;
+  close(): void;
+}
+
 interface Job {
-  readonly request: RockRequest | BreakRequest;
+  readonly request: Request;
   /** Take what the worker made, or make it here when there is no reply. */
-  readonly finish: (reply?: RockReply | BreakReply) => void;
+  readonly finish: (reply?: Reply) => void;
   readonly reject: (error: Error) => void;
 }
 
@@ -23,6 +38,7 @@ export class RockBuilder {
   private worker: Worker | undefined;
   private disposed = false;
   private count = 0;
+  private readonly desk = new CliffDesk();
 
   public constructor(startWorker?: () => Worker) {
     if (startWorker === undefined || typeof Worker === 'undefined') {
@@ -33,7 +49,7 @@ export class RockBuilder {
     } catch {
       return;
     }
-    this.worker.onmessage = ({ data }: MessageEvent<RockReply | BreakReply>) => this.settle(data);
+    this.worker.onmessage = ({ data }: MessageEvent<Reply>) => this.settle(data);
     this.worker.onerror = () => this.fallBack();
     this.worker.onmessageerror = () => this.fallBack();
   }
@@ -63,12 +79,33 @@ export class RockBuilder {
     );
   }
 
+  /** Open a formation for mining, with the damage it has so far. It is weighed right away, which takes about a second. */
+  public async mine(spec: CliffSpec): Promise<CliffMine> {
+    const cliff = this.nextId();
+    let open = true;
+    const ask = (request: DistributiveOmit<CliffRequest, 'id' | 'cliff'>): Promise<CliffAnswer> => {
+      const full = { ...request, id: this.nextId(), cliff } as CliffRequest;
+      return this.run(full, (reply) => (reply && 'cliff' in reply ? reply.cliff : this.desk.answer(full)));
+    };
+    const { change } = await ask({ open: { ...spec, own: spec.own ?? registeredMaterial(spec.material) } });
+    return {
+      change,
+      bite: async (strike, free = false) => (await ask({ strike, free })).result!,
+      close: () => {
+        if (open && !this.disposed) {
+          open = false;
+          void ask({ close: true });
+        }
+      }
+    };
+  }
+
   private nextId(): number {
     this.count += 1;
     return this.count;
   }
 
-  private run<Result>(request: Job['request'], result: (reply?: RockReply | BreakReply) => Result): Promise<Result> {
+  private run<Result>(request: Job['request'], result: (reply?: Reply) => Result): Promise<Result> {
     if (this.disposed) {
       return Promise.reject(new Error('The rock builder has been disposed.'));
     }
@@ -100,7 +137,7 @@ export class RockBuilder {
     this.jobs.clear();
   }
 
-  private settle(reply: RockReply | BreakReply): void {
+  private settle(reply: Reply): void {
     const job = this.jobs.get(reply.id);
     this.jobs.delete(reply.id);
     if ('error' in reply) {

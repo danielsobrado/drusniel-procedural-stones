@@ -17,6 +17,14 @@ const SLENDER = 26;
 /** Samples along each side of a cell that a cut passes through. */
 const SAMPLES = 2;
 const SKIN = 0.16;
+/** Steps out from a surface that tell how closed in it is, and the ways they go. */
+const LOOK = 7;
+const WAYS: readonly Point[] = Array.from({ length: 22 }, (_, index) => {
+  const y = 1 - ((index + 0.5) / 22) * 2;
+  const turn = index * Math.PI * (3 - Math.sqrt(5));
+  const level = Math.sqrt(1 - y * y);
+  return [Math.cos(turn) * level, y, Math.sin(turn) * level];
+});
 
 interface Section {
   readonly cells: readonly number[];
@@ -398,7 +406,32 @@ export class Support {
     return { min: box(-1), max: box(1), distance, cells };
   }
 
-  /** Whether a point stood in rock that the ground held up. */
+  /** Share of the open air in front of a surface that rock takes up, seen from a little way out. */
+  public closedAt(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
+    const { cell, count, min, solid } = this;
+    let closed = 0;
+    let whole = 0;
+    for (const [dx, dy, dz] of WAYS) {
+      const slant = dx * nx + dy * ny + dz * nz;
+      if (slant < 0.15) {
+        continue;
+      }
+      whole += slant;
+      for (let step = 1; step <= LOOK; step += 1) {
+        const reach = cell * (0.55 + step * 0.8);
+        const ix = Math.floor((x + nx * cell * 0.5 + dx * reach - min[0]) / cell);
+        const iy = Math.floor((y + ny * cell * 0.5 + dy * reach - min[1]) / cell);
+        const iz = Math.floor((z + nz * cell * 0.5 + dz * reach - min[2]) / cell);
+        if (iy < 0 || (ix >= 0 && iz >= 0 && ix < count[0] && iy < count[1] && iz < count[2] && solid[ix + (iy + iz * count[1]) * count[0]] === 1)) {
+          closed += slant * (1 - ((step - 1) / LOOK) * 0.6);
+          break;
+        }
+      }
+    }
+    return whole > 0 ? closed / whole : 0;
+  }
+
+  /** Rock that is left, in cubic metres. */
   public volumeLeft(): number {
     return this.solid.reduce((sum, value) => sum + value, 0) * this.cell ** 3;
   }

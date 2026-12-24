@@ -43,6 +43,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
     isFormationId(archetype) && state.formation,
     isFormationId(archetype) && state.paths.count > 0 && [{ ...state.paths, lights: 0, villagers: 0 }, state.floor.key],
     detail,
+    ...(state.mined === null || mode === 'single' ? [] : [state.mined.damage]),
     state.source.kind === 'pieces' && state.source,
     shapedMaterial(state.material),
     [stageSize(state), state.levels[0].detail],

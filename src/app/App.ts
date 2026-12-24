@@ -36,6 +36,7 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { MineSession } from '../mine/MineSession';
+import { formationSourceOf } from '../library/minedScene';
 import { onTrail } from '../walk/TrailWalk';
 import { Benchmark } from '../performance/Benchmark';
 import { PerformanceScreen } from '../performance/PerformanceScreen';
@@ -91,7 +92,7 @@ import { Shell } from '../ui/Shell';
 import { downloadBlob, downloadJson, readFileAsText } from '../utils/download';
 import { createTexturedExport } from '../export/TexturedStoneExport';
 import { exportGlb, exportPngDataUrl, GLB_TYPE } from '../export/exporters';
-import { stageSize, type CameraView, type LabMode, type ProjectState } from './ProjectState';
+import { minedKey, stageSize, type CameraView, type LabMode, type ProjectState } from './ProjectState';
 import { fracturedRockFamily, isFracturedRockId } from '../config/fracturedRockConfig';
 import { resolveSurfaceTexture } from '../stones/RockTextures';
 import { stoneFormLabel, type StoneFormId } from '../stones/StoneForm';
@@ -259,6 +260,16 @@ export class App {
       radius: () => this.stageRadius,
       standing: () => this.stonesOnStage().filter(({ userData }) => userData.home !== undefined || userData.worn === true),
       createMaterial: (material) => createStoneMaterial({ ...this.appearance(this.state.state), material }, MATERIAL_IMAGES),
+      formation: () => {
+        const { state } = this.state;
+        const packet = this.shown?.packet;
+        return packet === undefined || state.mode === 'single' || state.source.kind === 'pieces' ? undefined : formationSourceOf(recipeFromProject(state));
+      },
+      damage: () => this.state.state.mined?.damage ?? null,
+      keepDamage: (damage) =>
+        this.state.adjust('mined', (draft) => {
+          draft.mined = damage && { key: minedKey(draft), damage };
+        }),
       say: (message) => this.shell.toast(message),
       complain: (message) => this.shell.toast(message, 'error')
     });
@@ -408,6 +419,9 @@ export class App {
       return;
     }
 
+    if (reason === 'mined') {
+      return;
+    }
     if (reason === 'light' || (reason === 'viewport' && project.mode === this.lastMode)) {
       this.applyLighting(project);
       this.renderer.setTurntable(project.turntable);
@@ -588,7 +602,9 @@ export class App {
     return levels && !this.builder.busy && !this.staging && !this.fetching && this.rebuildFrame === 0 && this.renderer.settled;
   }
 
-  private rebuildPreview(state: ProjectState, forceFrame: boolean): void {
+  private rebuildPreview(asked: ProjectState, forceFrame: boolean): void {
+    // Mining starts from the whole formation and does its damage again.
+    const state = this.mining.wanted ? { ...asked, mined: null } : asked;
     this.reframe ||= forceFrame;
     if (state.mode === 'field') {
       this.stageField(state);
@@ -1138,6 +1154,8 @@ export class App {
       this.state.update('mode', (draft) => {
         draft.mode = 'single';
       });
+    } else if (this.state.state.mined !== null) {
+      this.scheduleRebuild();
     } else if (this.shown !== null && this.shown.packet.draft === false && !sculpt.active) {
       this.mining.resume();
     }

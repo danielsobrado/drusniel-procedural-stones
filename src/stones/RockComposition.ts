@@ -14,7 +14,7 @@ import { applySculptOffsets, prepareSculptMesh, sculptKey } from '../sculpt/Scul
 import { pathPlan } from '../settlement/PathSettings';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
-import { generateFormation, type Formation } from '../world/stones/formation/FormationMesh';
+import { generateFormation, type Formation, type MeshGrid } from '../world/stones/formation/FormationMesh';
 import type { IndexedPositions } from '../world/stones/MeshSignals';
 import { StoneClusterComposition } from '../world/stones/StoneClusterComposition';
 import type { StoneClusterDescriptor } from '../world/stones/StoneClusterField';
@@ -96,6 +96,8 @@ export interface PlacedRock {
   readonly worn?: boolean;
   /** Index of the home the mesh is. */
   readonly home?: number;
+  /** Lattice of a formation's body, by which chunks can be taken out of it. */
+  readonly grid?: MeshGrid;
 }
 
 /** A rock that can be meshed again at another density without moving. */
@@ -407,8 +409,9 @@ function composeFormationScene(
       : buildPieceFormation(prepared, pieceShelfFor(source, options.pieces), (place) => layingFor(source, place), detail, options.reserved);
   const ground = options.groundAt?.(0, 0) ?? 0;
   return {
-    rocks: pieces.map(({ mesh, part, place, worn, home }) => ({
+    rocks: pieces.map(({ mesh, part, place, worn, home, grid }) => ({
       place,
+      grid,
       worn,
       home,
       settings,

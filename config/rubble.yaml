@@ -28,6 +28,10 @@ break:
   # Share of it that is left upwards, against the weight of the rock.
   lift: 0.25
 
+# A chunk of a cliff is levered out: speed of its pieces in metres per second, the share that those by the
+# opening have on top, and the lift that frees them from the ledge they lay on.
+pry: { speed: 1.9, open: 0.6, lift: 0.35, spread: 0.45 }
+
 # Broken faces on each other, by the way a material breaks. `burst` is the speed at which
 # the outer pieces part by the strain the rock held: a slump for most, while glassy rock flies apart.
 styles:

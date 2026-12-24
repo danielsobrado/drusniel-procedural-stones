@@ -28,6 +28,7 @@ export function recipeFromProject(state: ProjectState): RockRecipe {
     model: cluster ? null : modelKey,
     source: state.source,
     material: state.material,
+    mined: cluster ? state.mined?.damage ?? null : null,
     scene: state.scene,
     levels: state.levels
   });

@@ -8,10 +8,12 @@ import { createBallisticAnimator } from '../mining/BallisticAnimator';
 import type { Blow, BreakAnimator, BreakContact, Impact, Obstacle, Pose, RunningBreak } from '../mining/BreakAnimator';
 import { DEFAULT_PHASES } from '../mining/BreakPhases';
 import type { CrackField } from '../mining/crackField';
+import type { FormationBiteResult, FormationChunk, FormationDamage } from '../mining/cliffs/MinedFormation';
 import type { RockShard, Strike } from '../mining/MiningTypes';
 import { meshVolume, strikeRock } from '../mining/strikeRock';
 import { withoutPiece } from '../mining/withoutPiece';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
+import { CliffFace, type CliffStage } from './CliffFace';
 import type { BrokenRock } from './MineExport';
 import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
 import { MineMaterial } from './MineMaterial';
@@ -51,6 +53,8 @@ export interface MineStage {
   readonly controls: OrbitControls;
   readonly canvas: HTMLCanvasElement;
   readonly stones: readonly THREE.Mesh[];
+  /** The formation on stage, if its rock can be mined. */
+  readonly formation?: CliffStage;
   /** Other meshes that go wherever a stone goes, such as its outline. */
   shadowsOf(stone: THREE.Mesh): readonly THREE.Object3D[];
   /** Moss that grows on the stones, placed in the stage's own space. */
@@ -61,7 +65,8 @@ export interface MineStage {
   /** Homes, trees and whatever else stands about. */
   readonly surroundings: readonly Obstacle[];
   readonly budget: MiningBudget;
-  createMaterial(): StoneMaterial;
+  /** Given the look of a cliff, broken faces take after its skin. */
+  createMaterial(cliff?: RockLook): StoneMaterial;
   /** What the rocks are made of, and what their pieces are worth if they bear ore. */
   readonly material: string;
   worthOf(stone: THREE.Mesh): Worth | undefined;
@@ -77,6 +82,10 @@ export interface MineReports {
   onSay(message: string): void;
   /** Whether anything moves, so that the stage has to be drawn all the time. */
   onBusy(busy: boolean): void;
+  /** The cliff has been read and weighed. */
+  onReady?(): void;
+  /** Something was mined out of the cliff. */
+  onCliff?(damage: FormationDamage): void;
 }
 
 interface Rock extends BrokenRock {
@@ -131,6 +140,23 @@ interface Hit {
   readonly point: THREE.Vector3;
   readonly normal: THREE.Vector3;
   readonly way: THREE.Vector3;
+}
+
+/** A blow on a cliff, on its way from the hand to the rock. */
+interface CliffBlow {
+  readonly hit: Hit;
+  readonly tool: string;
+  readonly strike: Strike;
+  impact: Impact | null;
+  result: FormationBiteResult | null;
+}
+
+/** Pieces that come loose a moment after what held them. */
+interface Coming {
+  readonly chunk: FormationChunk;
+  readonly blow?: Blow;
+  readonly fall: boolean;
+  wait: number;
 }
 
 interface Press {
@@ -189,6 +215,11 @@ export class MineMode {
   private busy = true;
   private warm = 2;
   private disposed = false;
+  private cliff: CliffFace | null = null;
+  private cliffBlows: CliffBlow[] = [];
+  private coming: Coming[] = [];
+  /** Work of a steady tool on a cliff since the last blow that was sent. */
+  private ground = 0;
 
   public constructor(
     private readonly stage: MineStage,
@@ -204,9 +235,52 @@ export class MineMode {
     this.particles.light(stage.scene);
     this.tool.choose(settings.tool);
     stage.scene.add(this.group, this.particles.group, this.tool.group);
+    this.openCliff();
     this.bindPointer();
     this.prepare();
     this.report();
+  }
+
+  /** Whether the cliff on stage can be mined, and whether it is ready. */
+  public get cliffState(): 'none' | 'opening' | 'ready' {
+    return this.cliff === null ? 'none' : this.cliffReady ? 'ready' : 'opening';
+  }
+
+  public get mined(): CliffFace | null {
+    return this.cliff;
+  }
+
+  private cliffReady = false;
+
+  private openCliff(): void {
+    const { formation, material } = this.stage;
+    if (formation === undefined) {
+      return;
+    }
+    const [any] = this.rocks.values();
+    const cliff = new CliffFace(formation, material, this.builder, (look) => {
+      const rock = { ...any, look };
+      return this.newMaterial(rock, true);
+    });
+    this.cliff = cliff;
+    this.cliffReady = false;
+    this.stage.scene.add(cliff.group);
+    cliff.open(this.settings.damage ?? undefined).then(
+      () => {
+        if (this.cliff === cliff) {
+          this.cliffReady = true;
+          this.reports.onReady?.();
+          this.wake();
+        }
+      },
+      (error: unknown) => {
+        console.error(error);
+        if (this.cliff === cliff) {
+          this.cliff = null;
+          this.reports.onSay('This formation cannot be mined.');
+        }
+      }
+    );
   }
 
   /** Compile what the first blow needs, and fetch the physics. */
@@ -341,8 +415,8 @@ export class MineMode {
     this.wake();
   }
 
-  private newMaterial(rock: Rock): MineMaterial {
-    const material = new MineMaterial(this.stage.createMaterial(), rock.home, this.stage.material, rock.look);
+  private newMaterial(rock: Rock, cliff = rock.key === CLIFF_KEY): MineMaterial {
+    const material = new MineMaterial(this.stage.createMaterial(cliff ? rock.look : undefined), rock.home, this.stage.material, rock.look);
     this.materials.add(material);
     return material;
   }
@@ -403,14 +477,14 @@ export class MineMode {
   /** What lies under the pointer, or under a point of the screen from -1 to 1. */
   private look(at: THREE.Vector2 = this.pointer): Hit | null {
     this.raycaster.setFromCamera(at, this.stage.camera);
-    const whole = [...this.rocks.values()].filter(({ source }) => source.visible).flatMap(({ source, crystals }) => [source, ...(crystals ? [crystals] : [])]);
+    const whole = [...[...this.rocks.values()].filter(({ source }) => source.visible).flatMap(({ source, crystals }) => [source, ...(crystals ? [crystals] : [])]), ...(this.cliff?.meshes.filter((mesh) => !this.stage.stones.includes(mesh)) ?? [])];
     const loose = [...this.chunks.values()];
     const [found] = this.raycaster.intersectObjects([...whole, ...loose.flatMap(({ mesh, extra }) => [mesh, ...(extra ? [extra] : [])])], false);
     if (found === undefined || found.face == null) {
       return null;
     }
     const chunk = loose.find(({ mesh, extra }) => mesh === found.object || extra === found.object);
-    const rock = chunk?.rock ?? [...this.rocks.values()].find(({ source, crystals }) => source === found.object || crystals === found.object)!;
+    const rock = chunk?.rock ?? [...this.rocks.values()].find(({ source, crystals }) => source === found.object || crystals === found.object) ?? this.cliffRock()!;
     const { position, quaternion } = chunk ?? rock;
     const back = quaternion.clone().invert();
     return {
@@ -449,8 +523,8 @@ export class MineMode {
       this.collect(hit.key);
       return;
     }
-    if (this.rocks.get(hit.key)?.cliff) {
-      this.hint('Cliffs come next. The loose stones at the foot can be mined.');
+    if (this.isCliff(hit.key) && !this.cliffReady) {
+      this.hint(this.cliff === null ? 'This rock is laid from scanned pieces and cannot be mined yet.' : 'The cliff is being weighed. One moment.');
       return;
     }
     if (this.aimed !== null || this.swing?.ready === false) {
@@ -461,8 +535,9 @@ export class MineMode {
   }
 
   private start(hit: Hit): void {
-    const chunk = this.chunkAt(hit.key);
-    if (chunk === null) {
+    const onCliff = this.isCliff(hit.key);
+    const chunk = onCliff ? null : this.chunkAt(hit.key);
+    if (chunk === null && !onCliff) {
       return;
     }
     const { tool } = this.settings;
@@ -477,7 +552,11 @@ export class MineMode {
       this.windup = feel.windup;
     }
     // The pieces depend on the first blow alone, so there is time until it lands.
-    this.foresee(chunk, this.strikeOf(hit));
+    if (chunk === null) {
+      this.foreseeCliff(hit, tool);
+    } else {
+      this.foresee(chunk, this.strikeOf(hit));
+    }
   }
 
   private strikeOf({ point, way }: Hit): Strike {
@@ -563,6 +642,10 @@ export class MineMode {
   }
 
   private land(hit: Hit, tool: string, impact: Impact): void {
+    if (this.isCliff(hit.key)) {
+      this.landOnCliff(hit, tool, impact);
+      return;
+    }
     const chunk = this.chunks.get(hit.key);
     const entry = this.ledger.entry(hit.key);
     if (chunk === undefined || entry === undefined || chunk.waiting !== null) {
@@ -663,7 +746,7 @@ export class MineMode {
 
   /** Cliffs are only made solid near a break, as they are too large to be so as a whole. */
   private near(rock: Rock): Obstacle[] {
-    return [...this.rocks.values()].filter((other) => other.cliff && other !== rock).map((other) => this.obstacleOf(other));
+    return this.cliff?.obstacles() ?? [...this.rocks.values()].filter((other) => other.cliff && other !== rock).map((other) => this.obstacleOf(other));
   }
 
   private toWorld({ position, quaternion }: Chunk, point: THREE.Vector3): THREE.Vector3 {
@@ -900,6 +983,207 @@ export class MineMode {
     this.pose(chunk);
   }
 
+  // Cliffs
+
+  private isCliff(key: string): boolean {
+    return this.rocks.get(key)?.cliff === true || (this.cliff !== null && this.rocks.get(key) !== undefined && this.cliff.has(this.rocks.get(key)!.source));
+  }
+
+  /** The rock that stands for the whole formation. */
+  private cliffRock(): Rock | undefined {
+    return this.cliff === null ? undefined : [...this.rocks.values()].find(({ source }) => this.cliff!.has(source));
+  }
+
+  private pointAtCliff(hit: Hit): void {
+    const rock = this.rocks.get(hit.key)!;
+    this.tool.point(hit.point.clone().applyQuaternion(rock.quaternion).add(rock.position), hit.normal.clone().applyQuaternion(rock.quaternion), this.stage.camera);
+  }
+
+  /** The chunk is worked out while the tool is still in the air. */
+  private foreseeCliff(hit: Hit, tool: string, force = MINING_CONFIG.tools[tool].work): CliffBlow {
+    const strike: Strike = { ...this.strikeOf(hit), tool, force };
+    const blow: CliffBlow = { hit, tool, strike, impact: null, result: null };
+    this.cliffBlows.push(blow);
+    this.cliff!.strike(strike, this.settings.free).then(
+      (result) => {
+        blow.result = result;
+      },
+      (error: unknown) => {
+        if (this.cliff !== null) {
+          console.error(error);
+          this.reports.onSay('The rock would not break here.');
+        }
+        this.cliffBlows = this.cliffBlows.filter((other) => other !== blow);
+      }
+    );
+    return blow;
+  }
+
+  private landOnCliff(hit: Hit, tool: string, impact: Impact): void {
+    const blow = this.cliffBlows.find((other) => other.hit === hit);
+    if (blow !== undefined) {
+      blow.impact = impact;
+      this.lastTarget = null;
+    }
+    const rock = this.rocks.get(hit.key)!;
+    const point = hit.point.clone().add(rock.position);
+    const material = MATERIAL_CONFIG.materials[this.stage.material];
+    if (MATERIAL_CONFIG.tools[tool].tier < material.tier) {
+      this.glance(point, hit.normal, hit.way.clone().normalize());
+      this.hint(`${MATERIAL_CONFIG.tools[tool].label} is too weak for ${material.label.toLowerCase()}.`);
+      return;
+    }
+    const stands = { position: rock.position, volume: 1, key: hit.key } as unknown as Chunk;
+    this.blowEffects(stands, tool, impact, point, hit.normal, hit.way.clone().normalize());
+    if (tool === 'beam') {
+      this.cliff!.skin.heat(hit.point, 1);
+    }
+  }
+
+  /** Steady tools work on a cliff in strokes long enough to free something. */
+  private grindCliff(time: number, tool: string, hit: Hit): void {
+    this.pointAtCliff(hit);
+    this.sound.work(tool, this.stage.material, true);
+    this.biting = 0.12;
+    this.steadyTime += time * MATERIAL_CONFIG.tools[tool].rate;
+    this.ground += time * MATERIAL_CONFIG.tools[tool].rate * MINING_CONFIG.tools[tool].work;
+    if (this.steadyTime >= 1) {
+      this.steadyTime %= 1;
+      const impact = DEFAULT_PHASES.contact(tool, this.stage.material);
+      if (this.ground * MATERIAL_CONFIG.tools[tool].power > CLIFF_STROKE && this.cliffBlows.length === 0) {
+        this.foreseeCliff(hit, tool, this.ground);
+        this.ground = 0;
+      }
+      this.landOnCliff(hit, tool, impact);
+      this.cliffBlows.forEach((blow) => {
+        blow.impact = impact;
+      });
+    }
+  }
+
+  private feedCliff(time: number): void {
+    while (this.cliffBlows.length > 0 && this.cliffBlows[0].impact !== null && this.cliffBlows[0].result !== null && this.rubble !== null) {
+      this.openHole(this.cliffBlows.shift()!);
+    }
+    for (const entry of [...this.coming]) {
+      entry.wait -= time;
+      if (entry.wait <= 0) {
+        this.coming = this.coming.filter((other) => other !== entry);
+        this.letLoose(entry);
+      }
+    }
+  }
+
+  /** Show what a blow has done to the cliff, and let the chunk go. */
+  private openHole({ hit, strike, impact, result }: CliffBlow): void {
+    const rock = this.rocks.get(hit.key)!;
+    const cliff = this.cliff!;
+    const { refused, chunk, falls, change, damage, strain } = result!;
+    const point = hit.point.clone().add(rock.position);
+    if (refused === 'trail' || refused === 'home') {
+      this.glance(point, hit.normal, hit.way.clone().normalize());
+      this.hint(refused === 'home' ? 'A home stands here. Allow mining of trails to go on.' : 'This rock carries a trail. Allow mining of trails to go on.');
+      return;
+    }
+    if (change === undefined) {
+      cliff.skin.mark(hit.point, MINING_CONFIG.tools[strike.tool].mark);
+      if (strain > 0) {
+        this.sound.crack(this.stage.material, strain, this.panOf(point));
+        this.hint('The rock is giving way.');
+      }
+      return;
+    }
+    const grown = cliff.apply(change, damage);
+    cliff.obstacles(change).forEach(({ id }) => this.rubble!.remove(id));
+    this.reports.onCliff?.(damage);
+    this.shearIn(change.min, change.max, rock);
+    const blow: Blow = { strike: chunk?.strike ?? strike, impact: impact! };
+    if (chunk !== undefined) {
+      this.letLoose({ chunk, blow, fall: false, wait: 0 }, falls.length === 0 ? grown : []);
+    }
+    let wait = MINING_CONFIG.cliff.falls.wait;
+    for (const fall of falls) {
+      this.coming.push({ chunk: fall, fall: true, wait });
+      wait += MINING_CONFIG.cliff.falls.next;
+      // It stands on its last hold for a moment.
+      this.placePieces(fall.shards, grown.splice(0));
+    }
+    if (falls.length > 0) {
+      this.sound.crack(this.stage.material, 1, 0);
+      this.reports.onSay('The rock above is coming down.');
+    } else {
+      this.reports.onSay(chunk === undefined || chunk.shards.length === 0 ? 'Ground to dust.' : `${chunk.volume.toFixed(chunk.volume < 1 ? 2 : 1)} m³ came out in ${chunk.shards.length} pieces.`);
+    }
+  }
+
+  private rockLike(): Rock {
+    const rock = this.cliffRock()!;
+    return { ...rock, key: CLIFF_KEY, look: this.cliff!.look, home: rock.home };
+  }
+
+  /** Show pieces where they are in the cliff, with the crystals that stand on them. */
+  private placePieces(shards: readonly RockShard[], grown: readonly THREE.BufferGeometry[]): void {
+    const rock = this.rockLike();
+    this.rocks.set(CLIFF_KEY, { ...rock, source: this.nothing, cliff: false });
+    this.ledger.takeOn(CLIFF_KEY, shards, this.stage.worthOf(this.cliffRock()!.source));
+    const skin = this.cliff!.skin;
+    const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock) : skin;
+    const crystals = grown.map((geometry) => sharedCrystals(new THREE.Mesh(geometry), shards));
+    shards.forEach((shard, index) => {
+      this.place({
+        crystals: crystals.map((own) => own[index]).find((own) => own !== undefined),
+        key: pieceKey(CLIFF_KEY, shard.id),
+        rock,
+        geometry: stageGeometry(shard, rock.look, { distance: new Float32Array(shard.fresh.length).fill(1), arrival: new Float32Array(shard.fresh.length).fill(1) }),
+        material: shard.pickup ? glowing : skin,
+        ownsMaterial: false,
+        origin: new THREE.Vector3(...shard.origin),
+        position: new THREE.Vector3(...shard.center).applyQuaternion(rock.quaternion).add(rock.position),
+        quaternion: rock.quaternion.clone(),
+        volume: shard.volume,
+        pickup: shard.pickup,
+        shard
+      });
+    });
+  }
+
+  /** Stands for the formation among rocks; it is never drawn. */
+  private readonly nothing = Object.assign(new THREE.Mesh(), { visible: false });
+
+  private letLoose({ chunk: { shards, volume }, blow, fall }: Coming, grown: readonly THREE.BufferGeometry[] = []): void {
+    const cfg = MINING_CONFIG.break;
+    const { falls } = MINING_CONFIG.cliff;
+    const look = miningLook(this.stage.material);
+    const breadth = Math.cbrt(volume);
+    if (!fall) {
+      this.placePieces(shards, grown);
+    }
+    const { x, y, z, w } = this.cliffRock()!.quaternion;
+    const pose: Pose = { position: this.cliffRock()!.position.toArray(), rotation: [x, y, z, w] };
+    const surroundings = this.cliff!.obstacles();
+    this.rubble!.add({ shards, blow, name: pieceKey(CLIFF_KEY, ''), pose, surroundings });
+    const out = blow === undefined ? UP.clone() : new THREE.Vector3(...(blow.strike.facing ?? blow.strike.direction));
+    for (const shard of shards) {
+      const chunk = this.chunks.get(pieceKey(CLIFF_KEY, shard.id));
+      if (chunk !== undefined) {
+        chunk.loose = true;
+      }
+      const size = Math.cbrt(shard.volume);
+      const at = new THREE.Vector3(...shard.center).add(this.cliffRock()!.position).addScaledVector(out, size * 0.6);
+      this.particles.dust((fall ? falls.dust : cfg.dust) * look.dust, { at, out: out.clone().addScaledVector(UP, 0.4).normalize(), speed: fall ? 1.8 : 1.1, spread: 0.9 }, look.dustColor, { size: cfg.puff * Math.max(0.4, Math.min(falls.largest, breadth * (fall ? 0.8 : 1))), hang: cfg.hang * (fall ? falls.hang : 1), alpha: 0.34, scatter: size * 0.9 });
+      this.particles.chip((cfg.chips / shards.length) * Math.min(1.5, 0.5 + breadth), { at, out, speed: 1.6, spread: 1 }, look.fresh, 0.014 * Math.max(0.6, Math.min(2, breadth)), size * 0.7);
+    }
+    this.sound.shatter(this.stage.material, volume, 0);
+    this.knock(out.clone().negate(), cfg.kick * Math.min(fall ? 2.5 : 1.2, breadth), fall ? 0 : cfg.stop);
+    this.keepBudget();
+    this.report();
+  }
+
+  /** Take the moss off rock that has gone. */
+  private shearIn(min: readonly number[], max: readonly number[], rock: Rock): void {
+    this.shear({ ...rock, box: new THREE.Box3(new THREE.Vector3().fromArray(min), new THREE.Vector3().fromArray(max)).translate(rock.position).expandByScalar(-0.15) });
+  }
+
   // Pickups
 
   private collect(key: string, wait = 0): void {
@@ -975,6 +1259,7 @@ export class MineMode {
     this.placeNext();
     this.work(real, time);
     this.feedChunks();
+    this.feedCliff(time);
     this.simulate(real, time);
     this.wither(time);
     this.fly(real);
@@ -991,7 +1276,7 @@ export class MineMode {
 
   private get idle(): boolean {
     return (
-      this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
+      this.cliffBlows.length === 0 && this.coming.length === 0 && this.cliff?.busy !== true && this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
       !this.tool.busy && !this.particles.busy && this.rubble?.settled !== false && this.kicked.lengthSq() < 1e-10 &&
       Math.abs(this.exploded - this.settings.explode) < 1e-3 &&
       ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || (!pickup && reach > material.reach + 1e-3))
@@ -1031,7 +1316,11 @@ export class MineMode {
   /** Drill and beam: many small blows for as long as they are held to the rock. */
   private grind(time: number, tool: string): void {
     const hit = this.look();
-    if (hit === null || this.rocks.get(hit.key)?.cliff || this.chunks.get(hit.key)?.pickup) {
+    if (hit !== null && this.isCliff(hit.key) && this.cliffReady) {
+      this.grindCliff(time, tool, hit);
+      return;
+    }
+    if (hit === null || this.isCliff(hit.key) || this.chunks.get(hit.key)?.pickup) {
       if (hit !== null) {
         this.hit(hit);
       }
@@ -1064,6 +1353,8 @@ export class MineMode {
     const chunk = aimed === null ? undefined : this.chunks.get(aimed.key);
     if (aimed !== null && chunk !== undefined) {
       this.point(chunk, aimed);
+    } else if (aimed !== null && this.isCliff(aimed.key)) {
+      this.pointAtCliff(aimed);
     }
     if (swing !== null) {
       const impact = swing.advance(time);
@@ -1246,6 +1537,10 @@ export class MineMode {
     this.chunks.forEach((chunk) => this.drop(chunk));
     this.flights.forEach(({ chunk }) => this.drop(chunk));
     this.flights = [];
+    this.cliff?.dispose();
+    this.cliff = null;
+    this.cliffBlows = [];
+    this.coming = [];
     this.materials.forEach((material) => material.dispose());
     this.materials.clear();
     this.withering = [];
@@ -1275,6 +1570,7 @@ export class MineMode {
     this.ledger = new MineLedger();
     this.lastTarget = null;
     this.exploded = 0;
+    this.openCliff();
     this.startPhysics();
     this.report();
     this.wake();
@@ -1292,6 +1588,10 @@ export class MineMode {
   }
 }
 
+/** Name of the formation among the rocks. */
+const CLIFF_KEY = 'cliff';
+/** Work that a steady tool gathers before a cliff is asked to give way. */
+const CLIFF_STROKE = 0.5;
 const rockId = (key: string): string => `rock:${key}`;
 
 function poseOfChunk({ position, quaternion: { x, y, z, w } }: Chunk): Pose {

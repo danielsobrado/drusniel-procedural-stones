@@ -4,7 +4,7 @@ import type { FormationControls, FormationId } from '../../config/formationConfi
 import type { PathPlan } from '../../settlement/PathSettings';
 import type { StoneMeshData } from '../../world/stones/StoneGeometry';
 import { StoneRandom } from '../../world/stones/StoneRandom';
-import { formationSolids, generateFormation, type Formation, type FormationPiece, type FormationSolids } from '../../world/stones/formation/FormationMesh';
+import { formationSolids, type FormationPiece, type FormationSolids } from '../../world/stones/formation/FormationMesh';
 import { breakSolid } from '../breakSolid';
 import type { Point, RockShard, Solid, Strike } from '../MiningTypes';
 import { meshVolume } from '../strikeRock';
@@ -23,22 +23,33 @@ export interface FormationSource {
   readonly paths?: PathPlan;
 }
 
-export type Cut = ({ readonly kind: 'bite' } & Bite) | ({ readonly kind: 'fall' } & Fall);
+/** A mesh of the formation, in the order in which the formation or its scene has them. */
+export interface CliffPiece extends Pick<FormationPiece, 'mesh' | 'place' | 'grid' | 'worn' | 'home'> {
+  /** Crystals and lumps that stand on the rock: they go with it, but are no rock themselves. */
+  readonly grown?: boolean;
+  /** By vertex, if the host baked it: how closed in the surface is. */
+  readonly occlusion?: Float32Array;
+}
+
+/** `open` marks what went through trails and homes. */
+export type Cut = (({ readonly kind: 'bite' } & Bite) | ({ readonly kind: 'fall' } & Fall)) & { readonly open?: boolean };
 
 /** Everything that has to be saved about a mined formation; plain JSON. */
 export interface FormationDamage {
+  /** What the rock was mined as, which shapes its chunks. */
+  readonly material: string;
   readonly cuts: readonly Cut[];
   /** Blows that have not freed a chunk yet. */
   readonly strain: readonly { readonly point: Point; readonly work: number }[];
 }
-
-export const NO_FORMATION_DAMAGE: FormationDamage = { cuts: [], strain: [] };
 
 /** Rock that came out in one go. */
 export interface FormationChunk {
   /** Pieces in the space of the formation, ready for `strikeRock` and a `BreakAnimator`. */
   readonly shards: readonly RockShard[];
   readonly volume: number;
+  /** The blow with the way out of the cliff, for a `BreakAnimator`; absent for what falls. */
+  readonly strike?: Strike;
 }
 
 export interface FormationBiteResult {
@@ -63,6 +74,8 @@ export interface FormationChange {
     readonly indices: Uint16Array | Uint32Array;
     /** Everything new on it so far, in the space of the formation; replaces the last one. */
     readonly patch?: CellMesh;
+    /** Triangles of something grown that came off with this blow. */
+    readonly gone?: Uint32Array;
   }[];
   /** Box around everything that changed. */
   readonly min: Point;
@@ -73,6 +86,16 @@ interface Body {
   readonly solid: LatticeSolid;
   readonly piece: number;
   readonly mantle: boolean;
+}
+
+function joined(lists: readonly Uint32Array[]): Uint32Array {
+  const all = new Uint32Array(lists.reduce((sum, list) => sum + list.length, 0));
+  let at = 0;
+  for (const list of lists) {
+    all.set(list, at);
+    at += list.length;
+  }
+  return all;
 }
 
 const PRECISION = 1e4;
@@ -98,7 +121,6 @@ export function biteSize(material: string, tool: string, force = 1): number {
 
 /** A formation that chunks can be taken out of. */
 export class MinedFormation {
-  public readonly formation: Formation;
   private readonly bodies: Body[] = [];
   /** Pieces that are heaps of stones, with the triangles of each. */
   private readonly heaps: { readonly piece: number; readonly stones: readonly { readonly indices: Uint32Array; readonly min: Point; readonly max: Point }[]; readonly gone: Set<number> }[] = [];
@@ -106,13 +128,15 @@ export class MinedFormation {
   private readonly boxes: { readonly min: Point; readonly max: Point }[] = [];
   private support: Support | undefined;
   private cuts: Cut[] = [];
+  /** Grown things that the blow under way has taken off. */
+  private readonly off = new Map<number, Uint32Array[]>();
   private strain: FormationDamage['strain'] = [];
   private readonly grain: CliffGrain;
   private readonly seed: number;
 
-  public constructor(source: FormationSource, private readonly material: string, formation?: Formation) {
+  /** `source` tells what the pieces were made from, which are left as they are. */
+  public constructor(source: FormationSource, private readonly material: string, private readonly all: readonly CliffPiece[]) {
     const { id, seed, controls, paths } = source;
-    this.formation = formation ?? generateFormation(id, seed, controls, paths);
     this.solids = formationSolids(id, seed, controls, paths);
     this.seed = seed;
     const { wind } = this.solids;
@@ -122,27 +146,23 @@ export class MinedFormation {
       dip: wind === undefined ? [0, 0] : [wind.dipX, wind.dipZ]
     };
     const { finest, most, mantle: mantleParts } = CLIFF_CONFIG.lattice;
-    this.formation.pieces.forEach((piece, index) => {
-      const { grid, place, mantle, mesh } = piece;
+    all.forEach(({ grid, place, mesh }, index) => {
+      const mantle = grid?.mantle;
       if (place !== undefined && grid !== undefined) {
         const field = mantle === undefined ? this.solids.bodies[place].field : this.solids.mantle(mantle, place);
         const parts = Math.min(mantle === undefined ? most : mantleParts, Math.max(1, Math.round(grid.cell / finest)));
         this.bodies.push({ solid: new LatticeSolid(field, grid, mesh, parts), piece: index, mantle: mantle !== undefined });
       }
     });
-    this.minable = this.bodies.filter(({ mantle, piece }) => !mantle && !this.isFar(this.formation.pieces[piece]));
+    this.minable = this.bodies.filter(({ mantle, piece }) => !mantle && !this.solids.bodies[all[piece].place!].distant);
   }
 
   private readonly minable: readonly Body[];
 
-  private isFar({ place }: FormationPiece): boolean {
-    return place !== undefined && this.solids.bodies[place].distant;
-  }
-
   private heapList(): MinedFormation['heaps'] {
     if (this.heaps.length === 0) {
-      this.formation.pieces.forEach(({ grid, place, worn, home, mesh }, piece) => {
-        if ((grid === undefined || place === undefined) && worn !== true && home === undefined) {
+      this.all.forEach(({ grid, place, worn, home, mesh, grown }, piece) => {
+        if ((grid === undefined || place === undefined || grown === true) && worn !== true && home === undefined) {
           this.heaps.push({ piece, stones: bodiesOf(mesh), gone: new Set() });
         }
       });
@@ -151,7 +171,7 @@ export class MinedFormation {
   }
 
   public get damage(): FormationDamage {
-    return { cuts: this.cuts, strain: this.strain };
+    return { material: this.material, cuts: this.cuts, strain: this.strain };
   }
 
   /** Signed distance to the rock that is left, loose stones aside. */
@@ -165,7 +185,7 @@ export class MinedFormation {
 
   private weighed(): Support {
     if (this.support === undefined) {
-      const near = this.minable.map(({ piece }) => this.solids.bodies[this.formation.pieces[piece].place!].field.bounds);
+      const near = this.minable.map(({ piece }) => this.solids.bodies[this.all[piece].place!].field.bounds);
       const edge = (side: 'min' | 'max'): Point => [0, 1, 2].map((axis) => Math[side](...near.map((bounds) => bounds[side][axis]))) as unknown as Point;
       this.support = new Support({ min: edge('min'), max: edge('max') }, this.distance, (x, y, z) => this.minable.reduce((least, { solid }) => (least < 0 ? least : Math.min(least, solid.whole(x, y, z))), Infinity));
       this.boxes.forEach((box) => this.support!.cut(box));
@@ -249,6 +269,7 @@ export class MinedFormation {
     this.strain = others;
     const bite: Bite = { point: rounded(near?.point ?? strike.point), facing: rounded(this.facingAt(strike.point)), direction: rounded(strike.direction), size: Math.round(size * 1e3) / 1e3 };
     const cut: Cut = { kind: 'bite', ...bite };
+    this.off.clear();
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     const touched = new Set<number>();
@@ -260,7 +281,7 @@ export class MinedFormation {
       }
     };
     const taken = this.apply(cut, open, true);
-    if (taken === undefined || touched === undefined) {
+    if (taken === undefined) {
       return still('miss');
     }
     note(taken);
@@ -284,7 +305,7 @@ export class MinedFormation {
     return {
       damage: this.damage,
       strain: 0,
-      chunk: taken.chunk,
+      chunk: { ...taken.chunk, strike: { ...strike, facing: bite.facing } },
       falls,
       cover,
       change: { ...this.changeOf([...touched].sort((a, b) => a - b)), min: min as unknown as Point, max: max as unknown as Point }
@@ -301,7 +322,7 @@ export class MinedFormation {
     const touched = new Set<number>();
     for (const cut of damage.cuts) {
       // Protection has shaped the bites already, so it applies to them again.
-      this.apply(cut, cut.kind === 'bite' && (cut as { open?: boolean }).open === true, false)?.touched.forEach((piece) => touched.add(piece));
+      this.apply(cut, cut.open === true, false)?.touched.forEach((piece) => touched.add(piece));
     }
     this.strain = damage.strain;
     if (this.boxes.length === 0) {
@@ -352,11 +373,11 @@ export class MinedFormation {
     if (wanted) {
       for (const { body, triangles } of parts) {
         for (const part of connected(triangles)) {
-          const { mesh, fresh } = cellMesh(body.solid, part, this.material, this.seed);
+          const { mesh, fresh, occlusion } = cellMesh(body.solid, part, this.material, this.seed, this.all[body.piece].occlusion);
           const own = meshVolume(mesh);
           volume += own;
           if (own > breaking.smallest * DUST) {
-            shards.push(...this.shardsOf(mesh, fresh, `${name}-${shards.length}`, cut));
+            shards.push(...this.shardsOf(mesh, fresh, `${name}-${shards.length}`, cut, occlusion));
           }
         }
       }
@@ -380,14 +401,14 @@ export class MinedFormation {
         }
       }
     }
-    this.cuts = [...this.cuts, open && cut.kind === 'bite' ? ({ ...cut, open: true } as Cut) : cut];
+    this.cuts = [...this.cuts, open && cut.open !== true ? { ...cut, open: true } : cut];
     this.boxes.push({ min: cutter.min, max: cutter.max });
     this.support?.cut(cutter);
     return { chunk: { shards, volume }, cover, touched, box: cutter };
   }
 
-  private shardsOf(mesh: StoneMeshData, fresh: Float32Array, id: string, cut: Cut): RockShard[] {
-    const solid: Solid = { mesh, fresh, material: this.material, seed: (this.seed * 31 + this.cuts.length * 7919 + 1) >>> 0, generation: 0, id };
+  private shardsOf(mesh: StoneMeshData, fresh: Float32Array, id: string, cut: Cut, occlusion?: Float32Array): RockShard[] {
+    const solid: Solid = { mesh, fresh, material: this.material, seed: (this.seed * 31 + this.cuts.length * 7919 + 1) >>> 0, generation: 0, id, occlusion: occlusion ?? new Float32Array(fresh.length) };
     const strike = cut.kind === 'bite' ? { point: cut.point, direction: cut.direction, tool: '' } : undefined;
     return breakSolid(solid, { strike });
   }
@@ -396,7 +417,7 @@ export class MinedFormation {
   private heapsIn(cutter: Cutter, name: string, cut: Cut, shards: RockShard[] | undefined, touched: Set<number>): number {
     let volume = 0;
     for (const { piece, stones, gone } of this.heapList()) {
-      const { mesh } = this.formation.pieces[piece];
+      const { mesh, grown } = this.all[piece];
       stones.forEach(({ indices, min, max }, index) => {
         if (gone.has(index) || min.some((value, axis) => value > cutter.max[axis]) || max.some((value, axis) => value < cutter.min[axis])) {
           return;
@@ -411,6 +432,10 @@ export class MinedFormation {
         }
         gone.add(index);
         touched.add(piece);
+        if (grown === true) {
+          this.off.set(piece, [...(this.off.get(piece) ?? []), indices]);
+          return;
+        }
         if (shards !== undefined) {
           const stone = meshPart(mesh, indices);
           const own = meshVolume(stone);
@@ -427,18 +452,13 @@ export class MinedFormation {
   private changeOf(touched: readonly number[]): Pick<FormationChange, 'pieces'> {
     return {
       pieces: touched.map((piece) => {
-        const { mesh } = this.formation.pieces[piece];
+        const { mesh } = this.all[piece];
         const body = this.bodies.find((other) => other.piece === piece);
         if (body === undefined) {
           const { stones, gone } = this.heapList().find((heap) => heap.piece === piece)!;
-          const left = stones.filter((_, index) => !gone.has(index));
-          const indices = new Uint32Array(left.reduce((sum, stone) => sum + stone.indices.length, 0));
-          let at = 0;
-          for (const stone of left) {
-            indices.set(stone.indices, at);
-            at += stone.indices.length;
-          }
-          return { piece, indices };
+          const indices = joined(stones.filter((_, index) => !gone.has(index)).map((stone) => stone.indices));
+          const off = this.off.get(piece);
+          return { piece, indices, ...(off && { gone: joined(off) }) };
         }
         const { solid, mantle } = body;
         const kept = mesh.indices.filter((_, at) => solid.standing[Math.floor(at / 3)] === 1);
@@ -446,26 +466,39 @@ export class MinedFormation {
         if (made.length === 0) {
           return { piece, indices: kept };
         }
-        const patch = cellMesh(solid, made, this.material, this.seed);
+        const patch = this.shaded(cellMesh(solid, made, this.material, this.seed, this.all[piece].occlusion));
         // Broken snow is snow all through.
-        const own = mantle ? { mesh: { ...patch.mesh, mosses: patch.mesh.mosses.map(() => mesh.mosses[0]) }, fresh: new Float32Array(patch.fresh.length) } : patch;
+        const own = mantle ? { mesh: { ...patch.mesh, mosses: patch.mesh.mosses.map(() => mesh.mosses[0]) }, occlusion: patch.occlusion, fresh: new Float32Array(patch.fresh.length) } : patch;
         return { piece, indices: kept, patch: own };
       })
     };
   }
 
+  /** Fresh rock deep in a hole gets little light. */
+  private shaded(patch: CellMesh): CellMesh {
+    const { positions, normals } = patch.mesh;
+    const support = this.weighed();
+    patch.fresh.forEach((value, vertex) => {
+      if (value > 0) {
+        const at = vertex * 3;
+        patch.occlusion[vertex] = support.closedAt(positions[at], positions[at + 1], positions[at + 2], normals[at], normals[at + 1], normals[at + 2]);
+      }
+    });
+    return patch;
+  }
+
   /** The formation as it is now: untouched pieces as they were, the others with what is left and what is new. */
-  public pieces(): readonly (FormationPiece & { readonly fresh?: Float32Array })[] {
-    const all = new Set([...this.bodies.filter(({ solid }) => solid.touched).map(({ piece }) => piece), ...this.heaps.filter(({ gone }) => gone.size > 0).map(({ piece }) => piece)]);
-    const changes = new Map(this.changeOf([...all]).pieces.map((entry) => [entry.piece, entry]));
-    return this.formation.pieces.flatMap((piece, index) => {
+  public pieces<Piece extends CliffPiece>(all: readonly Piece[]): readonly (Piece & { readonly fresh?: Float32Array; readonly occlusion?: Float32Array })[] {
+    const cut = new Set([...this.bodies.filter(({ solid }) => solid.touched).map(({ piece }) => piece), ...this.heaps.filter(({ gone }) => gone.size > 0).map(({ piece }) => piece)]);
+    const changes = new Map(this.changeOf([...cut]).pieces.map((entry) => [entry.piece, entry]));
+    return all.flatMap((piece, index) => {
       const change = changes.get(index);
       if (change === undefined) {
         return [piece];
       }
       const { indices, patch } = change;
       const left = { ...piece, mesh: { ...piece.mesh, indices: indices as Uint16Array, metrics: { ...piece.mesh.metrics, triangleCount: indices.length / 3 } } };
-      return [...(indices.length > 0 ? [left] : []), ...(patch === undefined ? [] : [{ ...piece, mesh: patch.mesh, fresh: patch.fresh }])];
+      return [...(indices.length > 0 ? [left] : []), ...(patch === undefined ? [] : [{ ...piece, mesh: patch.mesh, fresh: patch.fresh, occlusion: patch.occlusion }])];
     });
   }
 }

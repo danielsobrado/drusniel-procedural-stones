@@ -44,6 +44,8 @@ export interface Strike {
   readonly tool: string;
   /** Share of a full blow, 1 unless charged or glancing. */
   readonly force?: number;
+  /** Way out of the cliff that a chunk is levered along; absent for loose rock. */
+  readonly facing?: Point;
 }
 
 /** Everything that has to be saved about a rock that was hit; plain JSON. */

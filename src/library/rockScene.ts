@@ -13,7 +13,9 @@ import type { Point } from '../mining/MiningTypes';
 import type { StoneFormId } from '../stones/StoneForm';
 import { buildStoneSurfaceData, type StoneSurfaceData } from '../stones/StoneSurface';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
+import type { MeshGrid } from '../world/stones/formation/FormationMesh';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
+import { minedParts } from './minedScene';
 import { normalizeRockRecipe, type RockRecipe } from './RockRecipe';
 
 export type { CompositionOptions as RockSceneOptions, GroundHeight };
@@ -47,6 +49,12 @@ export interface RockPart {
   readonly worn?: boolean;
   /** Index in `trails.homes` of the home the part is. */
   readonly home?: number;
+  /** Lattice of a formation's body, by which chunks can be taken out of it. */
+  readonly grid?: MeshGrid;
+  /** By vertex: 1 on broken faces; only on parts that mining has made. */
+  readonly fresh?: Float32Array;
+  /** The same: how closed in broken faces are. */
+  readonly occlusion?: Float32Array;
   /** Absent for plain rock and for homes. */
   readonly material?: PartMaterial;
 }
@@ -67,9 +75,10 @@ export interface RockScene {
   readonly view?: FormationView;
 }
 
-function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn, home }: PlacedRock): RockPart {
+function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn, home, grid }: PlacedRock): RockPart {
   return {
     place,
+    grid,
     archetype: settings.archetype,
     mesh,
     surface: buildStoneSurfaceData(mesh, settings),
@@ -128,7 +137,8 @@ export function sceneFromComposition(
   { rocks, radius, height, stand, view, trails }: Omit<Composition, 'remeshed'>,
   detail = 1
 ): RockScene {
-  return { recipe, detail, parts: withMaterial(rocks.map(toPart), recipe, rocks), radius, height, stand, view, trails };
+  const parts = withMaterial(rocks.map(toPart), recipe, rocks);
+  return { recipe, detail, parts: recipe.mined === null ? parts : minedParts(recipe, parts, recipe.mined), radius, height, stand, view, trails };
 }
 
 /** Generate everything a recipe describes: a rock, collection, tor, cluster or formation. */

@@ -31,8 +31,8 @@
   "support": {
     "cell": 0.5,
     "most": 160000,
-    "strength": 420,
-    "worse": 2.2,
+    "strength": 600,
+    "worse": 3.5,
     "crumb": 2,
     "whole": 3
   },

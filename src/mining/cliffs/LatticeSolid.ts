@@ -429,7 +429,9 @@ export class LatticeSolid {
         return;
       }
       const own = corners(at);
-      const skin = this.rock(x, y, z);
+      // Deep in the rock or far out of it, a corner tells as much as the middle.
+      const corner = this.pool.field[this.slot(at[0] * parts, at[1] * parts, at[2] * parts)];
+      const skin = Math.abs(corner) > cell * (PLAIN + SLOPE) ? corner : this.rock(x, y, z);
       const far = Math.abs(skin) > cell * PLAIN && own.every((value) => value === AIR) === skin > 0;
       if (far && skin > 0 && !divided.has(id)) {
         return;
