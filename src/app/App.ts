@@ -60,7 +60,7 @@ import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
 import { ScaleFigure } from '../engine/ScaleFigure';
-import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
+import { FORMATION_CONFIG, isCaveId, isFormationId } from '../config/formationConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import type { WalkabilityReport } from '../walk/Walkability';
@@ -506,6 +506,10 @@ export class App {
   }
 
   private appearance(state: ProjectState): StoneAppearance {
+    const cave = state.mode !== 'field' && state.modelKey === null && isCaveId(state.archetype);
+    if (cave) {
+      return { ...this.caveAppearance(state), cave };
+    }
     const hasCarvedCracks =
       state.mode !== 'field' && state.modelKey === null && isFacetedRockId(state.archetype);
     return {
@@ -519,6 +523,14 @@ export class App {
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       material: state.mode === 'field' ? null : state.material ?? this.insideOf(state),
       floor: this.renderer.floor.stoneUniforms
+    };
+  }
+
+  /** Ice brings its own shader, so nothing of the usual surface is laid under it. */
+  private caveAppearance(state: ProjectState): StoneAppearance {
+    return {
+      stages: [], textureKey: state.textureKey, style: 'realistic', bands: LOOKS_CONFIG.toon.bands, debugView: state.surface.debugView,
+      maxSlope: state.walk.maxSlope, rich: false, material: null, floor: this.renderer.floor.stoneUniforms
     };
   }
 
@@ -538,6 +550,9 @@ export class App {
       seed
     });
     this.renderer.setLighting(state.environment, state.light, state.surface, this.stageRadius);
+    if (this.renderer.cave.shown) {
+      this.renderer.lightCave(state.cave, state.light, this.renderer.qualityLevel(state.surface.quality));
+    }
     this.renderer.setAmbience(state.weather, state.post, {
       reach: this.stageRadius,
       windBearing: state.floor.windBearing
@@ -582,9 +597,11 @@ export class App {
   /** The material on stage, or a new one when the look asks for it. */
   private materialFor(state: ProjectState): StoneMaterial {
     const appearance = this.appearance(state);
-    return stoneMaterialSignature(appearance) === this.materialSignature
-      ? this.material
-      : createStoneMaterial(appearance, MATERIAL_IMAGES);
+    if (stoneMaterialSignature(appearance) === this.materialSignature) {
+      return this.material;
+    }
+    const material = createStoneMaterial(appearance, MATERIAL_IMAGES);
+    return appearance.cave ? this.renderer.cave.freeze(material) : material;
   }
 
   private adoptMaterial(material: StoneMaterial, state: ProjectState): void {
@@ -761,7 +778,7 @@ export class App {
     this.leaveWalk();
     this.mining.pause();
     this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
-    this.renderer.setTurntable(state.turntable && !state.sculpt.active);
+    this.renderer.setTurntable(state.turntable && !state.sculpt.active && current.cave === undefined);
     this.applyFloorSurface(state);
     this.adoptMaterial(material, state);
     this.renderer.showSingleMode();
@@ -776,6 +793,9 @@ export class App {
       this.shown = { key, packet: current, sculpted: false };
     }
     this.trails = current.trails;
+    if (built !== undefined || (current.cave !== undefined) !== this.renderer.cave.shown) {
+      this.renderer.enterCave(current.cave);
+    }
     if (state.mode === 'walk') {
       const meshes = this.stonesOnStage();
       const scene = buildSceneCollision(meshes, current.bounds.radius);
@@ -887,7 +907,7 @@ export class App {
     const floor = this.stageFloor(state);
     this.figure.show(this.renderer.stoneGroup, state.surface.figure ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
-    if (scene.draft) {
+    if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();
     } else {
       this.dress(state, floor, bounds.radius, rebuilt);
@@ -973,7 +993,7 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds, view: usual }: PreviewPacket): void {
+  private frame(state: ProjectState, { bounds, view: usual, cave }: PreviewPacket): void {
     const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
     const size = stageSize(state);
     const composed = preset?.archetype === state.archetype ? preset.view : undefined;
@@ -984,7 +1004,8 @@ export class App {
       this.reframe = false;
       this.framedKey = frameKey;
       if (view !== undefined) {
-        this.renderer.frameView(view, bounds.radius);
+        // Within a cave there is no stepping back.
+        this.renderer.frameView(view, cave === undefined ? bounds.radius : view.distance * 0.01);
       } else {
         this.renderer.frameStone(
           bounds.radius,

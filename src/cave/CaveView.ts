@@ -3,46 +3,11 @@ import { CaveFloor, type CaveStone } from '../world/cave/CaveFloor';
 import { stoneBody } from '../world/cave/CaveBodies';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
+import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
 import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON } from './caveShader';
 import { createIceStructure, createRippleMap } from './iceTextures';
 
-export type Colour = readonly [number, number, number];
-
-/** Light of one time of day. Colours are linear and may exceed 1. */
-export interface CaveSky {
-  /** Degrees. The sun shines in along the tunnel at azimuth 180. */
-  readonly azimuth: number;
-  readonly elevation: number;
-  readonly sun: Colour;
-  readonly zenith: Colour;
-  readonly horizon: Colour;
-  readonly glow: Colour;
-  readonly roof: Colour;
-  readonly mouth: Colour;
-  readonly lamp: number;
-  readonly mist: number;
-  readonly stars: number;
-}
-
-export interface CaveIceLook {
-  readonly fibres: number;
-  readonly fractures: number;
-  readonly bubbles: number;
-  readonly cloud: number;
-  readonly dirt: number;
-  readonly frost: number;
-  readonly wet: number;
-  /** Metres that one repeat of the inner structure covers. */
-  readonly size: number;
-  /** How quickly ice swallows light. */
-  readonly depth: number;
-}
-
-export interface CaveQuality {
-  readonly steps: number;
-  /** Size of the mirrored picture as a share of the canvas; 0 traces the coarse cave instead. */
-  readonly mirror: number;
-}
+type Colour = readonly [number, number, number];
 
 /** Red dies first in ice, blue last; per metre at depth 1. */
 const ABSORB: Colour = [0.95, 0.175, 0.07];
@@ -325,22 +290,20 @@ export class CaveView {
     return z < -this.cave!.half - 1.5 ? Math.min(ground, z + this.cave!.half + OUTSIDE_REACH, 6 - y, 9 - Math.abs(x)) : Math.min(ground, this.cave!.ice(x, y, z));
   }
 
-  public setSky(sky: CaveSky): void {
-    const [azimuth, elevation] = [(sky.azimuth * Math.PI) / 180, (sky.elevation * Math.PI) / 180];
-    this.sunDirection.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
+  /** Light and look of the cave; angles of the sun in degrees. */
+  public setLook(look: CaveLook, azimuth: number, elevation: number, strength = 1): void {
+    const sky = CAVE_CONFIG.skies[look.sky] ?? CAVE_CONFIG.skies[USUAL_CAVE_SKY];
+    const [turn, rise] = [THREE.MathUtils.degToRad(azimuth), THREE.MathUtils.degToRad(elevation)];
+    this.sunDirection.set(Math.sin(turn) * Math.cos(rise), Math.sin(rise), Math.cos(turn) * Math.cos(rise));
     const { uniforms } = this;
-    uniforms.uCaveSunColor.value.set(...sky.sun);
+    uniforms.uCaveSunColor.value.set(...sky.sun).multiplyScalar(strength);
     uniforms.uCaveZenith.value.set(...sky.zenith);
     uniforms.uCaveHorizon.value.set(...sky.horizon);
     uniforms.uCaveGlow.value.set(...sky.glow);
     uniforms.uCaveRoof.value.set(...sky.roof);
     uniforms.uCaveMouth.value.set(...sky.mouth);
-    uniforms.uCaveLamp.value.w = sky.lamp;
-    uniforms.uCaveAir.value.set(sky.mist, sky.stars);
-  }
-
-  public setIce(look: CaveIceLook): void {
-    const { uniforms } = this;
+    uniforms.uCaveLamp.value.w = look.lamp;
+    uniforms.uCaveAir.value.set(look.mist, sky.stars);
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
     uniforms.uIceSkin.value.set(look.dirt, look.frost, look.wet, look.size);
     uniforms.uCaveAbsorb.value.set(...ABSORB).multiplyScalar(look.depth);

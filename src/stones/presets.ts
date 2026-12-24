@@ -1,4 +1,5 @@
 import type { FormationControls, FormationView } from '../config/formationConfig';
+import type { CaveLook } from '../config/caveConfig';
 import type { RockTextureKey } from '../config/rockTextureConfig';
 import type { StoneStyle } from '../world/stones/StoneStyle';
 import type { StoneFormId } from './StoneForm';
@@ -11,6 +12,7 @@ import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
 import { MINING_PRESETS } from './presets/mining';
+import { CAVE_PRESETS } from './presets/caves';
 import { HAMLET_PRESETS } from './presets/hamlets';
 import { SNOW_PRESETS } from './presets/snow';
 import { WORLD_PRESETS } from './presets/worlds';
@@ -45,6 +47,8 @@ export interface StonePreset {
   readonly light?: Readonly<Record<string, number>>;
   /** Overrides of a formation's own values. */
   readonly formation?: Readonly<Partial<FormationControls>>;
+  /** Look of the ice of a cave, where it differs from the usual. */
+  readonly cave?: Readonly<Partial<Omit<CaveLook, 'sky' | 'lamp'>>>;
   /** Material of the rock, with settings that differ from the usual; plain rock when absent. */
   readonly material?: Readonly<Partial<MaterialSettings>>;
   /** Trails and homes; none when absent. */
@@ -608,5 +612,6 @@ export const STONE_PRESETS: readonly StonePreset[] = [
   ...MINING_PRESETS,
   ...WORLD_PRESETS,
   ...SNOW_PRESETS,
-  ...HAMLET_PRESETS
+  ...HAMLET_PRESETS,
+  ...CAVE_PRESETS
 ];

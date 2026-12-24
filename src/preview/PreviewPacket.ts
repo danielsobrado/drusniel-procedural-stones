@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GroundField } from '../floor/GroundField';
 import type { PreviewBounds, SculptTarget, StonePreviewResult } from '../stones/StonePreview';
 import type { MeshGrid } from '../world/stones/formation/FormationMesh';
+import type { CaveScene } from '../world/cave/CaveFormation';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { WalkabilityReport } from '../walk/Walkability';
 import type { PlacedPlatform } from '../walk/WalkCourse';
@@ -40,6 +41,8 @@ export interface PreviewPacket {
   readonly view?: StonePreviewResult['view'];
   /** Trails of a formation and places for homes. */
   readonly trails?: TrailPlan;
+  /** Light and furniture of a cave. */
+  readonly cave?: CaveScene;
   readonly sculpt?: Omit<SculptTarget, 'mesh'>;
   /** Only for a single stone. */
   readonly walkability?: WalkabilityReport;

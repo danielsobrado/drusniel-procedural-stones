@@ -23,6 +23,9 @@ export interface Ambience {
   readonly skyline?: string;
   readonly environment: EnvironmentPreset;
   readonly sky: string;
+  /** Light of a cave, by its key in config/caves.yaml, and the strength of a lamp inside. */
+  readonly caveSky?: string;
+  readonly lamp?: number;
   readonly light?: Readonly<Record<string, number>>;
   readonly weather?: Readonly<Record<string, number | string>>;
   readonly post?: Readonly<Record<string, number>>;

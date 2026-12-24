@@ -13,6 +13,9 @@ import {
   WORLD_TONE_MAPPING
 } from '../app/WorldEnvironmentTuning';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import { CaveView, CAVE_NAME } from '../cave/CaveView';
+import { CAVE_CONFIG, type CaveLook } from '../config/caveConfig';
+import type { CaveScene } from '../world/cave/CaveFormation';
 import { PostChain } from '../ambience/PostChain';
 import { planPost } from '../ambience/PostPlan';
 import { Weather, WEATHER_NAME, type WeatherView } from '../ambience/Weather';
@@ -75,6 +78,9 @@ export interface FrameSample {
 }
 
 const DEFAULT_SKY_BLUR = 0.35;
+const OPEN_FOV = 45;
+/** Walls close by ask for a wide view. */
+const CAVE_FOV = 56;
 const TONE_MAPPINGS = {
   neutral: WORLD_TONE_MAPPING,
   aces: THREE.ACESFilmicToneMapping,
@@ -194,6 +200,8 @@ export class LabRenderer {
   public readonly highlight = new RockHighlight(INTERFACE_CONFIG.highlight);
   /** Lights in windows and people on trails. */
   public readonly settlement = new SettlementView();
+  /** Surroundings of an ice cave, and the light in its ice. */
+  public readonly cave = new CaveView();
   private readonly dressing = new StageDressing();
   private readonly host: HTMLElement;
   public readonly canvas: HTMLCanvasElement;
@@ -284,6 +292,7 @@ export class LabRenderer {
     this.scene.add(this.stoneGroup);
     this.stoneGroup.add(this.dressing.growth, this.settlement.group);
     this.scene.add(this.dressing.cover);
+    this.scene.add(this.cave.group);
 
     this.resize();
     this.resizeObserver.observe(host);
@@ -414,6 +423,35 @@ export class LabRenderer {
       this.scene.backgroundBlurriness = 0;
     }
     this.useSky(surface.sky, physical, horizon);
+  }
+
+  /** Go into a cave, or back to the open stage. */
+  public enterCave(scene: CaveScene | undefined): void {
+    this.cave.show(scene);
+    const inside = scene !== undefined;
+    this.floor.mesh.visible = !inside;
+    this.sun.castShadow = !inside;
+    const fov = inside ? CAVE_FOV : OPEN_FOV;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Light a cave; the open sky, fog and stage light play no part in it. */
+  public lightCave(look: CaveLook, { azimuth, elevation, sun, exposure }: LightSettings, quality: Exclude<QualityLevel, 'auto'>): void {
+    this.cave.setLook(look, azimuth, elevation, sun);
+    this.cave.setQuality(CAVE_CONFIG.quality[quality]);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = exposure;
+    this.skyDome.hide();
+    this.plainBackdrop = new THREE.Color(0);
+    this.scene.background = this.plainBackdrop;
+  }
+
+  /** The level that automatic quality stands at. */
+  public qualityLevel(level: QualityLevel): Exclude<QualityLevel, 'auto'> {
+    return level === 'auto' ? this.automaticQuality : level;
   }
 
   /** What drifts through the air, and what is done to the finished picture. */
@@ -559,7 +597,7 @@ export class LabRenderer {
 
   public showSingleMode(): void {
     this.exitWorldMode();
-    this.floor.mesh.visible = true;
+    this.floor.mesh.visible = !this.cave.shown;
     this.stoneGroup.visible = true;
   }
 
@@ -687,6 +725,7 @@ export class LabRenderer {
     appearance?: WorldStoneAppearance
   ): WorldModeResources {
     this.exitWorldMode();
+    this.enterCave(undefined);
     this.dressing.cancel();
     this.dressing.clear();
     this.stoneGroup.visible = false;
@@ -803,7 +842,8 @@ export class LabRenderer {
           object.name !== SKY_NAME &&
           object.name !== WEATHER_NAME &&
           object.name !== SETTLEMENT_NAME &&
-          object.name !== 'lab-terrain'
+          object.name !== 'lab-terrain' &&
+          !object.name.startsWith(CAVE_NAME)
         ) {
           meshes.push(object);
         }
@@ -842,6 +882,7 @@ export class LabRenderer {
     this.controls.dispose();
     this.dressing.dispose();
     this.floor.dispose();
+    this.cave.dispose();
     this.skyDome.dispose();
     this.weather.dispose();
     this.chain?.dispose();
@@ -958,7 +999,7 @@ export class LabRenderer {
     const now = performance.now();
     const elapsed = now - this.lastFrameStart;
     const moving =
-      this.steering || this.turntable || this.weather.moving || this.settlement.moving || this.updateListener !== null;
+      this.steering || this.turntable || this.weather.moving || this.settlement.moving || this.cave.shown || this.updateListener !== null;
     const active = moving || this.world !== null || this.frameListener !== null;
     const asleep = !active && now > this.awakeUntil;
     if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
@@ -995,6 +1036,13 @@ export class LabRenderer {
     this.updateListener?.(elapsed / 1000);
     this.controls.update();
     this.keepAboveGround();
+    if (this.cave.shown) {
+      this.cave.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+      if (this.updateListener === null) {
+        this.cave.confine(this.camera.position, this.controls.target);
+        this.camera.lookAt(this.controls.target);
+      }
+    }
     if (this.world !== null) {
       this.world.system.update(this.camera.position, performance.now() + 6);
     }
@@ -1060,7 +1108,7 @@ export class LabRenderer {
   }
 
   private keepAboveGround(): void {
-    if (this.world === null) {
+    if (this.world === null && !this.cave.shown) {
       const { position } = this.camera;
       position.y = Math.max(position.y, this.floor.landAt(position.x, position.z) + CAMERA_CLEARANCE);
     }

@@ -25,6 +25,40 @@ post:
 # An ambience dresses any rock: sky, land on the horizon, light, haze, weather and picture effects.
 # Whatever it leaves out returns to its default. The rock and the ground stay as they are.
 ambiences:
+  # Caves of ice: `caveSky` names the light of config/caves.yaml, `lamp` sets a lantern down inside.
+  cave-golden:
+    label: Golden mouth
+    backdrop: amber
+    environment: golden
+    sky: sky
+    caveSky: golden
+    light: { azimuth: 187.4, elevation: 2.1, exposure: 1 }
+    post: { bloom: 0.35, bloomThreshold: 0.88, bloomSpread: 0.7, shafts: 0.35, shaftLength: 0.6, contrast: 1.05, saturation: 1.1, vignette: 0.25 }
+  cave-noon:
+    label: Blue noon
+    backdrop: north-day
+    environment: meadow
+    sky: sky
+    caveSky: noon
+    light: { azimuth: 205, elevation: 38, exposure: 0.95 }
+    post: { bloom: 0.45, bloomThreshold: 0.86, bloomSpread: 0.75, shafts: 0.3, shaftLength: 0.6, contrast: 1.08, saturation: 1.08, vignette: 0.2 }
+  cave-moon:
+    label: Moonlit ice
+    backdrop: north-night
+    environment: cold
+    sky: sky
+    caveSky: moon
+    light: { azimuth: 172, elevation: 9, exposure: 3.4 }
+    post: { bloom: 0.6, bloomThreshold: 0.6, bloomSpread: 0.75, shafts: 0.25, shaftLength: 0.6, contrast: 1.05, saturation: 0.95, vignette: 0.4, grain: 0.05 }
+  cave-lantern:
+    label: Lantern
+    backdrop: north-night
+    environment: cold
+    sky: sky
+    caveSky: lantern
+    lamp: 1.4
+    light: { azimuth: 172, elevation: 9, exposure: 2.2 }
+    post: { bloom: 0.6, bloomThreshold: 0.7, bloomSpread: 0.8, contrast: 1.08, saturation: 1.05, vignette: 0.45, grain: 0.04 }
   northern-day:
     label: Northern day
     backdrop: north-day
