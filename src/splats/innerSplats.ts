@@ -4,7 +4,8 @@ import { createCloud, type SplatCloud } from './SplatCloud';
 import type { PointGrid } from './surfaceSampler';
 
 export interface InnerOptions {
-  readonly count: number;
+  /** Most splats; thin rock needs fewer. */
+  readonly most: number;
   /** 0 to 1. */
   readonly amount: number;
   /** Deepest that light is seen to come from, in metres. */
@@ -12,9 +13,17 @@ export interface InnerOptions {
   readonly seed: number;
 }
 
-/** Shares of the inner splats; the rest is soft glow. */
-const VEINS = 0.3;
-const BUBBLES = 0.25;
+/** Shares of the inner splats. Soft glow takes what is left, if it needs as much. */
+const VEINS = 0.5;
+const BUBBLES = 0.3;
+/** Most vein and bubble splats on a patch of surface as wide as the light is deep. */
+const VEINS_THERE = 7;
+const BUBBLES_THERE = 8;
+/** Soft splats that lie over each other at any place, and what they add up to. */
+const OVERLAP = 7;
+const GLOW = 0.14;
+/** Spread of soft splats against the depth, narrowest and widest. */
+const SOFT = [0.18, 0.5] as const;
 const VEIN_LENGTH = 14;
 const BUBBLES_TOGETHER = 9;
 
@@ -36,8 +45,14 @@ const crossed = (a: readonly number[], b: readonly number[]): number[] => [a[1] 
  * Faint splats under a clear surface: soft glow, broken veins at several depths and
  * strings of bubbles. `room` is how thick the rock is beneath each point, in metres.
  */
-export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float32Array, room: Float32Array, { count, amount, depth, seed }: InnerOptions): SplatCloud {
-  const cloud = createCloud(points.count === 0 ? 0 : count);
+export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float32Array, room: Float32Array, { most: count, amount, depth, seed }: InnerOptions): SplatCloud {
+  const area = points.spacing.reduce((sum, pitch) => sum + pitch * pitch, 0);
+  const wide = ((SOFT[0] + SOFT[1]) / 2) * room.reduce((sum, value) => sum + Math.min(depth, value * 0.8), 0) / Math.max(1, points.count);
+  const soft = Math.min(Math.floor(count * (1 - VEINS - BUBBLES)), Math.ceil((OVERLAP * area) / Math.max(1e-9, 2 * Math.PI * wide * wide)));
+  const patches = area / Math.max(1e-9, depth * depth);
+  const veins = Math.min(Math.floor(count * VEINS), Math.ceil(patches * VEINS_THERE));
+  const bubbles = veins + Math.min(Math.floor(count * BUBBLES), Math.ceil(patches * BUBBLES_THERE));
+  const cloud = createCloud(points.count === 0 ? 0 : bubbles + soft);
   const random = numbersFrom(seed);
   const put = (index: number, at: readonly number[], scale: readonly number[], opacity: number, shown: readonly number[], along: readonly number[], normal: readonly number[]): void => {
     cloud.position.set(at, index * 3);
@@ -62,10 +77,8 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
     });
     return found;
   };
-  const veins = Math.floor(cloud.count * VEINS);
-  const bubbles = veins + Math.floor(cloud.count * BUBBLES);
   let index = 0;
-  while (index < veins) {
+  while (index < Math.min(veins, cloud.count)) {
     const { at, normal: under, pale, room: most } = place();
     const by = most * (0.15 + 0.6 * random());
     const start = acrossOf(under);
@@ -104,7 +117,7 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
       [normal, above, heading] = [up, settled, flat.map((value) => value / length)];
     }
   }
-  while (index < bubbles) {
+  while (index < Math.min(bubbles, cloud.count)) {
     const { at, normal, pale, room: most } = place();
     const across = acrossOf(normal);
     const string = 1 + Math.floor(BUBBLES_TOGETHER * random());
@@ -118,8 +131,8 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
   }
   for (; index < cloud.count; index += 1) {
     const { at, normal, pale, room: most } = place();
-    const size = Math.max(0.003, most * (0.18 + 0.3 * random()));
-    put(index, sunk(at, normal, most * (0.35 + 0.5 * random())), [size, size, size * 0.6], amount * 0.05, lighter(pale, 0.15), acrossOf(normal), normal);
+    const size = Math.max(0.003, most * (SOFT[0] + (SOFT[1] - SOFT[0]) * random()));
+    put(index, sunk(at, normal, most * (0.35 + 0.5 * random())), [size, size, size * 0.6], (amount * GLOW) / OVERLAP, lighter(pale, 0.1), acrossOf(normal), normal);
   }
   return cloud;
 }

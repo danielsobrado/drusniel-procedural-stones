@@ -43,6 +43,8 @@ const ASIDE: ReadonlySet<string> = new Set(['views', 'sculpt', 'brush', 'wirefra
 const HAZE: ReadonlySet<string> = new Set(['haze', 'air', 'airStart', 'airGround', 'airGlow', 'veil', 'veilStart', 'veilGround', 'stars', 'aurora', 'auroraHue']);
 /** Share of its own clearness at which a material shows light inside. */
 const CLEAR_SHARE = 0.7;
+/** How much clear rock favours the side that it is looked at from. */
+const CLEAR_FOCUS = 6;
 const RETRY = 250;
 
 /** Splats of the stage: when they are made, how they are looked at, files that stand in, and what is saved. */
@@ -428,6 +430,7 @@ export class SplatSession {
           shine: splats.shine,
           inner: splats.look === 'hybrid' ? this.strength() : 0,
           innerDepth: splats.depth,
+          ...(host.clearness() > 0 ? { focus: host.clearness() * CLEAR_FOCUS } : {}),
           seed,
           snowLift: host.snowLift()
         },

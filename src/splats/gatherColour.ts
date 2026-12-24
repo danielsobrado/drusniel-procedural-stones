@@ -82,7 +82,12 @@ export class ColourGather {
   private readonly sums: Float32Array;
   private readonly width: number;
 
-  public constructor(private readonly points: SurfacePoints, private readonly shine: boolean) {
+  public constructor(
+    private readonly points: SurfacePoints,
+    private readonly shine: boolean,
+    /** Views from about here count more, by this much; for clear rock, which looks different from every side. */
+    private readonly favourite: { readonly eye: readonly [number, number, number]; readonly weight: number } | null = null
+  ) {
     this.width = shine ? 22 : 4;
     this.sums = new Float32Array(points.count * this.width);
   }
@@ -104,7 +109,7 @@ export class ColourGather {
         ((color[corner + channel] * (1 - fx) + color[corner + 4 + channel] * fx) * (1 - fy) +
           (color[above + channel] * (1 - fx) + color[above + 4 + channel] * fx) * fy) / 255;
       const clear = Math.min(ENOUGH_PIXELS, sharpness);
-      const weight = facing * clear * clear * clear;
+      const weight = facing * clear * clear * clear * this.favour(index, view);
       const at = index * width;
       const [r, g, b] = [shown(0), shown(1), shown(2)];
       sums[at] += weight;
@@ -133,6 +138,18 @@ export class ColourGather {
         }
       }
     }
+  }
+
+  private favour(index: number, { eye }: CapturedView): number {
+    if (this.favourite === null) {
+      return 1;
+    }
+    const [liked, own] = [this.favourite.eye, eye].map((from) => {
+      const way = from.map((value, axis) => value - this.points.position[index * 3 + axis]);
+      const length = Math.hypot(...way) || 1;
+      return way.map((value) => value / length);
+    });
+    return Math.exp(this.favourite.weight * (liked[0] * own[0] + liked[1] * own[1] + liked[2] * own[2] - 1));
   }
 
   /** Colours and shine; `seen` is 0 for splats that no view saw. */

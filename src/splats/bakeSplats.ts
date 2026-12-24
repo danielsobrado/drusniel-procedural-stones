@@ -17,6 +17,8 @@ export interface BakeOptions {
   readonly inner: number;
   /** Deepest that inner splats lie, in metres. */
   readonly innerDepth: number;
+  /** How much more the first view counts than others, for rock that looks different from every side. */
+  readonly focus?: number;
   readonly seed: number;
 }
 
@@ -73,7 +75,7 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
   const clear = inner > 0;
   const split = splitSurface(surface, widestOf(probes.spacing) * LONGEST);
   const points = sampleSurface(split, { count: clear ? Math.min(count, INNER_STARTS) : count, detail: clear ? 0 : detail, density: sightOf(probes) }, (share) => onProgress?.(share * 0.35));
-  const gather = new ColourGather(points, shine && !clear);
+  const gather = new ColourGather(points, shine && !clear, options.focus === undefined || views.length === 0 ? null : { eye: views[0].eye, weight: options.focus });
   views.forEach((view, index) => {
     gather.add(view);
     onProgress?.(0.35 + (0.35 * (index + 1)) / views.length);
@@ -89,7 +91,7 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
       const probe = known[index] === 0 ? -1 : probeAt(points.position[index * 3], points.position[index * 3 + 1], points.position[index * 3 + 2]);
       room[index] = probe < 0 ? 0 : probes.room[probe] * 0.5;
     }
-    const inside = innerSplats(points, grid, mixedColours(points, grid, color, 3), room, { count: Math.floor(count * INNER_SHARE), amount: Math.min(1, inner), depth: innerDepth, seed });
+    const inside = innerSplats(points, grid, mixedColours(points, grid, color, 3), room, { most: Math.floor(count * INNER_SHARE), amount: Math.min(1, inner), depth: innerDepth, seed });
     onProgress?.(1);
     return inside;
   }

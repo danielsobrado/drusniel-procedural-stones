@@ -163,6 +163,10 @@ export class SplatStage {
     // Light inside clear rock shows only where that rock is what one sees.
     const { material } = this.spark;
     material.stencilWrite = look === 'hybrid' && !this.replacing;
+    // It adds to the light of the rock without covering it or burning out.
+    material.blending = material.stencilWrite ? THREE.CustomBlending : THREE.NormalBlending;
+    material.blendSrc = THREE.OneFactor;
+    material.blendDst = THREE.OneMinusSrcColorFactor;
     material.stencilRef = ROCK;
     material.stencilFunc = THREE.EqualStencilFunc;
   }

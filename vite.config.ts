@@ -6,7 +6,7 @@ export default defineConfig({
     dedupe: ['three']
   },
   optimizeDeps: {
-    include: ['three', '@dimforge/rapier3d-compat']
+    include: ['three', '@dimforge/rapier3d-compat', '@sparkjsdev/spark']
   },
   test: {
     include: ['tests/**/*.test.ts'],

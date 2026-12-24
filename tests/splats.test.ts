@@ -247,7 +247,8 @@ describe('splats of a surface', () => {
     }
     expect(bakeSplats(surface, probes, views, options)).toEqual(plain);
     const clear = bakeSplats(surface, probes, views, { ...options, inner: 0.6 });
-    expect(clear.count).toBe(300);
+    expect(clear.count).toBeGreaterThan(100);
+    expect(clear.count).toBeLessThanOrEqual(300);
     for (let index = 0; index < clear.count; index += 1) {
       const [x, y, z] = clear.position.subarray(index * 3, index * 3 + 3);
       expect(Math.hypot(x, y - 1, z)).toBeLessThan(1.02);
