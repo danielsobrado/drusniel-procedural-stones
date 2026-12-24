@@ -44,7 +44,7 @@ const LONGEST = 1.5;
 /** Probes looked at round a splat, in spacings of the probes. */
 const PROBE_REACH = 1.8;
 /** Density far from the eye and near it, against the middle, and on sides that the first view does not see. */
-const NEAR = [0.35, 3] as const;
+const NEAR = [0.35, 8] as const;
 const AWAY = 0.45;
 
 const widestOf = (spacing: Float32Array): number => spacing.reduce((widest, value) => Math.max(widest, value), 0);
