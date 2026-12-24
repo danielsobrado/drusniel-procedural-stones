@@ -5,6 +5,14 @@ const STONE: readonly (readonly [number, number, number])[] = [[1, 1, 1], [1.83,
 const STEEL: readonly (readonly [number, number, number])[] = [[2.76, 0.5, 2.2], [5.4, 0.36, 1.5], [8.93, 0.2, 0.9]];
 const NOISE_SECONDS = 1.5;
 const ROOM_SECONDS = 0.7;
+/** Brings single blows up to where they can be heard; the compressor holds down many at once. */
+const MAKEUP = 3.2;
+const LOUDEST = 6;
+/** How long hard rock like granite rings, which soft rock is measured by. */
+const HARD_RING = 0.09;
+
+/** 0 for snow and clay, 1 for granite, a little more for iron. */
+const hardnessOf = (ring: number): number => Math.min(1.3, Math.max(0, (ring - 0.02) / (HARD_RING - 0.02)));
 
 interface Burst {
   readonly at: number;
@@ -71,7 +79,14 @@ export class MineSound {
     squeeze.release.value = 0.12;
     this.master = context.createGain();
     this.master.gain.value = this.volume;
-    this.master.connect(squeeze).connect(context.destination);
+    const makeup = context.createGain();
+    makeup.gain.value = MAKEUP;
+    // Whatever still sticks out is rounded off rather than cut: tanh, over a range wide enough for a landslide.
+    const span = context.createGain();
+    span.gain.value = 1 / LOUDEST;
+    const round = context.createWaveShaper();
+    round.curve = Float32Array.from({ length: 2049 }, (_, at) => Math.tanh((at / 1024 - 1) * LOUDEST) * 0.98);
+    this.master.connect(makeup).connect(squeeze).connect(span).connect(round).connect(context.destination);
     this.noise = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let at = 0; at < samples.length; at += 1) {
@@ -174,18 +189,20 @@ export class MineSound {
       return;
     }
     const pitch = tone * (heavy ? 0.62 : 1) * (0.94 + Math.random() * 0.12) * (1 - 0.22 * share);
-    this.burst(out, { at: 0, length: 0.012, loud: 0.9, pitch: 5200, kind: 'highpass' });
-    this.burst(out, { at: 0, length: 0.07 + 0.08 * grit, loud: 0.8, pitch: pitch * 1.5, narrow: 0.7, slide: 0.5 });
-    this.ring(out, STONE, pitch, ring * (1 - 0.5 * share) * 1.4, 0.32);
-    this.ring(out, STEEL, heavy ? 560 : 1150, heavy ? 0.05 : 0.11, 0.075);
-    this.thump(out, heavy ? 62 : 95, heavy ? 0.2 : 0.11, heavy ? 0.95 : 0.5);
+    const hard = hardnessOf(ring);
+    this.burst(out, { at: 0, length: 0.012, loud: 0.15 + 0.8 * hard, pitch: 5200, kind: 'highpass' });
+    this.burst(out, { at: 0, length: 0.07 + 0.12 * grit, loud: 1, pitch: pitch * 1.5, narrow: 0.7, slide: 0.5 });
+    this.ring(out, STONE, pitch, ring * (1 - 0.5 * share) * 1.6, 0.1 + 0.34 * hard);
+    // Steel sings only where the rock throws it back; in soft rock it is held.
+    this.ring(out, STEEL, heavy ? 560 : 1150, (heavy ? 0.07 : 0.16) * hard + 0.02, 0.13 * hard);
+    this.thump(out, heavy ? 68 : 105, heavy ? 0.18 : 0.1, heavy ? 0.6 : 0.3);
     this.crumbs(out, 0.05, 3 + Math.round(5 * grit), tone, 0.1);
   }
 
   /** Small bits hop away over the ground. */
-  private crumbs(out: AudioNode, from: number, count: number, tone: number, loud: number): void {
+  private crumbs(out: AudioNode, from: number, count: number, tone: number, loud: number, over = 0.4): void {
     for (let index = 0; index < count; index += 1) {
-      const at = from + Math.random() ** 1.6 * 0.4;
+      const at = from + Math.random() ** 1.6 * over;
       this.burst(out, { at, length: 0.012 + Math.random() * 0.02, loud: loud * (0.4 + Math.random()), pitch: tone * (1.8 + Math.random() * 3), narrow: 5 });
     }
   }
@@ -193,7 +210,7 @@ export class MineSound {
   /** Cracks run through the rock. */
   public crack(material: string, share: number, pan: number): void {
     const { tone } = miningLook(material);
-    const out = this.voice(0.5 + 0.3 * share, 0.5, pan);
+    const out = this.voice(0.8 + 0.4 * share, 0.5, pan);
     if (out === null) {
       return;
     }
@@ -204,33 +221,50 @@ export class MineSound {
     }
   }
 
+  /** A rock gives way: a sharp report, then the pieces settling, longer and lower the more of it there is. */
   public shatter(material: string, size: number, pan: number): void {
-    const { tone, grit } = miningLook(material);
-    const out = this.voice(1, 1.8, pan);
+    const { tone, ring, grit } = miningLook(material);
+    const breadth = Math.max(0.25, Math.cbrt(size));
+    const last = Math.min(2.2, 0.5 + 0.75 * breadth);
+    const out = this.voice(1, last + 0.6, pan);
     if (out === null) {
       return;
     }
-    const low = 1 / Math.max(0.6, Math.cbrt(size));
-    this.burst(out, { at: 0, length: 0.02, loud: 1.1, pitch: 3800, kind: 'highpass' });
-    this.burst(out, { at: 0, length: 0.32, loud: 1, pitch: tone * 0.9 * low, narrow: 0.5, slide: 0.3 });
-    this.burst(out, { at: 0.03, length: 1.2, loud: 0.42 * (0.6 + grit), pitch: 420 * low, kind: 'lowpass', slide: 0.35 });
-    this.thump(out, 44 * low, 0.42, 1);
-    this.ring(out, STONE, tone * 0.55 * low, 0.09, 0.3);
-    this.crumbs(out, 0.08, 16, tone * 0.8, 0.28);
+    const low = 1 / breadth ** 0.7;
+    const hard = hardnessOf(ring);
+    this.burst(out, { at: 0, length: 0.022, loud: 0.2 + 1.1 * hard, pitch: 3800, kind: 'highpass' });
+    this.burst(out, { at: 0, length: 0.16 + 0.12 * breadth, loud: 1, pitch: tone * low, narrow: 0.5, slide: 0.35 });
+    // The report comes back in splits, sharper from hard rock.
+    for (let split = 1; split < 5; split += 1) {
+      const at = split * 0.045 + Math.random() * 0.05;
+      this.burst(out, { at, length: 0.03 + 0.05 * grit, loud: (0.25 + 0.6 * hard) / split ** 0.6, pitch: tone * (0.9 + Math.random() * 1.6) * low ** 0.5, narrow: 1.4, slide: 0.6 });
+    }
+    // Grinding: a swell of grit that is kept going, as one fading noise dies at once to the ear.
+    const grinds = Math.round(4 + last * 5);
+    for (let index = 0; index < grinds; index += 1) {
+      const share = index / grinds;
+      this.burst(out, { at: 0.05 + share * last * 0.8, length: 0.22 + Math.random() * 0.2, loud: 0.5 * (0.5 + 0.7 * grit) * (1 - share) ** 1.3, pitch: Math.max(160, tone * 0.55 * low) * (0.7 + Math.random() * 0.7), narrow: 0.6, slide: 0.7 });
+    }
+    this.thump(out, 52 * low ** 0.5, 0.2 + 0.14 * breadth, 0.55);
+    this.ring(out, STONE, tone * 0.55 * low, 0.05 + ring, 0.3 * hard);
+    this.crumbs(out, 0.08, 14 + Math.round(10 * breadth), tone, 0.34, last * 0.8);
   }
 
   /** A piece knocks against the ground or another one; `loud` runs from 0 to 1. */
   public knock(material: string, volume: number, loud: number, pan: number): void {
-    const { tone, ring } = miningLook(material);
-    const out = this.voice(loud * 0.8, 0.3, pan);
+    const { tone, ring, grit } = miningLook(material);
+    const breadth = Math.max(0.1, Math.cbrt(volume));
+    const out = this.voice(loud * Math.min(1.1, 0.45 + 0.7 * breadth), 0.3 + 0.3 * breadth, pan);
     if (out === null) {
       return;
     }
     const pitch = Math.min(2600, (tone * 0.42) / Math.max(0.16, Math.cbrt(volume)) ** 0.75) * (0.9 + Math.random() * 0.2);
-    this.burst(out, { at: 0, length: 0.05, loud: 0.8, pitch: pitch * 1.3, narrow: 0.9, slide: 0.6 });
-    this.ring(out, STONE, pitch, ring * 0.7, 0.4);
+    const hard = hardnessOf(ring);
+    this.burst(out, { at: 0, length: 0.035 + 0.1 * breadth * (0.5 + grit), loud: 1, pitch: pitch * 1.4, narrow: 0.8, slide: 0.6 });
+    this.ring(out, STONE, pitch, ring * (0.5 + breadth), 0.12 + 0.4 * hard);
     if (volume > 0.05) {
-      this.thump(out, 70, 0.12, 0.6);
+      this.thump(out, 78, 0.08 + 0.1 * breadth, 0.4);
+      this.crumbs(out, 0.02, Math.round(2 + 4 * grit), tone, 0.16);
     }
   }
 
@@ -265,7 +299,7 @@ export class MineSound {
       this.stop();
       this.steady = this.start(context, tool, material);
     }
-    this.steady.gain.gain.setTargetAtTime(biting ? 0.5 : 0.22, context.currentTime, 0.04);
+    this.steady.gain.gain.setTargetAtTime(biting ? 0.16 : 0.07, context.currentTime, 0.04);
   }
 
   private start(context: AudioContext, tool: string, material: string): Steady {

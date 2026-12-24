@@ -50,11 +50,13 @@ tools:
   drill: { kind: steady, work: 1.6, windup: 0.1, chips: 2.5, dust: 0.9, sparks: 2, mark: 0.05, kick: 0.002, stop: 0 }
   beam: { kind: steady, work: 1.6, windup: 0.08, chips: 0.4, dust: 0.5, sparks: 1.4, mark: 0.032, kick: 0, stop: 0 }
 swing:
+  # One in so many chips of a blow stays on the ground.
+  stay: 6
   # Length from the grip to the head, and where the tool waits, in radians.
   handle: 0.72
   rest: 0.5
   # How briskly it is drawn back, and brought back after a blow, per second.
-  draw: 24
+  draw: 15
   return: 9
   # Chips leave at this share of the speed of the head.
   chipSpeed: 0.3
@@ -74,9 +76,14 @@ break:
   stop: 0.035
   chips: 60
   # Puffs for each piece, their size and how long they hang.
-  dust: 2.4
-  puff: 0.5
-  hang: 2.6
+  dust: 3
+  puff: 0.55
+  hang: 3.2
+  # Puffs that roll outwards over the ground, for a rock of one metre.
+  skirt: 14
+  # Small stones that stay: how many for each square root of a cubic metre that `crumble` takes, their least and largest
+  # radius in breadths of the rock, and how fast they leave the faces they come from. A share of the budget at most.
+  stones: { count: 900, least: 0.006, largest: 0.042, speed: 0.9, budget: 0.5 }
 
 # Rock that loses its hold: seconds it still hangs, and until the next part follows; puffs for each piece,
 # how much longer they hang than after a blow, and the largest of them in metres.
@@ -98,9 +105,9 @@ pickup: { glow: [1, 0.72, 0.32], pulse: 1.6, pull: 60, drag: 7, spread: 0.035 }
 
 # Most of each at once, by quality.
 budget:
-  low: { pieces: 45, chips: 90, puffs: 40, sparks: 50 }
-  medium: { pieces: 90, chips: 200, puffs: 80, sparks: 90 }
-  high: { pieces: 150, chips: 360, puffs: 130, sparks: 140 }
+  low: { pieces: 45, chips: 90, stones: 120, puffs: 40, sparks: 50 }
+  medium: { pieces: 90, chips: 200, stones: 600, puffs: 80, sparks: 90 }
+  high: { pieces: 150, chips: 360, stones: 1200, puffs: 130, sparks: 140 }
 
 sound: { volume: { min: 0, max: 1, step: 0.05, default: 0.6 }, room: 0.35, voices: 14 }
 

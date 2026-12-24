@@ -128,7 +128,8 @@ export class MineTool {
     // Half from the player and half square to the face, never from below.
     back.copy(camera.position).sub(at).normalize().multiplyScalar(1.1).add(normal);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-    back.addScaledVector(right, 0.5);
+    // Well to the side of the eye, so that the arc of a swing shows.
+    back.addScaledVector(right, 0.85);
     back.y = Math.max(back.y, 0.12);
     back.normalize();
     matrix.lookAt(back, this.rest.set(0, 0, 0), THREE.Object3D.DEFAULT_UP);
@@ -150,9 +151,9 @@ export class MineTool {
 
   /**
    * `angle` is how far a swung tool is drawn back from where it lands, in radians;
-   * `working` is for tools that bite for as long as they are held.
+   * `working` is for tools that bite for as long as they are held, `ringing` the tremble of a handle.
    */
-  public advance(elapsed: number, angle: number | null, working: boolean): void {
+  public advance(elapsed: number, angle: number | null, working: boolean, ringing = 0): void {
     this.size += (this.wanted - this.size) * Math.min(1, elapsed * FADE * (this.wanted > this.size ? 3 : 1));
     this.group.visible = this.size > 0.02 && this.shown !== null;
     if (!this.group.visible || this.shown === null) {
@@ -169,10 +170,14 @@ export class MineTool {
     model.rotation.set(0, 0, 0);
     if (MINING_CONFIG.tools[this.shown].kind === 'swing') {
       this.pose(model, angle ?? MINING_CONFIG.swing.rest);
+      model.rotation.z = ringing;
     } else if (working) {
       this.roll += elapsed * 60;
-      model.position.set(Math.sin(this.roll * 1.7) * 0.0015, Math.cos(this.roll * 2.3) * 0.0015, this.shown === 'drill' ? Math.abs(Math.sin(this.roll * 3)) * 0.012 : 0);
-      model.rotation.z = this.shown === 'drill' ? 0 : Math.sin(this.roll) * 0.004;
+      // A drill hammers back and forth and pulls at the hands; a beam only hums.
+      const drill = this.shown === 'drill';
+      const shake = drill ? 0.0035 : 0.0012;
+      model.position.set(Math.sin(this.roll * 1.7) * shake, Math.cos(this.roll * 2.3) * shake, drill ? Math.abs(Math.sin(this.roll * 3)) * 0.016 : 0);
+      model.rotation.set(drill ? Math.sin(this.roll * 0.9) * 0.012 : 0, drill ? Math.cos(this.roll * 0.7) * 0.01 : 0, Math.sin(this.roll) * 0.004);
     } else {
       model.position.z = this.shown === 'drill' ? 0.12 : 0;
     }
@@ -185,7 +190,9 @@ export class MineTool {
   /** Turn a swung tool about the player's grip, a handle's length below its head. */
   private pose(model: THREE.Group, angle: number): void {
     const grip = -MINING_CONFIG.swing.handle;
-    model.position.set(0, grip * (1 - Math.cos(angle)), -grip * Math.sin(angle));
+    // The arms go up with it, so that the head comes down from above.
+    const lifted = 1 - Math.cos(angle);
+    model.position.set(0, grip * lifted + 0.68 * lifted, -grip * Math.sin(angle) * 0.8);
     model.rotation.x = angle;
   }
 

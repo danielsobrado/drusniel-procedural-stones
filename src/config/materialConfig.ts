@@ -20,6 +20,10 @@ export interface BreakStyle {
   readonly layers: number;
   /** Hollow of a face like a shell, as a share of its size. */
   readonly bowl: number;
+  /** Sets of planes weighed against each other for every break. */
+  readonly tries: number;
+  /** Slope of the level joints of a whole rock, down to the side it was struck from, in degrees. */
+  readonly dip: number;
 }
 
 /** How ore runs through its host. Lengths in metres. */

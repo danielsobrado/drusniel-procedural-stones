@@ -183,9 +183,10 @@
     }
   },
   "swing": {
+    "stay": 6,
     "handle": 0.72,
     "rest": 0.5,
-    "draw": 24,
+    "draw": 15,
     "return": 9,
     "chipSpeed": 0.3
   },
@@ -208,9 +209,17 @@
     "kick": 0.02,
     "stop": 0.035,
     "chips": 60,
-    "dust": 2.4,
-    "puff": 0.5,
-    "hang": 2.6
+    "dust": 3,
+    "puff": 0.55,
+    "hang": 3.2,
+    "skirt": 14,
+    "stones": {
+      "count": 900,
+      "least": 0.006,
+      "largest": 0.042,
+      "speed": 0.9,
+      "budget": 0.5
+    }
   },
   "cliff": {
     "crack": {
@@ -257,18 +266,21 @@
     "low": {
       "pieces": 45,
       "chips": 90,
+      "stones": 120,
       "puffs": 40,
       "sparks": 50
     },
     "medium": {
       "pieces": 90,
       "chips": 200,
+      "stones": 600,
       "puffs": 80,
       "sparks": 90
     },
     "high": {
       "pieces": 150,
       "chips": 360,
+      "stones": 1200,
       "puffs": 130,
       "sparks": 140
     }

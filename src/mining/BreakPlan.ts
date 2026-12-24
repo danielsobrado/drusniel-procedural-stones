@@ -1,5 +1,6 @@
 import type { BreakStyle, RockMaterial } from '../config/materialConfig';
 import { StoneRandom } from '../world/stones/StoneRandom';
+import { CutChoice, type Cut } from './CutChoice';
 import { faceRelief, swell, type Relief } from './FaceRelief';
 import { frameOf, type Break, type Lump, type Rubble, type Vector } from './Rubble';
 
@@ -53,10 +54,16 @@ function axes(first: Vector, second: Vector): Grain {
   return { along, up: second, across };
 }
 
-/** Grain of a rock with a joint set at an azimuth. */
-export function rockGrain(azimuth: number, style: BreakStyle, random: StoneRandom): Grain {
-  const tilt = style.along === 'grid' ? 0 : style.along === 'beds' ? 7 : 5;
-  return axes([Math.cos(azimuth), 0, Math.sin(azimuth)], lean([0, 1, 0], tilt, random));
+/**
+ * Grain of a rock with a joint set at an azimuth. Its level joints dip towards whoever struck it:
+ * a rock is worked from the side that its blocks can slide out of.
+ */
+export function rockGrain(azimuth: number, style: BreakStyle, blow: Vector, random: StoneRandom): Grain {
+  const { along, dip } = style;
+  const [x, , z] = unit([blow[0], 0, blow[2]], [Math.cos(azimuth), 0, Math.sin(azimuth)]);
+  const slope = Math.tan(dip * random.range(0.75, 1.25) * RADIAN);
+  const up = unit([-x * slope, 1, -z * slope]);
+  return axes([Math.cos(azimuth), 0, Math.sin(azimuth)], along === 'grid' ? up : lean(up, 5, random));
 }
 
 /** Axes that the next break of a lump may be square to. */
@@ -87,33 +94,38 @@ function relief(settings: BreakSettings, normal: Vector, size: number, center: r
   });
 }
 
-/** The next break of a lump; `attempt` counts those that failed, which get plainer. */
-export function planBreak(rubble: Rubble, lump: Lump, settings: BreakSettings, depth: number, tag: number, attempt: number): Break {
+/** Breaks a lump could take, best first; later ones are for when the first cannot be made. */
+export function planBreaks(rubble: Rubble, lump: Lump, settings: BreakSettings, depth: number, tag: number, least: number, attempts: number): Break[] {
   const { style, material, impact, spacing, seed } = settings;
-  const random = StoneRandom.fromSeed(seed).fork(`break-${tag}-${attempt}`);
-  // Without grain, a few guesses find the long way of a lump, so that no slivers are left.
-  const candidates = Array.from({ length: style.along === 'none' ? 3 : 1 }).flatMap(() => {
+  const random = StoneRandom.fromSeed(seed).fork(`break-${tag}`);
+  const normals = Array.from({ length: style.tries }).flatMap(() => {
     const grain = localGrain(lump, settings, random);
-    return [grain.along, grain.up, grain.across].map((axis, index) => {
-      const [least, most] = rubble.extent(lump, axis);
-      return { axis, score: ((most - least) / style.stretch[index]) * random.range(0.88, 1.12) };
-    });
+    return [grain.along, grain.up, grain.across].map((axis) => (style.lean > 0 ? lean(axis, style.lean, random) : axis));
   });
-  candidates.sort((a, b) => b.score - a.score);
-  const { axis } = candidates[attempt > 2 ? 1 : 0];
-  const normal = style.lean > 0 ? lean(axis, style.lean, random) : axis;
-  const [least, most] = rubble.extent(lump, normal);
-  const swing = 0.08 + 0.2 * material.vary;
-  let share = 0.5 + random.signed(swing);
-  const struck = (dot(impact, normal) - least) / (most - least);
-  if (depth < 2 && attempt === 0 && struck > 0.24 && struck < 0.76) {
-    share = struck;
+  // From halves to small corners, the more so the less even the material breaks.
+  const share = 0.5 - random.range(0, 0.08 + 0.42 * material.vary);
+  const cuts = new CutChoice(rubble, lump).best(normals, { stretch: style.stretch, share, least }, () => random.range(0.94, 1.06));
+  if (depth < 2 && style.along === 'impact') {
+    // Glassy rock splits from the very point it was struck at.
+    const through = (normal: Vector, offset: number): number => Math.abs(dot(impact, normal) - offset) / Math.cbrt(lump.volume);
+    cuts.sort((a, b) => a.cost + through(a.normal, a.offset) - b.cost - through(b.normal, b.offset));
   }
-  const [u, v] = frameOf(normal);
   const size = Math.cbrt(lump.volume);
-  const shape = relief(settings, normal, size, [dot(impact, u), dot(impact, v)], tag, attempt < 2 ? 1 : attempt < 4 ? 0.35 : 0);
-  const middle = shape(dot(lump.center, u), dot(lump.center, v));
-  return { u, v, normal, offset: least + (most - least) * share - middle, relief: shape, spacing, tag };
+  const chosen: Cut[] = [];
+  for (const cut of cuts) {
+    if (chosen.length === attempts) {
+      break;
+    }
+    if (chosen.every((other) => dot(other.normal, cut.normal) < 0.98 || Math.abs(other.offset - cut.offset) > size * 0.12)) {
+      chosen.push(cut);
+    }
+  }
+  return chosen.map(({ normal, offset }, attempt) => {
+    const [u, v] = frameOf(normal);
+    const shape = relief(settings, normal, size, [dot(impact, u), dot(impact, v)], tag, attempt < 2 ? 1 : attempt < 4 ? 0.35 : 0);
+    const middle = shape(dot(lump.center, u), dot(lump.center, v));
+    return { u, v, normal, offset: offset - middle, relief: shape, spacing, tag };
+  });
 }
 
 /** A break that takes the thin tip off a lump. */
