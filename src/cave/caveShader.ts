@@ -49,13 +49,13 @@ vec3 caveSky(vec3 d) {
   float bearing = dot(across, normalize(uCaveSun.xz));
   float up = max(d.y, 0.0);
   float near = max(dot(d, uCaveSun), 0.0);
-  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 40.0) * 0.8);
+  vec3 low = mix(uCaveHorizon, uCaveGlow, pow(max(bearing, 0.0), 260.0) * 0.55);
   vec3 sky = mix(low, uCaveZenith, 1.0 - exp(-up * 7.0));
   // Thin streaks of cloud catch the low light.
   vec2 cloud = d.xz / (up + 0.09);
   float streak = caveNoise(cloud * vec2(0.5, 1.7)) * 0.6 + caveNoise(cloud * vec2(1.4, 4.3) + 7.0) * 0.4;
   sky = mix(sky, low * 1.25 + uCaveGlow * 0.15, smoothstep(0.52, 0.82, streak) * smoothstep(0.015, 0.08, up) * smoothstep(0.7, 0.15, up) * 0.5);
-  sky += uCaveGlow * (pow(near, 60.0) * 0.55 + pow(near, 500.0) * 2.4);
+  sky += uCaveGlow * (pow(near, 90.0) * 0.16 + pow(near, 900.0) * 2.0);
   sky += uCaveSunColor * smoothstep(0.99965, 0.99985, near) * 6.0;
   if (uCaveAir.y > 0.0 && up > 0.0) {
     vec2 star = vec2(atan(d.x, d.z) * 90.0, d.y * 110.0);
@@ -179,7 +179,9 @@ uniform float uIceSteps;
 vec2 iceWall(vec3 p) {
   float middle = uIceWall.x * (sin(p.z / uIceWall.y * 2.3 + 0.35) - 0.34);
   vec2 from = vec2(p.x - middle, (p.y - uIceWall.w * 0.2) * 1.1);
-  return vec2(atan(from.y, from.x) * uIceWall.z, p.z - p.y * 0.3);
+  vec2 wall = vec2(atan(from.y, from.x) * uIceWall.z, p.z - p.y * 0.3);
+  // What is frozen in runs in long bends.
+  return wall + vec2(sin(wall.y * 0.9 + 0.7 * sin(wall.x * 0.6)), sin(wall.x * 0.75 + 1.3) + 0.5 * sin(wall.x * 1.9 + wall.y * 0.8)) * vec2(0.35, 0.55);
 }
 
 /** Light of clear ice as seen through its face. Proud: how far the face stands out between its hollows, -1 to 1. */
@@ -253,7 +255,8 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
 
   // Deep ice stays dark; what is bright is brighter still.
   float level = dot(light, vec3(0.25, 0.5, 0.25));
-  light *= pow(max(level, 1e-3) / 0.34, 0.55);
+  light *= pow(max(level, 1e-3) / 0.36, 0.8);
+  light = max(mix(vec3(dot(light, vec3(0.3, 0.5, 0.2))), light, 1.18), 0.0);
 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
