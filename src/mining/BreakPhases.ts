@@ -41,7 +41,7 @@ function crack(reached: number, goal: number, seconds: number, breadth: number):
 
 /** Share the momentum out: most to what lies near, and speed by mass, so that heavy pieces hardly stir. */
 function part(shards: readonly RockShard[], { point, direction }: Strike, { momentum }: Impact): readonly Point[] {
-  const { momentum: weight, reach, fastest, away } = RUBBLE_CONFIG.break;
+  const { momentum: weight, reach, fastest, away, lift } = RUBBLE_CONFIG.break;
   const breadth = Math.cbrt(shards.reduce((sum, { volume }) => sum + volume, 0));
   const ways = shards.map(({ center }) => [center[0] - point[0], center[1] - point[1], center[2] - point[2]] as const);
   const shares = ways.map((way) => Math.exp(-Math.hypot(...way) / Math.max(reach * breadth, 1e-3)));
@@ -51,7 +51,7 @@ function part(shards: readonly RockShard[], { point, direction }: Strike, { mome
     const length = Math.hypot(...way) || 1;
     const { burst } = RUBBLE_CONFIG.styles[MATERIAL_CONFIG.materials[material].breaks] ?? { burst: 0 };
     const speed = Math.min(fastest, (momentum * weight * shares[index]) / all / mass);
-    return [0, 1, 2].map((axis) => direction[axis] * speed * (1 - away) + (way[axis] / length) * (speed * away + burst * (0.4 + 0.6 * shares[index]))) as unknown as Point;
+    return [0, 1, 2].map((axis) => direction[axis] * speed * (1 - away) + (way[axis] / length) * (axis === 1 && way[1] > 0 ? lift : 1) * (speed * away + burst * (0.4 + 0.6 * shares[index]))) as unknown as Point;
   });
 }
 

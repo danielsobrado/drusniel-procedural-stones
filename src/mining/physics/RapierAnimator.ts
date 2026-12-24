@@ -5,7 +5,7 @@ import type { Blow, BreakAnimator, BreakContact, BreakStart, Obstacle, Pose, Rot
 import { DEFAULT_PHASES, type BreakPhases } from '../BreakPhases';
 import type { Point, RockShard } from '../MiningTypes';
 import { covers, regionAround, sized, trianglesWithin, type Region } from '../nearby';
-import { hullCorners, partedHulls } from '../PieceHulls';
+import { hullCorners } from '../hullCorners';
 import { between, inward, outward, STILL, turned } from '../poses';
 
 export type Rapier = typeof RAPIER;
@@ -132,7 +132,7 @@ class RapierBreak implements RunningBreak {
   }
 
   public add({ shards, pose = STILL, blow, name = '', held = false, surroundings = [] }: BreakStart): void {
-    const { margin, near, least } = RUBBLE_CONFIG.physics;
+    const { near, least } = RUBBLE_CONFIG.physics;
     if (shards.length > 0) {
       const centres = shards.flatMap(({ center }) => center);
       const region = regionAround(centres, pose, breadthOf(shards) / 2 + Math.max(least, near * breadthOf(shards)));
@@ -146,7 +146,7 @@ class RapierBreak implements RunningBreak {
     } else {
       surroundings.forEach((obstacle) => this.place(obstacle));
     }
-    const hulls = partedHulls(shards, margin);
+    const hulls = shards.map(({ mesh }) => hullCorners(mesh.positions));
     this.apart(shards, hulls);
     const added = shards.map((shard, index) => this.addPiece(shard, hulls[index], pose, name));
     if (!held) {
@@ -154,7 +154,10 @@ class RapierBreak implements RunningBreak {
     }
   }
 
-  /** Cut back what still overlaps where pieces meet only at a corner. */
+  /**
+   * Pieces fit each other, but their faces are rough, so plain hulls overlap and physics would throw
+   * them apart. Cut each back to its own side.
+   */
   private apart(shards: readonly RockShard[], hulls: readonly Float32Array[]): void {
     const { margin } = RUBBLE_CONFIG.physics;
     const still = quaternion(STILL.rotation);
@@ -214,7 +217,7 @@ class RapierBreak implements RunningBreak {
   /** Let a piece that moves clear of its neighbours fill out, or its corners would sink in where it lands. */
   private fillOut(item: Item): void {
     const { body, growth, shard } = item;
-    const { grow, clear } = RUBBLE_CONFIG.physics;
+    const { grow, clear, crowd } = RUBBLE_CONFIG.physics;
     const { from, whole, share } = growth!;
     const [position, rotation] = [body.translation(), body.rotation()];
     for (const next of [1, Math.min(1, share + grow)]) {
@@ -223,7 +226,8 @@ class RapierBreak implements RunningBreak {
       let free = true;
       this.world.intersectionsWithShape(position, rotation, shape, (other) => {
         const contact = other.contactShape(shape, position, rotation, 0);
-        free = contact === null || contact.distance > -clear;
+        // Only what stands still may be reached into; it eases the piece out, where pieces would drive each other apart.
+        free = contact === null || contact.distance > (other.parent()?.isDynamic() ? -crowd : -clear);
         return free;
       }, undefined, undefined, undefined, body);
       const desc = free ? this.rapier.ColliderDesc.convexHull(corners) : null;
@@ -498,8 +502,8 @@ class RapierBreak implements RunningBreak {
       } else if (item.shard !== undefined) {
         this.slip(item, seconds);
         this.grind(item, seconds);
-        if (item.growth !== undefined && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
-          item.growth.wait = 3;
+        if (item.growth !== undefined && item.age < RUBBLE_CONFIG.physics.settling && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
+          item.growth.wait = 5;
           this.fillOut(item);
         }
       }

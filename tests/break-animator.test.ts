@@ -161,7 +161,8 @@ describe('surroundings', () => {
   });
 
   it('lets pieces slide and roll down a slope, but not through it', () => {
-    const slope = (x: number): number => -x * 0.55;
+    // Level at the foot, or some would roll on for good.
+    const slope = (x: number): number => -Math.min(x, 3) * 0.55;
     const pose: Pose = { position: [0, 0.35, 0], rotation: [0, 0, 0, 1] };
     const running = rapier.begin(start('sandstone', { pose, surroundings: [ground((x) => slope(x))] }));
     rest(running);

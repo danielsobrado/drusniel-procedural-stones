@@ -29,6 +29,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TOOL_STAYS = 0.7;
 const KICK_FADE = 14;
 const HINT_EVERY = 1.6;
+/** Seconds in which moss lets go of a rock that breaks. */
+const WITHER = 0.35;
 /** Contacts shown in one frame, the hardest first. */
 const MOST_CONTACTS = 10;
 
@@ -150,6 +152,8 @@ export class MineMode {
   private readonly hullLine = new THREE.LineBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.85, depthTest: false });
   private readonly materials = new Set<MineMaterial>();
   private readonly shorn: { readonly attribute: THREE.BufferAttribute; readonly kept: Float32Array }[] = [];
+  /** Tufts that are withering, by attribute and place in it. */
+  private withering: { readonly attribute: THREE.BufferAttribute; readonly tufts: readonly number[]; left: number }[] = [];
   private ledger = new MineLedger();
   private animator: BreakAnimator | null = null;
   private rubble: RunningBreak | null = null;
@@ -796,6 +800,18 @@ export class MineMode {
     piece.loose = true;
   }
 
+  private wither(time: number): void {
+    this.withering = this.withering.filter((entry) => {
+      const before = entry.left;
+      entry.left = Math.max(0, before - time);
+      for (const index of entry.tufts) {
+        entry.attribute.setW(index, entry.attribute.getW(index) * (entry.left / before));
+      }
+      entry.attribute.needsUpdate = true;
+      return entry.left > 0;
+    });
+  }
+
   /** Let whole rocks fall that leaned on one that is gone. */
   private undermine(gone: Rock): void {
     for (const rock of this.rocks.values()) {
@@ -832,12 +848,10 @@ export class MineMode {
       if (!this.shorn.some((entry) => entry.attribute === attribute)) {
         this.shorn.push({ attribute, kept: Float32Array.from(attribute.array) });
       }
-      for (let index = 0; index < attribute.count; index += 1) {
-        if (near.containsPoint(root.fromBufferAttribute(attribute, index).applyMatrix4(growth.matrixWorld))) {
-          attribute.setW(index, 0);
-        }
-      }
-      attribute.needsUpdate = true;
+      const tufts = Array.from({ length: attribute.count }, (_, index) => index).filter((index) =>
+        near.containsPoint(root.fromBufferAttribute(attribute, index).applyMatrix4(growth.matrixWorld))
+      );
+      this.withering.push({ attribute, tufts, left: WITHER });
     }
   }
 
@@ -949,6 +963,7 @@ export class MineMode {
     this.work(real, time);
     this.feedChunks();
     this.simulate(real, time);
+    this.wither(time);
     this.fly(real);
     this.finish(real, time);
     this.particles.advance(time, this.stage.camera);
@@ -963,7 +978,7 @@ export class MineMode {
 
   private get idle(): boolean {
     return (
-      this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 &&
+      this.press === null && this.aimed === null && this.flights.length === 0 && this.placing.length === 0 && this.fading.size === 0 && this.withering.length === 0 &&
       !this.tool.busy && !this.particles.busy && this.rubble?.settled !== false && this.kicked.lengthSq() < 1e-10 &&
       Math.abs(this.exploded - this.settings.explode) < 1e-3 &&
       ![...this.chunks.values()].some(({ feed, waiting, pickup, reach, material }) => pickup || waiting !== null || feed?.busy === true || (!pickup && reach > material.reach + 1e-3))
@@ -1208,6 +1223,7 @@ export class MineMode {
     this.flights = [];
     this.materials.forEach((material) => material.dispose());
     this.materials.clear();
+    this.withering = [];
     this.shorn.splice(0).forEach(({ attribute, kept }) => {
       attribute.copyArray(kept);
       attribute.needsUpdate = true;

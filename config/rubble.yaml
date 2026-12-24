@@ -25,6 +25,8 @@ break:
   fastest: 2.8
   # Share of the push that goes away from the blow rather than along it.
   away: 0.6
+  # Share of it that is left upwards, against the weight of the rock.
+  lift: 0.25
 
 # Broken faces on each other, by the way a material breaks. `burst` is the speed at which
 # pieces fly apart by the tension they held; only glassy rock has any.
@@ -58,7 +60,10 @@ physics:
   # Space between the hulls of neighbours, so that they start at rest beside each other.
   margin: 0.003
   # Pieces that move clear of each other fill out by steps of `grow` to their whole hull,
-  # as long as it reaches no deeper than `clear` into anything.
+  # as long as it reaches no deeper than `clear` into what stands still and `crowd` into each other,
+  # and only for the first `settling` seconds.
+  crowd: 0.008
+  settling: 2.2
   grow: 0.1
   clear: 0.02
   # Hulls are cut back where they reach into surroundings; pieces that would lose more than this share stay stuck.

@@ -29,7 +29,8 @@
     "momentum": 24,
     "reach": 0.8,
     "fastest": 2.8,
-    "away": 0.6
+    "away": 0.6,
+    "lift": 0.25
   },
   "styles": {
     "blocks": {
@@ -82,6 +83,8 @@
     "friction": 0.8,
     "bounce": 0.03,
     "margin": 0.003,
+    "crowd": 0.008,
+    "settling": 2.2,
     "grow": 0.1,
     "clear": 0.02,
     "stuck": 0.42,
