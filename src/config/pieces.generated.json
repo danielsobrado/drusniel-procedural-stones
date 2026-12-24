@@ -222,14 +222,14 @@
     "inset": 0.09,
     "floor": 0.12,
     "budget": {
-      "face": 310000,
+      "face": 285000,
       "boulder": 45000,
       "loose": 45000
     },
     "distantShare": 0.12,
     "face": {
       "around": 2.4,
-      "least": 1.8,
+      "least": 2.3,
       "stretch": 1.35,
       "vary": [
         0.8,
