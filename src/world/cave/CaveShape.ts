@@ -34,8 +34,8 @@ export interface CaveControls {
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
 const PROFILE: readonly (readonly [number, number, number])[] = [
-  [-0.2, 1.5, 0.62], [0, 0.62, 0.4], [0.07, 0.56, 0.4], [0.2, 0.62, 0.5], [0.33, 0.7, 0.6], [0.4, 0.98, 0.84],
-  [0.56, 1.04, 1], [0.78, 0.98, 0.94], [0.92, 0.7, 0.66], [1.03, 0.3, 0.3], [1.2, 0.1, 0.1]
+  [-0.2, 1.4, 0.95], [0, 0.66, 0.66], [0.07, 0.6, 0.6], [0.15, 0.84, 0.74], [0.3, 0.98, 0.86], [0.42, 0.74, 0.74], [0.45, 0.76, 0.76],
+  [0.56, 1.06, 1], [0.78, 1, 0.96], [0.92, 0.7, 0.66], [1.03, 0.3, 0.3], [1.2, 0.1, 0.1]
 ];
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -106,11 +106,11 @@ const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz:
 
 /** Side rooms, by share of the length, side, how far out, height and radii. */
 const ROOMS = [
-  [0.4, 1, 1.25, 0.24, 1.5, 1.35, 1.9], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+  [0.41, 1, 1.35, 0.26, 1.9, 1.5, 1.35], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
-  [0.675, 1, 0.86, 0.12, 1.55, 1.55, 1.7], [0.47, 1, 0.98, 0.3, 0.8, 2.2, 0.75], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.5, 1, 0.86, 0.35, 0.6, 2.6, 0.62], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
 ] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
@@ -172,7 +172,9 @@ export class CaveShape {
     const { width, height, roof } = this.controls;
     const swell = fieldNoise(x * 0.16 + 9, 0.5, z * 0.16, this.seed + 71);
     const crevasse = Math.abs(fieldNoise(x * 0.12 + 3, 1.5, z * 0.3 + x * 0.1, this.seed + 73) - 0.5);
-    const top = height + roof * (0.45 + 1.1 * swell) - Math.max(0, 0.05 - crevasse) * 14 * roof;
+    // Thinner to the right, where more daylight comes through.
+    const slant = Math.max(-1, Math.min(1, (x - this.middle(z)) / (width / 2)));
+    const top = height + roof * (0.5 + 1.1 * swell - 0.42 * slant) - Math.max(0, 0.05 - crevasse) * 14 * roof;
     const side = Math.abs(x - this.middle(z)) - width / 2 - roof * 1.3;
     const front = -this.half - z + y * 0.16 - swell * 0.7;
     return Math.max((y - top) * 0.92, side, front, z - this.half - roof);

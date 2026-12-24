@@ -46,7 +46,7 @@ export interface CaveQuality {
 }
 
 /** Red dies first in ice, blue last; per metre at depth 1. */
-const ABSORB: Colour = [0.95, 0.24, 0.085];
+const ABSORB: Colour = [0.95, 0.175, 0.07];
 const FORMS = 6;
 const WORLD_VERTEX = `
 varying vec3 vWorld;
@@ -95,7 +95,7 @@ void main() {
   float hx = gravelHeight(vWorld.xz + vec2(step_, 0.0), other);
   float hz = gravelHeight(vWorld.xz + vec2(0.0, step_), other);
   float calm = 1.0 / (1.0 + far * 0.1);
-  vec3 n = normalize(vFacing - vec3(hx - h, 0.0, hz - h) / step_ * 0.85 * calm);
+  vec3 n = normalize(vFacing - vec3(hx - h, 0.0, hz - h) / step_ * 0.7 * calm);
   float grain = caveNoise(vWorld.xz * 160.0);
   vec3 albedo = mix(vec3(0.030, 0.031, 0.034), vec3(0.11, 0.10, 0.092), name * name) * (0.7 + 0.6 * grain);
   albedo *= 0.35 + 0.65 * smoothstep(0.0, 0.022, h);

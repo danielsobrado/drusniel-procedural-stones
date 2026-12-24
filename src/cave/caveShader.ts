@@ -200,7 +200,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   vec4 cup = texture2D(uIceRipple, wall / 2.6);
   vec4 fine = texture2D(uIceRipple, wall / 0.83 + 0.37);
   float close = 1.0 / (1.0 + far * 0.12);
-  vec2 slope = (cup.xy - 0.5) * 0.42 + (fine.xy - 0.5) * 0.3 * close;
+  vec2 slope = (cup.xy - 0.5) * 0.75 + (fine.xy - 0.5) * 0.6 * close;
   vec3 n = normalize(face - (round * slope.x + along * slope.y) * (1.0 - 0.5 * fresh));
   float facing = max(dot(n, -view), 0.02);
 
@@ -225,7 +225,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     vec4 inside = texture2D(uIceStructure, place * (1.0 + 0.23 * index));
     vec4 other = texture2D(uIceStructure, place.yx * vec2(0.41, -0.47) + 0.2);
     // Light from above, tinted by the ice it crossed, and what came in by the openings.
-    float thick = max(at.y + (other.a - 0.5) * 3.2 - proud * 0.5, 0.05);
+    float thick = max(at.y + (other.a - 0.5) * 5.0 - proud * 0.6, 0.05);
     vec3 glow = uCaveRoof * caveThrough(thick + deep * 0.8);
     glow += (uCaveMouth * at.z * 1.3 + uCaveRoof * at.w * 0.9) * caveThrough(0.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.3 + deep * 2.0) * 0.12;
@@ -235,7 +235,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
     float bubble = inside.b * uIceInside.z * (1.0 - share);
     float dense = clamp(0.1 + cloud * uIceInside.w * 0.3 + fibre * 0.62 + sheet * 0.6 + bubble * 0.75, 0.0, 0.92);
     // Clear ice is dark; fractures and fibres turn the light towards the eye.
-    vec3 seen = glow * (0.42 + 0.5 * cloud + fibre * 1.5 + sheet * 1.9 + bubble * 2.0);
+    vec3 seen = glow * (0.26 + 0.5 * cloud + fibre * 1.7 + sheet * 2.2 + bubble * 2.0);
     light += left * dense * seen;
     left *= 1.0 - dense;
   }
@@ -243,9 +243,13 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   light += left * uCaveRoof * caveThrough(behind.y + 2.3) * 0.55;
 
   // Ridges between the hollows are thin, so more light gets through them.
-  float ridge = smoothstep(0.1, 1.0, proud);
-  light *= 0.72 + 0.5 * ridge + 0.28 * smoothstep(0.2, -0.8, proud) * 0.0;
-  light *= mix(0.62, 1.0, smoothstep(-1.0, 0.1, proud));
+  float ridge = smoothstep(0.15, 1.0, proud);
+  float hollow = smoothstep(0.1, -0.9, proud);
+  light *= mix(vec3(1.0), vec3(0.3, 0.5, 0.66), hollow) * (1.0 + 0.75 * ridge);
+  // Light travels inwards from the openings, so faces turned to them are the bright ones.
+  vec3 toMouth = normalize(vec3(uIceWall.x * 0.5, uIceWall.w * 0.25, uCaveOpen.x - 2.0) - p);
+  light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
+  light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
 
   float sun = caveSunlit(p + face * 0.25, jitter);
   float turned = max(dot(n, uCaveSun), 0.0);
@@ -268,7 +272,7 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
   // Clear water over it all mirrors the openings.
   vec3 back = reflect(view, n);
   back = normalize(back + face * max(0.0, 0.06 - dot(back, face)));
-  float bounce = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
+  float bounce = 0.045 + 0.955 * pow(1.0 - facing, 4.0);
   float wet = uIceSkin.z * (1.0 - 0.8 * rime) * (1.0 - 0.45 * dirt);
   vec3 mirror = min(caveMirror(p + face * 0.1, back), vec3(5.0));
   light = mix(light, mirror, clamp(bounce * wet, 0.0, 0.85));
@@ -281,33 +285,38 @@ vec3 iceLight(vec3 p, vec3 face, vec3 eye, float proud, float fresh) {
 export const GROUND_LIGHT = `
 /** Round stones packed on the ground: height, and what tells one from the next. */
 vec3 gravelAt(vec2 p) {
+  p += (vec2(caveNoise(p * 0.9), caveNoise(p * 0.9 + 17.0)) - 0.5) * 0.9;
   vec2 cell = floor(p);
   vec2 best = vec2(9.0);
   float name = 0.0;
   for (int y = -1; y <= 1; y += 1) {
     for (int x = -1; x <= 1; x += 1) {
       vec2 at = cell + vec2(x, y);
-      vec2 middle = at + 0.2 + 0.6 * vec2(caveHash(at), caveHash(at + 31.7));
-      float wide = 0.6 + 0.8 * caveHash(at + 11.3);
+      vec2 off = p - at - vec2(caveHash(at), caveHash(at + 31.7));
       float turn = caveHash(at + 5.1) * 3.14;
-      vec2 off = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (p - middle);
-      float away = length(off * vec2(1.0, 1.35)) / wide;
+      off = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * off;
+      off.y *= 1.0 + 0.7 * caveHash(at + 3.3);
+      // Between round and blocky.
+      float away = mix(length(off), max(abs(off.x) * 0.95 + abs(off.y) * 0.4, abs(off.y)), 0.55) / (0.28 + 0.5 * caveHash(at + 11.3));
       if (away < best.x) {
         best = vec2(away, best.x);
         name = caveHash(at + 77.0);
       }
     }
   }
-  return vec3(sqrt(max(0.0, 1.0 - best.x * best.x * 1.9)), name, best.x);
+  float dome = max(0.0, 1.0 - best.x * best.x);
+  return vec3(pow(dome, 0.42) * (0.55 + 0.45 * name), name, best.x);
 }
 float gravelHeight(vec2 p, out float name) {
-  vec3 a = gravelAt(p / 0.17);
-  vec3 b = gravelAt(p / 0.062 + 13.0);
-  vec3 c = gravelAt(p / 0.026 + 5.0);
-  float big = a.x * step(0.45, a.y);
-  float height = max(big * 0.045, max(b.x * 0.02 * step(0.25, b.y), c.x * 0.009));
-  name = big * 0.045 >= height ? a.y : b.x * 0.02 >= height ? b.y : c.y;
-  return height;
+  vec3 a = gravelAt(p / 0.13);
+  vec3 b = gravelAt(p / 0.05 + 13.0);
+  vec3 c = gravelAt(p / 0.021 + 5.0);
+  float big = a.x * step(0.62, a.y) * 0.05;
+  float mid = b.x * step(0.3, b.y) * 0.02;
+  float small = c.x * 0.009;
+  float height = max(big, max(mid, small));
+  name = big >= height ? a.y : mid >= height ? b.y : c.y;
+  return height + 0.004 * caveNoise(p * 1.5);
 }
 
 /** Dark wet rock. */
