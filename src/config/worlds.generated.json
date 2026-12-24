@@ -45,6 +45,15 @@
       ]
     },
     {
+      "label": "Hamlets",
+      "description": "Trails to climb and homes beside them, with people about.",
+      "presets": [
+        "canyon-hamlet",
+        "mountain-hamlet",
+        "valley-hamlet"
+      ]
+    },
+    {
       "label": "Volcanic",
       "description": "Basalt columns and dark crystal rock.",
       "presets": [

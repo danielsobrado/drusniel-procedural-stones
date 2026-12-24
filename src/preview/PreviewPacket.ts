@@ -18,6 +18,8 @@ export interface PackedMesh {
   readonly place?: number;
   /** Index of the home the mesh is. */
   readonly home?: number;
+  /** Trodden ground of a trail. */
+  readonly worn?: boolean;
   readonly geometry: PackedGeometry;
   readonly position: readonly number[];
   readonly quaternion: readonly number[];
@@ -78,6 +80,7 @@ export function packMesh({ geometry, position, quaternion, scale, userData }: TH
   return {
     place: userData.place as number | undefined,
     home: userData.home as number | undefined,
+    worn: userData.worn as boolean | undefined,
     geometry: packGeometry(geometry),
     position: position.toArray(),
     quaternion: quaternion.toArray(),
@@ -89,6 +92,7 @@ export function unpackMesh(packed: PackedMesh, material: THREE.Material): THREE.
   const mesh = new THREE.Mesh(unpackGeometry(packed.geometry), material);
   mesh.userData.place = packed.place;
   mesh.userData.home = packed.home;
+  mesh.userData.worn = packed.worn;
   mesh.position.fromArray(packed.position);
   mesh.quaternion.fromArray(packed.quaternion);
   mesh.scale.fromArray(packed.scale);

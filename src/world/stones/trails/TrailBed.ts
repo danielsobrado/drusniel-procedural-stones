@@ -258,7 +258,7 @@ export function meshBed(bed: TrailBed, wear: number, seed: number, detail: numbe
     }
     const sway = (salt: number): number => (fieldNoise(column * 0.73 + 0.2, salt, row * 0.73 + 0.2, seed) - 0.5) * 2 * JITTER * cell;
     const [x, z] = [min[0] + column * cell + sway(0.5), min[2] + row * cell + sway(7.5)];
-    const { edge, height } = bed.at(x, z);
+    const { edge, height, level } = bed.at(x, z);
     let index = -1;
     if (edge < mesh.reach + cell) {
       const lump = fieldNoise(x / BED_PERIOD, 0.5, z / BED_PERIOD, seed + 3) - 0.5;
@@ -267,7 +267,8 @@ export function meshBed(bed: TrailBed, wear: number, seed: number, detail: numbe
       index = positions.length / 3;
       positions.push(
         x,
-        height + 0.03 + lump * 2 * relief.bed * (1 + wear) - trodden * relief.rut * wear - Math.max(0, edge + 0.1 - ragged) * 0.8,
+        // The bed stays level where the rock beside it climbs.
+        Math.min(height, level) + 0.03 + lump * 2 * relief.bed * (1 + wear) - trodden * relief.rut * wear - Math.max(0, edge + 0.1 - ragged) * 0.8,
         z
       );
     }

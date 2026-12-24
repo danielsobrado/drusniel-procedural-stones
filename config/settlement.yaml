@@ -2,11 +2,11 @@
 
 trail:
   # Spacing of the map a route is searched on, and room kept round the rock.
-  map: { pitch: 0.75, mostCells: 110, margin: 6.5 }
+  map: { pitch: 0.75, mostCells: 110, margin: 6.5, approach: 7 }
   # Steepest that the walked terrain rises, and how far it leans from cutting (0) to filling (1).
-  terrain: { slope: 44, fill: 0.14, smooth: 2 }
+  terrain: { slope: 46, fill: 0.2, smooth: 2 }
   # Extra cost per metre walked: per metre of rock cut away or built up, per half turn, behind the rock, and beside another trail.
-  cost: { cut: 0.35, fill: 1.1, turn: 5, behind: 0.7, wander: 1.6 }
+  cost: { cut: 0.35, fill: 0.8, turn: 5, behind: 0.7, wander: 1.6 }
   # Metres worth walking for each metre gained, and what tells against a viewpoint with rock overhead.
   goal: { perMetre: 45, overhead: 6, leastAway: 6, apart: 5 }
   sample: 0.45
@@ -42,7 +42,7 @@ homes:
   # Half the length of a site for a home of size 1, and the room kept free over it.
   site: { radius: 3.3, headroom: 6.5, clear: 1.1 }
   # Most rock that is cut away or built up for a site.
-  most: { cut: 3.5, fill: 0.9 }
+  most: { cut: 4.5, fill: 2.4 }
   # Sizes of a home of size 1: footprint, height of the walls, rise of the roof per metre, its overhang, and how far walls lean in per metre.
   styles:
     snow: { label: Stone and hide, wide: 4.3, deep: 3.7, walls: 2.3, pitch: 0.95, eaves: 0.36, batter: 0.09 }
@@ -53,12 +53,12 @@ homes:
   # Mesh cells of walls, and how far their courses of stone or brick are broken and their faces wander.
   masonry:
     snow: { cell: 0.15, block: [0.62, 0.34], breaks: 0.16, joint: 0.07, round: 0.14, warp: 0.1 }
-    desert: { cell: 0.155, block: [0.5, 0.2], breaks: 0.035, joint: 0.012, round: 0.26, warp: 0.11 }
+    desert: { cell: 0.155, block: [0.5, 0.2], breaks: 0.02, joint: 0.008, round: 0.24, warp: 0.075 }
     valley: { cell: 0.16, block: [0.55, 0.32], breaks: 0.13, joint: 0.06, round: 0.1, warp: 0.07 }
   # Linear colours.
   colours:
     stone: [0.17, 0.165, 0.16]
-    mud: [0.42, 0.235, 0.125]
+    mud: [0.5, 0.3, 0.17]
     log: [0.17, 0.095, 0.045]
     plank: [0.21, 0.125, 0.065]
     grey: [0.2, 0.17, 0.135]

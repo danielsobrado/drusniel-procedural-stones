@@ -47,9 +47,9 @@ export class HeightMap {
   }
 }
 
-/** Height of the highest rock over every point of a map, or 0. */
-export function measureTerrain({ distance, bounds: { min, max } }: TrailRock): HeightMap {
-  const { pitch: finest, mostCells, margin } = SETTLEMENT_CONFIG.trail.map;
+/** Height of the highest rock over every point of a map that reaches `margin` past the rock, or 0. */
+export function measureTerrain({ distance, bounds: { min, max } }: TrailRock, margin: number): HeightMap {
+  const { pitch: finest, mostCells } = SETTLEMENT_CONFIG.trail.map;
   const [wide, deep] = [max[0] - min[0] + margin * 2, max[2] - min[2] + margin * 2];
   const pitch = Math.max(finest, Math.max(wide, deep) / mostCells);
   const map = new HeightMap(min[0] - margin, min[2] - margin, pitch, Math.ceil(wide / pitch) + 1, Math.ceil(deep / pitch) + 1);

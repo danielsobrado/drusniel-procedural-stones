@@ -62,8 +62,11 @@ const HAIRPIN_WIDTH = 1.35;
 const WAVE_PERIOD = 4.2;
 /** Shortest trail worth cutting. */
 const LEAST_LENGTH = 6;
+/** Height from which a home stands on the rock and not at its foot. */
+const PERCHED = 1;
 const HOME_SPACING = 1.12;
-const SITE_TURNS = [0, 0.35, -0.35, 0.8, -0.8] as const;
+/** Turn from the trail's side, and metres set back from it. */
+const SITE_PLACES = [[0, 0], [0.4, 0], [-0.4, 0], [0.8, 0.6], [-0.8, 0.6], [0.25, 2.4], [-0.25, 2.4]] as const;
 
 type Point = readonly [number, number];
 
@@ -124,12 +127,16 @@ class TrailPlanner {
   private readonly random: StoneRandom;
   private readonly trails: Trail[] = [];
   private readonly sites: HomeSite[] = [];
+  private readonly approach: number;
   private readonly middle: Point;
   private readonly front: number;
 
   public constructor(private readonly rock: TrailRock, private readonly seed: number, private readonly wish: PathPlan) {
     this.random = StoneRandom.fromSeed(seed).fork('trails');
-    this.rockMap = measureTerrain(rock);
+    const { margin, approach } = SETTLEMENT_CONFIG.trail.map;
+    // Homes need ground beside the way in.
+    this.approach = wish.homes > 0 ? approach * wish.homeSize : 0;
+    this.rockMap = measureTerrain(rock, margin + this.approach);
     this.walked = walkedTerrain(this.rockMap);
     const { min, max } = rock.bounds;
     this.middle = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
@@ -172,7 +179,7 @@ class TrailPlanner {
     while (away > 1 && free(away - 0.5)) {
       away -= 0.5;
     }
-    return at(away + START_ROOM);
+    return at(away + START_ROOM + this.approach);
   }
 
   private trail(index: number): Trail | undefined {
@@ -264,11 +271,11 @@ class TrailPlanner {
         const [before, after] = [points[at - 1], points[at + 1]];
         const along = Math.atan2(after.x - before.x, after.z - before.z);
         for (const side of [1, -1]) {
-          for (const turn of SITE_TURNS) {
+          for (const [turn, away] of SITE_PLACES) {
             const heading = along + side * (Math.PI / 2 + turn);
-            const reach = point.half + radius + site.clear * 0.4;
+            const reach = point.half + radius + site.clear * 0.4 + away;
             const [x, z] = [point.x + Math.sin(heading) * reach, point.z + Math.cos(heading) * reach];
-            const cost = this.siteCost(x, point.y, z, radius) + random.signed(0.6);
+            const cost = this.siteCost(x, point.y, z, radius) + away * 0.3 + random.signed(0.6);
             if (cost < least) {
               least = cost;
               best = { x, y: point.y, z, radius, yaw: heading + Math.PI, trail, point: at };
@@ -304,10 +311,10 @@ class TrailPlanner {
       return Infinity;
     }
     // Homes on ledges are worth some digging; on the ground they gather round the way in.
-    const perched = this.sites.filter((other) => other.y > 0.8).length;
+    const perched = this.sites.filter((other) => other.y > PERCHED).length;
     const wanted = perched * 2 <= this.sites.length ? Math.min(2.5, y) : 0;
     const crowd = this.sites.filter((other) => Math.hypot(other.x - x, other.z - z) < radius * 4).length;
-    return cut * 0.9 + fill * 3.5 - shelter * 2.2 - wanted * 1.6 - Math.min(1, crowd) * 0.8 + Math.max(0, this.middle[1] - z) * 0.35;
+    return cut * 0.9 + fill * (y > PERCHED ? 0.9 : 3.5) - shelter * 2.2 - wanted * 2.2 - Math.min(1, crowd) * 0.8 + Math.max(0, this.middle[1] - z) * 0.35;
   }
 }
 

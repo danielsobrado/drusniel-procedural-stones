@@ -18,6 +18,8 @@ import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
 import { PIECE_CONFIG } from '../config/pieceConfig';
+import { SETTLEMENT_CONFIG } from '../config/settlementConfig';
+import { FROM_SCENE } from '../settlement/PathSettings';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import type { PieceControls, PieceScope, SourceKind } from '../stones/RockSource';
 import { levelSetOf, normalizeLevels, withLevel, type LevelSpec } from '../stones/DetailLevels';
@@ -117,17 +119,18 @@ export interface ControlGroup {
   readonly restore?: (draft: ProjectState, start: ProjectState) => void;
 }
 
-type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'walk' | 'brush';
+type NumberSection = 'cluster' | 'formation' | 'paths' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'walk' | 'brush';
 
 /** Controls that trade speed for detail rather than change the design. */
 const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
 
 const OPTIONAL_KEYS = new Set(['light.stars', 'light.aurora', 'light.auroraHue']);
-const OPTIONAL_SECTIONS: ReadonlySet<NumberSection> = new Set(['weather', 'post']);
+const OPTIONAL_SECTIONS: ReadonlySet<NumberSection> = new Set(['weather', 'post', 'paths']);
 
 const REASONS: Record<NumberSection, StateChangeReason> = {
   cluster: 'cluster',
   formation: 'formation',
+  paths: 'formation',
   field: 'field',
   floor: 'floor',
   light: 'light',
@@ -522,6 +525,41 @@ const FORMATION_GROUP: ControlGroup = {
   controls: [stoneControl('seed'), ...sectionControls('formation'), FIGURE_CONTROL]
 };
 
+/** Settings that move nothing on stage but lights and people. */
+const LIVELY_KEYS = new Set(['paths.lights', 'paths.villagers']);
+
+function pathGroup({ paths }: ProjectState): ControlGroup {
+  const controls = sectionControls('paths').map((control): RangeControl =>
+    LIVELY_KEYS.has(control.id) ? { ...control, reason: 'light' } : control
+  );
+  const [count, ...rest] = controls;
+  const auto = { id: FROM_SCENE, label: 'As the ground' };
+  const homes = rest.findIndex(({ id }) => id === 'paths.homes');
+  const surface = choice(
+    'chips', 'paths.surface', 'Trodden surface', [auto, ...labelled(SETTLEMENT_CONFIG.surfaces)], 'formation',
+    (state) => state.paths.surface,
+    (draft, value) => {
+      draft.paths.surface = value as ProjectState['paths']['surface'];
+    }
+  );
+  const style = choice(
+    'chips', 'paths.style', 'Style of homes', [auto, ...labelled(SETTLEMENT_CONFIG.homes.styles)], 'formation',
+    (state) => state.paths.style,
+    (draft, value) => {
+      draft.paths.style = value as ProjectState['paths']['style'];
+    }
+  );
+  const trails: readonly Control[] = [...rest.slice(0, homes), surface];
+  const settled: readonly Control[] = [rest[homes], style, ...rest.slice(homes + 1)];
+  return {
+    id: 'paths',
+    tab: 'shape',
+    label: 'Paths and homes',
+    note: 'Walkable trails cut into the rock, up to a viewpoint. Homes stand beside them, and people stroll between.',
+    controls: paths.count === 0 ? [count] : [count, ...trails, ...settled]
+  };
+}
+
 function lightGroups({ surface }: ProjectState): ControlGroup[] {
   const environment = choice(
     'select',
@@ -882,7 +920,7 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
     ...pieceGroups(state, picked),
     ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
     ...(state.mode === 'cluster' ? [levelGroup(state)] : []),
-    ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
+    ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP, pathGroup(state)] : []),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,

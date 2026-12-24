@@ -9,6 +9,7 @@ import type { PathSettings } from '../settlement/PathSettings';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
 import { DESERT_PRESETS } from './presets/desert';
+import { HAMLET_PRESETS } from './presets/hamlets';
 import { SNOW_PRESETS } from './presets/snow';
 import { WORLD_PRESETS } from './presets/worlds';
 
@@ -582,5 +583,6 @@ export const STONE_PRESETS: readonly StonePreset[] = [
   },
   ...DESERT_PRESETS,
   ...WORLD_PRESETS,
-  ...SNOW_PRESETS
+  ...SNOW_PRESETS,
+  ...HAMLET_PRESETS
 ];

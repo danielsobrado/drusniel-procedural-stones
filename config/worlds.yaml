@@ -10,6 +10,9 @@ worlds:
   - label: Alpine and snow
     description: Frost-split granite under snow and cold light.
     presets: [frozen-shore, glacier-field, high-country, snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
+  - label: Hamlets
+    description: Trails to climb and homes beside them, with people about.
+    presets: [canyon-hamlet, mountain-hamlet, valley-hamlet]
   - label: Volcanic
     description: Basalt columns and dark crystal rock.
     presets: [basalt-columns, mossy-basalt, umbral-crystal]

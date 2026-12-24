@@ -33,6 +33,7 @@ import { DRESSING_NAME } from '../dressing/SprigMesh';
 import { StageDressing } from '../dressing/StageDressing';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
+import { SETTLEMENT_NAME, SettlementView } from './SettlementView';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
@@ -191,6 +192,8 @@ export class LabRenderer {
   public readonly floor = new FloorSystem();
   /** Outlines round picked rocks; pictures and exports leave them out. */
   public readonly highlight = new RockHighlight(INTERFACE_CONFIG.highlight);
+  /** Lights in windows and people on trails. */
+  public readonly settlement = new SettlementView();
   private readonly dressing = new StageDressing();
   private readonly host: HTMLElement;
   public readonly canvas: HTMLCanvasElement;
@@ -279,7 +282,7 @@ export class LabRenderer {
     );
 
     this.scene.add(this.stoneGroup);
-    this.stoneGroup.add(this.dressing.growth);
+    this.stoneGroup.add(this.dressing.growth, this.settlement.group);
     this.scene.add(this.dressing.cover);
 
     this.resize();
@@ -789,6 +792,7 @@ export class LabRenderer {
           object.name !== FIGURE_NAME &&
           object.name !== SKY_NAME &&
           object.name !== WEATHER_NAME &&
+          object.name !== SETTLEMENT_NAME &&
           object.name !== 'lab-terrain'
         ) {
           meshes.push(object);
@@ -944,7 +948,7 @@ export class LabRenderer {
     const now = performance.now();
     const elapsed = now - this.lastFrameStart;
     const moving =
-      this.steering || this.turntable || this.weather.moving || this.updateListener !== null;
+      this.steering || this.turntable || this.weather.moving || this.settlement.moving || this.updateListener !== null;
     const active = moving || this.world !== null || this.frameListener !== null;
     const asleep = !active && now > this.awakeUntil;
     if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
@@ -974,6 +978,7 @@ export class LabRenderer {
       this.stoneGroup.rotation.y += TURN_RATE * Math.min(elapsed, LONGEST_STEP);
     }
     this.weather.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+    this.settlement.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
     if (!this.asleep) {
       this.chain?.stir();
     }

@@ -188,6 +188,8 @@ export class App {
   /** Formation that already stands on stage as a coarse mesh. */
   private roughed = '';
   private floorShape = '';
+  /** Trails and homes of the scene on stage. */
+  private trails: PreviewPacket['trails'];
   private dressed = '';
   private opened = (): void => undefined;
   /** Resolves when there is something to look at. */
@@ -481,6 +483,14 @@ export class App {
   }
 
   private applyLighting(state: ProjectState): void {
+    const { paths, light, seed } = state;
+    const sparse = this.renderer.qualityTier(state.surface.quality).rockDetail < 1;
+    this.renderer.settlement.show(this.trails, {
+      lights: paths.lights,
+      villagers: sparse ? Math.ceil(paths.villagers / 2) : paths.villagers,
+      sun: light.elevation,
+      seed
+    });
     this.renderer.setLighting(state.environment, state.light, state.surface, this.stageRadius);
     this.renderer.setAmbience(state.weather, state.post, {
       reach: this.stageRadius,
@@ -696,6 +706,7 @@ export class App {
       }
       this.shown = { key, packet: current, sculpted: false };
     }
+    this.trails = current.trails;
     if (state.mode === 'walk') {
       const meshes = this.stonesOnStage();
       const scene = buildSceneCollision(meshes, current.bounds.radius);
@@ -721,6 +732,9 @@ export class App {
   private placesOnStage(): { readonly place: number; readonly stones: readonly THREE.Mesh[] }[] {
     const rocks = new Map<number, THREE.Mesh[]>();
     this.stonesOnStage().forEach((stone, index) => {
+      if (stone.userData.home !== undefined || stone.userData.worn === true) {
+        return;
+      }
       const place = placeOf(stone, index);
       rocks.set(place, [...(rocks.get(place) ?? []), stone]);
     });
@@ -847,6 +861,7 @@ export class App {
   }
 
   private stageField(state: ProjectState): void {
+    this.trails = undefined;
     this.builder.cancel();
     this.shown = null;
     this.floorShape = '';
@@ -970,6 +985,7 @@ export class App {
     this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.applyFloorSurface(state);
     this.adoptMaterial(material, state);
+    this.trails = undefined;
     this.renderer.showSingleMode();
     this.renderer.clearStones();
     for (const stone of stones) {
@@ -1597,6 +1613,7 @@ export class App {
       const files = await exportLevels(chosen.map((index) => levels[index]), {
         ...options,
         name,
+        places: this.trails,
         surface: resolveSurfaceTexture(state.stages, state.textureKey, LAB_TEXTURES)
       });
       if (files.length === 1) {

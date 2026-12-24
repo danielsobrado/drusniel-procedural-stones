@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { LevelSpec } from '../stones/DetailLevels';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import { writeGlb } from './exporters';
@@ -28,6 +29,8 @@ export interface LevelExportOptions {
   /** Join the stones of a level into one mesh. */
   readonly joined: boolean;
   readonly surface?: StoneSurfaceTexture;
+  /** Trails and homes, written as empty nodes. */
+  readonly places?: TrailPlan;
 }
 
 export interface ExportFile {
@@ -104,6 +107,37 @@ function collisionNodes(
     : [named(merged(shapes), `${base}-colonly`)];
 }
 
+const round = (value: number): number => Math.round(value * 1000) / 1000;
+
+/** Empty nodes for the start, rests and viewpoint of every trail and for every home, with what a game needs of them. */
+function placeNodes(places: TrailPlan | undefined): THREE.Object3D[] {
+  if (places === undefined) {
+    return [];
+  }
+  const node = (name: string, [x, y, z]: readonly [number, number, number], data: object = {}, yaw = 0): THREE.Object3D => {
+    const place = new THREE.Object3D();
+    place.name = name;
+    place.position.set(x, y, z);
+    place.rotation.y = yaw;
+    place.userData = { ...data };
+    return place;
+  };
+  return [
+    ...places.trails.flatMap(({ points, rests, viewpoint }, index) => {
+      const [{ x, y, z }] = points;
+      const line = points.map((point) => [point.x, point.y, point.z, point.half].map(round));
+      return [
+        node(`trail_${index}_start`, [x, y, z], { points: line }),
+        ...rests.map((rest, at) => node(`trail_${index}_rest_${at}`, rest)),
+        node(`trail_${index}_viewpoint`, viewpoint)
+      ];
+    }),
+    ...places.homes.map(({ x, y, z, yaw, style, size, door, trail, point }, index) =>
+      node(`home_${index}`, [x, y, z], { style, size, trail, point, door: door.map(round) }, yaw)
+    )
+  ];
+}
+
 function disposeNode(root: THREE.Object3D): void {
   root.traverse((node) => {
     if (node instanceof THREE.Mesh) {
@@ -115,7 +149,7 @@ function disposeNode(root: THREE.Object3D): void {
 /** Write levels as binary glTF: all in one file with MSFT_lod and `_LODn` names, or a file each. */
 export async function exportLevels(
   levels: readonly ExportLevel[],
-  { name, layout, collision, joined, surface }: LevelExportOptions
+  { name, layout, collision, joined, surface, places }: LevelExportOptions
 ): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
@@ -136,7 +170,7 @@ export async function exportLevels(
       root.name = name;
       const first = levels.indexOf(chosen[0]);
       const nodes = chosen.map(({ meshes }, index) => levelNode(meshes, nameOf(first + index), skin, joined));
-      root.add(...nodes, ...(first === 0 ? collisionOf(nameOf(0)) : []));
+      root.add(...nodes, ...(first === 0 ? [...collisionOf(nameOf(0)), ...placeNodes(places)] : []));
       const plugins = nodes.length > 1 ? [lodPlugin(nodes, chosen)] : [];
       files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins)) });
       disposeNode(root);

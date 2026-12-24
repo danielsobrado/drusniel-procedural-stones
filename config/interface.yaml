@@ -83,6 +83,16 @@ walkPlaces:
   scene: Rock scene
 
 labels:
+  paths:
+    count: Trails
+    width: Width (m)
+    grade: Steepest grade (°)
+    climb: How high they climb
+    rests: Rest spots
+    homes: Homes
+    homeSize: Size of homes
+    lights: Lit windows
+    villagers: People
   stone: { valueScale: Brightness }
   cluster:
     seed: Cluster seed
