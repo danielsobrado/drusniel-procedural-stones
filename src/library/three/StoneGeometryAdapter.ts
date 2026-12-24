@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { PartMaterial } from '../rockScene';
 import type { StoneSurfaceData } from '../../stones/StoneSurface';
 import type { StoneMeshData } from '../../world/stones/StoneGeometry';
 
@@ -27,12 +28,19 @@ export function createStoneGeometry(mesh: StoneMeshData): THREE.BufferGeometry {
   return finalizeGeometry(geometry, mesh.indices);
 }
 
+/** Where each vertex of a body lies in the vein field: its origin, and 2 for rock or 3 for solid ore. */
+export function veinAttribute({ origin, solid }: Pick<PartMaterial, 'origin' | 'solid'>, vertexCount: number): THREE.BufferAttribute {
+  const place = [...origin, solid ? 3 : 2];
+  return new THREE.BufferAttribute(Float32Array.from({ length: vertexCount * 4 }, (_, at) => place[at % 4]), 4);
+}
+
 /** Map a mesh and its surface data onto the geometry attributes the stone material reads. */
 export function createStoneAssetGeometry(asset: {
   readonly mesh: StoneMeshData;
   readonly surface: StoneSurfaceData;
+  readonly material?: PartMaterial;
 }): THREE.BufferGeometry {
-  const { mesh, surface } = asset;
+  const { mesh, surface, material } = asset;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));
@@ -50,5 +58,8 @@ export function createStoneAssetGeometry(asset: {
   );
   geometry.setAttribute('stoneMossColor', new THREE.BufferAttribute(surface.mossColor, 3));
   geometry.setAttribute('stoneLichenColor', new THREE.BufferAttribute(surface.lichenColor, 3));
+  if (material !== undefined) {
+    geometry.setAttribute('vein', veinAttribute(material, mesh.positions.length / 3));
+  }
   return finalizeGeometry(geometry, mesh.indices);
 }

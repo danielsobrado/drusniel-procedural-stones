@@ -351,6 +351,17 @@ paths:
   lights: { min: 0, max: 1, step: 0.01, default: 0.7 }
   villagers: { min: 0, max: 12, step: 1, default: 0 }
 
+# Ore in rock with a material; config/materials.yaml has the materials.
+material:
+  amount: { min: 0, max: 1, step: 0.01, default: 0.55 }
+  thickness: { min: 0.2, max: 3, step: 0.05, default: 1 }
+  size: { min: 0.4, max: 6, step: 0.05, default: 1 }
+  richness: { min: 0, max: 1, step: 0.01, default: 0.75 }
+  exposure: { min: 0.1, max: 1, step: 0.01, default: 0.6 }
+  tarnish: { min: 0, max: 2, step: 0.01, default: 1 }
+  growth: { min: 0, max: 2.5, step: 0.05, default: 1 }
+  seed: { min: 0, max: 9999, step: 1, default: 1 }
+
 walk:
   levels: { min: 0, max: 10, step: 1, default: 3 }
   levelRise: { min: 0.2, max: 2, step: 0.01, default: 0.85 }

@@ -10,6 +10,13 @@ A deterministic rock generator (the library) and a realtime Three.js workshop fo
 
 The headings below mark stages of the Lab, newest first. They are not npm versions. Each picture was rendered from the code of that stage.
 
+## Materials and ore
+
+Under Surface, **Material** says what a rock is made of: common rock, metals, precious stones, ice, salt, glowing ore or
+desert sand crust. Veins run through the whole rock, so a face broken open anywhere shows them going on inside. The Mining
+world has eight places to start from, and `config/materials.yaml` holds every material's numbers. Games read the same field:
+see [materials and ore](docs/library.md#materials-and-ore).
+
 ## V0.8 trails, homes and villagers
 
 - **Trails:** up to three paths wind up a formation to rest spots and a viewpoint, cut into the rock with a trodden bed. Count, width, steepness, winding, wear and climb are sliders, and every tested trail is walked on the real collision mesh.

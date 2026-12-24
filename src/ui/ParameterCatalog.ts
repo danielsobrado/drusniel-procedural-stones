@@ -17,6 +17,8 @@ import {
 import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
+import { MATERIAL_CONFIG } from '../config/materialConfig';
+import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { PIECE_CONFIG } from '../config/pieceConfig';
 import { SETTLEMENT_CONFIG } from '../config/settlementConfig';
 import { FROM_SCENE } from '../settlement/PathSettings';
@@ -36,6 +38,7 @@ import {
   STONE_STYLES,
   type StoneStyle
 } from '../world/stones/StoneLayerShader';
+import { PLAIN_ROCK } from './MaterialTiles';
 import { STONE_PALETTES, type StoneLinearColor, type StonePalette } from '../world/stones/StonePalette';
 
 /** Ranges with more steps than this are picked by number, not by dragging. */
@@ -70,7 +73,7 @@ export interface RangeControl extends ControlBase<number> {
 }
 
 export interface ChoiceControl extends ControlBase<string> {
-  readonly type: 'select' | 'chips' | 'swatches';
+  readonly type: 'select' | 'chips' | 'swatches' | 'materials';
   readonly options: readonly ControlOption[];
 }
 
@@ -560,6 +563,50 @@ function pathGroup({ paths }: ProjectState): ControlGroup {
   };
 }
 
+const MATERIAL_CONTROL: ChoiceControl = {
+  ...choice(
+    'materials', 'material.key', 'Material', [{ id: PLAIN_ROCK, label: 'None' }, ...labelled(MATERIAL_CONFIG.materials)], 'stages',
+    ({ material }) => material?.key ?? PLAIN_ROCK,
+    (draft, value) => {
+      draft.material = normalizeMaterial({ ...draft.material, key: value });
+    }
+  ),
+  words: Object.values(MATERIAL_CONFIG.materials).map(({ label }) => label).concat('ore vein mining mineral metal gem').join(' ')
+};
+
+/** Material controls that act on ore alone, and so on nothing where the whole rock is the material. */
+const VEIN_KEYS = new Set(['amount', 'thickness', 'richness', 'exposure']);
+
+const MATERIAL_CONTROLS = Object.entries(LAB_CONFIG.material).map(([key, range]): RangeControl => ({
+  id: `material.${key}`,
+  type: rangeType(range),
+  label: settingLabel('material', key),
+  words: 'ore vein mining',
+  reason: 'stages',
+  range,
+  read: ({ material }) => material?.[key as 'amount'] ?? range.default,
+  write: (draft, value) => {
+    if (draft.material !== null) {
+      draft.material[key as 'amount'] = value;
+    }
+  }
+}));
+
+function materialGroup({ material }: ProjectState): ControlGroup {
+  const bearsVeins = material !== null && MATERIAL_CONFIG.materials[material.key].vein !== undefined;
+  const shown = MATERIAL_CONTROLS.filter(({ id }) => bearsVeins || !VEIN_KEYS.has(id.split('.')[1]));
+  return {
+    id: 'material',
+    tab: 'surface',
+    label: 'Material',
+    note: 'What the rock is worth mining for. Veins run right through it, richer inside than they look.',
+    controls: material === null ? [MATERIAL_CONTROL] : [MATERIAL_CONTROL, ...shown],
+    restore: (draft, start) => {
+      draft.material = structuredClone(start.material) as MaterialSettings | null;
+    }
+  };
+}
+
 function lightGroups({ surface }: ProjectState): ControlGroup[] {
   const environment = choice(
     'select',
@@ -921,6 +968,7 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
     ...(hasSceneSize(state) ? [SCENE_SIZE_GROUP] : []),
     ...(state.mode === 'cluster' ? [levelGroup(state)] : []),
     ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP, pathGroup(state)] : []),
+    ...(state.mode === 'field' ? [] : [materialGroup(state)]),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
     ...mesh,

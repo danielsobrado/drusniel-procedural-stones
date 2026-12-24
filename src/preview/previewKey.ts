@@ -35,6 +35,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
     isFormationId(archetype) && state.paths.count > 0 && [{ ...state.paths, lights: 0, villagers: 0 }, state.floor.key],
     detail,
     state.source.kind === 'pieces' && state.source,
+    state.material,
     [stageSize(state), state.levels[0].detail],
     mode === 'walk' && [state.walk, state.arena]
   ]);

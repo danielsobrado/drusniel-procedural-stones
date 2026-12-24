@@ -7,6 +7,9 @@ import {
   type GroundHeight,
   type PlacedRock
 } from '../stones/RockComposition';
+import { growOutcrops } from '../mining/Outcrops';
+import { meshVolume, oreVolume, veinOrigin } from '../mining/VeinField';
+import type { Point } from '../mining/MiningTypes';
 import type { StoneFormId } from '../stones/StoneForm';
 import { buildStoneSurfaceData, type StoneSurfaceData } from '../stones/StoneSurface';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
@@ -14,6 +17,16 @@ import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import { normalizeRockRecipe, type RockRecipe } from './RockRecipe';
 
 export type { CompositionOptions as RockSceneOptions, GroundHeight };
+
+/** The material of one body, and where the body lies in its vein field. */
+export interface PartMaterial {
+  /** Key in config/materials.yaml. */
+  readonly key: string;
+  /** Added to a point of the body, in metres, before the field is read. */
+  readonly origin: Point;
+  /** Ore through and through, such as a crystal that stands on the rock. */
+  readonly solid: boolean;
+}
 
 /** One body of a scene: typed arrays and where they go. */
 export interface RockPart {
@@ -34,6 +47,8 @@ export interface RockPart {
   readonly worn?: boolean;
   /** Index in `trails.homes` of the home the part is. */
   readonly home?: number;
+  /** Absent for plain rock and for homes. */
+  readonly material?: PartMaterial;
 }
 
 /** A recipe turned into geometry around the origin, with y up and lengths in metres. */
@@ -68,13 +83,52 @@ function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn
   };
 }
 
+/** Give every body its place in the vein field, and grow ore on the skin where veins come out. */
+function withMaterial(parts: readonly RockPart[], { material, seed }: RockRecipe, rocks: readonly PlacedRock[]): readonly RockPart[] {
+  if (material === null) {
+    return parts;
+  }
+  const bears = (part: RockPart): boolean => part.home === undefined && part.worn !== true;
+  // A formation is one rock in many bodies, so its veins run on from body to body.
+  const whole = parts.some(({ role }) => role !== undefined)
+    ? veinOrigin(material, seed, parts.filter(bears).map(({ mesh: { positions }, scale }) => ({ positions, scale })))
+    : undefined;
+  const outcrops: RockPart[] = [];
+  const bodies = parts.map((part, index): RockPart => {
+    if (!bears(part)) {
+      return part;
+    }
+    const { mesh, scale } = part;
+    const { settings } = rocks[index];
+    const origin = whole ?? veinOrigin(material, settings.seed, [{ positions: mesh.positions, scale }]);
+    const grown = growOutcrops(mesh, scale, material, origin);
+    if (grown !== undefined) {
+      const surface = buildStoneSurfaceData(grown, settings);
+      outcrops.push({ ...part, mesh: grown, surface, material: { key: material.key, origin, solid: true } });
+    }
+    return { ...part, material: { key: material.key, origin, solid: false } };
+  });
+  return [...bodies, ...outcrops];
+}
+
+/** Volume of a closed part in the scene, and of the ore in it, in cubic metres. */
+export function partOre({ mesh, scale, material }: RockPart, recipe: RockRecipe): { readonly volume: number; readonly ore: number } {
+  const positions = mesh.positions.map((value) => value * scale);
+  const settings = recipe.material;
+  if (material === undefined || settings === null) {
+    return { volume: meshVolume({ positions, indices: mesh.indices }), ore: 0 };
+  }
+  const { volume, ore } = oreVolume({ positions, indices: mesh.indices }, settings, material.origin);
+  return { volume, ore: material.solid ? volume : ore };
+}
+
 /** Finish a composition with its surface attributes. */
 export function sceneFromComposition(
   recipe: RockRecipe,
   { rocks, radius, height, stand, view, trails }: Omit<Composition, 'remeshed'>,
   detail = 1
 ): RockScene {
-  return { recipe, detail, parts: rocks.map(toPart), radius, height, stand, view, trails };
+  return { recipe, detail, parts: withMaterial(rocks.map(toPart), recipe, rocks), radius, height, stand, view, trails };
 }
 
 /** Generate everything a recipe describes: a rock, collection, tor, cluster or formation. */

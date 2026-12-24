@@ -8,6 +8,7 @@ import {
   type RockTextureKey
 } from '../config/rockTextureConfig';
 import { isSculptLayer } from '../sculpt/SculptCodec';
+import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
@@ -91,6 +92,8 @@ export interface RockRecipe {
   readonly model: string | null;
   /** What the rocks are made of; the host supplies the geometry of detail pieces. */
   readonly source: RockSource;
+  /** Material the rock is made of or bears as ore; null for plain rock. */
+  readonly material: MaterialSettings | null;
   /** Size of a whole scene; a single rock has its `scale`. */
   readonly scene: SceneSettings;
   /** Levels of detail, nearest first; `reach` is in multiples of the scene's size. */
@@ -239,6 +242,7 @@ export function normalizeRockRecipe(input: unknown): RockRecipe {
     sculpt: normalizeSculpt(raw.sculpt),
     model: choice<string>(raw.model, ROCK_TEXTURE_CONFIG.models, '') || null,
     source: normalizeRockSource(raw.source),
+    material: normalizeMaterial(raw.material),
     scene: normalizeScene(raw.scene),
     levels: normalizeLevels(raw.levels)
   };
