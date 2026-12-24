@@ -115,6 +115,10 @@ interface Chunk {
   /** The same with the holes that they left. */
   holed: CrackField | null;
   readonly gone: RockShard[];
+  /** Solid as its pieces rather than as a whole. */
+  held: boolean;
+  /** A blow that may yet shake a small piece loose. */
+  shaken: Strike | null;
   readonly extra?: THREE.Mesh;
   hull: THREE.LineSegments | null;
   readonly shard?: RockShard;
@@ -528,7 +532,7 @@ export class MineMode {
     }
   }
 
-  private place({ geometry, crystals, ...rest }: Omit<Chunk, 'mesh' | 'extra' | 'feed' | 'field' | 'holed' | 'gone' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry; readonly crystals?: THREE.BufferGeometry }): Chunk {
+  private place({ geometry, crystals, ...rest }: Omit<Chunk, 'mesh' | 'extra' | 'feed' | 'field' | 'holed' | 'held' | 'shaken' | 'gone' | 'loose' | 'reach' | 'waiting' | 'hull' | 'born'> & { readonly geometry: THREE.BufferGeometry; readonly crystals?: THREE.BufferGeometry }): Chunk {
     const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geometry, rest.material.material);
     const extra = crystals && new THREE.Mesh(crystals, rest.material.material);
     for (const part of extra === undefined ? [mesh] : [mesh, extra]) {
@@ -537,7 +541,7 @@ export class MineMode {
       part.matrixAutoUpdate = false;
       this.group.add(part);
     }
-    const chunk: Chunk = { ...rest, mesh, extra, feed: null, field: null, holed: null, gone: [], loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
+    const chunk: Chunk = { ...rest, mesh, extra, feed: null, field: null, holed: null, gone: [], held: false, shaken: null, loose: false, reach: 0, waiting: null, hull: null, born: this.clock };
     this.chunks.set(chunk.key, chunk);
     this.pose(chunk);
     this.showHull(chunk);
@@ -614,7 +618,7 @@ export class MineMode {
     if (Math.floor(share * 6) > Math.floor(before * 6)) {
       this.sound.crack(this.stage.material, share, this.panOf(chunk.position));
       chunk.feed?.ask(result.damage);
-      this.spall(chunk, share, blow.strike);
+      chunk.shaken = blow.strike;
     }
     chunk.reach = Math.min(1.05, 0.1 + share * MINING_CONFIG.cracks.lead);
     this.report();
@@ -640,11 +644,6 @@ export class MineMode {
       return;
     }
     const { shard } = piece;
-    if (chunk.gone.length === 0) {
-      // From here on the rock is solid as its pieces, so that one can come out from between the others.
-      this.rubble.remove(rockId(rock.key));
-      this.rubble.add({ shards: feed.shards, held: true, name: pieceKey(rock.key, ''), pose: poseOfChunk(chunk), surroundings: this.near(rock) });
-    }
     chunk.gone.push(shard);
     this.ledger.loosen(chunk.key, shard);
     this.crack(chunk, chunk.field);
@@ -652,6 +651,14 @@ export class MineMode {
     this.release(chunk, shard, shard.pickup ? this.newMaterial(rock).copyMarks(plain) : plain);
     this.rubble.loosen([pieceKey(rock.key, shard.id)]);
     this.powder(this.toWorld(chunk, new THREE.Vector3(...shard.center)), Math.cbrt(shard.volume), 2);
+  }
+
+  /** Make a rock solid as its pieces, so that one can come out from between the others. */
+  private hold(chunk: Chunk, shards: readonly RockShard[]): void {
+    const { rock } = chunk;
+    chunk.held = true;
+    this.rubble?.remove(rockId(rock.key));
+    this.rubble?.add({ shards, held: true, name: pieceKey(rock.key, ''), pose: poseOfChunk(chunk), surroundings: this.near(rock) });
   }
 
   /** Cliffs are only made solid near a break, as they are too large to be so as a whole. */
@@ -752,7 +759,7 @@ export class MineMode {
     const crystals = chunk.extra === undefined ? [] : sharedCrystals(chunk.extra, shards);
     const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock).copyMarks(material) : material;
     glowing.setCracks(material.reach, breadth);
-    if (chunk.gone.length > 0) {
+    if (chunk.held) {
       this.rubble?.loosen({ name }, blow, pose);
     } else {
       this.rubble?.remove(this.bodyOf(chunk));
@@ -822,7 +829,7 @@ export class MineMode {
   private undermine(gone: Rock): void {
     for (const rock of this.rocks.values()) {
       const foot = rock.box.min.y;
-      if (rock === gone || rock.cliff || this.chunks.get(rock.key)?.loose || !rock.box.intersectsBox(gone.box) || rock.source.visible === false) {
+      if (rock === gone || rock.cliff || this.chunks.get(rock.key)?.loose || this.chunks.get(rock.key)?.held || !rock.box.intersectsBox(gone.box) || rock.source.visible === false) {
         continue;
       }
       const { x, z } = rock.position;
@@ -1100,6 +1107,15 @@ export class MineMode {
         this.reports.onSay('This rock would not break. Try another break seed.');
       } else if (chunk.waiting !== null && feed.ready && this.rubble !== null) {
         this.settle(chunk, chunk.waiting);
+      } else if (feed.shards !== undefined && !feed.busy && chunk.shard === undefined && !chunk.loose && this.rubble !== null) {
+        // In frames of their own, one after the other, as the blow itself has enough to do.
+        if (!chunk.held && this.placing.length === 0) {
+          this.hold(chunk, feed.shards);
+        } else if (chunk.held && chunk.shaken !== null) {
+          const { shaken } = chunk;
+          chunk.shaken = null;
+          this.spall(chunk, this.ledger.progress(chunk.key), shaken);
+        }
       }
     }
   }

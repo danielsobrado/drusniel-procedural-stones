@@ -13,6 +13,8 @@ SETUP="""()=>{const lab=window.stoneLab,r=lab.renderer;r.renderer.setPixelRatio(
  window.memory=()=>{draw();const {geometries,textures}=r.renderer.info.memory;return {geometries,textures,programs:r.renderer.info.programs.length}};
  window.mine=()=>lab.mining.running;window.longest=0;window.watched=0;
  const update=()=>{const m=mine();if(m&&!m.timed){m.timed=true;const own=m.update.bind(m);m.update=(s)=>{const t=performance.now();own(s);const ms=performance.now()-t;window.spent.push(ms);if(ms>window.longest){window.longest=ms;window.when=JSON.stringify(m.counts)+' '+m.ledger.events.length+' blows'}}}};window.spent=[];setInterval(update,50);}"""
+# Geometries of the tools and the dust, which are uploaded when first seen and stay until the mode is left.
+TOOLS=8
 errors=[]
 def check(ok,what,more=''):
   print('ok  ' if ok else 'FAIL',what,more,flush=True)
@@ -32,9 +34,7 @@ with sync_playwright() as pw:
   g.click('[data-mode="mine"]');g.wait_for_function('mine()?.counts.ready',timeout=60000);g.click(f'[data-mine-tool="{a.tool}"]')
   spot=g.evaluate("()=>{const r=stoneLab.renderer,v=r.controls.target.clone().project(r.camera),b=r.canvas.getBoundingClientRect();return [b.left+(v.x+1)/2*b.width,b.top+(1-v.y)/2*b.height]}")
   tap=(lambda x,y:g.touchscreen.tap(x,y)) if a.mobile else (lambda x,y:g.mouse.click(x,y))
-  # The tools and the dust are uploaded when they are first seen, and stay.
-  tap(*spot);g.wait_for_timeout(900);g.evaluate('drawAlways=true');g.wait_for_timeout(1500);g.evaluate('drawAlways=false')
-  g.click('[data-mine="reset"]');g.wait_for_function('mine().counts.ready',timeout=60000);started=g.evaluate('memory()')
+  started=g.evaluate('memory()')
   for blow in range(60):
     if g.evaluate('mine().counts.pieces>4'): break
     tap(spot[0]+(blow%3-1)*6,spot[1]+(blow%2)*8);g.wait_for_timeout(700);g.evaluate('()=>{for(let n=0;n<40;n++)mine().update(1/60)}');g.wait_for_timeout(150)
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
   check(g.evaluate('mine().counts.pickups')==0,'every pickup is gathered',g.inner_text('.mine-words strong'))
   spent=sorted(g.evaluate('spent'));print('     longest at',g.evaluate('when'));print('     work of mining per frame: median %.1f ms, 99th %.1f ms, longest %.1f ms of %d'%(spent[len(spent)//2],spent[int(len(spent)*.99)],spent[-1],len(spent)))
   g.click('[data-mine="reset"]');g.wait_for_function('mine().counts.ready',timeout=60000);g.wait_for_timeout(2500)
-  after=g.evaluate('memory()');check(after['geometries']<=started['geometries'] and after['textures']<=started['textures'],'reset frees what was made',f'{started} -> {after}')
+  after=g.evaluate('memory()');check(after['geometries']<=started['geometries']+TOOLS and after['textures']<=started['textures'],'reset frees what was made',f'{started} -> {after}')
   g.click('[data-mode="single"]');g.wait_for_timeout(2500);left=g.evaluate('memory()')
   check(left['geometries']==before['geometries'] and left['textures']==before['textures'],'leaving frees the rest',f'{before} -> {left}')
   check(g.evaluate('JSON.stringify(stoneLab.state.state)')==project,'the project is untouched')

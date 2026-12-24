@@ -299,7 +299,7 @@
   }
 
   .mode-switch { flex: 0 1 262px; margin: 0 auto; }
-  .mode-switch button { min-width: 0; padding: 0 3px; }
+  .mode-switch button { flex: 1 1 auto; min-width: 0; padding: 0 3px; }
 
   .tabs {
     position: absolute;
