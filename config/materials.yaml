@@ -124,7 +124,7 @@ materials:
     look: { fresh: ['#f1efe6', '#ffffff', '#dcd8ca'], mix: [0.3, 0.1], skin: '#d9d4c2', cover: 0.35, coat: 1, stain: 0, habit: grains, grain: 0.003, rough: 0.97, metal: 0, clear: 0, sparkle: 0, glow: 0, chips: 0.55,
       pattern: { kind: stones, size: 0.2, amount: 0.1, wander: 0.6, dip: 0, spread: 0.3, upright: 0, color: '#33343a', glow: 0 } } }
   flint: { label: Flint, group: common, density: 2600, hardness: 1.1, tier: 1, breaks: shards, pieces: [9, 15], vary: 0.75, rough: 0.018, crumble: 0.04, yield: 12,
-    look: { fresh: ['#4a4037', '#7a6a56', '#211d1a'], mix: [0.35, 0.3], skin: '#d8d0be', cover: 0.62, coat: 1, stain: 0, habit: glass, grain: 0.13, rough: 0.2, metal: 0, clear: 0.1, sparkle: 0.05, glow: 0,
+    look: { fresh: ['#4a4037', '#7a6a56', '#211d1a'], mix: [0.35, 0.3], skin: '#d8d0be', cover: 0.36, coat: 1, stain: 0, habit: glass, grain: 0.13, rough: 0.2, metal: 0, clear: 0.1, sparkle: 0.05, glow: 0,
       pattern: { kind: rings, size: 0.02, amount: 0.55, wander: 0.8, dip: 0, spread: 0.34, upright: 0, color: '#a99a80', glow: 0 } } }
   pumice: { label: Pumice, group: common, density: 650, hardness: 0.18, tier: 1, breaks: crumble, pieces: [9, 15], vary: 0.7, rough: 0.05, crumble: 0.3, yield: 12,
     look: { fresh: ['#d8d1c4', '#ebe6db', '#aca498'], mix: [0.3, 0.1], skin: '#cbc3b5', cover: 0.3, coat: 1, stain: 0, habit: grains, grain: 0.004, rough: 0.96, metal: 0, clear: 0, sparkle: 0, glow: 0, chips: 0.5,
