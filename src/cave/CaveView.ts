@@ -187,7 +187,7 @@ export class CaveView {
   public constructor() {
     const colour = (): THREE.IUniform<THREE.Vector3> => ({ value: new THREE.Vector3() });
     this.uniforms = {
-      uCave: { value: null }, uCaveMin: colour(), uCaveSize: colour(), uCaveOpen: { value: new THREE.Vector2() },
+      uCave: { value: null }, uCaveMin: colour(), uCaveSize: colour(), uCaveOpen: { value: new THREE.Vector2() }, uCaveMouthAt: { value: 0 },
       uCaveSun: { value: this.sunDirection },
       uCaveSunColor: colour(), uCaveZenith: colour(), uCaveHorizon: colour(), uCaveGlow: colour(),
       uCaveRoof: colour(), uCaveMouth: colour(), uCaveAbsorb: colour(),
@@ -197,7 +197,6 @@ export class CaveView {
       uCaveTime: { value: 0 },
       uIceStructure: { value: null },
       uIceRipple: { value: null },
-      uIceWall: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceInside: { value: new THREE.Vector4(1, 1, 1, 1) },
       uIceSkin: { value: new THREE.Vector4(1, 1, 1, 2.6) },
       uIceSteps: { value: 6 },
@@ -232,7 +231,7 @@ export class CaveView {
     uniforms.uCaveOpen.value.set(-half, tall);
     uniforms.uIceStructure.value = this.structure;
     uniforms.uIceRipple.value = this.ripple;
-    uniforms.uIceWall.value.set(controls.bend, half, (controls.width / 2 + tall) * 0.52, tall);
+    uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);
     const lampX = stream - wide - 0.7;
