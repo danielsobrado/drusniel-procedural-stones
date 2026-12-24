@@ -53,6 +53,8 @@ const FALLEN = -1;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
+/** Share of a body's triangles below which a part is a splinter. */
+const SPLINTER = 0.03;
 const MINIMUM_DETAIL = 0.06;
 /** Columns lose their worn edges and chips below this detail. */
 const WORN_DETAIL = 0.4;
@@ -100,9 +102,8 @@ interface CarvedRock extends NearbyRock {
   readonly soft: NearbyRock;
 }
 
-/** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
-function withoutLoose(net: FacetNet, floor: number): FacetNet {
-  const { positions, indices } = net;
+/** Finds one vertex that stands for the whole connected part a vertex belongs to. */
+function partsOf({ positions, indices }: FacetNet): (vertex: number) => number {
   const parent = Int32Array.from({ length: positions.length / 3 }, (_, vertex) => vertex);
   const rootOf = (vertex: number): number => {
     let root = vertex;
@@ -115,13 +116,32 @@ function withoutLoose(net: FacetNet, floor: number): FacetNet {
   for (let index = 0; index < indices.length; index += 1) {
     parent[rootOf(indices[index])] = rootOf(indices[index % 3 === 2 ? index - 2 : index + 1]);
   }
-  const grounded = new Uint8Array(parent.length);
-  for (let vertex = 0; vertex < parent.length; vertex += 1) {
+  return rootOf;
+}
+
+/** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
+function withoutLoose(net: FacetNet, floor: number): FacetNet {
+  const { positions, indices } = net;
+  const rootOf = partsOf(net);
+  const count = positions.length / 3;
+  const grounded = new Uint8Array(count);
+  for (let vertex = 0; vertex < count; vertex += 1) {
     if (positions[vertex * 3 + 1] < floor) {
       grounded[rootOf(vertex)] = 1;
     }
   }
   return withFaces(net, (face) => grounded[rootOf(indices[face])] === 1);
+}
+
+/** Drop splinters that a trail has cut off a body whose masses need not reach the floor. */
+function withoutSplinters(net: FacetNet): FacetNet {
+  const { positions, indices } = net;
+  const rootOf = partsOf(net);
+  const sizes = new Uint32Array(positions.length / 3);
+  for (let face = 0; face < indices.length; face += 3) {
+    sizes[rootOf(indices[face])] += 1;
+  }
+  return withFaces(net, (face) => sizes[rootOf(indices[face])] * 3 > indices.length * SPLINTER);
 }
 
 /** Keep the triangles that pass a test on their first index. */
@@ -408,7 +428,9 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls,
     .map(({ field, loose }, body) => {
       let cell = (cells[loose ? 2 : Math.min(body, 1)] * coarsenessOf(field)) / Math.max(MINIMUM_DETAIL, controls.detail);
       for (;;) {
-        const net = meshField(trails?.cut(field) ?? field, cell, -buried);
+        const net = trails === undefined || loose
+          ? meshField(trails?.cut(field) ?? field, cell, -buried)
+          : withoutSplinters(meshField(trails.cut(field), cell, -buried));
         const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack, resting));
         if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
           return { part: loose ? ('rubble' as const) : ('block' as const), place: loose ? undefined : body, mesh };

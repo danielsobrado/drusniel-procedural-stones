@@ -251,12 +251,15 @@ export function computeGroundField(
         berm * Math.exp(-((metres / bermWidth) ** 2)) * fade +
         (drift === undefined ? 0 : drift[index] * fade) -
         scoopAt(metres, worldX, worldZ, options.scoop) * fade;
+      let worn: ReturnType<NonNullable<typeof options.worn>> | undefined;
       if (options.worn !== undefined) {
-        data[offset] = besideTrail(data[offset], options.worn(worldX, worldZ));
+        worn = options.worn(worldX, worldZ);
+        data[offset] = besideTrail(data[offset], worn);
       }
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;
-      data[offset + 3] = metres;
+      // Nothing grows where feet go.
+      data[offset + 3] = worn === undefined ? metres : Math.min(metres, Math.max(0, worn.edge));
     }
   }
   return { extent, resolution, data };
