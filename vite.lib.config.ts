@@ -33,13 +33,14 @@ export default defineConfig({
         presets: fileURLToPath(new URL('./src/library/presets.ts', import.meta.url)),
         collision: fileURLToPath(new URL('./src/library/collision.ts', import.meta.url)),
         mining: fileURLToPath(new URL('./src/mining/index.ts', import.meta.url)),
+        physics: fileURLToPath(new URL('./src/mining/physics/index.ts', import.meta.url)),
         worker: fileURLToPath(new URL('./src/library/worker.ts', import.meta.url))
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`
     },
     rolldownOptions: {
-      external: ['three']
+      external: ['three', '@dimforge/rapier3d-compat']
     }
   }
 });

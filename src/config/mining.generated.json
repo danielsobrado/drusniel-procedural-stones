@@ -111,87 +111,94 @@
   "tools": {
     "pickaxe": {
       "kind": "swing",
-      "windup": 0.2,
-      "recoil": 0.34,
-      "kick": 0.012,
-      "stop": 0.045,
-      "chips": 16,
-      "dust": 4,
-      "sparks": 14,
-      "mark": 0.075
+      "work": 2.2,
+      "torque": 105,
+      "drawn": 1.55,
+      "chips": 11,
+      "dust": 2.6,
+      "sparks": 9,
+      "mark": 0.075,
+      "kick": 0.007,
+      "stop": 0.02
     },
     "hammer": {
       "kind": "swing",
-      "windup": 0.3,
-      "recoil": 0.46,
-      "kick": 0.026,
-      "stop": 0.075,
-      "chips": 26,
-      "dust": 7,
-      "sparks": 8,
-      "mark": 0.14
+      "work": 2.2,
+      "torque": 130,
+      "drawn": 1.7,
+      "chips": 12,
+      "dust": 3.2,
+      "sparks": 4,
+      "mark": 0.14,
+      "kick": 0.01,
+      "stop": 0.026
     },
     "drill": {
       "kind": "steady",
-      "windup": 0.12,
-      "recoil": 0.16,
-      "kick": 0.0025,
-      "stop": 0,
-      "chips": 3,
-      "dust": 1,
-      "sparks": 3,
-      "mark": 0.05
+      "work": 1.6,
+      "windup": 0.1,
+      "chips": 2.5,
+      "dust": 0.9,
+      "sparks": 2,
+      "mark": 0.05,
+      "kick": 0.002,
+      "stop": 0
     },
     "beam": {
       "kind": "steady",
+      "work": 1.6,
       "windup": 0.08,
-      "recoil": 0.12,
-      "kick": 0,
-      "stop": 0,
       "chips": 0.4,
       "dust": 0.5,
       "sparks": 1.4,
-      "mark": 0.032
+      "mark": 0.032,
+      "kick": 0,
+      "stop": 0
     }
+  },
+  "swing": {
+    "handle": 0.72,
+    "rest": 0.5,
+    "draw": 24,
+    "return": 9,
+    "chipSpeed": 0.3
   },
   "hold": 0.2,
   "cracks": {
     "width": 0.0065,
-    "run": 0.32,
     "lead": 1.25,
     "hairlines": 0.75,
     "grit": 0.55,
     "depth": 0.9
   },
-  "break": {
-    "kick": 0.045,
-    "stop": 0.09,
-    "gap": 0.006,
-    "chips": 70,
-    "dust": 2.2,
-    "puff": 0.42,
-    "hang": 2.4,
-    "along": 0.35,
-    "lift": 0.25,
-    "falloff": 1.1,
-    "burst": 1.25
+  "spalls": {
+    "from": 0.45,
+    "most": 4,
+    "share": 0.035,
+    "near": 0.75
   },
-  "physics": {
-    "gravity": 9.81,
-    "step": 0.016667,
-    "mostSteps": 3,
-    "friction": 0.85,
-    "restitution": 0.06,
-    "linearDamping": 0.08,
-    "angularDamping": 0.9,
-    "shrink": 0.95,
-    "calm": 0.4,
-    "calmSpeed": 2.6,
-    "stuck": 0.45,
+  "break": {
+    "kick": 0.02,
+    "stop": 0.035,
+    "chips": 60,
+    "dust": 1.3,
+    "puff": 0.34,
+    "hang": 2.2
+  },
+  "knocks": {
+    "loudest": 420,
+    "chips": 1.6,
+    "dust": 0.5,
+    "heard": 4
+  },
+  "ground": {
     "reach": 3,
-    "leastReach": 9,
-    "cells": 72,
-    "knock": 0.7
+    "least": 9,
+    "cells": 96
+  },
+  "trunks": {
+    "height": 2.5,
+    "radius": 0.045
   },
   "pickup": {
     "glow": [
@@ -200,7 +207,8 @@
       0.32
     ],
     "pulse": 1.6,
-    "fly": 0.5,
+    "pull": 60,
+    "drag": 7,
     "spread": 0.035
   },
   "budget": {

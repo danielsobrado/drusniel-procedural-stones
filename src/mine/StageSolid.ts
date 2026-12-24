@@ -156,24 +156,3 @@ export function stageGeometry(
   geometry.computeBoundingSphere();
   return geometry;
 }
-
-const HULL_CORNERS = 48;
-
-/** Corners of a small convex hull round points: the furthest one in each of many directions. */
-export function hullCorners(positions: ArrayLike<number>): Float32Array {
-  const corners = new Set<number>();
-  for (let index = 0; index < HULL_CORNERS; index += 1) {
-    const y = 1 - ((index + 0.5) / HULL_CORNERS) * 2;
-    const [level, turn] = [Math.sqrt(1 - y * y), index * 2.399963];
-    const [x, z] = [Math.cos(turn) * level, Math.sin(turn) * level];
-    let [furthest, most] = [0, -Infinity];
-    for (let at = 0; at < positions.length; at += 3) {
-      const reach = positions[at] * x + positions[at + 1] * y + positions[at + 2] * z;
-      if (reach > most) {
-        [furthest, most] = [at, reach];
-      }
-    }
-    corners.add(furthest);
-  }
-  return Float32Array.from([...corners].flatMap((at) => [positions[at], positions[at + 1], positions[at + 2]]));
-}

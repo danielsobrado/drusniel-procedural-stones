@@ -1,0 +1,74 @@
+# How broken rock moves: used by the library and the Lab.
+# Lengths in metres, times in seconds, masses in kilograms.
+
+# The head of each tool and how fast it lands. Steady tools give a small blow each time they bite.
+tools:
+  pickaxe: { mass: 2.6, speed: 12 }
+  hammer: { mass: 5.2, speed: 10.5 }
+  drill: { mass: 1.2, speed: 5 }
+  beam: { mass: 0.05, speed: 2 }
+
+contact:
+  # Share of its speed a head rebounds with from rock as hard as granite, the most of it, and how deep it bites there.
+  rebound: 0.34
+  most: 0.6
+  bite: 0.006
+
+# Speed at which cracks run, in metres per second.
+crack: { speed: 5 }
+
+break:
+  # The blow goes on into the pieces: how much of its momentum they take, counting the player's weight behind it,
+  # how far it reaches in breadths of the rock, and the most speed it gives to one.
+  momentum: 3.2
+  reach: 0.4
+  fastest: 3.4
+  # Share of the push that goes away from the blow rather than along it.
+  away: 0.45
+
+# Broken faces on each other, by the way a material breaks. `burst` is the speed at which
+# pieces fly apart by the tension they held; only glassy rock has any.
+styles:
+  blocks: { friction: 0.62, burst: 0 }
+  slabs: { friction: 0.48, burst: 0 }
+  crumble: { friction: 0.6, burst: 0 }
+  columns: { friction: 0.5, burst: 0 }
+  shards: { friction: 0.38, burst: 1.5 }
+  flakes: { friction: 0.42, burst: 0.7 }
+  cubes: { friction: 0.5, burst: 0 }
+
+# Share of its speed that a knock gives back: at no hardness, and more for rock as hard as granite.
+bounce: { least: 0.02, hard: 0.13 }
+damping: { linear: 0.03, angular: 0.35 }
+
+physics:
+  gravity: 9.81
+  step: 0.008333
+  # Steps made up for at once when frames are slow.
+  most: 12
+  solver: 14
+  # How fast pieces that press into each other are eased apart, per second; stiff piles tremble.
+  stiffness: 12
+  # Friction and bounce of surroundings without a material.
+  friction: 0.8
+  bounce: 0.03
+  # Space between the hulls of neighbours, so that they start at rest beside each other.
+  margin: 0.003
+  # Pieces that move clear of each other fill out by steps of `grow` to their whole hull,
+  # as long as it reaches no deeper than `clear` into anything.
+  grow: 0.12
+  clear: 0.012
+  # Hulls are cut back where they reach into surroundings; pieces that would lose more than this share stay stuck.
+  stuck: 0.42
+  # Pieces below this volume are followed between steps, so that they never pass through thin walls.
+  swift: 0.03
+  # Pieces that have moved slower than `speed` for a while grind to a halt: grit between them takes what is left.
+  # After `wait` seconds damping grows to `damping` per second, and after `sleep` they lie still, once all do.
+  grind: { speed: 0.22, wait: 0.3, damping: 14, sleep: 0.9 }
+  # Speed lost at once that counts as a contact worth telling of.
+  knock: 0.4
+  # Surroundings within this many breadths of the rock are solid, and at least so far.
+  near: 3
+  least: 3
+  # Meshes with more triangles than this are cut down to those nearby.
+  coarse: 4000
