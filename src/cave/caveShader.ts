@@ -92,7 +92,7 @@ vec3 caveLampAt(vec3 p) {
 /** Light that a wall gives off, without its detail. */
 vec3 caveGlow(vec3 p, vec4 at) {
   vec3 light = uCaveRoof * caveThrough(at.y);
-  light += (uCaveMouth * at.z * 1.4 + uCaveRoof * at.w * 0.7) * caveThrough(1.3);
+  light += (uCaveMouth * at.z * 1.4 + uCaveRoof * at.w * 1.6) * caveThrough(1.3);
   return light + caveLampAt(p) * vec3(0.2, 0.3, 0.34) * 0.5;
 }
 
@@ -299,7 +299,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, 
     float thick = max(at.y + (other.a - 0.5) * 2.6 - proud * 1.3, 0.05);
     vec3 glow = uCaveRoof * caveThrough(thick + deep * 0.8);
     // Clear ice throws light forwards: most of it goes on the way it came.
-    glow += (uCaveMouth * at.z * (0.7 + 2.6 * ahead) + uCaveRoof * at.w * 0.9) * caveThrough(1.7 + deep * 2.4);
+    glow += (uCaveMouth * at.z * (0.7 + 2.6 * ahead) + uCaveRoof * at.w * 3.2) * caveThrough(1.7 + deep * 2.4);
     glow += caveLampAt(q) * caveThrough(0.25 + deep * 0.7) * 0.4;
     float cloud = smoothstep(0.42, 0.75, inside.a * 0.3 + other.a * 0.7) * 0.7;
     float patchy = smoothstep(0.4, 0.6, broad * 0.6 + other.a * 0.4);
@@ -324,7 +324,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float fresh, 
     vec3 q = iceBend(home + bent * deep / sink) + layer_ * vec3(1.7, 0.9, 2.3);
     vec2 thread = iceMap(uIceWisps, q, mat2(cos(lay), sin(lay), -sin(lay), cos(lay)) / (2.5 + layer_ * 1.1)).rg;
     vec3 lit = uCaveRoof * caveThrough(max(here.y * 0.62 - proud, 0.2) + deep * 2.0) * 0.95 + (uCaveMouth + uCaveGlow * 0.25) * here.z * (0.5 + 1.5 * ahead) + uCaveRoof * here.w * 0.6 + caveLampAt(p) * 0.35;
-    wisp += (smoothstep(0.12, 0.85, thread.r) * 1.05 + thread.g * thread.g * 0.4) * lit * vec3(0.72, 0.98, 1.05) * exp(-layer_ * 0.75);
+    wisp += (smoothstep(0.12, 0.85, thread.r) * 1.05 + thread.g * thread.g * 0.22) * lit * vec3(0.72, 0.98, 1.05) * exp(-layer_ * 0.75);
   }
   wisp *= uIceInside.x * mix(0.12, 1.2, smoothstep(0.42, 0.6, broad)) * (1.0 - 0.7 * fresh);
 

@@ -171,7 +171,7 @@ export class CaveShape {
     this.rooms = ROOMS.slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
     this.doors = this.rooms.map(({ x, y, z, rx }) => {
       const wallAt = this.middle(z) + Math.sign(x - this.middle(z)) * this.section(z)[0];
-      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.27 * height, rz: 0.72 };
+      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.3 * height, rz: 1.15 };
     });
     this.masses = MASSES.slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
     this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
@@ -267,6 +267,11 @@ export class CaveShape {
     let air = k1 < 1e-6 ? -Math.min(half, up) : (k0 * (k0 - 1)) / k1;
     for (const room of this.rooms) {
       air = smoothMin(air, bulbDistance(room, x, y, z), 0.5);
+    }
+    const [lit] = this.rooms;
+    if (lit !== undefined) {
+      // The first room has fallen in at the top.
+      air = smoothMin(air, Math.max(Math.hypot(x - lit.x + 0.2, (z - lit.z) * 0.8) - lit.rx * 0.5 - (y - lit.y) * 0.08, lit.y + 0.4 - y), 0.5);
     }
     for (const door of this.doors) {
       air = smoothMin(air, bulbDistance(door, x, y, z), 0.35);
