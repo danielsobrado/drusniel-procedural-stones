@@ -2,57 +2,87 @@
   "styles": {
     "blocks": {
       "along": "joints",
-      "flatness": 0.55,
+      "flatness": 0.72,
       "stretch": [
-        1,
-        1,
+        1.15,
+        0.9,
         1
-      ]
+      ],
+      "lean": 15,
+      "facets": 1,
+      "steps": 0.5,
+      "layers": 1,
+      "bowl": 0.03
     },
     "slabs": {
       "along": "beds",
-      "flatness": 0.85,
+      "flatness": 0.9,
       "stretch": [
-        2.2,
-        0.6,
-        2.2
-      ]
+        2,
+        0.62,
+        1.7
+      ],
+      "lean": 5,
+      "facets": 0.55,
+      "steps": 0.8,
+      "layers": 5,
+      "bowl": 0
     },
     "crumble": {
       "along": "none",
-      "flatness": 0.15,
+      "flatness": 0.35,
       "stretch": [
         1,
         0.85,
         1
-      ]
+      ],
+      "lean": 38,
+      "facets": 1.1,
+      "steps": 0.25,
+      "layers": 1.3,
+      "bowl": 0.05
     },
     "columns": {
       "along": "axis",
-      "flatness": 0.8,
+      "flatness": 0.9,
       "stretch": [
         0.7,
-        2.4,
+        1.7,
         0.7
-      ]
+      ],
+      "lean": 6,
+      "facets": 0.7,
+      "steps": 0.15,
+      "layers": 1,
+      "bowl": 0.1
     },
     "shards": {
-      "along": "none",
+      "along": "impact",
       "flatness": 0.95,
       "stretch": [
         0.7,
-        1.9,
-        0.7
-      ]
+        0.8,
+        1.9
+      ],
+      "lean": 16,
+      "facets": 0.35,
+      "steps": 0.3,
+      "layers": 1,
+      "bowl": 0.12
     },
     "flakes": {
       "along": "impact",
-      "flatness": 0.7,
+      "flatness": 0.8,
       "stretch": [
         1.6,
         1.6,
         0.45
-      ]
+      ],
+      "lean": 14,
+      "facets": 0.5,
+      "steps": 0.4,
+      "layers": 1,
+      "bowl": 0.16
     },
     "cubes": {
       "along": "grid",
@@ -61,7 +91,12 @@
         1,
         1,
         1
-      ]
+      ],
+      "lean": 0,
+      "facets": 0,
+      "steps": 1,
+      "layers": 1,
+      "bowl": 0
     }
   },
   "groups": {
@@ -182,6 +217,10 @@
       0.2,
       0.45,
       0.7
-    ]
+    ],
+    "growth": 0.45,
+    "most": 26,
+    "resolution": 13,
+    "shatter": 3
   }
 }

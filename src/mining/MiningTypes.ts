@@ -9,17 +9,22 @@ export interface Solid {
   readonly seed: number;
   /** 0 for a whole rock, one more for each break since. */
   readonly generation: number;
+  /** Path of break indices from the whole rock, such as "3.1"; absent for a whole rock. */
+  readonly id?: string;
+  /** Where this space's zero was in the whole rock; absent for a whole rock. */
+  readonly origin?: Point;
+  /** By vertex: 0 on the weathered skin, 1 on a fresh face; absent for a whole rock. */
+  readonly fresh?: Float32Array;
 }
 
 /** A piece of broken rock, around its own centre of mass. */
 export interface RockShard extends Solid {
-  /** Path of break indices from the whole rock, such as "3.1". */
   readonly id: string;
   /** Where the centre of mass was in the solid that broke. */
   readonly center: Point;
   readonly volume: number;
   readonly mass: number;
-  /** By vertex: 0 on the weathered skin, 1 on a fresh face. */
+  readonly origin: Point;
   readonly fresh: Float32Array;
   /** Corners of a convex hull for physics, three numbers each. */
   readonly hull: Float32Array;

@@ -11,6 +11,15 @@ export interface BreakStyle {
   readonly flatness: number;
   /** Proportions of a piece: along the grain, up, and across. */
   readonly stretch: readonly [number, number, number];
+  /** Most that a surface strays from the grain, in degrees. */
+  readonly lean: number;
+  /** Shares of the relief in plane chips and in terraces. */
+  readonly facets: number;
+  readonly steps: number;
+  /** How much finer the relief is up the beds than along them. */
+  readonly layers: number;
+  /** Hollow of a face like a shell, as a share of its size. */
+  readonly bowl: number;
 }
 
 /** A material that rock is made of; config/materials.yaml explains the fields. */
@@ -52,6 +61,10 @@ interface MaterialConfig {
     readonly smallest: number;
     readonly generations: number;
     readonly stages: readonly number[];
+    readonly growth: number;
+    readonly most: number;
+    readonly resolution: number;
+    readonly shatter: number;
   };
 }
 
