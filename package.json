@@ -41,6 +41,10 @@
       "types": "./package-dist/types/mining/physics/index.d.ts",
       "import": "./package-dist/physics.js"
     },
+    "./splats": {
+      "types": "./package-dist/types/splats/index.d.ts",
+      "import": "./package-dist/splats.js"
+    },
     "./worker": "./package-dist/worker.js"
   },
   "scripts": {

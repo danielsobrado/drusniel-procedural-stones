@@ -18,6 +18,7 @@ Procedural Stone Lab
         +-- ./presets    the Lab's presets as recipes
         +-- ./collision  merged triangles, places to stand
         +-- ./mining     blows, cracks and solid pieces of broken rock
+        +-- ./splats     splat files, and splats of a surface
         +-- ./three      objects, materials, levels of detail, moss
         +-- ./worker     geometry off the main thread
 ```
@@ -544,6 +545,50 @@ const result = await mine.bite(strike); // answered in order; `mine.close()` whe
 ```
 
 Ask when the swing starts, and the chunk is ready when the tool lands.
+
+## Splats
+
+`./splats` reads and writes Gaussian splats and lays them on a surface. It has no dependencies and needs no
+three.js. A cloud is typed arrays with y up: position, scale, rotation (x y z w), opacity, colour as shown on
+screen, and optionally how the colour changes with the view (linear spherical harmonics).
+
+```ts
+import { readPly, readSpz, writePly, writeSpz, writeSplatGlb } from '@drusniel/procedural-stone/splats';
+
+const cloud = readPly(new Uint8Array(await (await fetch('/rocks/cliff.ply')).arrayBuffer()));
+const small = await writeSpz(cloud);
+```
+
+| Format | Reads | Writes | Notes |
+|---|---|---|---|
+| PLY | binary little-endian | the layout of the original Gaussian splatting work | `'y-down'` unless told otherwise, as trained scans are |
+| SPZ | versions 2 and 3 | version 3 | about a sixth of PLY; needs `CompressionStream` |
+| GLB | `KHR_gaussian_splatting` | the same, float scales and 16-bit rotations | viewers without the extension show coloured points |
+
+Harmonics beyond the linear ones are left out when a file is read.
+
+- `sampleSurface(surface, { count, detail })` spreads points evenly over triangles, denser where they bend.
+- `bakeSplats(surface, probes, views, options)` lays flat splats and takes their colours from pictures with depth.
+  The same input gives the same splats.
+- `solidFromSplats(cloud, { cells, solidity })` draws a rough closed mesh round dense splats, to walk on.
+- `placeCloud` crops, turns, scales and stands a cloud on the ground; `thinnedCloud` makes lighter levels.
+
+### In the Lab
+
+**Look, Shader or splats** draws the scene by its shader, as splats, or as both. Splats are made on the device from
+pictures of the lit scene, so the light is part of them; change the light and they are made again. Expect them to be a
+little softer than the shader, most of all on clear rock, whose inside looks different from every side: there the side
+you look from counts most. **Hybrid** keeps the shader and adds light, veins and bubbles inside clear rock; other rock
+has nothing to add, so the shader draws it alone. Ground, plants and water stay meshes and are not in the files.
+
+**Export splats** in the menu saves PLY, SPZ and GLB, in three weights, with the usual mesh GLB beside them if wanted.
+
+**Your own splats** opens `.ply`, `.spz`, `.sog`, `.splat`, `.ksplat` and `.glb` files in the place of the rock. They
+stay on the device; links and projects only name them. Use files that you made or may use. The mesh to walk on is
+worked out from how dense the splats are, so thin things may be missing from it. A file cannot be mined.
+
+In **Mine**, splats go with the skin of a cliff: they vanish from a hole at once and leave on its pieces. Broken faces
+are drawn by the shader, and so is a loose rock from the first blow on.
 
 ## Workers
 

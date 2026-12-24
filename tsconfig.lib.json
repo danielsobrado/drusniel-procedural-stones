@@ -7,5 +7,5 @@
     "rootDir": "src",
     "outDir": "package-dist/types"
   },
-  "include": ["src/library/**/*.ts", "src/mining/**/*.ts"]
+  "include": ["src/library/**/*.ts", "src/mining/**/*.ts", "src/splats/**/*.ts"]
 }
