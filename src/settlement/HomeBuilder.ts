@@ -42,11 +42,11 @@ export class HomeBuilder {
   private readonly parts: { readonly mesh: CreasedMesh; readonly material: HomeMaterial; readonly shade: number }[] = [];
   private net: { positions: number[]; indices: number[]; facings: number[] } = { positions: [], indices: [], facings: [] };
 
-  /** `detail` scales the mesh density; below about half, small things are left out. */
+  /** `detail` scales the mesh density; below about a third, small things are left out. */
   public constructor(public readonly random: StoneRandom, public readonly detail: number, private readonly seed: number) {}
 
   public get fine(): boolean {
-    return this.detail >= 0.45;
+    return this.detail >= 0.3;
   }
 
   private triangle(a: number, b: number, c: number): void {

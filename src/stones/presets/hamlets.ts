@@ -23,6 +23,7 @@ export const HAMLET_PRESETS: readonly StonePreset[] = [
     name: 'Canyon hamlet',
     description: 'Mud-brick homes at the foot of banded sandstone, with trails climbing to a lookout.',
     tags: ['formation', 'desert', 'sandstone', 'trail', 'homes', 'walkable', 'scene'],
+    view: { azimuth: 6, elevation: 11, distance: 47, target: [-1, 5.5, 3], fov: 45 },
     scene: { size: 1.9 },
     paths: { count: 2, width: 1.6, climb: 0.55, homes: 5, villagers: 6, winding: 0.5, lights: 0.8 }
   },
@@ -36,7 +37,8 @@ export const HAMLET_PRESETS: readonly StonePreset[] = [
     backdrop: undefined,
     skyline: undefined,
     environment: undefined,
-    light: undefined,
+    light: { exposure: 1.45 },
+    view: { azimuth: 24, elevation: 11, distance: 43, target: [1, 3.6, 3], fov: 45 },
     scene: { size: 1.6 },
     paths: { count: 2, width: 1.5, climb: 0.7, homes: 5, villagers: 6, winding: 0.4, lights: 1 }
   },
@@ -46,6 +48,8 @@ export const HAMLET_PRESETS: readonly StonePreset[] = [
     name: 'Valley hamlet',
     description: 'Log houses under a leaning monolith in evening light, with a path up to its shoulder.',
     tags: ['formation', 'sandstone', 'trail', 'homes', 'walkable', 'scene'],
+    view: { azimuth: 6, elevation: 12, distance: 40, target: [0, 3.4, 2], fov: 45 },
+    formation: { ...valley.formation, detail: 0.85 },
     scene: { size: 1.7 },
     paths: { count: 2, width: 1.5, climb: 0.7, homes: 5, villagers: 6, winding: 0.6, lights: 1 }
   }

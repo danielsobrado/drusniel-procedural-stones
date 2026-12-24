@@ -548,12 +548,14 @@ export const STONE_COVER_COLOR = `
     diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.14, -soft, inside) * lying;
     stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * mix(0.4, 1.0, crisp) * smoothstep(-soft, 0.2, inside) * lying *
       (0.75 + 0.25 * stoneNoise3(vStoneWorldPosition * 3.1));
-    float mantle = clamp(-vStoneMantle, 0.0, 1.0);
+    float mantle = clamp(-vStoneMantle, 0.0, 1.0) * step(-2.5, vStoneMantle);
     snowCap = mix(snowCap, 1.0, mantle);
     snowShade *= 1.0 - mantle;
     stoneHeight = mix(stoneHeight, 0.02 * snowNoise, mantle);
   }
   #endif
+  // Feet keep trodden ground clear.
+  snowCap *= 1.0 - 0.94 * step(vStoneMantle, -2.5);
   float snowLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
   float snowSkirtTop = max(
     0.001,

@@ -3,3 +3,6 @@
  * so it shares the material of the rock below it.
  */
 export const MANTLE_MARK = { moss: 2, snow: -1 } as const;
+
+/** Marks ground that feet keep clear of snow. */
+export const TRODDEN_MARK = -4;

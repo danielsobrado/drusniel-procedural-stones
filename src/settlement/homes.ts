@@ -317,7 +317,8 @@ function logHouse(frame: Frame): void {
           const at = Math.abs(yaw) < 0.1 ? opening.x : -Math.sin(yaw) * opening.z;
           return [at - opening.half[0], at + opening.half[0]];
         });
-      const over = reach + random.range(0.16, 0.3);
+      // Logs that run out under the eaves would come through the roof.
+      const over = side && y > walls - 0.36 ? reach - 0.12 : reach + random.range(0.16, 0.3);
       let from = -over;
       for (const [start, end] of [...cuts.sort((a, b) => a[0] - b[0]), [over, over] as const]) {
         const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];

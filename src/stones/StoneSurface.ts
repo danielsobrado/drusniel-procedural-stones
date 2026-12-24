@@ -121,7 +121,7 @@ export function buildStoneSurfaceData(
       : mossOn
       ? Math.max(
           Math.min(1, grown * (1.5 + mossAmount)) * mossAmount,
-          mossCoverage * mossAmount * 0.82
+          mossCoverage * mossAmount * 0.82 * (1 - coveredShare(mesh, vertex))
         )
       : 0;
     lichen[vertex] = lichenAmount * 0.82 * (1 - coveredShare(mesh, vertex));

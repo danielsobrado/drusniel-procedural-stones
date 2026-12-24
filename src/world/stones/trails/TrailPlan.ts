@@ -64,6 +64,9 @@ const WAVE_PERIOD = 4.2;
 const LEAST_LENGTH = 6;
 /** Height from which a home stands on the rock and not at its foot. */
 const PERCHED = 1;
+/** Built-up height that counts as hanging over the edge, and how many of eight sides may. */
+const OVERHANG = 0.7;
+const MOST_HANGING = 3;
 const HOME_SPACING = 1.12;
 /** Turn from the trail's side, and metres set back from it. */
 const SITE_PLACES = [[0, 0], [0.4, 0], [-0.4, 0], [0.8, 0.6], [-0.8, 0.6], [0.25, 2.4], [-0.25, 2.4]] as const;
@@ -298,16 +301,17 @@ class TrailPlanner {
     if (taken) {
       return Infinity;
     }
-    let [cut, fill, shelter] = [0, 0, 0];
+    let [cut, fill, shelter, hanging] = [0, 0, 0, 0];
     for (let turn = 0; turn < 8; turn += 1) {
       const angle = (turn / 8) * Math.PI * 2;
       const over = (reach: number): number => this.rockMap.at(x + Math.sin(angle) * reach, z + Math.cos(angle) * reach) - y;
       const edge = over(radius);
       cut = Math.max(cut, edge, over(radius * 0.5));
       fill = Math.max(fill, -edge);
+      hanging += edge < -OVERHANG ? 1 : 0;
       shelter += Math.min(1, Math.max(0, over(radius * 1.8) / 2)) / 8;
     }
-    if (cut > most.cut || fill > most.fill) {
+    if (cut > most.cut || fill > most.fill || hanging > MOST_HANGING) {
       return Infinity;
     }
     // Homes on ledges are worth some digging; on the ground they gather round the way in.

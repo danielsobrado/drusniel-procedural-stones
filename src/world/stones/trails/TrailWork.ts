@@ -1,6 +1,7 @@
 import { SETTLEMENT_CONFIG } from '../../../config/settlementConfig';
 import type { PathPlan } from '../../../settlement/PathSettings';
 import { meshHome } from '../../../settlement/homes';
+import { TRODDEN_MARK } from '../StoneMantle';
 import { StoneRandom } from '../StoneRandom';
 import { meshBlocks, type RockBlock } from '../formation/BlockNet';
 import { splitCreases } from '../formation/CreaseNormals';
@@ -25,7 +26,7 @@ const ROOM_FOR_VERTICES = 1.08;
 const BLOCK_CLEARANCE = 0.05;
 const LEAST_DRUM = 0.12;
 const LEAST_DETAIL = 0.06;
-const HOME_DETAIL = 0.75;
+const HOME_DETAIL = 0.6;
 const BANK_FLOOR = -0.3;
 /** Depth inside the rock at which built-up rock cannot show. */
 const HIDDEN = 0.12;
@@ -143,7 +144,7 @@ export class TrailWork {
         worn: true,
         mesh: {
           ...dressed,
-          mosses: dressed.mosses.map((moss, vertex) => moss * (1 - shares[vertex])),
+          mosses: new Float32Array(shares.length).fill(TRODDEN_MARK),
           scanGains: new Float32Array(colours.length).fill(1),
           scanColors: colours,
           scanShares: shares

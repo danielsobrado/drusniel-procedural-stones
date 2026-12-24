@@ -17,7 +17,6 @@ export interface Pose {
 interface Stop {
   readonly at: number;
   readonly spot: readonly [number, number, number];
-  readonly door: boolean;
 }
 
 const SPEED = [0.75, 1.15] as const;
@@ -28,6 +27,8 @@ const PACE_RATE = 5;
 /** Share of the trail's half width that people keep to their side by. */
 const KEEP_SIDE = 0.38;
 const MOST_ASIDE = 0.4;
+/** How far from the door's own spot people come to stand. */
+const DOORSTEP = 0.4;
 
 /** One person going to and fro between homes, rests and the viewpoint; the same seed walks the same way. */
 export class Stroller {
@@ -57,12 +58,14 @@ export class Stroller {
     const nearest = ([x, , z]: readonly [number, number, number]): number =>
       this.points.reduce((best, point, at) => (Math.hypot(point.x - x, point.z - z) < Math.hypot(this.points[best].x - x, this.points[best].z - z) ? at : best), 0);
     this.stops = [
-      ...plan.homes.filter((candidate) => candidate.trail === trailIndex).map(({ door, point }): Stop => ({ at: point, spot: door, door: true })),
+      ...plan.homes.filter((candidate) => candidate.trail === trailIndex).map(({ door: [x, y, z], point }): Stop => ({
+        at: point, spot: [x + random.signed(DOORSTEP), y, z + random.signed(DOORSTEP)]
+      })),
       ...[...trail.rests, trail.viewpoint].map((spot): Stop => {
         const turn = random.range(0, Math.PI * 2);
         const at = nearest(spot);
         const reach = this.points[at].half * 0.45;
-        return { at, spot: [spot[0] + Math.sin(turn) * reach, spot[1], spot[2] + Math.cos(turn) * reach], door: false };
+        return { at, spot: [spot[0] + Math.sin(turn) * reach, spot[1], spot[2] + Math.cos(turn) * reach] };
       })
     ];
     this.speed = random.range(...SPEED);

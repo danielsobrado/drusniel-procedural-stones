@@ -57,13 +57,28 @@ function lathe(profile: readonly (readonly [number, number])[], colour: string, 
   return tinted(new THREE.LatheGeometry(points, segments).scale(1, 1, depth), colour);
 }
 
+/** Folds that deepen towards the hem, darker in their hollows. */
+function shapeFolds(coat: THREE.BufferGeometry): void {
+  const [position, colour] = [coat.getAttribute('position'), coat.getAttribute('color')];
+  for (let vertex = 0; vertex < position.count; vertex += 1) {
+    const [x, y, z] = [position.getX(vertex), position.getY(vertex), position.getZ(vertex)];
+    const hang = THREE.MathUtils.clamp((1 - y) / 0.6, 0, 1);
+    const fold = Math.sin(Math.atan2(z, x) * 7 + y * 1.5);
+    position.setXYZ(vertex, x * (1 + fold * 0.09 * hang), y, z * (1 + fold * 0.09 * hang));
+    const light = (0.82 + 0.18 * fold * hang) * (0.7 + 0.3 * Math.min(1, y / 1.1));
+    colour.setXYZ(vertex, light, light, light);
+  }
+  coat.computeVertexNormals();
+}
+
 /** A person's parts; coats are white, so that each can have its own colour. */
 function personParts(style: HomeStyle): { readonly coat: THREE.BufferGeometry; readonly body: THREE.BufferGeometry; readonly leg: THREE.BufferGeometry; readonly arm: THREE.BufferGeometry } {
   const long = style === 'desert';
   const coat = lathe(
     [[0, long ? 0.24 : 0.5], [0.25, long ? 0.22 : 0.48], [0.235, 0.62], [0.19, 0.88], [0.165, 1.02], [0.185, 1.16], [0.205, 1.3], [0.185, 1.39], [0.1, 1.455], [0.055, 1.49]],
-    '#ffffff', 0.72, 14
+    '#ffffff', 0.72, 20
   );
+  shapeFolds(coat);
   const hat = HATS[style];
   const head = [
     tinted(new THREE.SphereGeometry(0.105, 14, 10).scale(0.92, 1.16, 1).translate(0, 1.6, 0.012), SKIN),
