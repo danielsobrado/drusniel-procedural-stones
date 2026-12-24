@@ -41,6 +41,8 @@ import { SKY_NAME, SkyDome } from './SkyDome';
 import { createGradientSky } from './GradientSky';
 import { FIGURE_NAME } from './ScaleFigure';
 import { OUTLINE_NAME } from './OutlineMaterial';
+import { RockHighlight } from './RockHighlight';
+import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { TerrainField } from '../world/TerrainField';
 import { StoneField } from '../world/stones/StoneField';
 import { WorldStoneSystem } from '../world/stones/WorldStoneSystem';
@@ -187,6 +189,8 @@ export class LabRenderer {
   private readonly hemisphere: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   public readonly floor = new FloorSystem();
+  /** Outlines round picked rocks; pictures and exports leave them out. */
+  public readonly highlight = new RockHighlight(INTERFACE_CONFIG.highlight);
   private readonly dressing = new StageDressing();
   private readonly host: HTMLElement;
   public readonly canvas: HTMLCanvasElement;
@@ -804,6 +808,7 @@ export class LabRenderer {
     this.skyDome.dispose();
     this.weather.dispose();
     this.chain?.dispose();
+    this.highlight.dispose();
     this.renderer.dispose();
   }
 
@@ -854,6 +859,7 @@ export class LabRenderer {
     this.centreView();
     // Resizing clears the canvas, so draw before the browser shows it empty.
     this.draw();
+    this.highlight.render(this.renderer, this.camera);
   };
 
   /** Keep the subject in the middle of the part of the canvas left uncovered. */
@@ -951,6 +957,7 @@ export class LabRenderer {
     this.disposeRetired();
 
     const { calls, triangles } = this.renderer.info.render;
+    this.highlight.render(this.renderer, this.camera);
     this.frameListener?.({
       frameMs: elapsed,
       cpuMs: finished - frameStart,

@@ -1,4 +1,5 @@
 import type { StateChangeReason } from '../app/AppState';
+import { canPickRocks, choosePieces, chosenPieces, dealPieces, kitOf, type KitOwner } from '../app/PieceKits';
 import { applyAmbience, applyLook, startingPoint } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
@@ -15,7 +16,9 @@ import {
 } from '../config/interfaceConfig';
 import { LAB_CONFIG, type ControlRange } from '../config/labConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG, type GradientBackdrop } from '../config/looksConfig';
+import { PIECE_CONFIG } from '../config/pieceConfig';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
+import type { PieceControls, PieceScope, SourceKind } from '../stones/RockSource';
 import {
   STONE_STAGE_DEFINITIONS,
   STONE_STAGE_ORDER,
@@ -53,6 +56,8 @@ interface ControlBase<T extends ControlValue> {
   readonly fixed?: boolean;
   /** An effect that Randomise leaves alone while the starting point has it at its default. */
   readonly optional?: boolean;
+  /** Finds the control in a search, besides its label. */
+  readonly words?: string;
 }
 
 export interface RangeControl extends ControlBase<number> {
@@ -69,7 +74,15 @@ export interface ToggleControl extends ControlBase<boolean> {
   readonly type: 'toggle';
 }
 
-export type Control = RangeControl | ChoiceControl | ToggleControl;
+/** Several detail pieces at once; the value is their keys joined by commas. */
+export interface PiecesControl extends ControlBase<string> {
+  readonly type: 'pieces';
+  readonly owner: KitOwner;
+  /** The seed that deals the chosen pieces out. */
+  readonly deal: RangeControl;
+}
+
+export type Control = RangeControl | ChoiceControl | ToggleControl | PiecesControl;
 
 export interface ControlGroup {
   readonly id: string;
@@ -79,6 +92,10 @@ export interface ControlGroup {
   readonly controls: readonly Control[];
   /** The pipeline stage this group edits, which can be switched on and off. */
   readonly stage?: StoneStageKind;
+  /** Has its own place in the interface and only turns up in a search here. */
+  readonly searchOnly?: boolean;
+  /** Returns more to the starting point than the controls can. */
+  readonly restore?: (draft: ProjectState, start: ProjectState) => void;
 }
 
 type NumberSection = 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'walk' | 'brush';
@@ -581,6 +598,128 @@ function sceneGroups(state: ProjectState): ControlGroup[] {
   ];
 }
 
+const SOURCE_GROUP: ControlGroup = {
+  id: 'source',
+  tab: 'shape',
+  label: 'Rock source',
+  searchOnly: true,
+  controls: [
+    choice(
+      'chips',
+      'source.kind',
+      'Rocks are',
+      labelled(INTERFACE_CONFIG.sources),
+      'stone',
+      ({ source }) => source.kind,
+      (draft, value) => {
+        draft.source.kind = value as SourceKind;
+      }
+    )
+  ]
+};
+
+const PIECE_WORDS = [
+  'kit',
+  ...Object.values(PIECE_CONFIG.kinds),
+  ...Object.values(PIECE_CONFIG.roles),
+  ...Object.values(PIECE_CONFIG.pieces).map(({ label }) => label)
+].join(' ');
+
+const PIECE_SCOPE_CONTROL = choice(
+  'chips',
+  'source.scope',
+  'Choose pieces for',
+  named(INTERFACE_CONFIG.pieceScopes),
+  'stone',
+  ({ source }) => source.scope,
+  (draft, value) => {
+    draft.source.scope = value as PieceScope;
+  }
+);
+
+function pieceRange(key: keyof PieceControls): RangeControl {
+  const range = LAB_CONFIG.pieces[key];
+  return {
+    id: `source.${key}`,
+    type: rangeType(range),
+    label: settingLabel('pieces', key),
+    reason: 'stone',
+    range,
+    read: ({ source }) => source[key],
+    write: (draft, value) => {
+      draft.source[key] = value;
+    }
+  };
+}
+
+const PIECE_SLIDERS = (Object.keys(LAB_CONFIG.pieces) as (keyof PieceControls)[])
+  .filter((key) => key !== 'seed')
+  .map(pieceRange);
+
+/** The tiles and the seed that deals them, for the whole scene or for one rock. */
+function kitControls(owner: KitOwner): Control[] {
+  const deal: RangeControl = {
+    ...pieceRange('seed'),
+    read: ({ source }) => kitOf(source, owner).seed,
+    write: (draft, value) => dealPieces(draft, owner, value)
+  };
+  const tiles: PiecesControl = {
+    id: 'source.pieces',
+    type: 'pieces',
+    label: 'Detail pieces',
+    words: PIECE_WORDS,
+    reason: 'stone',
+    fixed: true,
+    owner,
+    deal,
+    read: ({ source }) => chosenPieces(source, owner).join(),
+    write: (draft, value) => choosePieces(draft, owner, value.split(','))
+  };
+  return [tiles, deal];
+}
+
+/** Why pieces cannot be chosen for what is on stage. */
+function piecesObstacle({ mode, arena, sculpt }: ProjectState): string | undefined {
+  const { pieceNotes } = INTERFACE_CONFIG;
+  if (mode === 'field') {
+    return pieceNotes.field;
+  }
+  if (mode === 'walk' && arena.place === 'course') {
+    return pieceNotes.course;
+  }
+  return mode === 'single' && sculpt.active ? pieceNotes.sculpt : undefined;
+}
+
+function pieceGroups(state: ProjectState, picked: number | null): ControlGroup[] {
+  const { source } = state;
+  if (source.kind === 'procedural') {
+    return [SOURCE_GROUP];
+  }
+  const base = { id: 'pieces', tab: 'shape', label: 'Detail pieces' } as const;
+  const obstacle = piecesObstacle(state);
+  if (obstacle !== undefined) {
+    return [SOURCE_GROUP, { ...base, note: obstacle, controls: [] }];
+  }
+  const byRock = source.scope === 'rock';
+  const unpicked = byRock && picked === null;
+  const { walk, pick } = INTERFACE_CONFIG.pieceNotes;
+  return [
+    SOURCE_GROUP,
+    {
+      ...base,
+      note: unpicked ? (canPickRocks(state) ? pick : walk) : undefined,
+      controls: [
+        PIECE_SCOPE_CONTROL,
+        ...(unpicked ? [] : kitControls(byRock ? picked : null)),
+        ...PIECE_SLIDERS
+      ],
+      restore: (draft, start) => {
+        draft.source = { ...structuredClone(start.source), kind: draft.source.kind };
+      }
+    }
+  ];
+}
+
 function stoneFamily(state: ProjectState): StoneFamily {
   if (state.modelKey !== null && state.mode === 'single') {
     return 'model';
@@ -594,8 +733,11 @@ function stoneFamily(state: ProjectState): StoneFamily {
   return isFracturedRockId(state.archetype) ? 'fractured' : 'clipped';
 }
 
-/** Every control that has an effect on what is on stage, in display order. */
-export function controlGroups(state: ProjectState): readonly ControlGroup[] {
+/**
+ * Every control that has an effect on what is on stage, in display order.
+ * `picked` is the place of the rock that is picked, where rocks have kits of their own.
+ */
+export function controlGroups(state: ProjectState, picked: number | null = null): readonly ControlGroup[] {
   const family = stoneFamily(state);
   const stages = STAGE_GROUPS.filter(({ stage }) => {
     const families = INTERFACE_CONFIG.stageFamilies[stage as string];
@@ -604,6 +746,7 @@ export function controlGroups(state: ProjectState): readonly ControlGroup[] {
   const [stone, ...mesh] = stoneGroups(state, family);
   return [
     ...lookGroups(state),
+    ...pieceGroups(state, picked),
     ...(family === 'formation' && state.mode !== 'field' ? [FORMATION_GROUP] : []),
     ...(stone === undefined ? [] : [stone]),
     ...stages,
@@ -644,6 +787,7 @@ export function isGroupChanged(state: ProjectState, group: ControlGroup): boolea
 /** Return a whole group to the project's starting point. */
 export function resetGroup(draft: ProjectState, group: ControlGroup): void {
   const start = startingPoint(draft);
+  group.restore?.(draft, start);
   for (const control of group.controls) {
     if (isChanged(draft, control)) {
       writeControl(draft, control, control.read(start));

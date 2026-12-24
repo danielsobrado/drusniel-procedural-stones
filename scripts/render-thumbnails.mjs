@@ -1,4 +1,4 @@
-// Renders a picture of every library tile from a running dev server, through the
+// Renders a picture of every library tile and detail piece from a running dev server, through the
 // Lab's own renderer. Needs Playwright with Chromium, which is not a dependency.
 // Usage: node scripts/render-thumbnails.mjs http://localhost:5173 [tile-id ...]
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -10,6 +10,7 @@ const QUALITY = 0.8;
 const SETTLE_MS = 700;
 const CLOSER = 0.8;
 const TIMEOUT_MS = 180000;
+const PORTRAITS = '/scripts/piece-portraits.js';
 
 const [address, ...only] = process.argv.slice(2);
 if (address === undefined) {
@@ -48,7 +49,21 @@ function capture({ size, quality, closer }) {
   return small.toDataURL('image/webp', quality);
 }
 
-const tiles = await page.$$eval('.tile', (elements) =>
+const wanted = (id) => only.length === 0 || only.includes(id);
+const save = async (id, image) => {
+  await writeFile(resolve(output, `${id}.webp`), Buffer.from(image.split(',')[1], 'base64'));
+  console.log(id);
+};
+
+const portraits = await page.evaluateHandle((path) => import(path), PORTRAITS);
+for (const key of await portraits.evaluate(({ PIECE_KEYS }) => PIECE_KEYS)) {
+  if (wanted(`piece-${key}`)) {
+    const picture = [key, SIZE, QUALITY];
+    await save(`piece-${key}`, await portraits.evaluate(({ portrait }, options) => portrait(...options), picture));
+  }
+}
+
+const tiles = await page.$$eval('[data-page] .tile', (elements) =>
   elements.map(({ dataset }) => ({ ...dataset }))
 );
 for (const { preset, archetype, model } of tiles) {
@@ -59,7 +74,7 @@ for (const { preset, archetype, model } of tiles) {
         ? ['model', 'model', model]
         : ['form', 'archetype', archetype];
   const id = `${kind}-${key}`;
-  if (only.length > 0 && !only.includes(id)) {
+  if (!wanted(id)) {
     continue;
   }
   await page.evaluate(
@@ -88,7 +103,6 @@ for (const { preset, archetype, model } of tiles) {
   await page.evaluate(() => window.stoneLab.rebuildPreview(window.stoneLab.state.state, true));
   await page.waitForFunction('window.stoneLab.settled');
   const image = await page.evaluate(capture, { size: SIZE, quality: QUALITY, closer: CLOSER });
-  await writeFile(resolve(output, `${id}.webp`), Buffer.from(image.split(',')[1], 'base64'));
-  console.log(id);
+  await save(id, image);
 }
 await browser.close();

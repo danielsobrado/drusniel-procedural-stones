@@ -12,6 +12,32 @@ limits:
   cameraViews: 8
   # Share of a control's range that Randomise may move a value by.
   randomSpread: 0.3
+  # Pixels a press may wander and still pick the rock under it.
+  tapTravel: 8
+
+# What rocks are made of, as offered above the library and in the menu.
+sources:
+  procedural: { label: Fully procedural, note: Grown from a seed }
+  pieces: { label: Scanned & sculpted, note: Built from pieces }
+
+pieceScopes: { scene: Whole scene, rock: Rock by rock }
+
+# Shown instead of the detail pieces, or above them, where a choice is not possible.
+pieceNotes:
+  field: The stone field is always procedural. Choose Stone or Cluster to use pieces.
+  course: The platform course is always procedural. Walk on the rock scene to see the pieces.
+  sculpt: Pieces can be chosen again when you are done sculpting.
+  walk: Choose Stone or Cluster to pick rocks one by one.
+  pick: Tap a rock in the scene, or use the arrows below it.
+
+# Outlines round the picked rock and round rocks with a kit of their own. Widths in pixels.
+highlight:
+  picked: "#7fdcff"
+  own: "#ffb84d"
+  halo: "#071318"
+  width: 3
+  ownWidth: 2
+  tint: 0.14
 
 # Tabs in display order. Stages without a tab of their own go to `surface`.
 tabs:
@@ -96,6 +122,14 @@ labels:
     snowSlip: Bare steep sides
     moss: Moss on tops
     detail: Mesh detail
+  pieces:
+    seed: Arrangement
+    cover: Rock face cover
+    size: Piece size
+    sink: Depth in the rock
+    boulders: Boulders
+    loose: Loose rock at the foot
+    colour: Colour of the scans
   field:
     seed: World seed
     singletonChance: Singletons
@@ -210,6 +244,7 @@ help:
       - ["Change a value", "Drag its bar sideways"]
       - ["Type a value", "Tap the number"]
       - ["Reset a value", "Double-tap its bar"]
+      - ["Pick a rock", "Tap it, with Rock by rock on under Shape"]
   - title: Editor
     rows:
       - ["Undo, redo", "Ctrl Z, Ctrl Shift Z"]
@@ -217,6 +252,7 @@ help:
       - ["Sculpt", "E"]
       - ["Brush size", "[ and ]"]
       - ["Frame the stone", "F"]
+      - ["Pick a rock, let go of it", "Click it, Esc"]
       - ["Swap A and B", "X"]
       - ["Search settings", "/"]
       - ["Wireframe", "W"]

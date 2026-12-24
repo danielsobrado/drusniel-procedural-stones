@@ -16,6 +16,7 @@ import { STONE_PRESETS } from '../stones/presets';
 import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
+import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { Benchmark } from '../performance/Benchmark';
@@ -24,6 +25,7 @@ import { WalkPanel } from '../ui/WalkPanel';
 import { CameraRig } from '../engine/CameraRig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
 import { LAB_CONFIG } from '../config/labConfig';
+import { canPickRocks, choosePieces, followScene, hasOwnKit } from './PieceKits';
 import { recipeFromProject } from './ProjectRecipe';
 import { randomise } from './Randomise';
 import { createShareLink, type SharedProject } from './ShareLink';
@@ -58,7 +60,10 @@ import {
   type Control,
   type ControlValue
 } from '../ui/ParameterCatalog';
+import { pieceCredits } from '../ui/credits';
+import { RockBar } from '../ui/RockBar';
 import { SculptBar } from '../ui/SculptBar';
+import { piecesNeeded, type SourceKind } from '../stones/RockSource';
 import { UiPreferences } from '../ui/UiPreferences';
 import { LibraryPanel } from '../ui/LibraryPanel';
 import { Shell } from '../ui/Shell';
@@ -134,6 +139,9 @@ export class App {
   private readonly library: LibraryPanel;
   private readonly inspector: Inspector;
   private readonly sculptBar: SculptBar;
+  private readonly rockBar: RockBar;
+  /** Place of the rock last picked; a matter of view, so projects and undo leave it out. */
+  private chosenRock: number | null = null;
   private readonly preferences = new UiPreferences();
   private readonly camera: CameraRig;
   /** The version off stage while two are compared. */
@@ -235,6 +243,7 @@ export class App {
     this.inspector = new Inspector(
       this.shell.elements.inspector,
       () => this.state.state,
+      () => this.pickedRock(),
       this.preferences,
       {
         onChange: (control, value, commit) => this.changeControl(control, value, commit),
@@ -249,7 +258,11 @@ export class App {
         onClearSculpt: () =>
           this.state.update('sculpt', (draft) => {
             draft.sculptLayer = null;
-          })
+          }),
+        onFollow: (owner) =>
+          this.state.update('stone', (draft) =>
+            owner === null ? choosePieces(draft, null, []) : followScene(draft, owner)
+          )
       }
     );
     this.shell.onInspectorTab((tab) => this.inspector.show(tab));
@@ -268,6 +281,18 @@ export class App {
       onOriginal: (shown) => this.sculptor.showOriginal(shown),
       onDone: () => this.toggleSculpt()
     });
+
+    this.rockBar = new RockBar(this.shell.elements.viewport, {
+      onStep: (direction) => this.stepRock(direction),
+      onOpen: () => this.shell.openPanel('shape')
+    });
+    new RockPicker(
+      this.renderer.canvas,
+      this.renderer.camera,
+      INTERFACE_CONFIG.limits.tapTravel,
+      () => (canPickRocks(this.state.state) ? this.stonesOnStage() : null),
+      (mesh) => this.pickRock(this.placesOnStage().find(({ stones }) => stones.some((stone) => stone === mesh))?.place ?? null)
+    );
 
     this.state.subscribe((project, reason) => this.handleStateChange(project, reason));
     this.bindCommands();
@@ -295,6 +320,7 @@ export class App {
     // A single stone is named once it is built, with what a walker can use of it.
     const named = project.mode === 'single' && reason !== 'mode' && reason !== 'project';
     this.syncChrome(project, !named);
+    this.showRocks();
 
     this.renderer.wake();
     if (this.committingStroke && this.shown !== null) {
@@ -344,6 +370,7 @@ export class App {
 
   private syncChrome(state: ProjectState, refreshLabel: boolean): void {
     this.shell.setMode(state.mode);
+    this.shell.setSource(state.source.kind);
     const sculpting = state.sculpt.active && state.mode === 'single';
     this.shell.setPressed('sculpt', sculpting);
     this.shell.setSculpting(sculpting);
@@ -368,7 +395,7 @@ export class App {
               ? 'Walking test'
               : `World seed ${Math.trunc(state.field.seed)}`;
       const title = state.mode === 'field' ? 'Stone field' : name;
-      this.shell.setObjectLabel(title, detail, state.mode === 'single' ? state.modelKey : null);
+      this.shell.setObjectLabel(title, detail, this.creditsFor(state));
     }
   }
 
@@ -613,6 +640,76 @@ export class App {
     this.finishStaging(state);
   }
 
+  /** Credit keys of the outside works that are on stage. */
+  private creditsFor({ mode, modelKey, source }: ProjectState): string[] {
+    if (mode === 'field') {
+      return [];
+    }
+    const model = mode === 'single' && modelKey !== null ? [modelKey] : [];
+    return [...model, ...pieceCredits(piecesNeeded(source))];
+  }
+
+  /** The rocks of the scene in order, each with its meshes. */
+  private placesOnStage(): { readonly place: number; readonly stones: readonly THREE.Mesh[] }[] {
+    const rocks = new Map<number, THREE.Mesh[]>();
+    this.stonesOnStage().forEach((stone, index) => {
+      const place = placeOf(stone, index);
+      rocks.set(place, [...(rocks.get(place) ?? []), stone]);
+    });
+    return [...rocks].map(([place, stones]) => ({ place, stones })).sort((a, b) => a.place - b.place);
+  }
+
+  /** Place of the picked rock, while rocks can be picked. */
+  private pickedRock(): number | null {
+    return canPickRocks(this.state.state) ? this.chosenRock : null;
+  }
+
+  private pickRock(place: number | null): void {
+    this.chosenRock = place;
+    this.showRocks();
+    this.inspector.render();
+  }
+
+  private stepRock(direction: 1 | -1): void {
+    const places = this.placesOnStage().map(({ place }) => place);
+    const at = this.chosenRock === null ? -1 : places.indexOf(this.chosenRock);
+    const next = at < 0 ? (direction > 0 ? 0 : places.length - 1) : (at + direction + places.length) % places.length;
+    this.pickRock(places[next] ?? null);
+  }
+
+  /** Let go of a rock that the scene no longer has. */
+  private settlePick(): void {
+    const gone = !this.placesOnStage().some(({ place }) => place === this.chosenRock);
+    if (gone && this.chosenRock !== null) {
+      this.pickRock(null);
+    } else {
+      this.showRocks();
+    }
+  }
+
+  /** Outline the picked rock and those with kits of their own, and name the picked one. */
+  private showRocks(): void {
+    const { state } = this.state;
+    if (!canPickRocks(state)) {
+      this.renderer.highlight.show([], []);
+      this.rockBar.hide();
+      return;
+    }
+    const rocks = this.placesOnStage();
+    const own = rocks.filter(({ place }) => hasOwnKit(state.source, place));
+    const index = rocks.findIndex(({ place }) => place === this.chosenRock);
+    this.renderer.highlight.show(
+      rocks[index]?.stones ?? [],
+      own.flatMap(({ stones }) => stones)
+    );
+    this.rockBar.show(
+      index < 0 ? null : { number: index + 1, own: own.includes(rocks[index]) },
+      rocks.length,
+      own.length
+    );
+    this.renderer.wake();
+  }
+
   private stonesOnStage(): THREE.Mesh[] {
     return this.renderer.stoneGroup.children.filter(
       (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME
@@ -664,6 +761,7 @@ export class App {
     this.keptView = null;
     this.applyLighting(state);
     this.lastMode = state.mode;
+    this.settlePick();
     this.renderer.wake();
     this.shell.setBusy(this.builder.busy);
     this.open();
@@ -703,7 +801,7 @@ export class App {
     this.shell.setObjectLabel(
       name,
       `${area.toFixed(1)} m² walkable, ${count} ${count === 1 ? 'level' : 'levels'}`,
-      state.modelKey
+      this.creditsFor(state)
     );
   }
 
@@ -851,6 +949,10 @@ export class App {
 
   private changeControl(control: Control, value: ControlValue, commit: boolean): void {
     this.shapingFormation = control.reason === 'formation' && !commit;
+    if (control.id === 'source.scope') {
+      // Something to edit, until a rock is picked by hand.
+      this.chosenRock ??= this.placesOnStage()[0]?.place ?? null;
+    }
     this.state.update(control.reason, (draft) => writeControl(draft, control, value), {
       coalesce: !commit
     });
@@ -1011,6 +1113,19 @@ export class App {
         this.swapCompared();
       }
     });
+    this.shell.onPick('source', (kind) => {
+      if (kind === this.state.state.source.kind) {
+        return;
+      }
+      this.state.update('stone', (draft) => {
+        draft.source.kind = kind as SourceKind;
+      });
+      this.shell.toast(
+        kind === 'pieces'
+          ? 'Rocks are built from detail pieces. Choose them under Shape.'
+          : 'Rocks are fully procedural.'
+      );
+    });
     this.shell.onPick('mode', (mode) => {
       this.state.update('mode', (draft) => {
         draft.mode = mode as LabMode;
@@ -1123,6 +1238,10 @@ export class App {
       const key = event.key.toLowerCase();
       if (key === 'escape' && this.performanceScreen.isOpen) {
         this.performanceScreen.toggle(false);
+        return;
+      }
+      if (key === 'escape' && this.pickedRock() !== null) {
+        this.pickRock(null);
         return;
       }
       if (key === 'p') {
