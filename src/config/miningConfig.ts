@@ -70,17 +70,19 @@ function rgbOf(hex: string): Rgb {
 export function miningLook(key: string): MiningLook {
   let look = MINING_CONFIG.looks[key] ?? known.get(key);
   if (look === undefined) {
-    const material: RockMaterial & { readonly look?: { readonly fresh?: readonly string[] } } = MATERIAL_CONFIG.materials[key];
+    const material: RockMaterial & { readonly look?: { readonly fresh?: readonly string[]; readonly habit?: string } } = MATERIAL_CONFIG.materials[key];
     const { hardness, crumble } = material;
     const hex = material.look?.fresh?.[0];
+    // Glass and ice ring high however easily they break.
+    const glass = material.look?.habit === 'glass';
     const fresh: Rgb = hex === undefined ? [0.45, 0.42, 0.38] : rgbOf(hex);
     look = {
       fresh,
       dust: Math.min(1.4, 0.45 + crumble * 5),
       dustColor: fresh.map((value) => value * 0.6 + 0.25) as unknown as Rgb,
       spark: Math.min(1, Math.max(0, hardness - 0.4) * 1.3),
-      tone: 380 + 720 * hardness,
-      ring: 0.02 + 0.09 * hardness,
+      tone: 380 + 720 * hardness + (glass ? 700 : 0),
+      ring: 0.02 + 0.09 * hardness + (glass ? 0.05 : 0),
       grit: Math.min(1, 0.35 + crumble * 4)
     };
     known.set(key, look);
