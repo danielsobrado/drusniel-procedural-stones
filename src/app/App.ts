@@ -4,7 +4,7 @@ import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
 import { exportLevels, trianglesOf, zipFiles } from '../export/LevelExport';
 import { withAddedLevel } from '../stones/DetailLevels';
-import { floorAtSize, viewAtSize } from '../stones/SceneSize';
+import { floorAtSize, recipeAtSize, viewAtSize } from '../stones/SceneSize';
 import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import { serializeRockRecipe } from '../library/RockRecipe';
 import { AppState, type ProjectSlot, type StateChangeReason } from './AppState';
@@ -414,7 +414,7 @@ export class App {
           : state.mode === 'cluster'
             ? isFormationId(state.archetype)
               ? `Seed ${state.seed}`
-              : `Cluster of ${Math.round(state.cluster.budget)}`
+              : `Cluster of ${Math.round(recipeAtSize(recipeFromProject(state)).recipe.cluster.budget)}`
             : state.mode === 'walk'
               ? 'Walking test'
               : `World seed ${Math.trunc(state.field.seed)}`;
@@ -1310,24 +1310,23 @@ export class App {
     const { radius, height } = bounds;
     this.inspector.setFact(SCENE_FACT, `${(radius * 2).toFixed(1)} m wide, ${height.toFixed(1)} m high`);
     const built = this.levels.ready(state);
+    // A lower quality thins the stones on stage, never the exported ones.
+    const asExported = built !== null || this.renderer.qualityTier(state.surface.quality).rockDetail === 1;
     state.levels.forEach(({ reach }, index) => {
       const level = built?.levels[index];
       const count = level?.triangles ?? (index === 0 ? trianglesOf(this.stonesOnStage()) : undefined);
       const from = index === 0 ? '' : `, from ${Math.round(reach * Math.max(radius, height))} m`;
       this.inspector.setFact(
         levelFact(index),
-        count === undefined ? `not built yet${from}` : `${count.toLocaleString('en')} triangles${from}`
+        count === undefined ? `not built yet${from}` : `${count.toLocaleString('en')} triangles${asExported || index > 0 ? '' : ' on this screen'}${from}`
       );
     });
   }
 
   /** Bring the level preview and the facts in step with a scene that has just been staged. */
   private followLevels(state: ProjectState, scene: PreviewPacket): void {
-    if (state.mode !== 'single' && state.mode !== 'cluster') {
-      return;
-    }
     this.tellFacts(state, scene);
-    if (this.levelChoice === null || scene.draft) {
+    if (state.mode === 'walk' || this.levelChoice === null || scene.draft) {
       return;
     }
     this.levelBar.open(state.levels.length, this.levelChoice);

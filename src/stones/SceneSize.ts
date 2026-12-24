@@ -16,7 +16,7 @@ export function normalizeScene(raw: unknown): SceneSettings {
   return { size: Math.min(max, Math.max(min, typeof size === 'number' && Number.isFinite(size) ? size : usual)) };
 }
 
-/** Grow the masses of a formation; ledges, beds, joints and loose rock keep their size and grow in number. */
+/** Grow the masses of a formation; beds, joints, the height of ledges and loose rock keep their size and grow in number. */
 function formationAtSize(recipe: RockRecipe, size: number): FormationControls {
   const { formation, archetype } = recipe;
   if (!isFormationId(archetype)) {
@@ -35,7 +35,9 @@ function formationAtSize(recipe: RockRecipe, size: number): FormationControls {
   return {
     ...grown,
     columnWidth: formation.columnWidth * size,
-    ledgeLevels: Math.round(formation.ledgeLevels * size),
+    // Terraces reach as far as the masses need, in broader steps rather than a long stair.
+    ledgeLevels: Math.round(formation.ledgeLevels * Math.sqrt(size)),
+    ledgeDepth: formation.ledgeDepth * Math.sqrt(size),
     paving: formation.paving * size
   };
 }
