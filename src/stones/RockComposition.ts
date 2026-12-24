@@ -94,6 +94,8 @@ export interface PlacedRock {
   readonly part?: FormationPart;
   /** Trodden ground of a trail. */
   readonly worn?: boolean;
+  /** Index of the home the mesh is. */
+  readonly home?: number;
 }
 
 /** A rock that can be meshed again at another density without moving. */
@@ -405,9 +407,10 @@ function composeFormationScene(
       : buildPieceFormation(prepared, pieceShelfFor(source, options.pieces), (place) => layingFor(source, place), detail, options.reserved);
   const ground = options.groundAt?.(0, 0) ?? 0;
   return {
-    rocks: pieces.map(({ mesh, part, place, worn }) => ({
+    rocks: pieces.map(({ mesh, part, place, worn, home }) => ({
       place,
       worn,
+      home,
       settings,
       mesh,
       part,

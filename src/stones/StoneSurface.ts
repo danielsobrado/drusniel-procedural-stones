@@ -38,6 +38,11 @@ function tintByScan(colors: Float32Array, { scanGains, scanColors, scanShare = 0
   }
 }
 
+/** Share of a vertex that trodden ground or a home's own colour takes; lichen grows on the rest. */
+function coveredShare({ scanShares, home }: StoneMeshData, vertex: number): number {
+  return home ? 1 : scanShares?.[vertex] ?? 0;
+}
+
 /** Build the renderer-neutral surface attributes used by the Lab stone material. */
 export function buildStoneSurfaceData(
   mesh: StoneMeshData,
@@ -119,7 +124,7 @@ export function buildStoneSurfaceData(
           mossCoverage * mossAmount * 0.82
         )
       : 0;
-    lichen[vertex] = lichenAmount * 0.82;
+    lichen[vertex] = lichenAmount * 0.82 * (1 - coveredShare(mesh, vertex));
     growthSeed[vertex] = seedValue;
     const offset = vertex * 3;
     growthPosition[offset] = mesh.positions[offset] * inverseGrowthRadius;

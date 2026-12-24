@@ -125,14 +125,138 @@
     },
     "styles": {
       "snow": {
-        "label": "Stone and hide"
+        "label": "Stone and hide",
+        "wide": 4.3,
+        "deep": 3.7,
+        "walls": 2.3,
+        "pitch": 0.95,
+        "eaves": 0.36,
+        "batter": 0.09
       },
       "desert": {
-        "label": "Mud brick"
+        "label": "Mud brick",
+        "wide": 4.5,
+        "deep": 3.6,
+        "walls": 2.75,
+        "pitch": 0,
+        "eaves": 0,
+        "batter": 0.06
       },
       "valley": {
-        "label": "Timber"
+        "label": "Timber",
+        "wide": 4.5,
+        "deep": 3.7,
+        "walls": 2.6,
+        "pitch": 1.15,
+        "eaves": 0.46,
+        "batter": 0
       }
+    },
+    "door": {
+      "wide": 0.95,
+      "high": 1.95
+    },
+    "window": {
+      "wide": 0.62,
+      "high": 0.72,
+      "sill": 0.95
+    },
+    "masonry": {
+      "snow": {
+        "cell": 0.15,
+        "block": [
+          0.62,
+          0.34
+        ],
+        "breaks": 0.16,
+        "joint": 0.07,
+        "round": 0.14,
+        "warp": 0.1
+      },
+      "desert": {
+        "cell": 0.155,
+        "block": [
+          0.5,
+          0.2
+        ],
+        "breaks": 0.035,
+        "joint": 0.012,
+        "round": 0.26,
+        "warp": 0.11
+      },
+      "valley": {
+        "cell": 0.16,
+        "block": [
+          0.55,
+          0.32
+        ],
+        "breaks": 0.13,
+        "joint": 0.06,
+        "round": 0.1,
+        "warp": 0.07
+      }
+    },
+    "colours": {
+      "stone": [
+        0.17,
+        0.165,
+        0.16
+      ],
+      "mud": [
+        0.42,
+        0.235,
+        0.125
+      ],
+      "log": [
+        0.17,
+        0.095,
+        0.045
+      ],
+      "plank": [
+        0.21,
+        0.125,
+        0.065
+      ],
+      "grey": [
+        0.2,
+        0.17,
+        0.135
+      ],
+      "shingle": [
+        0.105,
+        0.075,
+        0.052
+      ],
+      "hide": [
+        0.29,
+        0.185,
+        0.105
+      ],
+      "cloth": [
+        0.42,
+        0.13,
+        0.065
+      ],
+      "snow": [
+        0.78,
+        0.83,
+        0.9
+      ],
+      "clay": [
+        0.36,
+        0.155,
+        0.075
+      ],
+      "dark": [
+        0.012,
+        0.01,
+        0.009
+      ],
+      "end": [
+        0.33,
+        0.215,
+        0.115
+      ]
     }
   }
 }

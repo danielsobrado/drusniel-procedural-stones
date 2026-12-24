@@ -16,6 +16,8 @@ export interface PackedGeometry {
 export interface PackedMesh {
   /** Index of the rock in its scene. */
   readonly place?: number;
+  /** Index of the home the mesh is. */
+  readonly home?: number;
   readonly geometry: PackedGeometry;
   readonly position: readonly number[];
   readonly quaternion: readonly number[];
@@ -75,6 +77,7 @@ export function unpackGeometry({ attributes, index }: PackedGeometry): THREE.Buf
 export function packMesh({ geometry, position, quaternion, scale, userData }: THREE.Mesh): PackedMesh {
   return {
     place: userData.place as number | undefined,
+    home: userData.home as number | undefined,
     geometry: packGeometry(geometry),
     position: position.toArray(),
     quaternion: quaternion.toArray(),
@@ -85,6 +88,7 @@ export function packMesh({ geometry, position, quaternion, scale, userData }: TH
 export function unpackMesh(packed: PackedMesh, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(unpackGeometry(packed.geometry), material);
   mesh.userData.place = packed.place;
+  mesh.userData.home = packed.home;
   mesh.position.fromArray(packed.position);
   mesh.quaternion.fromArray(packed.quaternion);
   mesh.scale.fromArray(packed.scale);

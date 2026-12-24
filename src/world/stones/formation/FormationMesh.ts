@@ -77,6 +77,8 @@ export interface FormationPiece {
   readonly place?: number;
   /** Trodden ground, which the floor runs up to instead of piling against it. */
   readonly worn?: boolean;
+  /** Index of the home the mesh is. */
+  readonly home?: number;
   /** Mesh in the formation's own space, standing on y = 0. */
   readonly mesh: StoneMeshData;
 }

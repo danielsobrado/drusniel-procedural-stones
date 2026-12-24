@@ -29,6 +29,7 @@ import { WALK_CONFIG } from '../config/walkConfig';
 import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
+import { onTrail } from '../walk/TrailWalk';
 import { Benchmark } from '../performance/Benchmark';
 import { PerformanceScreen } from '../performance/PerformanceScreen';
 import { WalkPanel } from '../ui/WalkPanel';
@@ -697,7 +698,9 @@ export class App {
     }
     if (state.mode === 'walk') {
       const meshes = this.stonesOnStage();
-      this.enterWalk(state, buildSceneCollision(meshes, current.bounds.radius), current);
+      const scene = buildSceneCollision(meshes, current.bounds.radius);
+      const trail = current.trails?.trails[0];
+      this.enterWalk(state, trail === undefined ? scene : onTrail(scene, trail), current);
     } else {
       this.furnish(state, current, built !== undefined);
     }
@@ -1000,7 +1003,7 @@ export class App {
     const floor = this.walkFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
     // Baking shade for a whole course would outlast the walk.
-    if (course.platforms.length > 0) {
+    if (state.arena.place === 'course') {
       this.renderer.undress();
     } else {
       this.dress(state, floor, bounds.radius, true);

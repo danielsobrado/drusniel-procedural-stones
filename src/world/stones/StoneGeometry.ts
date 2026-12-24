@@ -57,6 +57,8 @@ export interface StoneMeshData {
   readonly scanShare?: number;
   /** That share by vertex, where it varies over the mesh. */
   readonly scanShares?: Float32Array;
+  /** A building rather than rock: nothing grows on it. */
+  readonly home?: boolean;
 }
 
 export interface StoneMeshMetrics {

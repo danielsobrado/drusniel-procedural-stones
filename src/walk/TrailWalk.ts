@@ -6,6 +6,8 @@ import type { PlacedPlatform } from './WalkCourse';
 /** Metres between the marks that the pilot walks to. */
 const STRIDE = 1.8;
 const SPAWN_LIFT = 0.4;
+const LOOK_AHEAD = 12;
+const VIEW = { back: 5.4, up: 2.9 } as const;
 
 /** Marks along a trail, in the form of a course, so that the pilot can walk it. */
 export function trailCourse({ points }: Trail): PlacedPlatform[] {
@@ -33,10 +35,14 @@ export function trailCourse({ points }: Trail): PlacedPlatform[] {
 
 /** Walk a scene along one of its trails, from the ground up. */
 export function onTrail(scene: WalkableCourse, trail: Trail): WalkableCourse {
-  const [{ x, y, z }] = trail.points;
+  const [{ x, y, z }, ...rest] = trail.points;
+  const ahead = rest[Math.min(rest.length - 1, LOOK_AHEAD)];
+  const away = Math.hypot(ahead.x - x, ahead.z - z) || 1;
   return {
     ...scene,
     platforms: trailCourse(trail).map((platform) => ({ platform })),
-    spawn: new THREE.Vector3(x, y + SPAWN_LIFT, z)
+    spawn: new THREE.Vector3(x, y + SPAWN_LIFT, z),
+    // Look along the trail from behind the walker.
+    view: new THREE.Vector3((-(ahead.x - x) / away) * VIEW.back, VIEW.up, (-(ahead.z - z) / away) * VIEW.back)
   };
 }

@@ -73,7 +73,7 @@ export class WalkMode {
     void this.loadFigure();
     this.restart();
     this.camera.position.copy(this.body.feet).add(
-      (course.platforms.length > 0 ? COURSE_VIEW : SCENE_VIEW)
+      (course.view ?? (course.platforms.length > 0 ? COURSE_VIEW : SCENE_VIEW))
         .clone()
         .multiplyScalar(1 + Math.max(0, 1 - camera.aspect) * NARROW_VIEW)
     );

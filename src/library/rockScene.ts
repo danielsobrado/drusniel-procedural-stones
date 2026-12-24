@@ -32,6 +32,8 @@ export interface RockPart {
   readonly role?: FormationPart;
   /** Trodden ground of a trail. */
   readonly worn?: boolean;
+  /** Index in `trails.homes` of the home the part is. */
+  readonly home?: number;
 }
 
 /** A recipe turned into geometry around the origin, with y up and lengths in metres. */
@@ -50,7 +52,7 @@ export interface RockScene {
   readonly view?: FormationView;
 }
 
-function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn }: PlacedRock): RockPart {
+function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn, home }: PlacedRock): RockPart {
   return {
     place,
     archetype: settings.archetype,
@@ -61,7 +63,8 @@ function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn
     scale,
     ground,
     role: part,
-    worn
+    worn,
+    home
   };
 }
 

@@ -1,5 +1,6 @@
 import { SETTLEMENT_CONFIG } from '../../../config/settlementConfig';
 import type { PathPlan } from '../../../settlement/PathSettings';
+import { planHome, type HomePlan } from '../../../settlement/homes';
 import { StoneRandom } from '../StoneRandom';
 import { fieldNoise } from '../formation/FieldNoise';
 import { measureTerrain, walkedTerrain, type HeightMap, type TrailRock } from './TrailTerrain';
@@ -44,6 +45,7 @@ export interface HomeSite {
 export interface TrailPlan {
   readonly trails: readonly Trail[];
   readonly sites: readonly HomeSite[];
+  readonly homes: readonly HomePlan[];
 }
 
 const SEED_LIMIT = 0x7fffffff;
@@ -125,7 +127,7 @@ class TrailPlanner {
   private readonly middle: Point;
   private readonly front: number;
 
-  public constructor(private readonly rock: TrailRock, seed: number, private readonly wish: PathPlan) {
+  public constructor(private readonly rock: TrailRock, private readonly seed: number, private readonly wish: PathPlan) {
     this.random = StoneRandom.fromSeed(seed).fork('trails');
     this.rockMap = measureTerrain(rock);
     this.walked = walkedTerrain(this.rockMap);
@@ -149,7 +151,12 @@ class TrailPlanner {
       }
       this.sites.push(site);
     }
-    return { trails: this.trails, sites: this.sites };
+    const { style } = this.wish;
+    return {
+      trails: this.trails,
+      sites: this.sites,
+      homes: this.sites.map((site, index) => planHome(site, index, style, this.seed))
+    };
   }
 
   /** Clear ground outside the rock, seen at an angle from the front. */

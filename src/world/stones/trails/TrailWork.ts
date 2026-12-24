@@ -1,5 +1,6 @@
 import { SETTLEMENT_CONFIG } from '../../../config/settlementConfig';
 import type { PathPlan } from '../../../settlement/PathSettings';
+import { meshHome } from '../../../settlement/homes';
 import { StoneRandom } from '../StoneRandom';
 import { meshBlocks, type RockBlock } from '../formation/BlockNet';
 import { splitCreases } from '../formation/CreaseNormals';
@@ -24,6 +25,7 @@ const ROOM_FOR_VERTICES = 1.08;
 const BLOCK_CLEARANCE = 0.05;
 const LEAST_DRUM = 0.12;
 const LEAST_DETAIL = 0.06;
+const HOME_DETAIL = 0.75;
 const BANK_FLOOR = -0.3;
 /** Depth inside the rock at which built-up rock cannot show. */
 const HIDDEN = 0.12;
@@ -102,7 +104,27 @@ export class TrailWork {
     }
   }
 
-  /** The bed with its stones, coloured by how much it is walked on. */
+  /** The homes, in colours of their own. */
+  private homePieces(around: Surroundings, detail: number): FormationPiece[] {
+    return this.plan.homes.map((plan, home) => {
+      const mesh = meshHome(plan, Math.min(1, detail * HOME_DETAIL));
+      const dressed = dress(mesh, 'block', { ...around, wind: undefined, moss: 0 });
+      return {
+        part: 'block',
+        home,
+        mesh: {
+          ...dressed,
+          mosses: new Float32Array(dressed.mosses.length),
+          scanGains: new Float32Array(mesh.colours.length).fill(1),
+          scanColors: mesh.colours,
+          scanShare: 1,
+          home: true
+        }
+      };
+    });
+  }
+
+  /** The bed with its stones and homes, coloured by how much it is walked on. */
   public pieces(around: Surroundings, detail: number): FormationPiece[] {
     const { wish, seed, bed } = this;
     let share = detail;
@@ -130,6 +152,7 @@ export class TrailWork {
       const loose = this.stones.slice(0, Math.ceil(this.stones.length * Math.min(1, detail * 1.4)));
       return [
         ...(net.indices.length > 0 ? [ground] : []),
+        ...this.homePieces(around, detail),
         ...(loose.length > 0 ? [{ part: 'rubble' as const, mesh: dress(meshBlocks(loose, () => false), 'rubble', { ...around, wind: undefined }) }] : [])
       ];
     }

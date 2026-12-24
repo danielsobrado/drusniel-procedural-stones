@@ -22,6 +22,8 @@ export interface WalkableCourse {
   /** World-space triangles of the platforms and the floor. */
   readonly collision: THREE.BufferGeometry;
   readonly spawn: THREE.Vector3;
+  /** Where the camera starts, relative to the walker. */
+  readonly view?: THREE.Vector3;
 }
 
 export interface BuiltCourse extends WalkableCourse {

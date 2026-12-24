@@ -9,6 +9,29 @@ export type HomeStyle = (typeof HOME_STYLES)[number];
 type Range = readonly [number, number];
 type LinearColour = readonly [number, number, number];
 
+export type HomeMaterial =
+  'stone' | 'mud' | 'log' | 'plank' | 'grey' | 'shingle' | 'hide' | 'cloth' | 'snow' | 'clay' | 'dark' | 'end';
+
+/** Proportions of a home of size 1, in metres. */
+export interface HomeForm {
+  readonly label: string;
+  readonly wide: number;
+  readonly deep: number;
+  readonly walls: number;
+  readonly pitch: number;
+  readonly eaves: number;
+  readonly batter: number;
+}
+
+export interface Masonry {
+  readonly cell: number;
+  readonly block: Range;
+  readonly breaks: number;
+  readonly joint: number;
+  readonly round: number;
+  readonly warp: number;
+}
+
 export interface SettlementConfig {
   readonly trail: {
     readonly map: { readonly pitch: number; readonly mostCells: number; readonly margin: number };
@@ -35,7 +58,11 @@ export interface SettlementConfig {
   readonly homes: {
     readonly site: { readonly radius: number; readonly headroom: number; readonly clear: number };
     readonly most: { readonly cut: number; readonly fill: number };
-    readonly styles: Readonly<Record<HomeStyle, { readonly label: string }>>;
+    readonly styles: Readonly<Record<HomeStyle, HomeForm>>;
+    readonly door: { readonly wide: number; readonly high: number };
+    readonly window: { readonly wide: number; readonly high: number; readonly sill: number };
+    readonly masonry: Readonly<Record<HomeStyle, Masonry>>;
+    readonly colours: Readonly<Record<HomeMaterial, LinearColour>>;
   };
 }
 

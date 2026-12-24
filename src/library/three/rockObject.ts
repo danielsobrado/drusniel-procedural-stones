@@ -14,6 +14,7 @@ export function createRockMeshes(scene: RockScene, material: THREE.Material): TH
     mesh.name = `rock-${part.role ?? part.archetype}`;
     mesh.userData.place = part.place;
     mesh.userData.worn = part.worn;
+    mesh.userData.home = part.home;
     mesh.position.set(...part.position);
     mesh.rotation.y = part.yaw;
     mesh.scale.setScalar(part.scale);

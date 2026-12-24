@@ -101,14 +101,15 @@ export class WalkPanel {
 
   private renderResults({ results, total }: WalkState): void {
     const passed = results.filter((leg) => leg.passed).length;
+    const onTrail = results[0]?.platform.section === 'trail';
     this.element('results').innerHTML =
       results.length === 0
         ? ''
         : `
-      <p class="walk-summary"><strong>${passed} of ${results.length} platforms passed</strong>${results.length < total ? `, ${total - results.length} to go` : ''}</p>
+      <p class="walk-summary"><strong>${passed} of ${results.length} ${onTrail ? 'stretches' : 'platforms'} passed</strong>${results.length < total ? `, ${total - results.length} to go` : ''}</p>
       <div class="walk-table">
         <table class="performance-table">
-          <thead><tr><th>Platform</th><th>Result</th><th>Time</th><th>Jumps</th><th>Steepest</th></tr></thead>
+          <thead><tr><th>${onTrail ? 'Trail' : 'Platform'}</th><th>Result</th><th>Time</th><th>Jumps</th><th>Steepest</th></tr></thead>
           <tbody>${results
             .map(
               (leg) => `

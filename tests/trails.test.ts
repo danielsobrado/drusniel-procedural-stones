@@ -1,3 +1,4 @@
+// @ts-expect-error The project has no types for Node.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -6,8 +7,8 @@ import { PIECE_CONFIG } from '../src/config/pieceConfig';
 import { WALK_CONFIG } from '../src/config/walkConfig';
 import { createRockCollision } from '../src/library/collision';
 import { createRockRecipe } from '../src/library/presets';
-import { normalizeRockRecipe, serializeRockRecipe } from '../src/library/RockRecipe';
-import { generateRockLevels, generateRockScene, type RockScene } from '../src/library/rockScene';
+import { normalizeRockRecipe } from '../src/library/RockRecipe';
+import { generateRockScene, type RockScene } from '../src/library/rockScene';
 import { decodePiece, type PieceSet } from '../src/world/stones/pieces/PieceGeometry';
 import { piecesNeeded } from '../src/stones/RockSource';
 import { CollisionWorld } from '../src/walk/CollisionWorld';
@@ -69,7 +70,7 @@ function sceneOf({ preset, seed, size = 1, pieces = false }: Case, homes = 3): R
 function loadPieces(keys: readonly string[]): PieceSet {
   return Object.fromEntries(
     keys.map((key) => {
-      const bytes = readFileSync(`public/models/pieces/${PIECE_CONFIG.pieces[key].file}.glb`);
+      const bytes: Uint8Array = readFileSync(`public/models/pieces/${PIECE_CONFIG.pieces[key].file}.glb`);
       return [key, decodePiece(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)];
     })
   );
