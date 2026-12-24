@@ -25,6 +25,8 @@ export interface LayingConfig {
   readonly floor: number;
   readonly budget: Readonly<Record<PieceRole, number>>;
   readonly distantShare: number;
+  readonly densest: number;
+  readonly far: { readonly thrift: number; readonly mostGrowth: number; readonly bare: number };
   readonly face: {
     readonly around: number;
     readonly least: number;

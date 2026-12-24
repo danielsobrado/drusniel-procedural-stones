@@ -14,6 +14,8 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
 const LEVELS = [1, 0.32, 0.1];
+/** Share of the level for far scenery, which is made from the last one and needs no vertices of its own. */
+const FAR = 0.03;
 const ERROR_LIMIT = 0.05;
 const QUANTUM = 32767;
 const COMPONENTS = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array, 5121: Uint8Array };
@@ -119,10 +121,12 @@ function settle(positions, turn, size) {
 }
 
 function levelsOf(indices, positions, triangles) {
-  return LEVELS.map((share) => {
+  const lighter = (from, share) => {
     const target = Math.round(triangles * share) * 3;
-    return MeshoptSimplifier.simplify(indices, positions, 3, Math.min(target, indices.length), ERROR_LIMIT / share, ['Prune'])[0];
-  });
+    return MeshoptSimplifier.simplify(from, positions, 3, Math.min(target, from.length), ERROR_LIMIT / share, ['Prune'])[0];
+  };
+  const levels = LEVELS.map((share) => lighter(indices, share));
+  return [...levels, lighter(levels[levels.length - 1], FAR)];
 }
 
 /** Keep only the vertices some level uses. */

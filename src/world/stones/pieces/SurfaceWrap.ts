@@ -5,6 +5,8 @@ type Distance = (x: number, y: number, z: number) => number;
 
 /** Room round a body in which its distances are read from the lattice. */
 const MARGIN = 1.5;
+/** Rock with filled joints counts as this much deeper, since the distances within still end at them. */
+const FILLED = 2;
 const SETTLE_STEPS = 3;
 const LONGEST_PULL = 0.8;
 const LEAST_SLOPE = 0.15;
@@ -66,6 +68,32 @@ function boxedLattice(distance: Distance, { min, max }: Bounds, pitch: number, r
   };
 }
 
+/**
+ * Distances of a body whose joints are filled: each is the mean of those round it, which
+ * leaves broad faces where they are and closes what lies between two near ones.
+ */
+function closed(distance: Distance, bounds: Bounds, pitch: number, bridge: number, reach: number): Distance {
+  const near = boxedLattice(distance, bounds, pitch, reach);
+  const steps = Math.max(1, Math.round(bridge / 2 / pitch));
+  const span = 2 * steps + 1;
+  const step = bridge / 2 / steps;
+  const offsets = Array.from({ length: span ** 3 }, (_, at): Point =>
+    [((at % span) - steps) * step, ((Math.floor(at / span) % span) - steps) * step, (Math.floor(at / span ** 2) - steps) * step]);
+  return (x, y, z) => {
+    const own = near(x, y, z);
+    if (Math.abs(own) > bridge) {
+      return own > 0 ? own : own * FILLED;
+    }
+    let sum = 0;
+    for (const [dx, dy, dz] of offsets) {
+      // Open space counts only as far as the joints are wide, rock as deep as it is.
+      sum += Math.min(bridge / 2, near(x + dx, Math.max(0, y + dy), z + dz));
+    }
+    const mean = sum / offsets.length;
+    return mean < 0 ? mean * FILLED : mean + (own - mean) * Math.max(0, own / bridge);
+  };
+}
+
 /** A body's surface, smoothed so far that pieces can follow it. */
 export class SmoothSurface {
   public readonly distance: Distance;
@@ -76,9 +104,11 @@ export class SmoothSurface {
     private readonly pitch: number,
     /** Rock runs straight on below this height, as if the ground hid it. */
     floor: number,
-    reach: number
+    reach: number,
+    /** Joints narrower than this are closed. */
+    bridge = 0
   ) {
-    const lattice = boxedLattice(distance, bounds, pitch, reach);
+    const lattice = boxedLattice(bridge > 0 ? closed(distance, bounds, pitch, bridge, reach) : distance, bounds, pitch, reach);
     this.distance = (x, y, z) => lattice(x, Math.max(y, floor), z);
   }
 

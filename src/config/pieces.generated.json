@@ -227,6 +227,12 @@
       "loose": 45000
     },
     "distantShare": 0.12,
+    "densest": 750,
+    "far": {
+      "thrift": 1.2,
+      "mostGrowth": 2,
+      "bare": 0.2
+    },
     "face": {
       "around": 2.4,
       "least": 2.3,

@@ -7,7 +7,9 @@ import { applyPresetToDraft } from '../src/app/PresetDraft';
 import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
 import { composeRocks } from '../src/stones/RockComposition';
 import { STONE_PRESETS } from '../src/stones/presets';
-import { prepareFormation } from '../src/world/stones/pieces/PieceFormation';
+import { levelsWithin } from '../src/world/stones/pieces/Cladding';
+import { prepareFormation, type PreparedFormation } from '../src/world/stones/pieces/PieceFormation';
+import { SmoothSurface } from '../src/world/stones/pieces/SurfaceWrap';
 import { holeDistance } from '../src/world/stones/formation/WindRelief';
 import { planFormation } from '../src/world/stones/formation/FormationLayout';
 
@@ -47,7 +49,7 @@ function madePiece(face: boolean, wide: number): PieceGeometry {
   return {
     positions: Float32Array.from(positions),
     colors: Uint8Array.from(colors),
-    levels: [1, 2, 4].map((step) => gridLevel(columns, rows, step, !face))
+    levels: [1, 2, 4, 8].map((step) => gridLevel(columns, rows, step, !face))
   };
 }
 
@@ -123,6 +125,60 @@ describe('rocks from detail pieces', () => {
     const high = triangles(build('red-basin'));
     expect(high).toBeLessThan(500000);
     expect(triangles(build('red-basin', {}, 0.4))).toBeLessThan(high);
+  });
+
+  it('weigh about half and a fifth at the usual coarser levels, with the same rocks in the same places', () => {
+    const levels = [1, 0.5, 0.25].map((detail) => build('red-basin', {}, detail));
+    const [near, middle, far] = levels.map(triangles);
+    expect(middle / near).toBeGreaterThan(0.3);
+    expect(middle / near).toBeLessThan(0.6);
+    expect(far / near).toBeGreaterThan(0.1);
+    expect(far / near).toBeLessThan(0.32);
+    const boxes = levels.map(({ parts }) => {
+      const tops = new Map<number, number>();
+      for (const { place = -1, role, mesh: { positions } } of parts.filter((part) => part.role !== 'rubble')) {
+        expect(role).toBeDefined();
+        for (let at = 1; at < positions.length; at += 3) {
+          tops.set(place, Math.max(tops.get(place) ?? 0, positions[at]));
+        }
+      }
+      return tops;
+    });
+    for (const coarse of boxes.slice(1)) {
+      expect([...coarse.keys()].sort()).toEqual([...boxes[0].keys()].sort());
+      // Relief may go from the top of a rock, never a part of the rock itself.
+      coarse.forEach((top, place) => expect(Math.abs(top / boxes[0].get(place)! - 1), `rock ${place}`).toBeLessThan(0.12));
+    }
+    levels.slice(1).forEach(({ radius }) => expect(Math.abs(radius / levels[0].radius - 1)).toBeLessThan(0.05));
+  });
+
+  it('are the same at a coarser level whether or not a nearer one was built first', () => {
+    const recipe = createRockRecipe('red-basin', { source: { kind: 'pieces', pieces: KIT } });
+    const at = (detail: number, prepared: PreparedFormation): number[] =>
+      composeRocks(recipe, { pieces, prepared, detail }).rocks.map(({ mesh }) => mesh.metrics.fingerprint);
+    const fresh = (): PreparedFormation => prepareFormation('red-basin', recipe.seed, recipe.formation);
+    const shared = fresh();
+    at(1, shared);
+    expect(at(0.5, shared)).toEqual(at(0.5, fresh()));
+  });
+
+  it('keep far levels as a last resort', () => {
+    const rock = { counts: [1000, 300, 100, 30], area: 1 };
+    expect(levelsWithin([rock], 1000)).toEqual([0]);
+    expect(levelsWithin([rock, { ...rock, area: 9 }], 400)).toEqual([2, 1]);
+    expect(levelsWithin([rock, rock], 200)).toEqual([2, 2]);
+    expect(levelsWithin([rock, rock], 60)).toEqual([3, 3]);
+  });
+
+  it('lay the same rock over joints that are bridged as over closed ones', () => {
+    // Two blocks, half a metre deep and a hand apart.
+    const distance = (x: number, y: number, z: number): number =>
+      Math.max(0.1 - Math.abs(x), Math.abs(x) - 3, y - 3, Math.abs(z) - 1);
+    const bounds = { min: [-3, 0, -1], max: [3, 3, 1] } as const;
+    const inJoint = (bridge: number): number => new SmoothSurface(distance, bounds, 0.1, 0, 3, bridge).distance(0, 1.5, 0);
+    expect(inJoint(0)).toBeGreaterThan(0);
+    expect(inJoint(0.8)).toBeLessThan(-0.05);
+    expect(Math.abs(new SmoothSurface(distance, bounds, 0.1, 0, 3, 0.8).distance(1.5, 1.5, 1))).toBeLessThan(0.05);
   });
 
   it('keep clear of reserved space', () => {

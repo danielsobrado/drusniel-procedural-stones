@@ -212,6 +212,10 @@ Every part carries `place`, the index of its rock in the scene (`mesh.userData.p
 `createRock`). With `scope: 'rock'`, `source.rocks[place]` gives a rock its own pieces and seed, and the
 others stay as they are.
 
+Coarser levels keep every rock in its place and lay the same pieces with fewer triangles; the usual 0.5 and
+0.25 come to about a half and a fifth of the nearest. `source.bridge` clads joints narrower than that many
+metres as if they were closed, which suits formations of many slim blocks.
+
 `generateRockScene` also takes `reserved(x, y, z)`: the signed distance in metres to space that pieces
 keep clear of, negative inside, in the scene's own space. Faces sink back to the rough shape there and
 loose stones are left out. A function cannot reach a worker, so it only works on the calling thread.

@@ -15,6 +15,10 @@ const RADIANS = Math.PI / 180;
 /** How freely a rock takes a piece of other proportions than its own. */
 const WHIM = 0.5;
 const YAW_JITTER = 0.3;
+/** Size beyond which a rock is no finer than others, relative to that of the finest level. */
+const LARGE = 1.25;
+/** Seen size below which the level for far scenery will do, relative to that of the last near one. */
+const FAR = 0.3;
 /** Height of the widest part of a rock made of faces alone, as a share of its height. */
 const WAIST = 0.32;
 
@@ -82,8 +86,9 @@ function fitPiece(shapes: readonly PieceShape[], size: Size, random: StoneRandom
 /** Level of a piece that suits how large it stands in the scene. */
 function levelFor(longest: number, detail: number): number {
   const { fineFrom, coarseBelow } = PIECE_CONFIG.laying.rock;
-  const seen = longest * detail;
-  return seen >= fineFrom ? 0 : seen >= coarseBelow ? 1 : 2;
+  // Large rocks get lighter from level to level too.
+  const seen = Math.min(longest, fineFrom * LARGE) * detail;
+  return seen >= fineFrom ? 0 : seen >= coarseBelow ? 1 : seen >= coarseBelow * FAR ? 2 : 3;
 }
 
 /** A rounded body for kits that only have faces, which need something to lie on. */
@@ -118,7 +123,7 @@ export function rockFromPieces(
   if (shapes.length === 0) {
     const [prepared] = prepareBodies([roundBody(size)], rockSeed);
     laid.push(...cladBody(prepared, shelf.fronts(laying.pieces), [], {
-      seed, cover: 1, size: laying.size, sink: laying.sink, budget: budget.boulder * detail
+      seed, cover: 1, size: laying.size, sink: laying.sink, budget: budget.boulder * detail, near: budget.boulder, kept: 1
     }));
   } else {
     const { shape, stance } = fitPiece(shapes, size, random);

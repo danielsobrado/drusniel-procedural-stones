@@ -132,7 +132,7 @@ function composeCluster(state: ProjectState, rockDetail: number, pieces?: PieceS
     detail: nearest * (fromPieces || isFacetedRockId(recipe.archetype) ? rockDetail : 1),
     groundAt: request ? undefined : (x, z) => floorRelief(x, z, relief),
     pieces,
-    ...(request && (fromPieces ? { prepared: preparedFor(request, recipe.source.loose) } : { formation: formationFor(request) }))
+    ...(request && (fromPieces ? { prepared: preparedFor(request, recipe.source.loose, recipe.source.bridge) } : { formation: formationFor(request) }))
   });
   return [recipe, composition];
 }

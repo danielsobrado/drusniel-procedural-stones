@@ -398,7 +398,7 @@ function composeFormationScene(
   const { source } = recipe;
   const paths = pathPlan(recipe.paths, recipe.ground.key);
   const prepared = source.kind === 'pieces'
-    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, paths))
+    ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, source.bridge, paths))
     : undefined;
   const { pieces, stand, radius, height, trails } =
     prepared === undefined

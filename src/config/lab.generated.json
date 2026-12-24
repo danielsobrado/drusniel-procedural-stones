@@ -1052,6 +1052,12 @@
       "step": 0.01,
       "default": 0.35
     },
+    "bridge": {
+      "min": 0,
+      "max": 1.5,
+      "step": 0.05,
+      "default": 0
+    },
     "boulders": {
       "min": 0,
       "max": 2,
