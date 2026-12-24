@@ -392,6 +392,9 @@ function hit(point, direction) {
 ```
 
 - `config/materials.yaml` in the repository lists the materials and tools. A tool below a material's `tier` glances off.
+- Every break is weighed against others: of all planes a style allows, the one is taken that leaves two sturdy pieces of
+  the wanted size with square edges. Under `styles`, `tries` sets how many sets of planes are weighed, `stretch` the
+  proportions, and `dip` how far the level joints lean out to the side the rock is struck from, so that blocks slide off.
 - `breakSolid(solid, { strike, damage })` gives the pieces without counting work. The first blow that left a mark sets
   the pattern; later ones only drive its cracks on. A saved `damage` therefore brings back the same pieces.
 - A `RockShard` is a `Solid`, so it can be struck and broken again. `pickup` marks pieces that are too small or were
@@ -414,8 +417,9 @@ const result = strikeRock(solid, damage, strike, shards);
 
 ### Making the pieces fall
 
-`./mining/physics` moves the pieces as rigid bodies: they start where they were, held by each other, and get only
-the momentum of the blow and their own weight. It needs `@dimforge/rapier3d-compat`, an optional peer
+`./mining/physics` moves the pieces as rigid bodies: they start where they were, held by each other. What
+moves them is the momentum of the blow, their own weight, and the strain wedged into the rock: neighbours push off each
+other with it, alike and opposite (`burst` in `config/rubble.yaml`, joules for a square metre of broken face). It needs `@dimforge/rapier3d-compat`, an optional peer
 dependency that no other entry touches. The engine is fetched by `createRapierAnimator`. Its own types need
 `"ESNext.Disposable"` in the `lib` of your `tsconfig.json`, or `skipLibCheck`.
 
@@ -463,6 +467,7 @@ function update(seconds) {
 - An obstacle is `static`, `moving` (the host places it, it pushes the pieces) or `free` (pushed by them; read its
   place with `pose`). Shapes are `mesh`, `hull`, `box`, `sphere`, `capsule` and `field`, a height field. Keep the shape object
   and only its pose is updated; large meshes are cut down to the triangles near the break.
+- If you bake occlusion into a rock, fade it on its loose pieces, or a turned-up foot stays as black as the ground made it.
 - Numbers are in `config/rubble.yaml`: tool masses, friction, bounce, how far a blow reaches.
 
 Everything can be replaced. The break is four functions, and a host may bring its own for any of them:

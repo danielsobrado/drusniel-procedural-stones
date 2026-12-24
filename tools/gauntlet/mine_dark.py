@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Break a rock of every material in the running Lab and look for patches of black on the pieces.
 mine_dark.py PORT OUT [--materials a,b] [--preset KEY] [--most SHARE]
-Looks at the pile from three sides and measures the black share of what the pieces cover."""
+Looks at the pile from three sides and measures the black share of what the pieces cover.
+Dark materials seen against the light reach 0.08; a patch of black goes far beyond."""
 import argparse,base64,io,sys
 import numpy as np
 from PIL import Image,ImageDraw
 from playwright.sync_api import sync_playwright
-p=argparse.ArgumentParser();p.add_argument('port');p.add_argument('out');p.add_argument('--materials');p.add_argument('--preset',default='alpine-granite-block');p.add_argument('--most',type=float,default=.02);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('port');p.add_argument('out');p.add_argument('--materials');p.add_argument('--preset',default='alpine-granite-block');p.add_argument('--most',type=float,default=.1);a=p.parse_args()
 W,H=320,220
 HELP="""()=>{const R=stoneLab.renderer;R.onUpdate=()=>{};R.updateListener=null;R.controls.enableDamping=false;window.M=()=>stoneLab.mining.running;
  window.sim=n=>{for(let i=0;i<n;i++)M().update(1/60)};window.wait=ms=>new Promise(r=>setTimeout(r,ms));
