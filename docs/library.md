@@ -536,7 +536,7 @@ const reloaded = generateRockScene({ ...recipe, mined: damage }); // the same cl
   chunk is levered. Falls take no blow; what they stood on decides how they topple.
 - `config/cliffs.yaml` holds the sizes of chunks, the strength of necks and the width of protected ground.
 
-A blow takes from 200 to 600 milliseconds, the first one a little more. In a worker:
+A blow takes from a third of a second to a little over one, longer on a busy machine. In a worker:
 
 ```ts
 const mine = await builder.mine(cliffSpec(scene, { material: 'sandstone' }, damage)); // `cliffSpec` is in ./mining
