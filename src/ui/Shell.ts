@@ -29,11 +29,15 @@ interface Command {
   readonly title?: string;
 }
 
-const MODES: readonly { id: LabMode; label: string; title: string }[] = [
+/** Mining works on what already stands on stage, so projects know nothing of it. */
+export type StageMode = LabMode | 'mine';
+
+const MODES: readonly { id: StageMode; label: string; title: string }[] = [
   { id: 'single', label: 'Stone', title: 'One stone' },
   { id: 'cluster', label: 'Cluster', title: 'A group of stones' },
   { id: 'field', label: 'Field', title: 'A streamed field of stones' },
-  { id: 'walk', label: 'Walk', title: 'Walk on the stones' }
+  { id: 'walk', label: 'Walk', title: 'Walk on the stones' },
+  { id: 'mine', label: 'Mine', title: 'Break the stones on stage' }
 ];
 
 const TOOLS: readonly Command[] = [
@@ -246,7 +250,7 @@ export class Shell {
     this.markTabs();
   }
 
-  public setMode(mode: LabMode): void {
+  public setMode(mode: StageMode): void {
     this.shell.dataset.onStage = mode;
     for (const button of this.shell.querySelectorAll<HTMLElement>('[data-mode]')) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));

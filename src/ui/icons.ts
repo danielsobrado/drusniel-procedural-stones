@@ -45,7 +45,13 @@ const PATHS = {
   crack: 'm13 3-4 6 4 3-3 4 2 5M13 12l5 3',
   smooth: 'M3 9c3-3 6 3 9 0s6-3 9 0M3 16h18',
   flatten: 'M3 15h18M7 15c1-5 9-5 10 0M12 4v4M10 6l2 2 2-2M3 19h18',
-  chip: 'M4 20V9l5-5h11v16zM4 9h5V4'
+  chip: 'M4 20V9l5-5h11v16zM4 9h5V4',
+  pickaxe: 'M5 7c5-4 11-3 15 3-5-3-9-4-15-3ZM12.5 6.5 5 20',
+  hammer: 'M7 4h9l2 2.5L16 9H7zM11.5 9v12',
+  drill: 'M4 6h9v8H4zM13 8h3v4h-3M16 9.2l5 .8-5 .8M6 14l1 6h3l-.5-6',
+  beam: 'M3 9h7v5H3zM5 14v5h3v-5M10 11.5h7M20 11.5h.01M18 7.5l1-1.5M18 15.5l1 1.5M20.5 9l1.5-.7M20.5 14l1.5.7',
+  sliders: 'M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4',
+  gather: 'M12 3v9M8.5 8.5 12 12l3.5-3.5M4 14l2 6h12l2-6'
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -405,6 +405,27 @@
           "Drag"
         ]
       ]
+    },
+    {
+      "title": "Mining",
+      "rows": [
+        [
+          "Strike a rock or piece",
+          "Tap it, or Space for the middle of the view"
+        ],
+        [
+          "Keep going, drill, cut",
+          "Hold on the rock, then move to aim"
+        ],
+        [
+          "Pick up",
+          "Tap what glows, or C for all"
+        ],
+        [
+          "Choose a tool",
+          "1 to 4"
+        ]
+      ]
     }
   ]
 }

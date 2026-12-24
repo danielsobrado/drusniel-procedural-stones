@@ -242,3 +242,74 @@
   [data-open="library"] :is(.walk-jump, .walk-report),
   [data-open="inspector"] :is(.walk-jump, .walk-report) { right: calc(330px + var(--safe-right)); }
 }
+
+/* Mining */
+.mine-dock {
+  position: absolute;
+  z-index: 4;
+  bottom: 14px;
+  left: 50%;
+  display: grid;
+  width: min(440px, calc(100% - 24px));
+  border-radius: 14px;
+  background: var(--overlay);
+  transform: translateX(-50%);
+}
+
+.mine-status { display: flex; gap: 8px; align-items: center; min-height: 52px; padding: 6px 8px 0; }
+.mine-ring { flex: none; width: 40px; height: 40px; }
+.mine-ring circle { fill: none; stroke: var(--raised-strong); stroke-width: 4; }
+.mine-ring .mine-ring-fill { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 160ms ease-out; }
+.mine-ring text { fill: var(--ink); font-size: 11px; font-weight: 620; font-variant-numeric: tabular-nums; text-anchor: middle; }
+.mine-words { display: grid; flex: 1; min-width: 0; }
+.mine-words strong { overflow: hidden; font-size: var(--text-title); font-weight: 620; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.mine-words small { overflow: hidden; color: var(--ink-soft); font-size: var(--text-small); text-overflow: ellipsis; white-space: nowrap; }
+.mine-status .icon-button { width: 40px; height: 40px; }
+.mine-count { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--radius); background: var(--raised); font-variant-numeric: tabular-nums; font-weight: 620; }
+.mine-count:disabled { opacity: 0.55; }
+.mine-count.has-pickups { background: #6b4a1c; color: #ffe2b0; }
+.mine-count .icon { width: 18px; height: 18px; }
+.mine-tools { display: flex; padding: 4px; }
+.mine-tools .tab { height: 50px; border-radius: var(--radius); }
+.mine-tools .tab[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.mine-settings {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  right: 64px;
+  display: grid;
+  gap: 6px;
+  width: 268px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+}
+
+.mine-settings h2 { font-size: var(--text-title); font-weight: 620; }
+.mine-settings .fact { margin: 0; }
+.mine-settings .field.is-idle { opacity: 0.45; }
+
+.viewport:has(.mine-dock) ~ .toast { bottom: 134px; }
+
+@media (max-width: 1023px), (max-height: 499px) {
+  .mine-dock { bottom: calc(var(--tabs-bar) + 8px); width: min(440px, calc(100% - 16px)); transition: bottom 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+  [data-open="library"] .mine-dock,
+  [data-open="inspector"] .mine-dock { bottom: calc(var(--sheet-share, 0.46) * 100% + 8px); }
+  .mine-status .icon-button, .mine-count { min-width: 44px; height: 44px; }
+  .mine-settings { top: auto; right: 8px; bottom: calc(var(--tabs-bar) + 126px); left: 8px; overflow: auto; width: auto; max-width: 440px; max-height: calc(100% - var(--bar) - var(--tabs-bar) - 150px); margin: 0 auto; }
+  .viewport:has(.mine-dock) ~ .toast { bottom: calc(var(--tabs-bar) + 128px); }
+}
+
+@media (max-height: 499px) and (orientation: landscape) {
+  .mine-dock, [data-open="library"] .mine-dock, [data-open="inspector"] .mine-dock { bottom: 10px; left: calc((100% + var(--side)) / 2); display: flex; width: min(620px, calc(100% - var(--side) - 24px)); }
+  .mine-dock > * { flex: 1; }
+  .mine-status { min-height: 50px; padding: 0 8px; }
+  .mine-settings { bottom: 76px; left: auto; width: 300px; max-height: calc(100% - var(--bar) - 84px); }
+  .viewport:has(.mine-dock) ~ .toast { bottom: 78px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mine-ring .mine-ring-fill { transition: none; }
+}

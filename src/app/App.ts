@@ -29,6 +29,7 @@ import { WALK_CONFIG } from '../config/walkConfig';
 import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
+import { MineSession } from '../mine/MineSession';
 import { onTrail } from '../walk/TrailWalk';
 import { Benchmark } from '../performance/Benchmark';
 import { PerformanceScreen } from '../performance/PerformanceScreen';
@@ -166,6 +167,7 @@ export class App {
   private readonly sculptor: SculptController;
   private readonly performanceScreen: PerformanceScreen;
   private walk: { readonly mode: WalkMode; readonly panel: WalkPanel } | null = null;
+  private readonly mining: MineSession;
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
   private readonly levels = new LevelStore();
@@ -242,6 +244,16 @@ export class App {
         this.committingStroke = false;
       }
     );
+    this.mining = new MineSession({
+      renderer: this.renderer,
+      viewport: this.shell.elements.viewport,
+      project: () => this.state.state,
+      stones: () => this.stonesOnStage().filter(({ userData }) => userData.home === undefined && userData.worn !== true),
+      radius: () => this.stageRadius,
+      createMaterial: () => createStoneMaterial(this.appearance(this.state.state), LAB_TEXTURES),
+      say: (message) => this.shell.toast(message),
+      complain: (message) => this.shell.toast(message, 'error')
+    });
     this.performanceScreen = new PerformanceScreen(root, {
       renderer: this.renderer,
       textures: () => this.texturesInUse(),
@@ -347,7 +359,7 @@ export class App {
       this.renderer.canvas,
       this.renderer.camera,
       INTERFACE_CONFIG.limits.tapTravel,
-      () => (canPickRocks(this.state.state) ? this.stonesOnStage() : null),
+      () => (canPickRocks(this.state.state) && !this.mining.wanted ? this.stonesOnStage() : null),
       (mesh) => this.pickRock(this.placesOnStage().find(({ stones }) => stones.some((stone) => stone === mesh))?.place ?? null)
     );
 
@@ -426,7 +438,7 @@ export class App {
   }
 
   private syncChrome(state: ProjectState, refreshLabel: boolean): void {
-    this.shell.setMode(state.mode);
+    this.shell.setMode(this.mining.wanted ? 'mine' : state.mode);
     this.shell.setSource(state.source.kind);
     const sculpting = state.sculpt.active && state.mode === 'single';
     this.shell.setPressed('sculpt', sculpting);
@@ -691,6 +703,7 @@ export class App {
     const outline = state.surface.style === 'toon' ? this.outline : undefined;
     this.levelView.close();
     this.leaveWalk();
+    this.mining.pause();
     this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
     this.renderer.setTurntable(state.turntable && !state.sculpt.active);
     this.applyFloorSurface(state);
@@ -717,6 +730,9 @@ export class App {
     }
     this.finishStaging(state);
     this.followLevels(state, current);
+    if (this.mining.wanted && !current.draft) {
+      this.mining.resume();
+    }
   }
 
   /** Credit keys of the outside works that are on stage. */
@@ -783,7 +799,7 @@ export class App {
   /** Outline the picked rock and those with kits of their own, and name the picked one. */
   private showRocks(): void {
     const { state } = this.state;
-    if (!canPickRocks(state)) {
+    if (!canPickRocks(state) || this.mining.wanted) {
       this.renderer.highlight.show([], []);
       this.rockBar.hide();
       return;
@@ -874,6 +890,7 @@ export class App {
       }
       this.leaveLevels();
       this.leaveWalk();
+      this.mining.leave();
       this.renderer.setQuality(this.renderer.qualityTier(state.surface.quality));
       this.applyFloorSurface(state);
       this.adoptMaterial(material, state);
@@ -1011,6 +1028,7 @@ export class App {
   ): void {
     this.leaveLevels();
     this.leaveWalk();
+    this.mining.leave();
     this.shown = null;
     this.sculptor.attach(null, null);
     this.renderer.setTurntable(false);
@@ -1076,7 +1094,32 @@ export class App {
     });
   }
 
+  /** Mine what stands on stage; a field or a walk gives way to its stone. */
+  private enterMine(): void {
+    if (this.mining.wanted) {
+      return;
+    }
+    this.leaveLevels();
+    this.mining.enter();
+    const { mode, sculpt } = this.state.state;
+    if (sculpt.active) {
+      this.state.adjust('sculpt', (draft) => {
+        draft.sculpt.active = false;
+      });
+    }
+    if (mode === 'field' || mode === 'walk') {
+      this.state.update('mode', (draft) => {
+        draft.mode = 'single';
+      });
+    } else if (this.shown !== null && this.shown.packet.draft === false && !sculpt.active) {
+      this.mining.resume();
+    }
+    this.syncChrome(this.state.state, false);
+    this.showRocks();
+  }
+
   private toggleSculpt(): void {
+    this.mining.leave();
     if (this.state.state.mode !== 'single') {
       this.state.update('mode', (draft) => {
         draft.mode = 'single';
@@ -1260,6 +1303,11 @@ export class App {
       );
     });
     this.shell.onPick('mode', (mode) => {
+      if (mode === 'mine') {
+        this.enterMine();
+        return;
+      }
+      this.mining.leave();
       this.state.update('mode', (draft) => {
         draft.mode = mode as LabMode;
       });
@@ -1388,6 +1436,10 @@ export class App {
       if (key === '/') {
         event.preventDefault();
         this.inspector.focusSearch();
+        return;
+      }
+      if (this.mining.wanted && !meta && this.mining.key(event)) {
+        event.preventDefault();
         return;
       }
       if (this.state.state.mode !== 'walk' && !meta) {

@@ -1,0 +1,101 @@
+# How mining feels in the Lab. What rock is made of is in materials.yaml.
+# Lengths in metres, times in seconds, speeds in metres per second.
+
+# Rocks larger or finer than this are cliffs, which are not mined whole.
+largest: { size: 7, triangles: 90000 }
+
+# Texture of a rock to the material it most likely is; the first match counts.
+guess:
+  - { texture: basalt, material: basalt }
+  - { texture: umbral, material: basalt }
+  - { texture: slat, material: basalt }
+  - { texture: sandstone, material: sandstone }
+  - { texture: limestone, material: limestone }
+  - { texture: dressed, material: limestone }
+  - { texture: dry, material: sandstone }
+  - { texture: "", material: granite }
+
+# What the eye and the ear get from each material.
+#   fresh   linear colour of a broken face
+#   dust    how much of it hangs in the air, and its linear colour
+#   spark   sparks from metal tools, 0 to 1
+#   tone    pitch of a blow in hertz, `ring` how long it rings, `grit` how much it crunches
+looks:
+  granite: { fresh: [0.5, 0.45, 0.41], dust: 0.7, dustColor: [0.66, 0.62, 0.57], spark: 0.8, tone: 940, ring: 0.09, grit: 0.55 }
+  sandstone: { fresh: [0.6, 0.37, 0.2], dust: 1.25, dustColor: [0.78, 0.58, 0.38], spark: 0.1, tone: 470, ring: 0.035, grit: 1 }
+  limestone: { fresh: [0.62, 0.56, 0.44], dust: 1.1, dustColor: [0.84, 0.79, 0.68], spark: 0.2, tone: 660, ring: 0.05, grit: 0.8 }
+  basalt: { fresh: [0.115, 0.12, 0.13], dust: 0.55, dustColor: [0.4, 0.4, 0.41], spark: 1, tone: 1250, ring: 0.13, grit: 0.45 }
+# Share of the rock's own skin in the colour of its broken faces.
+kin: 0.3
+
+# How each tool moves. A swing takes `windup` before it lands and `recoil` after; steady tools start after `windup`.
+#   kick    how far the camera is knocked
+#   stop    how long everything holds still when it lands
+#   chips   chips thrown by a blow, `dust` its puffs, `sparks` its sparks
+#   mark    radius of the bruise it leaves
+tools:
+  pickaxe: { kind: swing, windup: 0.2, recoil: 0.34, kick: 0.012, stop: 0.045, chips: 16, dust: 4, sparks: 14, mark: 0.075 }
+  hammer: { kind: swing, windup: 0.3, recoil: 0.46, kick: 0.026, stop: 0.075, chips: 26, dust: 7, sparks: 8, mark: 0.14 }
+  drill: { kind: steady, windup: 0.12, recoil: 0.16, kick: 0.0025, stop: 0, chips: 3, dust: 1, sparks: 3, mark: 0.05 }
+  beam: { kind: steady, windup: 0.08, recoil: 0.12, kick: 0, stop: 0, chips: 0.4, dust: 0.5, sparks: 1.4, mark: 0.032 }
+# A press this long keeps the tool going, and turns a drag into aiming.
+hold: 0.2
+
+# Cracks drawn on the rock: half width in metres for a rock of one metre, how long they take to run,
+# the share of damage they show for, hairlines beside them, grit at their lips.
+cracks: { width: 0.0065, run: 0.32, lead: 1.25, hairlines: 0.75, grit: 0.55, depth: 0.9 }
+
+break:
+  kick: 0.045
+  stop: 0.09
+  # Gap between the pieces in the first frame, as wide as the cracks they part along.
+  gap: 0.006
+  chips: 70
+  # Puffs for each piece, their size and how long they hang.
+  dust: 2.2
+  puff: 0.42
+  hang: 2.4
+  # Share of the push that goes along the blow, upwards, and how fast it fades away from it.
+  along: 0.35
+  lift: 0.25
+  falloff: 1.1
+  # Extra push near the blow so that a rock bursts open rather than slumps.
+  burst: 1.25
+
+physics:
+  gravity: 9.81
+  step: 0.016667
+  mostSteps: 3
+  friction: 0.85
+  restitution: 0.06
+  linearDamping: 0.08
+  angularDamping: 0.9
+  # Hulls are this much smaller than the pieces, as neighbours fit exactly.
+  shrink: 0.95
+  # Pieces start gently for a moment, however deep they overlap.
+  calm: 0.4
+  calmSpeed: 2.6
+  # Pieces with more than this share of their height in the ground stay stuck until struck.
+  stuck: 0.45
+  # Half width of the ground that pieces can land on, in scene radii, and its least.
+  reach: 3
+  leastReach: 9
+  cells: 72
+  # Speed lost in one step that makes a sound, and that raises dust.
+  knock: 0.7
+
+pickup: { glow: [1, 0.72, 0.32], pulse: 1.6, fly: 0.5, spread: 0.035 }
+
+# Most of each at once, by quality.
+budget:
+  low: { pieces: 45, chips: 90, puffs: 40, sparks: 50 }
+  medium: { pieces: 90, chips: 200, puffs: 80, sparks: 90 }
+  high: { pieces: 150, chips: 360, puffs: 130, sparks: 140 }
+
+sound: { volume: { min: 0, max: 1, step: 0.05, default: 0.6 }, room: 0.35, voices: 14 }
+
+# Bars in the panel.
+controls:
+  slow: { label: Speed of time, min: 0.05, max: 1, step: 0.05, default: 1 }
+  explode: { label: Exploded view, min: 0, max: 1, step: 0.01, default: 0 }
+  seed: { label: Break seed, min: 0, max: 999, step: 1, default: 0 }

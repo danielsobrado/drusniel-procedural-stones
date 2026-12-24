@@ -96,3 +96,8 @@ The Lab credits the authors under Menu, Credits, from `config/credits.yaml`.
 
 The Lab uses [three.js](https://github.com/mrdoob/three.js) and
 [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), both MIT.
+
+Mining in the Lab uses [Rapier](https://github.com/dimforge/rapier.js)
+(`@dimforge/rapier3d-compat`, Copyright Dimforge), under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). It is loaded
+on demand and is not part of the npm package.
