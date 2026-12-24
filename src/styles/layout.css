@@ -213,6 +213,8 @@
   background: #fff;
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
 }
+.splat-divider:focus-visible { outline: none; }
+.splat-divider:focus-visible i { outline: 3px solid var(--accent); outline-offset: 2px; }
 .splat-divider span {
   position: absolute;
   bottom: 84px;

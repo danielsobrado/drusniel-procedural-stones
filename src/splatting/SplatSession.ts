@@ -104,7 +104,8 @@ export class SplatSession {
 
   /** Solid to walk on in the place of the rocks while a file is shown. */
   public get solid(): THREE.Mesh | null {
-    return this.host.project().splats.file === null ? null : (this.imported?.mesh ?? null);
+    const { file, look } = this.host.project().splats;
+    return file === null || look === 'shader' ? null : (this.imported?.mesh ?? null);
   }
 
   /** Metres from the origin to the edge of that solid. */
@@ -113,12 +114,6 @@ export class SplatSession {
     geometry?.computeBoundingBox();
     const box = geometry?.boundingBox;
     return box == null ? 1 : Math.max(-box.min.x, -box.min.z, box.max.x, box.max.z);
-  }
-
-  /** Whether a file of splats stands in the place of the rocks. */
-  public get replaced(): boolean {
-    const { file } = this.host.project().splats;
-    return file !== null && this.imported !== null && file.name !== this.missing;
   }
 
   /** Makes the splats on stage follow what is mined; undefined when the shader draws the rocks. */
@@ -350,7 +345,7 @@ export class SplatSession {
     if (mode === 'field' || (mode === 'walk' && arena.place === 'course')) {
       return null;
     }
-    if (file !== null) {
+    if (file !== null && look !== 'shader') {
       return file.name === this.missing ? null : this.fileKey();
     }
     if (look === 'shader' || !this.host.ready() || (look === 'hybrid' && this.strength() === 0)) {
@@ -392,7 +387,7 @@ export class SplatSession {
     if (stage === null || stage.cloud === null) {
       return;
     }
-    stage.look = file !== null && look === 'shader' ? 'splats' : look;
+    stage.look = look;
     stage.replacing = file !== null;
     stage.divider = this.comparing ? this.share : null;
     this.bar.compare(this.comparing ? SPLAT_CONFIG.looks[stage.look].label : null, this.share);

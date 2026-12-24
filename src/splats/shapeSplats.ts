@@ -2,11 +2,11 @@ import type { SurfacePoints } from './gatherColour';
 import { PointGrid } from './surfaceSampler';
 
 /** Spread of a splat for a spacing of one. Wide enough to close the surface, no wider. */
-const SPREAD = 0.62;
+const SPREAD = 0.64;
 /** Thickness against the spread. */
 const FLATNESS = 0.12;
 /** Narrowest that a splat gets across a sharp edge, against its width along it. */
-const NARROWEST = 0.42;
+const NARROWEST = 0.72;
 /** Change of the normal from one neighbour to the next at which narrowing begins and is done. */
 const BEND = [0.25, 1.1] as const;
 const REACH = 1.7;

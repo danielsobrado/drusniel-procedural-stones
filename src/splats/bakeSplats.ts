@@ -1,4 +1,4 @@
-import { ColourGather, type CapturedView, type SurfacePoints } from './gatherColour';
+import { ColourGather, seenIn, type CapturedView, type SurfacePoints } from './gatherColour';
 import { innerSplats } from './innerSplats';
 import { fillUnseen, mixedColours, shapeSplats, sharpenColours } from './shapeSplats';
 import { createCloud, pickSplats, type SplatCloud } from './SplatCloud';
@@ -43,6 +43,9 @@ const INNER_STARTS = 60_000;
 const LONGEST = 1.5;
 /** Probes looked at round a splat, in spacings of the probes. */
 const PROBE_REACH = 1.8;
+/** Density far from the eye and near it, against the middle, and on sides that the first view does not see. */
+const NEAR = [0.35, 3] as const;
+const AWAY = 0.45;
 
 const widestOf = (spacing: Float32Array): number => spacing.reduce((widest, value) => Math.max(widest, value), 0);
 
@@ -61,17 +64,40 @@ function nearestProbe(probes: SurfaceProbes): (x: number, y: number, z: number) 
   };
 }
 
-/** Whether anything near a place was seen, so that the rest gets no splats. */
-function sightOf(probes: SurfaceProbes): (x: number, y: number, z: number) => number {
+/** Density of splats at a place: none where nothing can be seen, more on the present side and near the eye. */
+function sightOf(probes: SurfaceProbes, main: CapturedView | undefined): (x: number, y: number, z: number) => number {
   const widest = widestOf(probes.spacing);
   const grid = new PointGrid(probes.position, widest || 1).addAll();
+  // Squared distance from the eye to the middle of what it sees.
+  const distances: number[] = [];
+  if (main !== undefined) {
+    for (let index = 0; index < probes.count; index += 1) {
+      if (seenIn(main, probes, index).sharpness > 0) {
+        distances.push([0, 1, 2].reduce((sum, axis) => sum + (main.eye[axis] - probes.position[index * 3 + axis]) ** 2, 0));
+      }
+    }
+  }
+  const typical = distances.sort((a, b) => a - b)[distances.length >> 1] ?? 1;
   return (x, y, z) => {
     let any = false;
-    const seen = grid.near(x, y, z, widest * PROBE_REACH, (index) => {
+    let seen = false;
+    let [best, nearest] = [Infinity, -1];
+    grid.near(x, y, z, widest * PROBE_REACH, (index, squared) => {
       any = true;
-      return probes.seen[index] === 1;
+      seen ||= probes.seen[index] === 1;
+      if (squared < best) {
+        [best, nearest] = [squared, index];
+      }
     });
-    return seen || !any ? 1 : 0;
+    if (any && !seen) {
+      return 0;
+    }
+    if (main === undefined || nearest < 0) {
+      return 1;
+    }
+    const [dx, dy, dz] = [main.eye[0] - x, main.eye[1] - y, main.eye[2] - z];
+    const near = Math.min(NEAR[1], Math.max(NEAR[0], typical / (dx * dx + dy * dy + dz * dz)));
+    return near * (seenIn(main, probes, nearest).sharpness > 0 ? 1 : AWAY);
   };
 }
 
@@ -80,7 +106,7 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
   const { count, detail, shine, inner, innerDepth, seed } = options;
   const clear = inner > 0;
   const split = splitSurface(surface, widestOf(probes.spacing) * LONGEST);
-  const points = sampleSurface(split, { count: clear ? Math.min(count, INNER_STARTS) : count, detail: clear ? 0 : detail, density: sightOf(probes) }, (share) => onProgress?.(share * 0.35));
+  const points = sampleSurface(split, { count: clear ? Math.min(count, INNER_STARTS) : count, detail: clear ? 0 : detail, density: sightOf(probes, views[0]) }, (share) => onProgress?.(share * 0.35));
   const gather = new ColourGather(points, shine && !clear, options.focus === undefined || views.length === 0 ? null : { eye: views[0].eye, weight: options.focus });
   views.forEach((view, index) => {
     gather.add(view);
