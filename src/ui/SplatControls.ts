@@ -1,5 +1,7 @@
 import type { ProjectState } from '../app/ProjectState';
 import { settingLabel } from '../config/interfaceConfig';
+import { isCaveId } from '../config/formationConfig';
+import { MATERIAL_CONFIG } from '../config/materialConfig';
 import { LAB_CONFIG } from '../config/labConfig';
 import { SPLAT_CONFIG, SPLAT_LOOKS, type SplatLook } from '../config/splatConfig';
 import type { SplatControls } from '../splatting/SplatSettings';
@@ -23,6 +25,18 @@ const LOOK: ChoiceControl = {
     draft.splats.look = value as SplatLook;
   }
 };
+
+/** Whether light goes into the rock, so that the hybrid look has something to add. */
+function isClear({ archetype, material, splats, modelKey }: ProjectState): boolean {
+  const look = material && (material.own ?? MATERIAL_CONFIG.materials[material.key]).look;
+  return (modelKey === null && isCaveId(archetype)) || (look?.clear ?? 0) > 0 || splats.inner > 0;
+}
+
+/** Looks for this scene: the hybrid one only where it shows. */
+function looksFor(state: ProjectState): ChoiceControl {
+  const hybrid = state.splats.look === 'hybrid' || (isClear(state) && state.splats.file === null);
+  return hybrid ? LOOK : { ...LOOK, options: LOOK.options.filter(({ id }) => id !== 'hybrid') };
+}
 
 const counted = (count: number): string => (count >= 1e6 ? `${count / 1e6}M` : `${count / 1e3}k`);
 
@@ -72,7 +86,8 @@ const MADE = (['detail', 'inner', 'depth'] as const).map(slider);
 const PLACED = (['fileSize', 'fileTurn', 'fileTilt', 'fileLift', 'cropWide', 'cropHigh', 'cropDeep'] as const).map(slider);
 
 /** What draws the scene, how its splats are made, and the file that may stand in its place. */
-export function splatGroups({ mode, splats: { look, file } }: ProjectState): ControlGroup[] {
+export function splatGroups(state: ProjectState): ControlGroup[] {
+  const { mode, splats: { look, file } } = state;
   if (mode === 'field') {
     return [];
   }
@@ -84,7 +99,7 @@ export function splatGroups({ mode, splats: { look, file } }: ProjectState): Con
       tab: 'look',
       label: 'Shader or splats',
       note: looks[look].note,
-      controls: [LOOK, ...(look === 'shader' ? [] : [FACT, ...(file === null ? [COUNT, SHINE, ...MADE] : [])])],
+      controls: [looksFor(state), ...(look === 'shader' ? [] : [FACT, ...(file === null ? [COUNT, SHINE, ...MADE] : [])])],
       actions: look === 'shader' ? [] : [{ actions: [{ command: compare, label: 'Compare with the shader' }, { command: again, label: 'Make again' }, { command: 'export-splats', label: 'Export' }] }]
     },
     {

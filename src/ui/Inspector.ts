@@ -250,7 +250,7 @@ export class Inspector {
       this.groups.map(({ id, note, controls, actions }) => [
         id,
         note,
-        controls.map((control) => control.id),
+        controls.map((control) => ('options' in control ? `${control.id}:${control.options.length}` : control.id)),
         actions?.map((row) => row.actions.length)
       ])
     ]);

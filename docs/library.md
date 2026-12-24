@@ -578,8 +578,8 @@ Harmonics beyond the linear ones are left out when a file is read.
 **Look, Shader or splats** draws the scene by its shader, as splats, or as both. Splats are made on the device from
 pictures of the lit scene, so the light is part of them; change the light and they are made again. Expect them to be a
 little softer than the shader, most of all on clear rock, whose inside looks different from every side: there the side
-you look from counts most. **Hybrid** keeps the shader and adds light, veins and bubbles inside clear rock; other rock
-has nothing to add, so the shader draws it alone. Ground, plants and water stay meshes and are not in the files.
+you look from counts most. **Hybrid** keeps the shader and adds light, veins and bubbles inside clear rock; it is
+offered only there. Ground, plants and water stay meshes and are not in the files.
 
 **Export splats** in the menu saves PLY, SPZ and GLB, in three weights, with the usual mesh GLB beside them if wanted.
 
