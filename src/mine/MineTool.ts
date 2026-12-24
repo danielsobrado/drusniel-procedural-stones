@@ -190,9 +190,9 @@ export class MineTool {
   /** Turn a swung tool about the player's grip, a handle's length below its head. */
   private pose(model: THREE.Group, angle: number): void {
     const grip = -MINING_CONFIG.swing.handle;
-    // The arms go up and back with it, which widens the arc.
+    // The arms go up with it, so that the head comes down from above.
     const lifted = 1 - Math.cos(angle);
-    model.position.set(0, grip * lifted + 0.26 * lifted, -grip * Math.sin(angle) + 0.16 * lifted);
+    model.position.set(0, grip * lifted + 0.68 * lifted, -grip * Math.sin(angle) * 0.8);
     model.rotation.x = angle;
   }
 
