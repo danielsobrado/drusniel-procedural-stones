@@ -59,10 +59,11 @@ describe('detail piece kits', () => {
     });
     choosePieces(state, 3, ['seaCliff']);
     expect(kitOf(state.source, 3).pieces).toEqual(['seaCliff']);
-    expect(kitOf(state.source, 2).pieces).toEqual(PIECE_CONFIG.defaultKit);
+    const scene = kitOf(state.source, null).pieces;
+    expect(kitOf(state.source, 2).pieces).toEqual(scene);
     expect([2, 3].map((place) => hasOwnKit(state.source, place))).toEqual([false, true]);
     dealPieces(state, 2, 77);
-    expect(kitOf(state.source, 2)).toEqual({ pieces: PIECE_CONFIG.defaultKit, seed: 77 });
+    expect(kitOf(state.source, 2)).toEqual({ pieces: scene, seed: 77 });
     followScene(state, 2);
     followScene(state, 3);
     expect(state.source.rocks).toEqual({});

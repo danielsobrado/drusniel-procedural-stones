@@ -241,7 +241,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'basalt',
     textureKey: 'basalt',
     mode: 'cluster',
-    source: { pieces: ['crackedCliff', 'seaCliff', 'squareBlock', 'splitBlocks', 'chunkStone', 'brokenStone'], bridge: 0.6 },
+    source: { pieces: ['blockWall', 'seaCliff', 'squareBlock', 'splitBlocks', 'chunkStone'], bridge: 1.1 },
     backdrop: 'haze',
     light: { azimuth: 304, elevation: 34, sun: 1.9, ambient: 1.4, sky: 0.9 },
     floor: { key: 'gravel', apron: 'gravel', relief: 0, brightness: 0.35, blendHeight: 0.07 },
