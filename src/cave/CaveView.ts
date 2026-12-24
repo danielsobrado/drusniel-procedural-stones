@@ -158,8 +158,8 @@ void main() {
       vec4 wide = texture2D(uIceStructure, q.xz * 0.11 + float(index) * 0.3);
       vec3 tint = exp(-vec3(3.2, 0.7, 0.35) * low * 2.0);
       float veil = smoothstep(0.48, 0.8, wide.a * 0.6 + inside.a * 0.4) * 0.32;
-      float crack = smoothstep(0.35, 0.9, inside.g) * 0.8 + smoothstep(0.4, 0.8, inside.r) * 0.35 + inside.b * 0.3;
-      plate = mix(plate, fall * tint * vec3(0.35, 0.62, 0.7), clamp(veil + crack * (0.75 - float(index) * 0.2), 0.0, 0.85));
+      float crack = smoothstep(0.25, 0.7, inside.g) * 1.1 + smoothstep(0.3, 0.7, inside.r) * 0.6 + inside.b * 0.5;
+      plate = mix(plate, fall * tint * vec3(0.55, 0.85, 0.92), clamp(veil + crack * (0.75 - float(index) * 0.2), 0.0, 0.85));
     }
     color = mix(color, plate, uCaveFrozen);
   }
@@ -180,7 +180,7 @@ void main() {
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
   if (uCaveFrozen > 0.0) {
-    float dusting = smoothstep(0.56, 0.74, caveNoise(p * vec2(0.7, 1.1) + 3.0) * 0.6 + caveNoise(p * 3.7) * 0.28 + caveNoise(p * 14.0) * 0.12 + 0.2 * smoothstep(0.12, 0.0, deep));
+    float dusting = smoothstep(0.6, 0.66, caveNoise(p * vec2(0.6, 0.9) + 3.0) * 0.58 + caveNoise(p * 3.7) * 0.24 + caveNoise(p * 17.0) * 0.18 + 0.2 * smoothstep(0.12, 0.0, deep));
     color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
   }
   color += uCaveSunColor * sun * path_ * (0.05 + 1.1 * glint) * (0.35 + bounce) * (1.0 - 0.8 * uCaveFrozen);

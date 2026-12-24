@@ -42,6 +42,14 @@ ambiences:
     caveSky: noon
     light: { azimuth: 205, elevation: 38, exposure: 0.95 }
     post: { bloom: 0.45, bloomThreshold: 0.86, bloomSpread: 0.75, shafts: 0.3, shaftLength: 0.6, contrast: 1.08, saturation: 1.08, vignette: 0.2 }
+  cave-overcast:
+    label: White opening
+    backdrop: overcast-snow
+    environment: overcast
+    sky: sky
+    caveSky: overcast
+    light: { azimuth: 172, elevation: 20, exposure: 0.95 }
+    post: { bloom: 0.5, bloomThreshold: 0.86, bloomSpread: 0.8, contrast: 1.06, saturation: 1, vignette: 0.35 }
   cave-moon:
     label: Moonlit ice
     backdrop: north-night

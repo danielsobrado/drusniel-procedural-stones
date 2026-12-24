@@ -157,6 +157,8 @@ vec3 caveFall(vec3 p, vec3 n, vec4 at) {
   light = mix(light, vec3(dot(light, vec3(0.25, 0.5, 0.25))), 0.5);
   light += uCaveMouth * at.z * 3.0 * (0.6 - 0.4 * n.z);
   light += uCaveRoof * at.w * 3.4 * (0.5 + 0.5 * n.y);
+  // Little light finds its way into corners.
+  light *= mix(0.42, 1.0, smoothstep(0.0, 1.3, at.x));
   vec3 to = uCaveLamp.xyz - p;
   return light + caveLampAt(p) * max(dot(n, normalize(to)), 0.0);
 }
@@ -184,10 +186,12 @@ vec3 snowLight(vec3 p, vec3 n, vec3 eye) {
   vec3 view = normalize(p - eye);
   vec4 at = caveAt(p + n * 0.2);
   vec3 grain = vec3(caveNoise(p.xz * 210.0), caveNoise(p.xy * 190.0 + 3.0), caveNoise(p.zy * 200.0 + 7.0)) - 0.5;
-  vec3 soft = normalize(n + grain * 0.35 + (vec3(caveNoise(p.xz * 6.0), 0.5, caveNoise(p.zx * 6.0 + 9.0)) - 0.5) * 0.35);
+  vec3 drift = vec3(caveNoise(p.xz * 1.5) - caveNoise(p.xz * 1.5 + vec2(0.35, 0.0)), 0.0, caveNoise(p.xz * 1.5) - caveNoise(p.xz * 1.5 + vec2(0.0, 0.35)));
+  vec3 soft = normalize(n + grain * 0.4 + drift * 1.6 + (vec3(caveNoise(p.xz * 6.0), 0.5, caveNoise(p.zx * 6.0 + 9.0)) - 0.5) * 0.4);
   float sun = caveSunlit(p + n * 0.25, caveHash(gl_FragCoord.xy));
   vec3 light = vec3(0.82, 0.87, 0.93) * (caveFall(p, soft, at) * 0.85 + uCaveSunColor * sun * (max(dot(soft, uCaveSun), 0.0) * 0.32 + 0.02));
-  light += caveGlow(p, at) * 0.1;
+  light *= 0.72 + 0.5 * smoothstep(-0.5, 0.7, dot(soft, normalize(vec3(uCaveMouthAt, uCaveOpen.y * 0.5, uCaveOpen.x) - p)));
+  light += caveGlow(p, at) * 0.22;
   float glint = step(0.9965, caveHash(floor(p.xz * 340.0) + floor(p.y * 340.0))) * pow(max(dot(reflect(view, soft), normalize(uCaveSun + vec3(0.0, 0.3, 0.0))), 0.0), 3.0);
   return light + (uCaveMouth * at.z * 3.0 + uCaveSunColor * sun * 0.4) * glint;
 }

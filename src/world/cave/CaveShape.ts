@@ -177,8 +177,8 @@ export class CaveShape {
       const lift = this.lift(at);
       const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
       return {
-        x: this.middle(at) + across * half, z: at, radius: radius * (1 + jitter(index, 43) * 0.4),
-        foot: hanging ? roofAt + 0.3 : lift - 0.1, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
+        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.9 + 0.12) * (1 + jitter(index, 43) * 0.4),
+        foot: hanging ? roofAt + 0.3 : lift - 0.45, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
       };
     };
     this.cones = [...SPIRES.slice(0, Math.round(controls.spires)).map(cone(false)), ...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
@@ -265,8 +265,9 @@ export class CaveShape {
     for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
       const share = (y - foot) / (tip - foot);
       if (share < 1.2 && Math.abs(x - px) < 2 && Math.abs(z - pz) < 2) {
-        const bumps = (fieldNoise(px * 3 + 1, y * 2.6, pz, this.seed + 92) - 0.5) * 0.24 + (fieldNoise(x * 2.4, y * 3, z * 2.4, this.seed + 93) - 0.5) * 0.2;
-        const wide = radius * (Math.max(0, 1 - share) ** 0.72 * (1 + 0.6 * Math.exp(-share * 7)) + 0.03);
+        const bumps = (fieldNoise(px * 3 + 1, y * 2.2, pz, this.seed + 92) - 0.5) * 0.3 + (fieldNoise(x * 1.7, y * 1.9, z * 1.7, this.seed + 93) - 0.5) * 0.22;
+        const along = clamp01(share);
+        const wide = radius * ((1 - along) ** 0.72 * (1 + (tip > foot ? 1.1 : 0.6) * Math.exp(-along * 7)) + 0.03);
         const bent = (fieldNoise(px, y * 0.7, pz + 4, this.seed + 94) - 0.5) * 0.3 * share;
         const cone = Math.max(Math.hypot(x - px - bent, z - pz) - wide * (1 + bumps), (share - 1) * Math.abs(tip - foot));
         air = -smoothMin(-air, cone * 0.85, 0.28);

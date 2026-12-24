@@ -53,5 +53,30 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     seed: 12,
     formation: { height: 4.2, caveLength: 28, caveWidth: 13, caveMouth: 5, caveBend: 1.2, cavePillars: 5, caveChambers: 2, caveBulges: 1, caveRibs: 0.16, caveRoof: 4, caveStream: 0.8 },
     view: { azimuth: -4, elevation: 0, distance: 7, target: [0.6, 1.6, -1], fov: 56 }
+  },
+  {
+    ...CAVE,
+    id: 'snowy-ice-hall',
+    name: 'Snowy ice hall',
+    description: 'Banded walls with snow on their ledges, spires, steps of ice and a frozen pool with slabs adrift.',
+    tags: ['formation', 'ice', 'cave', 'snow', 'scene', 'world'],
+    ambience: 'cave-overcast',
+    seed: 31,
+    light: { exposure: 1.45 },
+    formation: { height: 5.4, caveLength: 27, caveWidth: 13.5, caveMouth: 5.5, caveBend: 0.5, caveChambers: 1, caveBulges: 1, caveScallops: 1.2, caveScallopDepth: 0.2, caveRibs: 0.1, caveLayers: 2.6, caveIcicles: 0.8, caveRoof: 4.4, caveStream: 1.3, caveStones: 0.25, caveBlocks: 0.7, caveSpires: 7, caveSteps: 7, caveSnow: 0.85, caveFrozen: 1 },
+    cave: { dirt: 0.15, frost: 0.5 },
+    view: { azimuth: -7.3, elevation: 1.8, distance: 7, target: [-0.21, 1.88, -0.04], fov: 56 }
+  },
+  {
+    ...CAVE,
+    id: 'flooded-ice-tunnel',
+    name: 'Flooded ice tunnel',
+    description: 'Dark water from wall to wall under melted masses of ice, and a white opening at the end.',
+    tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
+    ambience: 'cave-overcast',
+    seed: 52,
+    formation: { height: 5, caveLength: 26, caveWidth: 9.5, caveMouth: 6.2, caveBend: 0.7, caveChambers: 1, caveBulges: 3, caveScallops: 0.75, caveScallopDepth: 0.24, caveRibs: 0.1, caveLayers: 0.4, caveIcicles: 0.6, caveRoof: 5.5, caveStream: 2, caveStones: 0.15, caveBlocks: 0.4, caveTeeth: 9, cavePillars: 0 },
+    cave: { dirt: 0.1, frost: 0.4, fibres: 1.6, depth: 0.9 },
+    view: { azimuth: -1.8, elevation: -0.4, distance: 7, target: [-0.08, 1.45, -0.2], fov: 56 }
   }
 ];
