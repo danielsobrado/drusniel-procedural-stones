@@ -340,7 +340,9 @@ if (vOreFresh > 0.005) {
   }
   // Chips: flat facets at two sizes, each sprung off at its own angle.
   vec3 torn = point + (vec3(stoneNoise3(point * 5.0), stoneNoise3(point * 5.0 + 7.0), stoneNoise3(point * 5.0 + 15.0)) - 0.5) * 0.1;
-  float chipNear = (1.0 - share * 0.75) * (1.0 - smoothstep(0.01, 0.05, orePixel));
+  // Crystals, glass and cubes break in their own way instead.
+  float grained = STONE_ORE_HABIT == 0 ? 1.0 : 1.0 - share * 0.75;
+  float chipNear = grained * (1.0 - smoothstep(0.01, 0.05, orePixel));
   vec4 slabs = oreCells(torn * vec3(5.0, 7.5, 5.0));
   vec4 chips = oreCells(torn * vec3(17.0, 24.0, 17.0) + 5.0);
   float ridge = (1.0 - smoothstep(0.0, 0.1, slabs.x)) * 0.6 + (1.0 - smoothstep(0.0, 0.14, chips.x)) * 0.25;

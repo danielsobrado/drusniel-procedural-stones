@@ -39,7 +39,7 @@ groups: { common: Common, metal: Metals, precious: Precious, special: Special }
 
 materials:
   granite: { label: Granite, group: common, density: 2700, hardness: 1, tier: 1, breaks: blocks, pieces: [7, 12], vary: 0.6, rough: 0.05, crumble: 0.05, yield: 12,
-    look: { fresh: ['#b5aba0', '#bb8a76', '#2b2827'], mix: [0.3, 0.16], skin: '#8f8a82', cover: 0, coat: 0, stain: 0, habit: grains, grain: 0.011, rough: 0.62, metal: 0, clear: 0, sparkle: 0.5, glow: 0 } }
+    look: { fresh: ['#a89f95', '#a98270', '#4b4642'], mix: [0.28, 0.14], skin: '#8f8a82', cover: 0, coat: 0, stain: 0, habit: grains, grain: 0.011, rough: 0.62, metal: 0, clear: 0, sparkle: 0.5, glow: 0 } }
   sandstone: { label: Sandstone, group: common, density: 2300, hardness: 0.5, tier: 1, breaks: slabs, pieces: [6, 11], vary: 0.5, rough: 0.035, crumble: 0.16, yield: 12,
     look: { fresh: ['#c1935f', '#d3ae7c', '#8a5230'], mix: [0.34, 0.12], skin: '#a07850', cover: 0, coat: 0, stain: 0, habit: grains, grain: 0.004, rough: 0.92, metal: 0, clear: 0, sparkle: 0.18, glow: 0 } }
   limestone: { label: Limestone, group: common, density: 2500, hardness: 0.65, tier: 1, breaks: crumble, pieces: [9, 16], vary: 0.75, rough: 0.06, crumble: 0.12, yield: 12,
