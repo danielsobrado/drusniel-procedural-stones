@@ -49,7 +49,7 @@ function madePiece(face: boolean, wide: number): PieceGeometry {
   return {
     positions: Float32Array.from(positions),
     colors: Uint8Array.from(colors),
-    levels: [1, 2, 4].map((step) => gridLevel(columns, rows, step, !face))
+    levels: [1, 2, 4, 8].map((step) => gridLevel(columns, rows, step, !face))
   };
 }
 
@@ -131,7 +131,7 @@ describe('rocks from detail pieces', () => {
     const levels = [1, 0.5, 0.25].map((detail) => build('red-basin', {}, detail));
     const [near, middle, far] = levels.map(triangles);
     expect(middle / near).toBeGreaterThan(0.3);
-    expect(middle / near).toBeLessThan(0.55);
+    expect(middle / near).toBeLessThan(0.6);
     expect(far / near).toBeGreaterThan(0.1);
     expect(far / near).toBeLessThan(0.32);
     const boxes = levels.map(({ parts }) => {
@@ -146,7 +146,8 @@ describe('rocks from detail pieces', () => {
     });
     for (const coarse of boxes.slice(1)) {
       expect([...coarse.keys()].sort()).toEqual([...boxes[0].keys()].sort());
-      coarse.forEach((top, place) => expect(Math.abs(top - boxes[0].get(place)!)).toBeLessThan(0.6));
+      // Relief may go from the top of a rock, never a part of the rock itself.
+      coarse.forEach((top, place) => expect(Math.abs(top / boxes[0].get(place)! - 1), `rock ${place}`).toBeLessThan(0.12));
     }
     levels.slice(1).forEach(({ radius }) => expect(Math.abs(radius / levels[0].radius - 1)).toBeLessThan(0.05));
   });

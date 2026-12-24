@@ -43,6 +43,8 @@ const UNLAID = -9;
 const CAP_ROOM = 1.1;
 const CAP_TALL = 2;
 const CAP_LEVEL = 2;
+/** Share of a body's height from which no level leaves out a piece, so that its outline stays. */
+const CREST = 0.85;
 /** Cosine to the rock's own normal below which a triangle has turned over. */
 const FLIPPED = -0.25;
 /** Share of its full height from which a patch counts as covering the rock. */
@@ -420,7 +422,7 @@ export function cladBody(prepared: PreparedBody, fronts: readonly PieceFront[], 
   }
   const { patches, caps, covered } = plan;
   const laid = patches
-    .filter(({ after }) => after <= covered * kept)
+    .filter(({ after, spot, lay }) => after <= covered * kept || spot.point[1] + lay.height / 2 > prepared.height * CREST)
     .map((planned) => bent.get(planned) ?? bend(prepared, planned, firstLevel(planned.section, planned.lay, prepared.area, budget), reserved));
   const level = budget < near ? CAP_LEVEL + 1 : CAP_LEVEL;
   const standing = caps
