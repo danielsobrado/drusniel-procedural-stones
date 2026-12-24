@@ -386,6 +386,11 @@
   text-align: center;
 }
 
+@media (max-width: 1023px), (max-height: 499px) {
+  .panel > .source-switch { margin: 0 12px 8px; }
+  .menu:has(.source-switch) { width: 306px; }
+}
+
 .source-switch strong { font-weight: 620; }
 .source-switch small { color: var(--ink-faint); font-size: 11px; }
 .source-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }

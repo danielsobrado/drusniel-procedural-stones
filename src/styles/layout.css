@@ -225,6 +225,7 @@
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 .toast[data-kind="error"] { background: var(--danger); }
 .is-sculpting .toast { bottom: 180px; }
+.viewport:has(.rock-bar:not([hidden])) ~ .toast { bottom: 80px; }
 
 /* A new scene is on its way */
 .viewport::after {
@@ -359,6 +360,7 @@
   }
 
   .toast { bottom: calc(var(--tabs-bar) + 14px); width: max-content; }
+  .viewport:has(.rock-bar:not([hidden])) ~ .toast { bottom: calc(var(--tabs-bar) + 74px); }
 
   /* Above whatever covers the foot of the stage. */
   .rock-bar { bottom: calc(var(--tabs-bar) + 10px); transition: bottom 220ms cubic-bezier(0.2, 0.8, 0.3, 1); }
@@ -417,7 +419,8 @@
   [data-open="inspector"] .tool-rail { right: calc(324px + var(--safe-right)); }
 
   .sheet-handle { display: none; }
-  .panel-tools { padding-top: 10px; }
+  .panel-tools, .library-sheet .panel { padding-top: 10px; }
+  .library-sheet .panel-tools { padding-top: 0; }
   .toast { bottom: 16px; }
 
   .sculpt-bar {
@@ -428,6 +431,9 @@
   }
 
   .rock-bar, [data-open="library"] .rock-bar, [data-open="inspector"] .rock-bar { bottom: 14px; }
+  .rock-bar { left: calc((100% + var(--side)) / 2); }
+  [data-open="library"] .rock-bar,
+  [data-open="inspector"] .rock-bar { left: calc((100% + var(--side) - 316px - var(--safe-right)) / 2); }
   .is-sculpting .stage-label { left: 12px; }
   .sculpt-tools .tab { height: 44px; }
 }

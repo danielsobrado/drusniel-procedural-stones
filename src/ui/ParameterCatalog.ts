@@ -598,32 +598,37 @@ function sceneGroups(state: ProjectState): ControlGroup[] {
   ];
 }
 
+/** What a search for detail pieces may ask for. */
+const PIECE_WORDS = [
+  'kit',
+  ...Object.values(INTERFACE_CONFIG.sources).map(({ label }) => label),
+  ...Object.values(PIECE_CONFIG.kinds),
+  ...Object.values(PIECE_CONFIG.roles),
+  ...Object.values(PIECE_CONFIG.pieces).map(({ label }) => label)
+].join(' ');
+
 const SOURCE_GROUP: ControlGroup = {
   id: 'source',
   tab: 'shape',
   label: 'Rock source',
   searchOnly: true,
   controls: [
-    choice(
-      'chips',
-      'source.kind',
-      'Rocks are',
-      labelled(INTERFACE_CONFIG.sources),
-      'stone',
-      ({ source }) => source.kind,
-      (draft, value) => {
-        draft.source.kind = value as SourceKind;
-      }
-    )
+    {
+      words: PIECE_WORDS,
+      ...choice(
+        'chips',
+        'source.kind',
+        'Rocks are',
+        labelled(INTERFACE_CONFIG.sources),
+        'stone',
+        ({ source }) => source.kind,
+        (draft, value) => {
+          draft.source.kind = value as SourceKind;
+        }
+      )
+    }
   ]
 };
-
-const PIECE_WORDS = [
-  'kit',
-  ...Object.values(PIECE_CONFIG.kinds),
-  ...Object.values(PIECE_CONFIG.roles),
-  ...Object.values(PIECE_CONFIG.pieces).map(({ label }) => label)
-].join(' ');
 
 const PIECE_SCOPE_CONTROL = choice(
   'chips',

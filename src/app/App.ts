@@ -671,10 +671,21 @@ export class App {
   }
 
   private stepRock(direction: 1 | -1): void {
-    const places = this.placesOnStage().map(({ place }) => place);
+    const rocks = this.placesOnStage();
+    const places = rocks.map(({ place }) => place);
     const at = this.chosenRock === null ? -1 : places.indexOf(this.chosenRock);
     const next = at < 0 ? (direction > 0 ? 0 : places.length - 1) : (at + direction + places.length) % places.length;
-    this.pickRock(places[next] ?? null);
+    const rock = rocks[next];
+    if (rock === undefined) {
+      return;
+    }
+    this.pickRock(rock.place);
+    const centre = rock.stones
+      .reduce((box, stone) => box.expandByObject(stone), new THREE.Box3())
+      .getCenter(new THREE.Vector3());
+    if (!this.renderer.isInView(centre)) {
+      this.camera.shift(centre);
+    }
   }
 
   /** Let go of a rock that the scene no longer has. */

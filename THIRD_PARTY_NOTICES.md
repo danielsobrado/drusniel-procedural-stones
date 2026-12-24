@@ -88,7 +88,8 @@ materials.
 | `fence-stone.glb` | [Ruined rock fence](https://sketchfab.com/3d-models/ruined-rock-fence-75e2716c378e4a68bac3577303671921) | VladNeko |
 
 `public/thumbnails/` holds pictures rendered by the Lab with
-`scripts/render-thumbnails.mjs`. Those named `model-*` show the works above.
+`scripts/render-thumbnails.mjs`. Those named `model-*` show the works above, those
+named `piece-*` the detail pieces.
 The Lab credits the authors under Menu, Credits, from `config/credits.yaml`.
 
 ## Code

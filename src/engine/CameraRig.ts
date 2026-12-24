@@ -41,6 +41,12 @@ export class CameraRig {
     this.fly({ position: position.toArray(), target: target.toArray() });
   }
 
+  /** Move over to another point, keeping the bearing and distance. */
+  public shift(target: THREE.Vector3): void {
+    const position = this.camera.position.clone().sub(this.controls.target).add(target);
+    this.fly({ position: position.toArray(), target: target.toArray() });
+  }
+
   public set({ position, target }: CameraView): void {
     this.stop();
     this.camera.position.fromArray(position);

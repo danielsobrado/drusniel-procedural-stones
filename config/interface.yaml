@@ -126,7 +126,7 @@ labels:
     seed: Arrangement
     cover: Rock face cover
     size: Piece size
-    sink: Depth in the rock
+    sink: Sink into the rock
     boulders: Boulders
     loose: Loose rock at the foot
     colour: Colour of the scans

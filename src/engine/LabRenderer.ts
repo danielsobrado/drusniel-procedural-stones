@@ -868,6 +868,17 @@ export class LabRenderer {
     this.centreView();
   }
 
+  /** Whether a point of the scene shows in the part of the canvas left uncovered. */
+  public isInView(point: THREE.Vector3): boolean {
+    const { top, right, bottom, left } = this.insets;
+    const { clientWidth: width, clientHeight: height } = this.host;
+    this.camera.updateMatrixWorld();
+    const { x, y, z } = point.clone().project(this.camera);
+    const across = ((x + 1) / 2) * width;
+    const down = ((1 - y) / 2) * height;
+    return z < 1 && across > left && across < width - right && down > top && down < height - bottom;
+  }
+
   private centreView(): void {
     const { top, right, bottom, left } = this.insets;
     const { clientWidth: width, clientHeight: height } = this.host;
