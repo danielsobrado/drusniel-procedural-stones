@@ -129,6 +129,41 @@ describe('break under physics', () => {
   });
 });
 
+describe('uneven ground', () => {
+  const uneven = (x: number, z: number): number => 0.12 * Math.exp(-(((Math.hypot(x, z) - part.mesh.metrics.footprintRadius) / 0.6) ** 2)) + 0.06 * Math.sin(x * 3) * Math.cos(z * 2.3);
+
+  it.each([
+    ['sandstone-strata-block', 0, 'granite'],
+    ['sandstone-strata-block', 0, 'sandstone'],
+    ['alpine-scree-block', 5, 'granite'],
+    ['alpine-granite-block', 3, 'limestone']
+  ] as const)('keeps calm where a rock sits deep in a bank: %s %i as %s', (archetype, seed, material) => {
+    const [{ mesh }] = generateRockScene({ archetype, seed }).parts;
+    const { height, footprintRadius } = mesh.metrics;
+    const own = { ...strike, point: [0.2, height * 0.7, footprintRadius * 0.7] as const };
+    const shards = breakSolid({ mesh, material, seed: 3, generation: 0 }, { strike: own });
+    const pose: Pose = { position: [0, -0.22, 0], rotation: [0, 0, 0, 1] };
+    const running = rapier.begin({ shards, pose, held: true, name: 'a:', surroundings: [ground(uneven, 9, 96)] });
+    // One comes loose early, as when a rock crumbles.
+    running.loosen([`a:${shards[1].id}`]);
+    rest(running, 1.5);
+    running.loosen({ name: 'a:' }, { strike: own }, pose);
+    let heights = shards.map(({ id }) => running.pose(`a:${id}`)!.position[1]);
+    const { time } = rest(running, 9, () => {
+      const next = shards.map(({ id }) => running.pose(`a:${id}`)!.position[1]);
+      // Nothing is thrown up; a small piece may hop.
+      next.forEach((y, at) => expect((y - heights[at]) / FRAME).toBeLessThan(shards[at].volume > 0.05 ? 1.6 : 4));
+      heights = next;
+    });
+    expect(time).toBeLessThan(8.5);
+    shards.forEach(({ id }) => {
+      const [x, y, z] = running.pose(`a:${id}`)!.position;
+      expect(y).toBeGreaterThan(uneven(x, z) - 0.25);
+    });
+    running.dispose();
+  });
+});
+
 const height = part.mesh.metrics.height;
 const reach = part.mesh.metrics.footprintRadius;
 

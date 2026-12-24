@@ -4,7 +4,7 @@ import { RUBBLE_CONFIG } from '../../config/rubbleConfig';
 import type { Blow, BreakAnimator, BreakContact, BreakStart, Obstacle, Pose, Rotation, RunningBreak } from '../BreakAnimator';
 import { DEFAULT_PHASES, type BreakPhases } from '../BreakPhases';
 import type { Point, RockShard } from '../MiningTypes';
-import { covers, regionAround, sized, trianglesWithin, type Region } from '../nearby';
+import { covers, fieldHeight, regionAround, sized, trianglesWithin, type Region } from '../nearby';
 import { hullCorners } from '../hullCorners';
 import { between, inward, outward, STILL, turned } from '../poses';
 
@@ -70,6 +70,12 @@ function breadthOf(shards: readonly RockShard[]): number {
   return Math.cbrt(shards.reduce((sum, { volume }) => sum + volume, 0));
 }
 
+/** A hull that has made room for what stands around it; pieces that would lose too much stay where they are. */
+interface Fit {
+  readonly corners: Float32Array;
+  readonly stuck: boolean;
+}
+
 /** Bring the corners of a hull behind a plane; false when they all are. */
 function cutBack(corners: Float32Array, [x, y, z]: Point, limit: number): boolean {
   let moved = false;
@@ -96,6 +102,12 @@ function inertiaOf({ mass, mesh }: RockShard): RAPIER.Vector {
     return ((most - least) / 2) ** 2;
   });
   return { x: (mass / 5) * (y + z), y: (mass / 5) * (x + z), z: (mass / 5) * (x + y) };
+}
+
+/** Metres that a point lies below a height field; less than zero above it. */
+function depthUnder({ shape, pose = STILL, scale = [1, 1, 1] }: Obstacle, point: Point): number {
+  const [x, y, z] = inward(point, pose);
+  return shape.kind === 'field' ? fieldHeight(shape, scale, x, z) - y : -Infinity;
 }
 
 const shrunk = (corners: Float32Array, share: number): Float32Array => corners.map((value) => value * share);
@@ -146,9 +158,10 @@ class RapierBreak implements RunningBreak {
     } else {
       surroundings.forEach((obstacle) => this.place(obstacle));
     }
-    const hulls = shards.map(({ mesh }) => hullCorners(mesh.positions));
-    this.apart(shards, hulls);
-    const added = shards.map((shard, index) => this.addPiece(shard, hulls[index], pose, name));
+    // Surroundings first, as making room for them may push a corner into a neighbour.
+    const fits = shards.map(({ mesh, center }) => this.fitted(hullCorners(mesh.positions), { position: outward(center, pose), rotation: pose.rotation }));
+    this.apart(shards, fits.map(({ corners }) => corners));
+    const added = shards.map((shard, index) => this.addPiece(shard, fits[index], pose, name));
     if (!held) {
       this.release(added, blow, pose);
     }
@@ -182,11 +195,10 @@ class RapierBreak implements RunningBreak {
     }
   }
 
-  private addPiece(shard: RockShard, hull: Float32Array, home: Pose, name: string): Item {
+  private addPiece(shard: RockShard, { corners, stuck }: Fit, home: Pose, name: string): Item {
     const id = `${name}${shard.id}`;
     this.remove(id);
     const pose: Pose = { position: outward(shard.center, home), rotation: home.rotation };
-    const { corners, stuck } = this.fitted(hull, pose);
     const { linearDamping, angularDamping } = this.phases.settle(shard.material);
     const { volume } = shard;
     const body = this.world.createRigidBody(
@@ -211,11 +223,16 @@ class RapierBreak implements RunningBreak {
 
   private surfaced(shape: RAPIER.ColliderDesc, { material, mass }: RockShard): RAPIER.ColliderDesc {
     const { friction, bounce } = this.phases.settle(material);
-    return this.told(shape, mass).setDensity(0).setFriction(friction).setRestitution(bounce);
+    return this.told(shape, mass).setDensity(0).setFriction(friction)
+      // The smoother side decides, so that flour under a piece lets it slide on any ground.
+      .setFrictionCombineRule(this.rapier.CoefficientCombineRule.Min).setRestitution(bounce);
   }
 
-  /** Let a piece that moves clear of its neighbours fill out, or its corners would sink in where it lands. */
-  private fillOut(item: Item): void {
+  /**
+   * Let a piece that moves clear of its neighbours fill out, or its corners would sink in where it lands.
+   * True when it did: what it can reach is only known again after a step, so one at a time.
+   */
+  private fillOut(item: Item): boolean {
     const { body, growth, shard } = item;
     const { grow, clear, crowd } = RUBBLE_CONFIG.physics;
     const { from, whole, share } = growth!;
@@ -225,9 +242,19 @@ class RapierBreak implements RunningBreak {
       const shape = new this.rapier.ConvexPolyhedron(corners);
       let free = true;
       this.world.intersectionsWithShape(position, rotation, shape, (other) => {
+        const obstacle = this.placed.get(this.byCollider.get(other.handle)?.id ?? '')?.obstacle;
+        if (obstacle?.shape.kind === 'field') {
+          const pose = poseOf(body);
+          for (let at = 0; free && at < corners.length; at += 3) {
+            free = depthUnder(obstacle, outward([corners[at], corners[at + 1], corners[at + 2]], pose)) < clear;
+          }
+        }
         const contact = other.contactShape(shape, position, rotation, 0);
+        if (contact === null) {
+          return (free &&= obstacle?.shape.kind === 'field');
+        }
         // Only what stands still may be reached into; it eases the piece out, where pieces would drive each other apart.
-        free = contact === null || contact.distance > (other.parent()?.isDynamic() ? -crowd : -clear);
+        free &&= contact.distance > (other.parent()?.isDynamic() ? -crowd : -clear);
         return free;
       }, undefined, undefined, undefined, body);
       const desc = free ? this.rapier.ColliderDesc.convexHull(corners) : null;
@@ -242,9 +269,10 @@ class RapierBreak implements RunningBreak {
         item.colliders = [collider];
         growth!.share = next;
         item.growth = next === 1 ? undefined : growth;
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   private know(item: Item): Item {
@@ -260,7 +288,7 @@ class RapierBreak implements RunningBreak {
   }
 
   /** Cut a hull back to where it touches what stands around it, or it would be thrown out. */
-  private fitted(hull: Float32Array, pose: Pose): { readonly corners: Float32Array; readonly stuck: boolean } {
+  private fitted(hull: Float32Array, pose: Pose): Fit {
     const corners = Float32Array.from(hull);
     const [position, rotation] = [vector(pose.position), quaternion(pose.rotation)];
     const heightOf = (points: Float32Array, axis: number): number => {
@@ -274,6 +302,19 @@ class RapierBreak implements RunningBreak {
     for (const { item, obstacle } of this.placed.values()) {
       if (obstacle.motion === 'moving') {
         continue;
+      }
+      if (obstacle.shape.kind === 'field') {
+        // Rooted in the ground.
+        if (depthUnder(obstacle, pose.position) > 0) {
+          return { corners: hull, stuck: true };
+        }
+        for (let at = 0; at < corners.length; at += 3) {
+          const [x, y, z] = outward([corners[at], corners[at + 1], corners[at + 2]], pose);
+          const under = depthUnder(obstacle, [x, y, z]) + TOUCH;
+          if (under > 0) {
+            corners.set(inward([x, y + under, z], pose), at);
+          }
+        }
       }
       for (const collider of item.colliders) {
         for (let cut = 0; cut < CUTS; cut += 1) {
@@ -386,7 +427,7 @@ class RapierBreak implements RunningBreak {
   }
 
   private shapesOf({ shape, scale = [1, 1, 1], motion, pose }: Obstacle, region?: Region): RAPIER.ColliderDesc[] {
-    const { ColliderDesc, TriMeshFlags } = this.rapier;
+    const { ColliderDesc, HeightFieldFlags, TriMeshFlags } = this.rapier;
     const [x, y, z] = scale.map(Math.abs);
     switch (shape.kind) {
       case 'box':
@@ -396,7 +437,7 @@ class RapierBreak implements RunningBreak {
       case 'capsule':
         return [ColliderDesc.capsule(shape.half * y, shape.radius * Math.max(x, z))];
       case 'field':
-        return [ColliderDesc.heightfield(shape.rows, shape.columns, shape.heights, { x: shape.size[0] * x, y, z: shape.size[1] * z })];
+        return [ColliderDesc.heightfield(shape.rows, shape.columns, shape.heights, { x: shape.size[0] * x, y, z: shape.size[1] * z }, HeightFieldFlags.FIX_INTERNAL_EDGES)];
       case 'hull':
       case 'mesh': {
         if (shape.kind === 'hull' || motion === 'free') {
@@ -489,6 +530,7 @@ class RapierBreak implements RunningBreak {
         otherMaterial: other.item?.material
       });
     });
+    let grown = false;
     this.items.forEach((item) => {
       const { body } = item;
       if (body.isFixed()) {
@@ -500,11 +542,12 @@ class RapierBreak implements RunningBreak {
       } else if (body.translation().y < item.home.position[1] - LOST) {
         body.setBodyType(this.rapier.RigidBodyType.Fixed, false);
       } else if (item.shard !== undefined) {
+        this.raise(item);
         this.slip(item, seconds);
         this.grind(item, seconds);
-        if (item.growth !== undefined && item.age < RUBBLE_CONFIG.physics.settling && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
+        if (!grown && item.growth !== undefined && item.age < RUBBLE_CONFIG.physics.settling && item.slow < RUBBLE_CONFIG.physics.grind.wait && (item.growth.wait -= 1) <= 0) {
           item.growth.wait = 5;
-          this.fillOut(item);
+          grown = this.fillOut(item);
         }
       }
     });
@@ -512,6 +555,18 @@ class RapierBreak implements RunningBreak {
     const awake = [...this.items.values()].filter(({ body }) => body.isDynamic() && !body.isSleeping());
     if (awake.length > 0 && awake.every(({ slow }) => slow > RUBBLE_CONFIG.physics.grind.sleep)) {
       awake.forEach(({ body }) => body.sleep());
+    }
+  }
+
+  /** Ground is a thin sheet to the engine: bring back what was pressed through it. */
+  private raise({ body }: Item): void {
+    const { x, y, z } = body.translation();
+    for (const { obstacle } of this.placed.values()) {
+      const under = obstacle.shape.kind === 'field' ? depthUnder(obstacle, [x, y, z]) : 0;
+      if (under > TOUCH * 20) {
+        body.setTranslation({ x, y: y + under + TOUCH, z }, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      }
     }
   }
 
@@ -528,7 +583,10 @@ class RapierBreak implements RunningBreak {
 
   /** Bring a piece to rest that only creeps and trembles among the others. */
   private grind(item: Item, seconds: number): void {
-    const { speed, wait, damping } = RUBBLE_CONFIG.physics.grind;
+    const { speed: usual, wait, damping, tire } = RUBBLE_CONFIG.physics.grind;
+    // The longer it goes on, the less it takes.
+    const tired = Math.max(1, item.age / tire);
+    const speed = usual * tired;
     const { body, shard, velocity: { x, y, z } } = item;
     const spin = body.angvel();
     const pace = Math.hypot(x, y, z) + Math.hypot(spin.x, spin.y, spin.z) * Math.cbrt(shard!.volume) * 0.5;
@@ -538,8 +596,8 @@ class RapierBreak implements RunningBreak {
     if (item.slow > wait || before > wait) {
       const { linearDamping, angularDamping } = this.phases.settle(shard!.material);
       const share = Math.min(1, Math.max(0, item.slow - wait));
-      body.setLinearDamping(linearDamping + damping * share);
-      body.setAngularDamping(angularDamping + damping * share);
+      body.setLinearDamping(linearDamping + damping * share * tired);
+      body.setAngularDamping(angularDamping + damping * share * tired);
     }
   }
 

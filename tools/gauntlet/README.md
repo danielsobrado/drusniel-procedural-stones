@@ -19,6 +19,9 @@ not know which picture is ours compare them with reference images until ours win
 7. **Ship.** The orchestrator merges, runs `npm run pack:check` and
    `npm run build:app`, looks at the result, pushes `main` and deploys.
 
+`python3 tools/gauntlet/mine.py PORT` breaks a rock with real clicks and checks that it falls apart, can be
+picked up and leaves nothing behind.
+
 Lessons so far:
 
 - One verdict is not a win: the same pair can go either way. Call a piece won only

@@ -93,7 +93,8 @@
       "speed": 0.22,
       "wait": 0.3,
       "damping": 14,
-      "sleep": 0.9
+      "sleep": 0.9,
+      "tire": 2.5
     },
     "knock": 0.4,
     "near": 3,

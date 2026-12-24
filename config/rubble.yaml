@@ -72,7 +72,8 @@ physics:
   swift: 0.03
   # Pieces that have moved slower than `speed` for a while grind to a halt: grit between them takes what is left.
   # After `wait` seconds damping grows to `damping` per second, and after `sleep` they lie still, once all do.
-  grind: { speed: 0.22, wait: 0.3, damping: 14, sleep: 0.9 }
+  # From `tire` seconds after the break all of it grows, so that no pile trembles on.
+  grind: { speed: 0.22, wait: 0.3, damping: 14, sleep: 0.9, tire: 2.5 }
   # Speed lost at once that counts as a contact worth telling of.
   knock: 0.4
   # Surroundings within this many breadths of the rock are solid, and at least so far.

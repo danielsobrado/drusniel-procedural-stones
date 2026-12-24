@@ -2,7 +2,7 @@ import { RUBBLE_CONFIG } from '../config/rubbleConfig';
 import type { Blow, BreakAnimator, BreakContact, BreakStart, Obstacle, ObstacleShape, Pose, Rotation, RunningBreak } from './BreakAnimator';
 import { DEFAULT_PHASES, type BreakPhases } from './BreakPhases';
 import type { Point, RockShard } from './MiningTypes';
-import { sized } from './nearby';
+import { fieldHeight, sized } from './nearby';
 import { inward, outward, STILL, turned } from './poses';
 
 /** Pieces slower than this that lie on something are at rest. */
@@ -72,14 +72,7 @@ function nearest(shape: ObstacleShape, p: Point, scale: Point): { readonly spot:
       return { spot: plus(middle, way, radius / far), inside: far < radius };
     }
     case 'field': {
-      const [width, depth] = [shape.size[0] * scale[0], shape.size[1] * scale[2]];
-      const at = (x: number, z: number): number => {
-        const [column, row] = [(x / width + 0.5) * shape.columns, (z / depth + 0.5) * shape.rows].map((value, axis) => Math.min((axis === 0 ? shape.columns : shape.rows) - 1e-6, Math.max(0, value)));
-        const [c, r] = [Math.floor(column), Math.floor(row)];
-        const height = (dc: number, dr: number): number => shape.heights[(c + dc) * (shape.rows + 1) + r + dr];
-        const [u, v] = [column - c, row - r];
-        return ((height(0, 0) * (1 - u) + height(1, 0) * u) * (1 - v) + (height(0, 1) * (1 - u) + height(1, 1) * u) * v) * scale[1];
-      };
+      const at = (x: number, z: number): number => fieldHeight(shape, scale, x, z);
       const step = 0.02;
       const height = at(p[0], p[2]);
       const [slopeX, slopeZ] = [(at(p[0] + step, p[2]) - at(p[0] - step, p[2])) / (2 * step), (at(p[0], p[2] + step) - at(p[0], p[2] - step)) / (2 * step)];

@@ -71,3 +71,13 @@ export function trianglesWithin(
   copies.forEach((copy, corner) => few.set(own.subarray(corner * 3, corner * 3 + 3), copy * 3));
   return { positions: few, indices: Uint32Array.from(kept) };
 }
+
+/** Height of a height field above its own zero, at a place in its own space; its rim runs on beyond it. */
+export function fieldHeight({ columns, rows, size, heights }: Extract<ObstacleShape, { kind: 'field' }>, [across, up, along]: Point, x: number, z: number): number {
+  const place = (value: number, span: number, cells: number): number => Math.min(cells - 1e-6, Math.max(0, (value / span + 0.5) * cells));
+  const [column, row] = [place(x, size[0] * across, columns), place(z, size[1] * along, rows)];
+  const [c, r] = [Math.floor(column), Math.floor(row)];
+  const [u, v] = [column - c, row - r];
+  const at = (right: number, down: number): number => heights[(c + right) * (rows + 1) + r + down];
+  return ((at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v) * up;
+}
