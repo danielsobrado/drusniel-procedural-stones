@@ -23,6 +23,7 @@ import type { MineSettings } from './MineSettings';
 import type { MineSound } from './MineSound';
 import { MineTool } from './MineTool';
 import { PieceFeed } from './PieceFeed';
+import type { SkinCarrier } from './SkinCarrier';
 import { rimCracks, sharedCrystals, solidFromStage, stageGeometry, type RockLook } from './StageSolid';
 import { ToolSwing } from './ToolSwing';
 
@@ -56,6 +57,8 @@ export interface MineStage {
   readonly stones: readonly THREE.Mesh[];
   /** The formation on stage, if its rock can be mined. */
   readonly formation?: CliffStage;
+  /** Whatever is drawn over the rocks' own skin. */
+  readonly carrier?: SkinCarrier;
   /** Other meshes that go wherever a stone goes, such as its outline. */
   shadowsOf(stone: THREE.Mesh): readonly THREE.Object3D[];
   /** Moss that grows on the stones, placed in the stage's own space. */
@@ -614,6 +617,7 @@ export class MineMode {
   }
 
   private hide(rock: Rock, hidden: boolean): void {
+    this.stage.carrier?.touch(rock.source, hidden);
     for (const object of [rock.source, ...(rock.crystals ? [rock.crystals] : []), ...this.stage.shadowsOf(rock.source)]) {
       object.visible = !hidden;
     }
@@ -1170,6 +1174,7 @@ export class MineMode {
       // It stands on its last hold for a moment.
       this.placePieces(fall.shards, grown.splice(0));
     }
+    this.stage.carrier?.settle();
     if (falls.length > 0) {
       this.sound.crack(this.stage.material, 1, 0);
       this.reports.onSay('The rock above is coming down.');
@@ -1191,8 +1196,8 @@ export class MineMode {
     const skin = this.cliff!.skin;
     const glowing = shards.some(({ pickup }) => pickup) ? this.newMaterial(rock) : skin;
     const crystals = grown.map((geometry) => sharedCrystals(new THREE.Mesh(geometry), shards));
-    shards.forEach((shard, index) => {
-      this.place({
+    const placed = shards.map((shard, index) => {
+      const { mesh } = this.place({
         crystals: crystals.map((own) => own[index]).find((own) => own !== undefined),
         key: pieceKey(CLIFF_KEY, shard.id),
         rock,
@@ -1206,7 +1211,9 @@ export class MineMode {
         pickup: shard.pickup,
         shard
       });
+      return { shard, mesh };
     });
+    this.stage.carrier?.carry(placed, rock.home);
   }
 
   /** Stands for the formation among rocks; it is never drawn. */

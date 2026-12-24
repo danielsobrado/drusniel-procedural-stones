@@ -51,6 +51,7 @@ export class SplatStage {
   private readonly blind = new THREE.MeshBasicMaterial({ colorWrite: false });
   private shown: ShownSplats | null = null;
   private mesh: SplatMesh | null = null;
+  private readonly hidden = new Set<number>();
   private present: SplatLook = 'shader';
   /** Share of the picture left of the divider, which shows the shader; null shows one look only. */
   public divider: number | null = null;
@@ -93,10 +94,36 @@ export class SplatStage {
     this.mesh?.removeFromParent();
     this.mesh?.dispose();
     this.shown = shown;
+    this.hidden.clear();
     this.mesh = shown === null ? null : splatMesh(shown.cloud);
     if (this.mesh !== null) {
       this.group.add(this.mesh);
     }
+    this.stage.wake();
+  }
+
+  public isHidden(splat: number): boolean {
+    return this.hidden.has(splat);
+  }
+
+  /** Take single splats out of the picture, or bring them back. */
+  public hideSplats(splats: ArrayLike<number>, hidden: boolean): void {
+    const { mesh, shown } = this;
+    const splat = mesh?.extSplats;
+    if (splat === undefined || shown === null || splats.length === 0) {
+      return;
+    }
+    for (let at = 0; at < splats.length; at += 1) {
+      const index = splats[at];
+      if (hidden) {
+        this.hidden.add(index);
+      } else {
+        this.hidden.delete(index);
+      }
+      splat.extArrays[0][index * 4 + 3] = hidden ? 0 : THREE.DataUtils.toHalfFloat(shown.cloud.opacity[index]);
+    }
+    splat.textures[0].needsUpdate = true;
+    mesh?.updateVersion();
     this.stage.wake();
   }
 

@@ -43,9 +43,9 @@ const crossed = (a: readonly number[], b: readonly number[]): number[] => [a[1] 
 
 /**
  * Faint splats under a clear surface: soft glow, broken veins at several depths and
- * strings of bubbles. `room` is how thick the rock is beneath each point, in metres.
+ * strings of bubbles, and the point that each belongs to. `room` is how thick the rock is beneath each point, in metres.
  */
-export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float32Array, room: Float32Array, { most: count, amount, depth, seed }: InnerOptions): SplatCloud {
+export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float32Array, room: Float32Array, { most: count, amount, depth, seed }: InnerOptions): { readonly cloud: SplatCloud; readonly from: Uint32Array } {
   const area = points.spacing.reduce((sum, pitch) => sum + pitch * pitch, 0);
   const wide = ((SOFT[0] + SOFT[1]) / 2) * room.reduce((sum, value) => sum + Math.min(depth, value * 0.8), 0) / Math.max(1, points.count);
   const soft = Math.min(Math.floor(count * (1 - VEINS - BUBBLES)), Math.ceil((OVERLAP * area) / Math.max(1e-9, 2 * Math.PI * wide * wide)));
@@ -53,16 +53,21 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
   const veins = Math.min(Math.floor(count * VEINS), Math.ceil(patches * VEINS_THERE));
   const bubbles = veins + Math.min(Math.floor(count * BUBBLES), Math.ceil(patches * BUBBLES_THERE));
   const cloud = createCloud(points.count === 0 ? 0 : bubbles + soft);
+  const from = new Uint32Array(cloud.count);
+  /** Point that the next splats belong to. */
+  let ground = 0;
   const random = numbersFrom(seed);
   const put = (index: number, at: readonly number[], scale: readonly number[], opacity: number, shown: readonly number[], along: readonly number[], normal: readonly number[]): void => {
     cloud.position.set(at, index * 3);
     cloud.scale.set(scale, index * 3);
     cloud.opacity[index] = opacity;
+    from[index] = ground;
     cloud.color.set(shown.map((value) => Math.min(1, Math.max(0, value))), index * 3);
     frameRotation(along, normal, cloud.rotation, index * 4);
   };
   const place = (): { at: number[]; normal: number[]; pale: number[]; room: number } => {
     const index = Math.min(points.count - 1, Math.floor(random() * points.count));
+    ground = index;
     const part = (values: Float32Array): number[] => [...values.subarray(index * 3, index * 3 + 3)];
     return { at: part(points.position), normal: part(points.normal), pale: part(color), room: Math.min(depth, room[index] * 0.8) };
   };
@@ -134,5 +139,5 @@ export function innerSplats(points: SurfacePoints, grid: PointGrid, color: Float
     const size = Math.max(0.003, most * (SOFT[0] + (SOFT[1] - SOFT[0]) * random()));
     put(index, sunk(at, normal, most * (0.35 + 0.5 * random())), [size, size, size * 0.6], (amount * GLOW) / OVERLAP, lighter(pale, 0.1), acrossOf(normal), normal);
   }
-  return cloud;
+  return { cloud, from };
 }

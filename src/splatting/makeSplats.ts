@@ -20,6 +20,8 @@ export interface MakeReport {
 
 export interface MadeSplats {
   readonly cloud: SplatCloud;
+  /** Triangle under each splat, counted through all stones in their order. */
+  readonly owner: Uint32Array;
   readonly views: number;
   /** Shares of the surface that were seen at all, and sharply. */
   readonly seen: number;
@@ -194,7 +196,7 @@ export async function makeSplats(
       (share) => onReport({ stage: 'Laying splats', share: PICTURES + (1 - PICTURES) * share })
     );
     const { baked } = reply as Extract<SplatReply, { baked: unknown }>;
-    return { cloud: baked, views: views.length, seen: any, sharp, spacing, times: { pictures, splats: performance.now() - began - pictures } };
+    return { ...baked, views: views.length, seen: any, sharp, spacing, times: { pictures, splats: performance.now() - began - pictures } };
   } finally {
     capture.dispose();
     geometry.dispose();

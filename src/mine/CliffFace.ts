@@ -5,12 +5,15 @@ import type { CellMesh } from '../mining/cliffs/cellMesh';
 import type { CliffPiece, FormationBiteResult, FormationChange, FormationDamage, FormationSource } from '../mining/cliffs/MinedFormation';
 import type { Strike } from '../mining/MiningTypes';
 import type { MineMaterial } from './MineMaterial';
+import type { SkinCarrier } from './SkinCarrier';
 import { solidFromStage, stageGeometry, type RockLook } from './StageSolid';
 
 /** A formation on stage, with its meshes in the order they were made. */
 export interface CliffStage {
   readonly source: FormationSource;
   readonly stones: readonly THREE.Mesh[];
+  /** Follows what is left of the stage's own skin. */
+  readonly carrier?: SkinCarrier;
 }
 
 /** The meshes of one piece of a cliff: the stage's own, and what mining has added. */
@@ -130,6 +133,7 @@ export class CliffFace {
       if (gone !== undefined) {
         grown.push(this.sharing(face.whole, gone));
       }
+      this.stage.carrier?.cut(face.mesh, indices);
       const old = face.mesh.geometry;
       face.mesh.geometry = this.sharing(face.whole, indices);
       if (old !== face.whole) {

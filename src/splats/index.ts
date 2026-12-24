@@ -1,4 +1,4 @@
-export { bakeSplats, type BakeOptions, type SurfaceProbes } from './bakeSplats';
+export { bakeSplats, type BakedSplats, type BakeOptions, type SurfaceProbes } from './bakeSplats';
 export { cloudBounds, createCloud, joinClouds, pickSplats, placesWhere, thinnedCloud, turnedOver, type Bounds, type SplatCloud } from './SplatCloud';
 export { ColourGather, colourSeen, type CapturedView, type SurfacePoints } from './gatherColour';
 export { innerSplats, type InnerOptions } from './innerSplats';

@@ -235,7 +235,10 @@ describe('splats of a surface', () => {
     const first = sampleSurface(surface, { count: 600, detail: 0 });
     const probes = { ...first, seen: new Uint8Array(first.count).fill(1), room: new Float32Array(first.count).fill(2) };
     const options = { count: 5000, detail: 2, shine: false, inner: 0, innerDepth: 0.2, seed: 1 };
-    const plain = bakeSplats(surface, probes, views, options);
+    const baked = bakeSplats(surface, probes, views, options);
+    const plain = baked.cloud;
+    expect(baked.owner.length).toBe(plain.count);
+    expect(baked.owner.every((triangle) => triangle < surface.index.length / 3)).toBe(true);
     expect(plain.count).toBeGreaterThan(4800);
     for (let index = 0; index < plain.count; index += 1) {
       const [x, y, z] = plain.position.subarray(index * 3, index * 3 + 3);
@@ -245,8 +248,8 @@ describe('splats of a surface', () => {
       const up = [2 * (turn[0] * turn[2] + turn[3] * turn[1]), 2 * (turn[1] * turn[2] - turn[3] * turn[0]), 1 - 2 * (turn[0] ** 2 + turn[1] ** 2)];
       expect(up[0] * x + up[1] * (y - 1) + up[2] * z).toBeGreaterThan(0.98);
     }
-    expect(bakeSplats(surface, probes, views, options)).toEqual(plain);
-    const clear = bakeSplats(surface, probes, views, { ...options, inner: 0.6 });
+    expect(bakeSplats(surface, probes, views, options)).toEqual(baked);
+    const { cloud: clear } = bakeSplats(surface, probes, views, { ...options, inner: 0.6 });
     expect(clear.count).toBeGreaterThan(100);
     expect(clear.count).toBeLessThanOrEqual(300);
     for (let index = 0; index < clear.count; index += 1) {

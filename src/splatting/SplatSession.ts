@@ -10,6 +10,8 @@ import { SplatBar } from '../ui/SplatBar';
 import { megabytes, SplatExportDialog, type SplatExportChoice, type SplatFormat } from '../ui/SplatExportDialog';
 import { downloadBlob } from '../utils/download';
 import { makeSplats, solidOf, type MadeSplats } from './makeSplats';
+import type { SkinCarrier } from '../mine/SkinCarrier';
+import { MinedSplats } from './MinedSplats';
 import { SplatFiles } from './SplatFiles';
 import type { ShownSplats, SplatStage } from './SplatStage';
 
@@ -22,6 +24,10 @@ export interface SplatHost {
   settled(): boolean;
   /** Whether splats can stand for what is on stage: a stone or a scene, and nothing being shaped or walked on. */
   ready(): boolean;
+  /** Whether the rocks are being mined. */
+  mining(): boolean;
+  /** Builds the stage again, for a walk over a file that has just been read. */
+  restage(): void;
   stones(): readonly THREE.Mesh[];
   /** How clear the rock is, from 0 to 1. */
   clearness(): number;
@@ -101,10 +107,30 @@ export class SplatSession {
     return this.host.project().splats.file === null ? null : (this.imported?.mesh ?? null);
   }
 
+  /** Metres from the origin to the edge of that solid. */
+  public get reach(): number {
+    const geometry = this.solid?.geometry;
+    geometry?.computeBoundingBox();
+    const box = geometry?.boundingBox;
+    return box == null ? 1 : Math.max(-box.min.x, -box.min.z, box.max.x, box.max.z);
+  }
+
   /** Whether a file of splats stands in the place of the rocks. */
   public get replaced(): boolean {
     const { file } = this.host.project().splats;
     return file !== null && this.imported !== null && file.name !== this.missing;
+  }
+
+  /** Makes the splats on stage follow what is mined; undefined when the shader draws the rocks. */
+  public carrier(): SkinCarrier | undefined {
+    const { stage, made } = this;
+    this.followed = false;
+    if (this.host.project().mined !== null || stage === null || stage.cloud === null || made === null || stage.replacing || this.onStageKey !== made.key) {
+      return undefined;
+    }
+    this.followed = true;
+    this.bar.rest('The skin follows as splats. Broken faces, and loose rocks that you strike, are drawn by the shader.');
+    return new MinedSplats(stage, made.splats.cloud, made.splats.owner, this.host.stones());
   }
 
   /** Resolves when splats are sorted for the present camera. */
@@ -315,7 +341,15 @@ export class SplatSession {
 
   /** What should be on stage, or null while the shader draws everything. */
   private wanted(): string | null {
-    const { look, file } = this.host.project().splats;
+    const { splats: { look, file }, mode, arena, mined } = this.host.project();
+    if (this.host.mining()) {
+      // Splats made before the first blow follow it; there is no making new ones meanwhile.
+      return file === null && look !== 'shader' && (mined === null || this.followed) ? this.onStageKey : null;
+    }
+    this.followed = false;
+    if (mode === 'field' || (mode === 'walk' && arena.place === 'course')) {
+      return null;
+    }
     if (file !== null) {
       return file.name === this.missing ? null : this.fileKey();
     }
@@ -325,6 +359,8 @@ export class SplatSession {
     return this.madeKey();
   }
 
+  /** The splats on stage follow what is mined. */
+  private followed = false;
   private onStageKey: string | null = null;
 
   private onStage(): string | null {
@@ -478,5 +514,8 @@ export class SplatSession {
       mesh = new THREE.Mesh(geometry, this.solidMaterial);
     }
     this.imported = { key, mesh };
+    if (this.host.project().mode === 'walk') {
+      this.host.restage();
+    }
   }
 }

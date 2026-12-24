@@ -265,6 +265,7 @@ export class App {
       project: () => this.state.state,
       stones: () => this.stonesOnStage().filter(({ userData }) => userData.home === undefined && userData.worn !== true),
       radius: () => this.stageRadius,
+      carrier: () => this.splats.carrier(),
       standing: () => this.stonesOnStage().filter(({ userData }) => userData.home !== undefined || userData.worn === true),
       createMaterial: (material) => createStoneMaterial({ ...this.appearance(this.state.state), material }, MATERIAL_IMAGES),
       formation: () => {
@@ -368,6 +369,8 @@ export class App {
       project: () => this.state.state,
       settled: () => this.stageSettled,
       ready: () => this.canSplat(),
+      mining: () => this.mining.wanted,
+      restage: () => this.scheduleRebuild(),
       stones: () => this.stonesOnStage(),
       clearness: () => this.clearness(),
       snowLift: () => {
@@ -810,9 +813,10 @@ export class App {
     }
     this.trails = current.trails;
     if (state.mode === 'walk') {
-      const meshes = this.stonesOnStage();
-      const scene = buildSceneCollision(meshes, current.bounds.radius);
-      const trail = current.trails?.trails[0];
+      const { solid } = this.splats;
+      const reach = solid === null ? current.bounds.radius : this.splats.reach;
+      const scene = buildSceneCollision(solid === null ? this.stonesOnStage() : [solid], reach);
+      const trail = solid === null ? current.trails?.trails[0] : undefined;
       this.enterWalk(state, trail === undefined ? scene : onTrail(scene, trail), current);
     } else {
       this.furnish(state, current, built !== undefined);
@@ -1198,13 +1202,22 @@ export class App {
     });
   }
 
+  /** Say what cannot be mined. */
+  private tellFile(): void {
+    if (this.state.state.splats.file !== null) {
+      this.shell.toast('A file of splats has no inside to mine. The rock of the project stands in for it here.');
+    }
+  }
+
   /** Mine what stands on stage; a field or a walk gives way to its stone. */
   private enterMine(): void {
     if (this.mining.wanted) {
       return;
     }
     this.leaveLevels();
+    this.tellFile();
     this.mining.enter();
+    this.splats.follow();
     const { mode, sculpt } = this.state.state;
     if (sculpt.active) {
       this.state.adjust('sculpt', (draft) => {

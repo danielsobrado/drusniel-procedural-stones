@@ -29,6 +29,12 @@ export interface SurfaceProbes extends SurfacePoints {
 }
 
 
+export interface BakedSplats {
+  readonly cloud: SplatCloud;
+  /** Triangle of the surface that each splat stands for or lies under. */
+  readonly owner: Uint32Array;
+}
+
 const SURFACE_OPACITY = 0.98;
 /** Inner splats against those that the surface would get, and most points that they start from. */
 const INNER_SHARE = 0.06;
@@ -70,7 +76,7 @@ function sightOf(probes: SurfaceProbes): (x: number, y: number, z: number) => nu
 }
 
 /** Turn a surface and pictures of it into splats. */
-export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: readonly CapturedView[], options: BakeOptions, onProgress?: (share: number) => void): SplatCloud {
+export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: readonly CapturedView[], options: BakeOptions, onProgress?: (share: number) => void): BakedSplats {
   const { count, detail, shine, inner, innerDepth, seed } = options;
   const clear = inner > 0;
   const split = splitSurface(surface, widestOf(probes.spacing) * LONGEST);
@@ -91,9 +97,9 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
       const probe = known[index] === 0 ? -1 : probeAt(points.position[index * 3], points.position[index * 3 + 1], points.position[index * 3 + 2]);
       room[index] = probe < 0 ? 0 : probes.room[probe] * 0.5;
     }
-    const inside = innerSplats(points, grid, mixedColours(points, grid, color, 3), room, { most: Math.floor(count * INNER_SHARE), amount: Math.min(1, inner), depth: innerDepth, seed });
+    const { cloud, from } = innerSplats(points, grid, mixedColours(points, grid, color, 3), room, { most: Math.floor(count * INNER_SHARE), amount: Math.min(1, inner), depth: innerDepth, seed });
     onProgress?.(1);
-    return inside;
+    return { cloud, owner: from.map((point) => split.parent[points.triangle[point]]) };
   }
   const sharp = sharpenColours(points, grid, color);
   onProgress?.(0.92);
@@ -109,5 +115,6 @@ export function bakeSplats(surface: SplatSurface, probes: SurfaceProbes, views: 
   }
   const places = Uint32Array.from({ length: points.count }, (_, index) => index).filter((index) => known[index] === 1);
   onProgress?.(1);
-  return places.length === points.count ? whole : pickSplats(whole, places);
+  const owner = places.map((place) => split.parent[points.triangle[place]]);
+  return { cloud: places.length === points.count ? whole : pickSplats(whole, places), owner };
 }

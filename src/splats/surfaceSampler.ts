@@ -11,6 +11,8 @@ export interface SurfaceSamples {
   readonly normal: Float32Array;
   /** Distance to neighbours that the density aims at, in metres. */
   readonly spacing: Float32Array;
+  /** Triangle that each point lies on. */
+  readonly triangle: Uint32Array;
 }
 
 export interface SamplerOptions {
@@ -108,9 +110,10 @@ export class PointGrid {
 
 /**
  * The same surface with no edge longer than this, so that what is asked of a triangle's
- * middle holds for all of it. Corners between triangles need not meet, as points are only sampled.
+ * middle holds for all of it, and the triangle that each part comes from. Corners between triangles need not meet, as points are only sampled.
  */
-export function splitSurface({ position, normal, index }: SplatSurface, longest: number): SplatSurface {
+export function splitSurface({ position, normal, index }: SplatSurface, longest: number): SplatSurface & { readonly parent: Uint32Array } {
+  const parent: number[] = [];
   const points = Array.from(position);
   const normals = Array.from(normal);
   const faces: number[] = [];
@@ -140,6 +143,7 @@ export function splitSurface({ position, normal, index }: SplatSurface, longest:
       const [ab, bc, ca] = [span(a, b), span(b, c), span(c, a)];
       if (Math.max(ab, bc, ca) <= longest) {
         faces.push(a, b, c);
+        parent.push(at / 3);
       } else if (ab >= bc && ab >= ca) {
         const m = between(a, b);
         waiting.push(a, m, c, m, b, c);
@@ -152,7 +156,7 @@ export function splitSurface({ position, normal, index }: SplatSurface, longest:
       }
     }
   }
-  return { position: Float32Array.from(points), normal: Float32Array.from(normals), index: Uint32Array.from(faces) };
+  return { position: Float32Array.from(points), normal: Float32Array.from(normals), index: Uint32Array.from(faces), parent: Uint32Array.from(parent) };
 }
 
 interface Weighed {
@@ -205,7 +209,7 @@ export function sampleSurface(surface: SplatSurface, options: SamplerOptions, on
   const { sums, density } = weigh(surface, options);
   const whole = sums.at(-1) ?? 0;
   if (whole <= 0 || count <= 0) {
-    return { count: 0, position: new Float32Array(), normal: new Float32Array(), spacing: new Float32Array() };
+    return { count: 0, position: new Float32Array(), normal: new Float32Array(), spacing: new Float32Array(), triangle: new Uint32Array() };
   }
   const perUnit = count / whole;
   const candidates = Math.ceil(count * CANDIDATES);
@@ -269,7 +273,7 @@ export function sampleSurface(surface: SplatSurface, options: SamplerOptions, on
       }
     }
   }
-  const samples: SurfaceSamples = { count: found, position: new Float32Array(found * 3), normal: new Float32Array(found * 3), spacing: new Float32Array(found) };
+  const samples: SurfaceSamples = { count: found, position: new Float32Array(found * 3), normal: new Float32Array(found * 3), spacing: new Float32Array(found), triangle: new Uint32Array(found) };
   for (let sample = 0; sample < found; sample += 1) {
     const candidate = chosen[sample];
     const [u, v] = [corners[candidate * 2], corners[candidate * 2 + 1]];
@@ -287,6 +291,7 @@ export function sampleSurface(surface: SplatSurface, options: SamplerOptions, on
       samples.normal[sample * 3 + axis] /= length;
     }
     samples.spacing[sample] = spacingOf(candidate);
+    samples.triangle[sample] = owner[candidate];
   }
   onProgress?.(1);
   return samples;
