@@ -54,12 +54,14 @@ def page():
              'Every scene at full size, once from the generators alone and once from scanned and sculpted pieces.',
              'Click a picture to open it. Made with `tools/gauntlet/gallery.py`.']
     for world in worlds:
-        lines += ['', f"## {world['label']}", '', f"| Scene | {' | '.join(SOURCES.values())} |", '|---|---|---|']
+        rows = []
         for preset in world['presets']:
             cells = [f'[![{preset}, {label}]({picture(preset, kind).name})]({picture(preset, kind).name})'
                      if picture(preset, kind).exists() else '' for kind, label in SOURCES.items()]
             if any(cells):
-                lines.append(f"| {preset} | {' | '.join(cells)} |")
+                rows.append(f"| {preset} | {' | '.join(cells)} |")
+        if rows:
+            lines += ['', f"## {world['label']}", '', f"| Scene | {' | '.join(SOURCES.values())} |", '|---|---|---|', *rows]
     (folder / 'README.md').write_text('\n'.join(lines) + '\n')
 
 
