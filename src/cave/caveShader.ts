@@ -355,7 +355,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float ledge = sin(length(home - floor(home * 1.6) / 1.6 - 0.3) * 95.0 + broad * 14.0);
     light *= vec3(0.7, 0.96, 1.1) * (1.0 + 0.2 * ledge * smoothstep(0.42, 0.6, broad));
     // The deeper a hole goes, the bluer and darker its walls; planes of the break stand out by their bearing.
-    light *= exp(-uCaveAbsorb * buried * 4.5 - buried * 0.7) * mix(1.0, 0.55, smoothstep(0.0, 0.2, buried));
+    light *= exp(-uCaveAbsorb * buried * 4.5 - buried * 0.7) * mix(1.0, 0.55, smoothstep(0.0, 0.3, buried));
     light += uCaveRoof * vec3(0.5, 0.9, 1.0) * 0.16 * smoothstep(0.35, 0.9, proud) * exp(-buried * 1.5);
     light *= 0.55 + 0.75 * smoothstep(-0.8, 0.9, dot(face, normalize(vec3(0.35, 0.75, -0.35))));
   }

@@ -29,6 +29,7 @@ void main() {
 /** In clear ice a crack is a pale sheet that is seen standing in the depth behind its line, and flashes as it opens. */
 const SHEET_FRAGMENT = `
 uniform float uReach;
+uniform float uLight;
 varying float vArrival;
 varying float vSide;
 varying vec3 vPlace;
@@ -51,7 +52,7 @@ void main() {
   float flash = open * exp(-max(ahead, 0.0) * 9.0);
   float light = sheet * (0.75 * (1.0 - down) + 0.16) + lip;
   if (light < 0.01) discard;
-  gl_FragColor = vec4(mix(vec3(0.72, 0.9, 1.0), vec3(1.0), lip + flash) * (0.85 + flash * 0.9), min(1.0, light * (1.0 + 1.6 * flash)));
+  gl_FragColor = vec4(mix(vec3(0.72, 0.9, 1.0), vec3(1.0), lip + flash) * (0.85 + flash * 0.9) * uLight, min(1.0, light * (1.0 + 1.6 * flash)));
 }`;
 const DEPTH = 0.42;
 const WIDTH = 0.017;
@@ -63,8 +64,8 @@ export class CrackLines {
   public readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private goal = 0;
 
-  public constructor(private readonly sheets = false) {
-    const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: sheets ? SHEET_FRAGMENT : FRAGMENT, depthTest: !sheets, uniforms: { uReach: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+  public constructor(private readonly sheets = 0) {
+    const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: sheets > 0 ? SHEET_FRAGMENT : FRAGMENT, depthTest: sheets === 0, uniforms: { uReach: { value: 0 }, uLight: { value: sheets } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
     this.mesh.visible = false;
     this.mesh.matrixAutoUpdate = false;
@@ -90,7 +91,7 @@ export class CrackLines {
         for (const way of [-1, 1]) {
           const vertex = line * 4 + which * 2 + (way > 0 ? 1 : 0);
           const place = end.clone();
-          if (this.sheets) {
+          if (this.sheets > 0) {
             place.addScaledVector(normal, way < 0 ? LIFT : -DEPTH);
           } else {
             place.addScaledVector(across, way).addScaledVector(normal, LIFT);

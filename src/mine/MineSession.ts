@@ -144,7 +144,7 @@ export class MineSession {
         controls: renderer.controls,
         canvas: renderer.canvas,
         stones: stones.filter((stone) => !isOre(stone)),
-        formation: source !== undefined && stones.some(({ userData }) => userData.grid !== undefined) ? { source, stones: all, ...(renderer.cave.shown && { clear: true, onHole: (hole) => renderer.cave.dig(hole) }) } : undefined,
+        formation: source !== undefined && stones.some(({ userData }) => userData.grid !== undefined) ? { source, stones: all, ...(renderer.cave.shown && { clear: renderer.cave.brightness, onHole: (hole) => renderer.cave.dig(hole) }) } : undefined,
         shadowsOf: ({ geometry }) =>
           renderer.stoneGroup.children.filter((child) => child.name === OUTLINE_NAME && (child as THREE.Mesh).geometry === geometry),
         growth: renderer.growth,

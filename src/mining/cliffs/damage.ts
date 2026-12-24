@@ -13,6 +13,9 @@ function cutFrom(raw: unknown): Cut | undefined {
   if (kind === 'bite' && isPoint(point) && isPoint(facing) && isPoint(direction) && typeof size === 'number' && size > 0) {
     return { kind, point, facing, direction, size: Math.min(CLIFF_CONFIG.chunk.size[1], size), ...(open === true && { open }) };
   }
+  if (kind === 'snap' && isPoint(point) && isPoint(direction)) {
+    return { kind, point, direction };
+  }
   if (kind === 'fall' && Array.isArray(seeds) && seeds.length > 0 && seeds.every(isPoint)) {
     const { axis, at, point: place } = (neck ?? {}) as Record<string, unknown>;
     const held = (axis === 0 || axis === 1 || axis === 2) && typeof at === 'number' && isPoint(place);

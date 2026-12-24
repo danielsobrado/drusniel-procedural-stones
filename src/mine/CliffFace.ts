@@ -11,8 +11,8 @@ import { solidFromStage, stageGeometry, type RockLook } from './StageSolid';
 export interface CliffStage {
   readonly source: FormationSource;
   readonly stones: readonly THREE.Mesh[];
-  /** Clear ice, in which cracks are seen as sheets. */
-  readonly clear?: boolean;
+  /** Clear ice, in which cracks are seen as sheets: how bright they are in the light of the place. */
+  readonly clear?: number;
   /** Told of the box round every new hole, and of nothing once the cliff is whole again. */
   readonly onHole?: (hole?: Pick<FormationChange, 'min' | 'max'>) => void;
 }

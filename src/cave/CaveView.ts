@@ -362,6 +362,12 @@ export class CaveView {
     this.setMirror();
   }
 
+  /** How bright white things look inside, 0.2 to 1. */
+  public get brightness(): number {
+    const { x, y, z } = this.uniforms.uCaveRoof.value as THREE.Vector3;
+    return THREE.MathUtils.clamp((x + y + z) / 4, 0.2, 1);
+  }
+
   public get shown(): boolean {
     return this.cave !== undefined;
   }
