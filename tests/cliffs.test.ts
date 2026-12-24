@@ -63,11 +63,18 @@ function surfaceAt(distance: (x: number, y: number, z: number) => number, y: num
 const PITCH = 0.13;
 
 /** Points of a fine lattice round a place that lie in rock. */
+/** A fixed share of a cell, so that samples never line up with level beds. */
+function scatter(index: number): number {
+  const wave = Math.sin(index * 12.9898) * 43758.5453;
+  return wave - Math.floor(wave);
+}
+
 function sampled(distance: (x: number, y: number, z: number) => number, [x, y, z]: Point): number {
   let count = 0;
   for (let index = 0; index < 34 ** 3; index += 1) {
     const [i, j, k] = [index % 34, Math.floor(index / 34) % 34, Math.floor(index / 1156)];
-    count += distance(x + (i - 16.5) * PITCH, y + (j - 16.5) * PITCH, z + (k - 16.5) * PITCH) < 0 ? 1 : 0;
+    const at = (cell: number, axis: number): number => (cell - 17 + scatter(index * 3 + axis)) * PITCH;
+    count += distance(x + at(i, 0), y + at(j, 1), z + at(k, 2)) < 0 ? 1 : 0;
   }
   return count;
 }
