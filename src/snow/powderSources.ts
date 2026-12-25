@@ -25,8 +25,8 @@ const CREST_SHARE = 0.6;
 /** Open ground gives powder out to this many scene radii. */
 const GROUND_REACH = 1.1;
 
-/** Highest point of the rocks in every cell, and open ground elsewhere. */
-function crests({ rocks, landAt, wind }: PowderStage): [number, number, number][] {
+/** Highest point of the rocks in every cell, and the height of rock or ground at any place. */
+export function topsOf({ rocks, landAt }: PowderStage): { readonly tops: [number, number, number][]; readonly heightAt: (x: number, z: number) => number } {
   const tops = new Map<string, [number, number, number]>();
   const key = (x: number, z: number): string => `${Math.floor(x / CELL)}:${Math.floor(z / CELL)}`;
   for (const { positions, matrix: m } of rocks) {
@@ -42,10 +42,14 @@ function crests({ rocks, landAt, wind }: PowderStage): [number, number, number][
       }
     }
   }
-  return [...tops.values()].filter(([x, y, z]) => {
-    const [bx, bz] = [x + wind[0] * EDGE.away, z + wind[1] * EDGE.away];
-    return y - (tops.get(key(bx, bz))?.[1] ?? landAt(bx, bz)) > EDGE.drop;
-  });
+  return { tops: [...tops.values()], heightAt: (x, z) => tops.get(key(x, z))?.[1] ?? landAt(x, z) };
+}
+
+/** Edges that the wind blows over. */
+function crests(stage: PowderStage): [number, number, number][] {
+  const { tops, heightAt } = topsOf(stage);
+  const [windX, windZ] = stage.wind;
+  return tops.filter(([x, y, z]) => y - heightAt(x + windX * EDGE.away, z + windZ * EDGE.away) > EDGE.drop);
 }
 
 /** Pick places that give powder: edges the wind blows over, higher ones more often, and open ground. */

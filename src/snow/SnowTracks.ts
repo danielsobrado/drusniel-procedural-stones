@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SNOW_CONFIG, type TrackQuality } from '../config/snowConfig';
 import { buildClumps } from './clumps';
 import { cutOf, dragFoot, layTracks, printStep, type Drag, type Step } from './layTracks';
-import { hasTracks, type SnowSettings } from './SnowSettings';
+import { hasTracks, isLooseSand, type SnowSettings } from './SnowSettings';
 import { KEY_ROW, TrackField, type Box } from './TrackField';
 import type { TrackGround } from './trackLines';
 
@@ -29,6 +29,9 @@ export interface TrackFloor extends Omit<TrackGround, 'half'> {
 
 /** Footsteps of whoever walks over the snow. */
 const WALKED = 'boots';
+
+/** Frames between two slides of sand. */
+const SLIDE_EVERY = 4;
 
 const besides = (key: number): readonly number[] => [key - 1, key + 1, key - KEY_ROW, key + KEY_ROW];
 
@@ -62,6 +65,9 @@ export class SnowTracks {
   private readonly focus = new THREE.Vector2();
   /** Tiles that were marked since the ground was last brought up to date. */
   private readonly pending = new Set<number>();
+  /** Marks in sand that are still caving in, and how often they will yet. */
+  private slides: { readonly box: Box; readonly left: number }[] = [];
+  private frame = 0;
 
   public constructor(createMaterial: (part: TrackPart) => THREE.Material) {
     this.fine = this.createMesh('lab-snow-tracks', createMaterial(TRACK_PART.fine));
@@ -81,6 +87,13 @@ export class SnowTracks {
     const field = this.open(floor, quality);
     const edges = layTracks(field, settings, { ...floor, half: field.half });
     const marked = Array.from({ length: field.tiles ** 2 }, (_, tile) => tile).filter((tile) => field.isMarked(tile));
+    if (isLooseSand(settings)) {
+      const { passes, slides } = SNOW_CONFIG.sand;
+      for (const tile of marked) {
+        const [x, z] = field.cornerOf(field.keyOf(tile));
+        this.cave(field, { minX: x, minZ: z, maxX: x + field.tile, maxZ: z + field.tile }, passes * slides);
+      }
+    }
     // Fine ground goes first to the near stretch of the first trail, which is where it is seen from.
     const bearing = THREE.MathUtils.degToRad(settings.trackBearing);
     const near = Math.min(floor.reach, field.half) * NEAR;
@@ -123,7 +136,13 @@ export class SnowTracks {
     if (step.from !== undefined) {
       this.touch(field, dragFoot(field, { ...step, from: step.from, swing: [0, 1] }, fresh));
     }
-    this.touch(field, printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh, step.share)));
+    const box = printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh, step.share));
+    if (box !== undefined && isLooseSand(settings)) {
+      const { passes, slides } = SNOW_CONFIG.sand;
+      this.cave(field, box, passes);
+      this.slides = [...this.slides.filter((slide) => slide.box.minX !== box.minX || slide.box.minZ !== box.minZ), { box, left: slides }];
+    }
+    this.touch(field, box);
     return true;
   }
 
@@ -131,6 +150,13 @@ export class SnowTracks {
   public drag(stretch: Drag): void {
     if (this.settings !== null && this.field !== null) {
       this.touch(this.field, dragFoot(this.field, stretch, { ...this.settings, snowedIn: 0 }));
+    }
+  }
+
+  /** Let the walls of a mark in sand slide down. */
+  private cave(field: TrackField, box: Box, passes: number): void {
+    for (let pass = 0; pass < passes; pass += 1) {
+      field.slide(box, SNOW_CONFIG.sand.repose);
     }
   }
 
@@ -146,6 +172,14 @@ export class SnowTracks {
   /** Bring the ground up to date with every step since the last call. */
   public refresh(): void {
     const { field, pending } = this;
+    this.frame += 1;
+    if (field !== null && this.slides.length > 0 && this.frame % SLIDE_EVERY === 0) {
+      this.slides.forEach(({ box }) => {
+        this.cave(field, box, 1);
+        this.touch(field, box);
+      });
+      this.slides = this.slides.map(({ box, left }) => ({ box, left: left - 1 })).filter(({ left }) => left > 0);
+    }
     if (field !== null && pending.size > 0) {
       this.show([...pending].filter((tile) => field.isMarked(tile)));
       pending.clear();
@@ -188,6 +222,7 @@ export class SnowTracks {
     this.field = null;
     this.slots.clear();
     this.pending.clear();
+    this.slides = [];
     for (const mesh of [this.fine, this.clumps]) {
       mesh.visible = false;
       mesh.geometry.dispose();

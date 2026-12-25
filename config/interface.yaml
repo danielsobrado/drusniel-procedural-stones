@@ -309,7 +309,7 @@ labels:
     sparkle: Glitter
     sparkleSize: Size of glitter
     sheen: Icy glaze
-    streaming: Snow blowing over the ground
+    streaming: Blowing over the ground
     trails: Trails
     trackDepth: Depth (m)
     trackBearing: Start bearing
@@ -326,7 +326,8 @@ labels:
     speed: Falling speed
     wind: Wind strength
     sway: Swirl
-    powder: Powder snow off ridges
+    powder: Snow or sand blown off ridges
+    falls: Snow or sand running off ledges
   post:
     bloom: Glow of bright parts
     bloomThreshold: Glow begins at

@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.19 sand that moves
+
+- **Footprints in sand** cave in: their walls slide until they lie at rest. Feet throw up dust and single grains.
+- **Sand pours off ledges**, now here and now there, and lands in small clouds. Streams of it run over the dunes and blow off the ridges.
+- Every desert scene has it. *Loose sand* is under Ground; *Snow or sand running off ledges* is a weather setting that works in snow as well.
+- **Walk** has a small restart button in the corner and a quieter readout.
+
+![V0.19: sand off the ledges, a dust storm, and footprints that cave in](docs/images/v0-19-showcase.jpg)
+
 ## V0.18 crystal caves
 
 - **Crystals** stand in fans on the banks, hang from the roof, crust the walls like a geode and lie across a hall as giant beams. Light is followed through each one from face to face, so colour deepens where it is thick.

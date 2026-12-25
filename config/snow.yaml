@@ -20,6 +20,25 @@ kinds:
     label: Glacier snow
     settings: { tone: 0.84, fluff: 0.7, glow: 1.2, glowHue: 212, grain: 0.45, grainSize: 0.1, swell: 0.5, carve: 0.5, carveSize: 1.8, sparkle: 0.8, sheen: 0.2, streaming: 0.2 }
 
+  sand:
+    label: Loose sand
+    ground: sand
+    settings: { streaming: 0.8, trackDepth: 0.09, rim: 0.8, clumps: 0 }
+
+# Loose sand takes marks as snow does, but its walls slide down until they lie at rest.
+#   floors: surfaces it covers; repose: steepest slope it keeps, as rise over run; passes: slides at once, then again so often;
+#   kick: seconds that dust from feet hangs in the air, its size and brightness beside that of snow
+#   packed: how much darker trodden sand is; stream: brightness of sand that runs over the ground; dust: its colour in sun and shade on screen
+sand:
+  floors: [sand]
+  repose: 0.6
+  passes: 3
+  slides: 7
+  packed: 0.2
+  stream: 1.7
+  dust: { light: [1, 0.87, 0.66], shade: [0.86, 0.72, 0.54] }
+  kick: { life: 2, size: 1.9, bright: -0.1 }
+
 # Colours in linear light: dry snow, snow pressed down, soaked slush, and the ground beneath it;
 # then melting snow and the mud that is stirred into it.
 colors:
@@ -114,7 +133,11 @@ clumps: { size: [0.018, 0.085], scatter: 0.42, facets: 1 }
 # Snow dust in the wind and from feet.
 #   most: clouds in the air by quality; size: a cloud as it leaves and as it fades, in metres; glow: light sent on when looking into the sun;
 #   kicks: puffs from feet at once; puffs: clouds to a step; kickLife: seconds a puff lasts.
-powder: { most: { high: 620, low: 170 }, size: [0.3, 1.7], glow: 1, kicks: 60, puffs: 6, kickLife: 1.1 }
+powder: { most: { high: 620, low: 170 }, size: [0.3, 1.7], glow: 1, kicks: 60, puffs: 6, kickLife: 1.1, kickBright: 0.35 }
+# Loose sand or snow that runs off ledges: falls in the air by quality, and their width in metres.
+falls: { most: { high: 80, low: 26 }, width: [0.16, 1.1] }
+# Single grains from feet on sand: most in the air, grains to a step, the speed they leave at in metres per second, and how dark they are beside the dust.
+grains: { most: 900, step: 70, speed: 2.7, dark: 0.84 }
 # How a walker wades: share of the depth it sinks by, and the depth from which feet drag a furrow, in metres.
 # The furrow grows by stretches of this length, and a foot sinks in over `settle` seconds, in so many stages.
 wade: { sink: 0.75, furrow: 0.12, share: 0.6, width: 0.065, stretch: 0.06, settle: 0.16, stages: 5 }
