@@ -20,17 +20,17 @@ stands proud (-1 to 1), then 1 + metres of depth on fresh faces, -1 under snow, 
 - `shoot.py`: the cave alone, faster; copy `harness/` files to `src/cave/` and the root first (git ignores them there).
 - `fingerprints.test.txt`: copy to `tests/` of two trees with FP_OUT set, then compare the two files.
 
-## After the critics' round
-`caveFlutes` (0 to 1) turns nets of cups into long flutes with calm ice between: relief in `CaveShape.relief`, fine ribs in `iceFlutes`.
-It also brings the notch at the foot, rows of blocky stones, worn masses, dark dense ice and light in the open side room.
-A low sun turns ice gold by distance from the mouth (`warm` in `caveShader`); it needs a sky whose glow is redder than blue.
-`cmp.sh PICTURE` puts a picture beside the blue tunnel's reference at the same height.
+## Two gates
+- `caveSculpt` (blue tunnel): walls from `CaveShape.carving` (ledges, scallops of many sizes, foot notch), and in `iceLight` the branch `carved`:
+  brightness comes from thickness and from faces turned to the light, not from how far a point stands proud. At 0 nothing of it runs.
+- `caveShelf` (flooded tunnel): ice shelf along the water, relief on hanging masses, broken reflection (`uCaveChop`).
+Critics rejected glowing lines on a smooth wall twice. Keep relief in the mesh and light it from the openings.
+`tri.sh NEW OLD REF` puts three pictures side by side.
 
 ## Known faults, largest first
-1. Blue tunnel: a thin red fringe on some ribs at the left; the rim of the mouth leans to yellow; ceiling flutes kink here and there.
-2. Snowy hall: spires still read as cones. Flooded tunnel: hanging masses still read as cones.
-3. The side passage in the blue tunnel is a lit recess rather than an opening with a view.
-4. Walking straight on from the start of the blue tunnel ends at ice blocks and stones on the left bank; one has to steer round them.
-5. The hole left by one blow is pale; only deeper holes read as dark blue.
-6. High draws 460,000 to 720,000 triangles with its mirror pass; low about 105,000 to 140,000 without it.
-7. Damage loaded outside the Mine tab does not open the light volume. No figures from a real graphics card or phone.
+1. Blue tunnel: one blue hue still rules; the loose blocks have no dense core of their own; the side room is hardly to be seen.
+2. Snowy hall: walls are still the even net of cups; the far wall behind the left spire is dark; small spires look alike.
+3. Flooded tunnel: hanging masses melt into the roof so far that few still read as such; the foreground water is dark.
+4. Walking straight on from the start of the blue tunnel ends after 6 m at blocks and stones on the left bank.
+5. High draws 465,000 to 720,000 triangles with its mirror pass; low 99,000 to 140,000 without it.
+6. Damage loaded outside the Mine tab does not open the light volume. No figures from a real graphics card or phone.

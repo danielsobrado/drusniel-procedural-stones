@@ -594,7 +594,7 @@ are drawn by the shader, and so is a loose rock from the first blow on.
 
 The formation `ice-cave` is a hollow that is seen from within: a tunnel melted through a glacier, with its mouth
 at the far end (-z), a stream at height 0, and icicles, spires and fallen blocks as loose bodies. Its controls start
-with `cave` (`caveLength`, `caveMouth`, `cavePillars`, `caveSnow`, `caveSculpt`, ...); all are 0 on other formations. Presets:
+with `cave` (`caveLength`, `caveMouth`, `cavePillars`, `caveSnow`, `caveSculpt`, `caveShelf`, ...); all are 0 on other formations. Presets:
 `blue-tunnel`, `crystal-skylight`, `dirty-ice-gallery`, `pillared-ice-hall`, `snowy-ice-hall`, `flooded-ice-tunnel`.
 
 ```ts
