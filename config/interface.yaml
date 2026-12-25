@@ -17,6 +17,18 @@ limits:
   # Pixels a press may wander and still pick the rock under it.
   tapTravel: 8
 
+# Handles on a rock that is being sculpted.
+#   lumps: how many masses a rock is split into; dot, gravity: size of their handles in pixels; touch: how near a press has to be
+#   wheel: how fast the wheel changes the reach; settle: milliseconds until a changed reach is kept
+sculpting:
+  lumps: 6
+  dot: 20
+  gravity: 30
+  touch: 30
+  wheel: 0.0012
+  settle: 450
+  colors: { lump: '#ffe9a8', gravity: '#ff9f5a', held: '#ffffff', ring: '#ffe9a8' }
+
 # What rocks are made of, as offered above the library and in the menu.
 sources:
   procedural: { label: Fully procedural, note: Grown from a seed }
@@ -318,7 +330,7 @@ labels:
     aberration: Colour split at edges
     grain: Film grain
   sculpt:
-    radius: Size (m)
+    radius: Reach (m)
     resolution: Triangles
   walk:
     levels: Levels to climb
@@ -338,6 +350,8 @@ help:
       - ["Orbit", "Drag"]
       - ["Zoom and pan", "Two fingers"]
       - ["Sculpt", "One finger on the stone; two fingers still move the camera"]
+      - ["Pull a mass, or the centre of gravity", "Drag its dot, with Masses"]
+      - ["Change the reach", "Drag the dot on the ring. The last pull follows"]
       - ["Change a value", "Drag its bar sideways"]
       - ["Type a value", "Tap the number"]
       - ["Reset a value", "Double-tap its bar"]
@@ -347,7 +361,7 @@ help:
       - ["Undo, redo", "Ctrl Z, Ctrl Shift Z"]
       - ["Next seed", "R"]
       - ["Sculpt", "E"]
-      - ["Brush size", "[ and ]"]
+      - ["Reach", "[ and ], Shift and wheel, or the wheel while pulling"]
       - ["Frame the stone", "F"]
       - ["Pick a rock, let go of it", "Click it, Esc"]
       - ["Swap A and B", "X"]

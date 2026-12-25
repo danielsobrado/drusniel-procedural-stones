@@ -34,14 +34,14 @@ export function trailCourse({ points }: Trail): PlacedPlatform[] {
 }
 
 /** Walk a scene along one of its trails, from the ground up. */
-export function onTrail(scene: WalkableCourse, trail: Trail): WalkableCourse {
+export function onTrail(scene: WalkableCourse, trail: Trail, groundAt: (x: number, z: number) => number): WalkableCourse {
   const [{ x, y, z }, ...rest] = trail.points;
   const ahead = rest[Math.min(rest.length - 1, LOOK_AHEAD)];
   const away = Math.hypot(ahead.x - x, ahead.z - z) || 1;
   return {
     ...scene,
     platforms: trailCourse(trail).map((platform) => ({ platform })),
-    spawn: new THREE.Vector3(x, y + SPAWN_LIFT, z),
+    spawn: new THREE.Vector3(x, Math.max(y, groundAt(x, z)) + SPAWN_LIFT, z),
     // Look along the trail from behind the walker.
     view: new THREE.Vector3((-(ahead.x - x) / away) * VIEW.back, VIEW.up, (-(ahead.z - z) / away) * VIEW.back)
   };

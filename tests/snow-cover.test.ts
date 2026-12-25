@@ -12,6 +12,9 @@ import { dragFoot, layTracks, printStep, cutOf, type Step } from '../src/snow/la
 import { hasTracks, normalizeSnow, withSnowKind } from '../src/snow/SnowSettings';
 import { TrackField } from '../src/snow/TrackField';
 import { trackLines, type TrackGround } from '../src/snow/trackLines';
+import { CollisionWorld } from '../src/walk/CollisionWorld';
+import { WalkerBody } from '../src/walk/WalkerBody';
+import { WALK_CONFIG } from '../src/config/walkConfig';
 import { SNOW_COVER_PRESETS } from '../src/stones/presets/snow';
 
 const OPEN: TrackGround = { reach: 8, half: 10, clearanceAt: () => Infinity, heightAt: () => 0 };
@@ -134,7 +137,55 @@ describe('fine ground', () => {
     floor.layTracks(powder, 'low');
     expect(floor.tracks.triangles).toBe(0);
     expect(floor.tracks.tread({ x: 1, z: 1, heading: 0.4 })).toBe(true);
+    floor.tracks.refresh();
     expect(floor.tracks.triangles).toBeGreaterThan(0);
+    floor.dispose();
+  });
+});
+
+describe('whoever walks over drifts', () => {
+  const drifted = (): FloorSystem => {
+    const floor = new FloorSystem();
+    const { floor: plain } = createDefaultProject();
+    const snowy = { ...plain, key: 'snow', apron: 'snow', relief: 0.3, dunes: 1.5 };
+    const ground = { extent: 17.6, resolution: 2, data: new Float32Array(16) };
+    floor.applySnow(snowy, normalizeSnow({ kind: 'powder' }), 'low', 0);
+    floor.settleField(ground, 8, snowy);
+    floor.layTracks(normalizeSnow({ kind: 'powder' }), 'low');
+    return floor;
+  };
+
+  it('stands on the snow that is drawn', () => {
+    const floor = drifted();
+    const world = new CollisionWorld(floor.solid(0.5));
+    const body = new WalkerBody(world, { ...WALK_CONFIG.walker, gravity: 9.8, jumpHeight: 1, stepHeight: 0.4, maxSlope: 48 });
+    body.teleport(0, floor.topAt(0, 0) + 0.4, 0);
+    for (let frame = 0; frame < 900; frame += 1) {
+      body.update(1 / 60, { x: 0.6, z: 0.8, run: true, jump: false });
+      if (frame > 60 && body.grounded) {
+        expect(Math.abs(body.feet.y - floor.topAt(body.feet.x, body.feet.z))).toBeLessThan(0.12);
+      }
+    }
+    expect(Math.hypot(body.feet.x, body.feet.z)).toBeGreaterThan(40);
+    floor.dispose();
+  });
+
+  it('leaves marks however far the way goes, and finds the first ones again', () => {
+    const floor = drifted();
+    const walk = (from: number, to: number): void => {
+      for (let x = from; Math.sign(to - from) * (to - x) > 0; x += Math.sign(to - from) * 0.7) {
+        expect(floor.tread({ x, z: 0.3, heading: 1.57 }, true)).toBe(true);
+        floor.tracks.refresh();
+      }
+    };
+    walk(0, 70);
+    const { cells, tiles } = SNOW_CONFIG.field.quality.low;
+    expect(floor.tracks.triangles).toBeLessThanOrEqual(tiles * cells ** 2 * 2);
+    expect(floor.tracks.pressedAt(69.3, 0.3)).toBeGreaterThan(0.5);
+    expect(floor.tracks.pressedAt(0, 0.3)).toBe(0);
+    floor.tread({ x: 40, z: 5, heading: 0 }, true);
+    walk(40, 5);
+    expect(floor.tracks.pressedAt(0, 0.3)).toBeGreaterThan(0.5);
     floor.dispose();
   });
 });

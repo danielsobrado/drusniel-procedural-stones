@@ -30,6 +30,8 @@ type ScalarStream = (typeof SCALAR_STREAMS)[number];
 export interface SculptLayer {
   readonly key: string;
   readonly offsets: string;
+  /** Metres per stored step, where the usual one would not reach far enough. */
+  readonly step?: number;
 }
 
 interface Working {

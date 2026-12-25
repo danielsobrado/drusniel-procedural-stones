@@ -4,6 +4,11 @@
     "size": 7,
     "triangles": 90000
   },
+  "obstacles": {
+    "scanned": "This cliff is laid from scanned pieces, which have no inside to mine. Pick Generated under Rocks made of, or another preset.",
+    "packed": "Packed columns cannot be mined. Pick another preset, such as Quarry granite.",
+    "large": "This rock is too large to break. Make it smaller, or pick another preset."
+  },
   "usual": "granite",
   "guess": [
     {

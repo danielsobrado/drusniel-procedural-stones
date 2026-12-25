@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { duneHeight, windFrom } from './Dunes';
+import { stepsTo, type Step } from '../snow/layTracks';
 import { shoreDepth, type ShoreSettings } from './Shore';
 import { WaterSurface } from './WaterSurface';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
@@ -114,6 +115,11 @@ export interface FloorSettings {
 }
 
 const DEGREE = Math.PI / 180;
+
+/** The same ground without anything that rises from it or sinks into it. */
+export function levelFloor<Floor extends FloorSettings>(floor: Floor): Floor {
+  return { ...floor, relief: 0, berm: 0, drift: 0, scoop: 0, dunes: 0, bank: 0, mound: 0, water: 0 };
+}
 
 function shoreOf({ water, waterBearing, waterStart }: FloorSettings): ShoreSettings {
   return { depth: water, bearing: waterBearing * DEGREE, start: waterStart };
@@ -248,6 +254,7 @@ export class FloorSystem {
   private mound = 0;
   private bankBearing = 0;
   private dunes = { height: 0, length: 1, bearing: 0, softness: 0 };
+  private readonly scratch = new THREE.Vector3();
   private shore: ShoreSettings = { depth: 0, bearing: 0, start: 0 };
   private readonly water: WaterSurface;
   /** Marks in the snow, and lumps beside them. */
@@ -356,10 +363,10 @@ export class FloorSystem {
     }
   }
 
-  /** Lay trails over the settled ground, unless the ones asked for are there. */
-  public layTracks(snow: SnowSettings, quality: Exclude<QualityLevel, 'auto'>): void {
+  /** Lay trails over the settled ground, and the steps of whoever stands there, unless they are there already. */
+  public layTracks(snow: SnowSettings, quality: Exclude<QualityLevel, 'auto'>, stands?: Step): void {
     const { trails, tracks, trackDepth, trackBearing, trackAside, trackBend, rim, clumps, snowedIn, trackSeed } = snow;
-    const wanted = JSON.stringify([this.snowy, quality, this.settled, trails, tracks, trackDepth, trackBearing, trackAside, trackBend, rim, clumps, snowedIn, trackSeed]);
+    const wanted = JSON.stringify([this.snowy, quality, this.settled, trails, tracks, trackDepth, trackBearing, trackAside, trackBend, rim, clumps, snowedIn, trackSeed, stands]);
     if (wanted === this.laid) {
       return;
     }
@@ -375,6 +382,35 @@ export class FloorSystem {
       surfaceAt: (x, z, normal) => this.surfaceAt(x, z, normal),
       waterLevel: this.shore.depth > 0 ? this.uniforms.uFloorShore.value.y : undefined
     }, SNOW_CONFIG.field.quality[quality]);
+    if (stands !== undefined) {
+      stepsTo(stands, (x, z) => this.clearanceAt(x, z)).forEach((step) => this.tread(step));
+    }
+  }
+
+  /** Where feet stand on this ground: its height as drawn. */
+  public topAt(x: number, z: number): number {
+    return this.surfaceAt(x, z, this.scratch);
+  }
+
+  /** How far feet go into the ground, in metres. */
+  public get give(): number {
+    return this.tracks.depth * SNOW_CONFIG.wade.sink;
+  }
+
+  /** Mark the ground with a step; false where it takes no marks. */
+  public tread(step: Step, leads = false): boolean {
+    return this.tracks.tread(step, leads);
+  }
+
+  /** The ground as drawn, for walkers to stand on. Nobody wades deeper than `wade` metres. */
+  public solid(wade: number): THREE.BufferGeometry {
+    const solid = new THREE.BufferGeometry();
+    const position = this.mesh.geometry.getAttribute('position').clone();
+    const least = this.shore.depth > 0 ? this.uniforms.uFloorShore.value.y - wade : -Infinity;
+    for (let index = 0; index < position.count; index += 1) {
+      position.setY(index, Math.max(least, position.getY(index)));
+    }
+    return solid.setAttribute('position', position).setIndex(this.mesh.geometry.getIndex());
   }
 
   /** Whether loose snow is running over the ground. */

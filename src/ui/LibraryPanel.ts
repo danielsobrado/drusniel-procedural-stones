@@ -1,4 +1,4 @@
-import { startingPoint } from '../app/PresetDraft';
+import { isOnPreset } from '../app/PresetDraft';
 import type { ProjectState } from '../app/ProjectState';
 import { FACETED_ROCK_IDS } from '../config/facetedRockConfig';
 import { FORMATION_IDS } from '../config/formationConfig';
@@ -13,7 +13,7 @@ import { STONE_ARCHETYPE_IDS } from '../world/stones/StoneRecipe';
 import { icon } from './icons';
 import { sourceSwitch } from './SourceSwitch';
 
-const THUMBNAILS = './thumbnails';
+export const THUMBNAILS = './thumbnails';
 
 export interface LibraryCallbacks {
   onArchetype(archetype: StoneFormId): void;
@@ -62,7 +62,9 @@ const presetTile = (preset: StonePreset): Tile => ({
   words: `${preset.name} ${preset.description} ${preset.tags.join(' ')}`
 });
 
-const WORLD_SHELVES = resolveWorlds(WORLDS_CONFIG.worlds, STONE_PRESETS).map(
+export const PRESET_WORLDS = resolveWorlds(WORLDS_CONFIG.worlds, STONE_PRESETS);
+
+const WORLD_SHELVES = PRESET_WORLDS.map(
   ({ label, description, presets }) => ({
     label,
     description,
@@ -147,11 +149,7 @@ export class LibraryPanel {
   }
 
   public render(state: ProjectState): void {
-    const start = startingPoint(state);
-    const onPreset =
-      state.archetype === start.archetype &&
-      state.seed === start.seed &&
-      state.modelKey === start.modelKey;
+    const onPreset = isOnPreset(state);
     for (const tile of this.host.querySelectorAll<HTMLElement>('.tile')) {
       const { preset, archetype, model } = tile.dataset;
       const active =

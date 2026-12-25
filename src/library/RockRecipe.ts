@@ -194,6 +194,7 @@ function normalizeSculpt(raw: unknown): RockSculpt | null {
   return {
     key: raw.key,
     offsets: raw.offsets,
+    ...(raw.step !== undefined && { step: raw.step }),
     resolution: ranged(resolution, 'sculpt', 'resolution')
   };
 }

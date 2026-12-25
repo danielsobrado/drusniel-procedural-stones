@@ -344,6 +344,19 @@
   .camera-menu { right: 62px; }
 }
 
+.preset-menu { inset: calc(52px + var(--safe-top)) auto auto 12px; width: min(320px, calc(100vw - 24px)); padding: 0 6px 6px; }
+.preset-menu h3 { position: sticky; top: 0; z-index: 1; padding: 10px 8px 6px; background: var(--panel); color: var(--ink-soft); font-size: var(--text-small); font-weight: 620; }
+.preset-row { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 4px 8px; border-radius: var(--radius); text-align: left; }
+.preset-row:hover { background: var(--raised); }
+.preset-row img { flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--raised); object-fit: cover; }
+.preset-row span { flex: 1; }
+.preset-row .icon { visibility: hidden; width: 18px; height: 18px; }
+.preset-row[aria-current="true"] { color: var(--accent); }
+.preset-row[aria-current="true"] .icon { visibility: visible; }
+
+/* Not to be had for what is on stage; a tap says why. */
+[data-mode][aria-disabled="true"], [data-mine-tool][aria-disabled="true"] { cursor: help; opacity: 0.4; }
+
 .dialog {
   width: min(460px, calc(100vw - 24px));
   max-height: min(680px, calc(100dvh - 32px));

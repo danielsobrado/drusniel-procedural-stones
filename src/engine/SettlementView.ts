@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Footsteps } from '../snow/Footsteps';
+import type { Step } from '../snow/layTracks';
 import type { HomeStyle } from '../config/settlementConfig';
 import { Stroller } from '../settlement/stroll';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
@@ -14,6 +16,7 @@ const HALO_SIZE = 3.4;
 const HALO_OUT = 0.22;
 /** Sun heights, in degrees, between which lights fade in. */
 const DUSK = [32, 8] as const;
+const AT_REST = { x: 0, z: 0 } as const;
 const HIP = 0.86;
 const SHOULDER = 1.36;
 const SWING = { leg: 0.5, arm: 0.42 } as const;
@@ -27,6 +30,25 @@ const HAIR = '#2b1d15';
 const BOOT = '#33261d';
 const BELT = '#3a2618';
 const HATS: Readonly<Record<HomeStyle, string>> = { snow: '#b3a28a', desert: '#dccba6', valley: '#b89a5c' };
+
+/** Metres of the way behind people that still show their steps, and between the places it is followed by. */
+const PAST = { length: 26, step: 0.3 } as const;
+/** How fast people settle into soft ground, per second. */
+const SINK_RATE = 9;
+
+/** Ground that people stand on wherever it covers their trail. */
+export interface StrollGround {
+  topAt(x: number, z: number): number;
+  /** How far feet go in, in metres. */
+  readonly give: number;
+  tread(step: Step): boolean;
+}
+
+interface Villager {
+  readonly stroller: Stroller;
+  readonly footsteps: Footsteps;
+  sunk: number;
+}
 
 export interface SettlementLook {
   /** Strength of the lights in the windows. */
@@ -136,7 +158,8 @@ export class SettlementView {
   private readonly pane = new THREE.MeshBasicMaterial({ color: GLOW });
   private readonly halo = haloMaterial();
   private readonly cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  private strollers: Stroller[] = [];
+  private villagers: Villager[] = [];
+  private ground: StrollGround | null = null;
   private crowd: Readonly<Record<'coat' | 'body' | 'legs' | 'arms', THREE.InstancedMesh>> | null = null;
   private panes: THREE.InstancedMesh | null = null;
   private halos: THREE.InstancedMesh | null = null;
@@ -148,7 +171,11 @@ export class SettlementView {
   }
 
   public get moving(): boolean {
-    return this.strollers.length > 0 && this.group.visible;
+    return this.villagers.length > 0 && this.group.visible;
+  }
+
+  public standOn(ground: StrollGround): void {
+    this.ground = ground;
   }
 
   /** Move in beside the trails of a scene, or leave when it has none. */
@@ -211,7 +238,7 @@ export class SettlementView {
       });
       this.crowd = null;
     }
-    this.strollers = [];
+    this.villagers = [];
     if (plan === undefined || count === 0) {
       return;
     }
@@ -231,13 +258,26 @@ export class SettlementView {
     };
     const coats = COATS[style];
     for (let index = 0; index < count; index += 1) {
-      this.strollers.push(new Stroller(plan, index, seed));
+      this.villagers.push(this.moveIn(new Stroller(plan, index, seed)));
       const colour = new THREE.Color(coats[index % coats.length]);
       this.crowd.coat.setColorAt(index, colour);
       this.crowd.arms.setColorAt(index * 2, colour);
       this.crowd.arms.setColorAt(index * 2 + 1, colour);
     }
     this.advance(0);
+  }
+
+  /** Someone new, with the steps that brought them here. */
+  private moveIn(stroller: Stroller): Villager {
+    const { ground } = this;
+    const footsteps = new Footsteps((x, z) => ground?.topAt(x, z) ?? -Infinity, (step) => ground?.tread(step));
+    let before: readonly [number, number, number] | undefined;
+    for (const [x, y, z] of stroller.past(PAST.length, PAST.step)) {
+      const feet = { x, y: Math.max(y, ground?.topAt(x, z) ?? y), z };
+      footsteps.follow({ feet, velocity: before === undefined ? AT_REST : { x: x - before[0], z: z - before[2] }, grounded: true });
+      before = [x, y, z];
+    }
+    return { stroller, footsteps, sunk: 0 };
   }
 
   public advance(seconds: number): void {
@@ -248,11 +288,17 @@ export class SettlementView {
     const [root, limb, part, up] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3(0, 1, 0)];
     const [turn, lean, size, one] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(1, 1, 1)];
     const sideways = new THREE.Vector3(1, 0, 0);
-    this.strollers.forEach((stroller, index) => {
+    this.villagers.forEach((villager, index) => {
+      const { stroller, footsteps } = villager;
       if (seconds > 0) {
         stroller.advance(seconds);
       }
-      const { x, y, z, yaw, stride, pace } = stroller.pose;
+      const { x, z, yaw, stride, pace } = stroller.pose;
+      const feet = { x, y: Math.max(stroller.pose.y, this.ground?.topAt(x, z) ?? -Infinity), z };
+      const onGround = footsteps.follow({ feet, velocity: AT_REST, grounded: true });
+      const give = onGround ? (this.ground?.give ?? 0) : 0;
+      villager.sunk = seconds > 0 ? villager.sunk + (give - villager.sunk) * Math.min(1, SINK_RATE * seconds) : give;
+      const y = feet.y - villager.sunk;
       const tall = 0.94 + ((index * 7) % 5) * 0.025;
       const bob = Math.abs(Math.cos(stride)) * 0.035 * pace;
       root.compose(new THREE.Vector3(x, y + 0.02 + bob * tall, z), turn.setFromAxisAngle(up, yaw), size.set(tall, tall, tall));

@@ -231,7 +231,7 @@
 }
 
 @media (max-width: 1023px), (max-height: 499px) {
-  .walk-report { top: calc(var(--bar) + 10px); }
+  .walk-report { top: calc(var(--bar) + 62px); }
   .walk-stick, .walk-jump { bottom: calc(var(--tabs-bar) + 22px); }
 }
 
@@ -263,7 +263,7 @@
 .mine-ring text { fill: var(--ink); font-size: 11px; font-weight: 620; font-variant-numeric: tabular-nums; text-anchor: middle; }
 .mine-words { display: grid; flex: 1; min-width: 0; }
 .mine-words strong { overflow: hidden; font-size: var(--text-title); font-weight: 620; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.mine-words small { overflow: hidden; color: var(--ink-soft); font-size: var(--text-small); text-overflow: ellipsis; white-space: nowrap; }
+.mine-words small { display: -webkit-box; overflow: hidden; color: var(--ink-soft); font-size: var(--text-small); line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mine-status .icon-button { width: 40px; height: 40px; }
 .mine-count { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--radius); background: var(--raised); font-variant-numeric: tabular-nums; font-weight: 620; }
 .mine-count:disabled { opacity: 0.55; }

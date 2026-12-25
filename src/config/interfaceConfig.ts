@@ -25,6 +25,15 @@ export interface HighlightStyle {
 
 interface InterfaceConfig {
   readonly starter: string;
+  readonly sculpting: {
+    readonly lumps: number;
+    readonly dot: number;
+    readonly gravity: number;
+    readonly touch: number;
+    readonly wheel: number;
+    readonly settle: number;
+    readonly colors: Readonly<Record<'lump' | 'gravity' | 'held' | 'ring', string>>;
+  };
   readonly limits: {
     readonly snapshotLongEdge: number;
     readonly shareLink: number;

@@ -11,6 +11,8 @@ walker:
   airControl: 0.35
   substep: 0.008333
   killDepth: -6
+  # Deepest water that is walked into, in metres.
+  wade: 0.5
 
 pilot:
   arriveDistance: 0.45

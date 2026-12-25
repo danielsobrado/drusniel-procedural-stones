@@ -12,6 +12,8 @@ uniform vec2 uSnowCarve;
 uniform sampler2D uTrackMap;
 uniform sampler2D uTrackTiles;
 uniform vec4 uTrackArea;
+/** Middle of the area. */
+uniform vec2 uTrackMiddle;
 uniform float uTrackSlush;
 uniform vec3 uTrackSlushColor;
 uniform vec3 uTrackSoil;
@@ -21,18 +23,28 @@ const float TRACK_CLUMPS = ${TRACK_PART.clumps.toFixed(1)};
 /** Steps towards the sun through the map of marks. */
 const int TRACK_MARCH = 9;
 
+/** Metres to the middle of the area, along the farther axis. */
+float trackAway(vec2 place) {
+  vec2 away = abs(place - uTrackMiddle);
+  return max(away.x, away.y);
+}
+
+vec2 trackSpot(vec2 place) {
+  return (place - uTrackMiddle) / (2.0 * uTrackArea.x) + 0.5;
+}
+
 vec2 trackAt(vec2 place) {
-  return texture2D(uTrackMap, place / (2.0 * uTrackArea.x) + 0.5).rg;
+  return texture2D(uTrackMap, trackSpot(place)).rg;
 }
 
 bool isFineGround(vec2 place) {
-  return texelFetch(uTrackTiles, ivec2(floor((place / (2.0 * uTrackArea.x) + 0.5) * uTrackArea.z)), 0).r > 0.5;
+  return texelFetch(uTrackTiles, ivec2(floor(trackSpot(place) * uTrackArea.z)), 0).r > 0.5;
 }
 
 /** Leaves the coarse ground open where fine ground takes its place, but for a seam under its edge. */
 void openTracks(vec2 place) {
   const vec2 SEAM = vec2(0.025, -0.025);
-  if (uTrackArea.x > 0.0 && uTrackPart < 0.5 && max(abs(place.x), abs(place.y)) < uTrackArea.x - SEAM.x &&
+  if (uTrackArea.x > 0.0 && uTrackPart < 0.5 && trackAway(place) < uTrackArea.x - SEAM.x &&
     isFineGround(place + SEAM.xx) && isFineGround(place + SEAM.xy) && isFineGround(place + SEAM.yx) && isFineGround(place + SEAM.yy)) {
     discard;
   }
@@ -97,7 +109,7 @@ if (snowShare > 0.0) {
   vec2 place = vFloorPosition.xz;
   vec2 cut = vec2(0.0);
   float wet = 0.0;
-  if (uTrackArea.x > 0.0 && uTrackPart < TRACK_CLUMPS && max(abs(place.x), abs(place.y)) < uTrackArea.x - 0.1) {
+  if (uTrackArea.x > 0.0 && uTrackPart < TRACK_CLUMPS && trackAway(place) < uTrackArea.x - 0.1) {
     vec2 mark = trackAt(place);
     float reach = max(uTrackArea.y, snowPixel * 0.5);
     cut = vec2(
@@ -106,7 +118,7 @@ if (snowShare > 0.0) {
     ) / (2.0 * reach);
     // Coarse views would only sparkle on the finest edges.
     cut *= 1.0 / (1.0 + length(cut) * 0.25);
-    float around = textureLod(uTrackMap, place / (2.0 * uTrackArea.x) + 0.5, 4.5).r;
+    float around = textureLod(uTrackMap, trackSpot(place), 4.5).r;
     snowPress = mark.y;
     snowPit = clamp((around - mark.x) / (uTrackArea.w * 0.7) + mark.y * 0.25, 0.0, 1.0);
     #if NUM_DIR_LIGHTS > 0

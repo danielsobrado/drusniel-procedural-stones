@@ -6,6 +6,7 @@ import { escapeHtml } from '../utils/html';
 import { creditLines, creditsMarkup } from './credits';
 import { icon, isIconName, type IconName } from './icons';
 import { Sheet } from './Sheet';
+import { PRESET_MENU } from './PresetMenu';
 import { sourceSwitch } from './SourceSwitch';
 import type { SourceKind } from '../stones/RockSource';
 
@@ -150,7 +151,10 @@ export class Shell {
         </header>
 
         <main class="viewport" data-role="viewport">
-          <p class="stage-label" data-role="object-label" aria-live="polite"></p>
+          <div class="stage-label">
+            <button class="preset-button" type="button" popovertarget="${PRESET_MENU}" title="Pick a preset"><strong data-role="object-name" aria-live="polite"></strong>${icon('chevron')}</button>
+            <p data-role="object-detail"></p>
+          </div>
           <div class="tool-rail" role="toolbar" aria-label="Tools">${TOOLS.map(iconButton).join('')}</div>
           <div class="compare-bar" data-role="compare" hidden>
             <div class="segmented" role="group" aria-label="Version shown">
@@ -258,6 +262,13 @@ export class Shell {
     }
   }
 
+  /** Dim a mode that the stage has nothing for. It can still be tapped, which says why. */
+  public setObstacle(mode: StageMode, reason: string | undefined): void {
+    const button = required<HTMLElement>(this.shell, `[data-mode="${mode}"]`);
+    button.setAttribute('aria-disabled', String(reason !== undefined));
+    button.title = reason ?? MODES.find(({ id }) => id === mode)!.title;
+  }
+
   /** Mark what rocks are made of, wherever that is offered. */
   public setSource(kind: SourceKind): void {
     for (const button of this.shell.querySelectorAll<HTMLElement>('[data-source]')) {
@@ -339,8 +350,8 @@ export class Shell {
 
   /** Name what is on stage, with the credits its licences ask for. */
   public setObjectLabel(label: string, detail = '', credits: readonly string[] = []): void {
-    this.role('object-label').innerHTML = `
-      <strong>${escapeHtml(label)}</strong>
+    this.role('object-name').textContent = label;
+    this.role('object-detail').innerHTML = `
       ${detail === '' ? '' : `<span>${escapeHtml(detail)}</span>`}
       ${creditLines(credits).join('')}`;
   }

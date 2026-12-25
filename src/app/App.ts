@@ -37,7 +37,7 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { kinOf, skinOf } from '../mine/CliffInside';
-import { SNOW_CONFIG } from '../config/snowConfig';
+import { MINING_CONFIG } from '../config/miningConfig';
 import { Footsteps } from '../snow/Footsteps';
 import { isLivelySnow } from '../snow/SnowSettings';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
@@ -46,6 +46,7 @@ import { formationSourceOf } from '../library/minedScene';
 import { onTrail } from '../walk/TrailWalk';
 import { Benchmark } from '../performance/Benchmark';
 import { PerformanceScreen } from '../performance/PerformanceScreen';
+import { PresetMenu } from '../ui/PresetMenu';
 import { WalkPanel } from '../ui/WalkPanel';
 import { CameraRig } from '../engine/CameraRig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
@@ -59,11 +60,13 @@ import {
   platformMatrix,
   type WalkableCourse
 } from '../walk/CourseBuilder';
-import { applyPresetToDraft } from './PresetDraft';
+import { applyPresetToDraft, isOnPreset } from './PresetDraft';
 import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
-import { ScaleFigure } from '../engine/ScaleFigure';
+import { levelFloor } from '../floor/FloorSystem';
+import { mineObstacle, rocksOf } from '../mine/mineObstacle';
+import { FACING, ScaleFigure, type FigurePosition } from '../engine/ScaleFigure';
 import { FORMATION_CONFIG, isCaveId, isFormationId } from '../config/formationConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
@@ -152,8 +155,18 @@ const FLOOR_SHAPE_KEYS = new Set([
   'treeSnow'
 ]);
 const FIELD_RADIUS = 60;
+
+/** What people call the rock on stage: its preset, as long as it is that one, or its shape. */
+function stageName(state: ProjectState): string {
+  const preset = isOnPreset(state) ? STONE_PRESETS.find(({ id }) => id === state.presetId) : undefined;
+  return preset?.name ?? (state.modelKey === null ? stoneFormLabel(state.archetype) : ROCK_TEXTURE_CONFIG.models[state.modelKey].label);
+}
+
+/** Whoever stands less than this above the ground stands on the ground, in metres. */
+const GROUND_REACH = 0.6;
 const CLUSTER_CLOSENESS = 2.3;
-const BRUSH_STEP = 0.05;
+/** Share by which a key changes the reach of the brush. */
+const BRUSH_STEP = 0.15;
 /** Builds spent on a wanted number of triangles, and how near is near enough. */
 const FIT_ATTEMPTS = 3;
 const FIT_TOLERANCE = 0.04;
@@ -189,6 +202,7 @@ export class App {
   private skinTone: readonly [number, number, number] = [0.5, 0.5, 0.5];
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
+  private readonly presetMenu: PresetMenu;
   private readonly levels = new LevelStore();
   private readonly levelView: LevelView;
   private readonly levelBar: LevelBar;
@@ -262,7 +276,8 @@ export class App {
           draft.sculptLayer = layer;
         });
         this.committingStroke = false;
-      }
+      },
+      (reach) => this.setReach(reach)
     );
     this.mining = new MineSession({
       renderer: this.renderer,
@@ -317,6 +332,7 @@ export class App {
       },
       onPreset: (preset) => this.applyPreset(preset)
     });
+    this.presetMenu = new PresetMenu(root, (preset) => this.applyPreset(preset));
 
     this.inspector = new Inspector(
       this.shell.elements.inspector,
@@ -502,6 +518,7 @@ export class App {
       this.sculptBar.render(next);
       if (refreshLibrary) {
         this.library.render(next);
+        this.presetMenu.render(next);
       }
     });
   }
@@ -517,10 +534,6 @@ export class App {
     this.shell.setEnabled('redo', this.state.canRedo());
     this.shell.setBookmarks(state.views.length);
     this.shell.setTabs(new Set(controlGroups(state).map(({ tab }) => tab)));
-    const name =
-      state.modelKey === null
-        ? stoneFormLabel(state.archetype)
-        : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
     if (refreshLabel) {
       const detail =
         state.mode === 'single'
@@ -532,7 +545,7 @@ export class App {
             : state.mode === 'walk'
               ? 'Walking test'
               : `World seed ${Math.trunc(state.field.seed)}`;
-      const title = state.mode === 'field' ? 'Stone field' : name;
+      const title = state.mode === 'field' ? 'Stone field' : stageName(state);
       this.shell.setObjectLabel(title, detail, this.creditsFor(state));
     }
   }
@@ -707,7 +720,7 @@ export class App {
     const turn = this.renderer.stoneGroup.rotation.y;
     const failed = (error: Error): void => this.reportBuildFailure(error);
     if (state.mode === 'walk' && state.arena.place === 'course') {
-      const job = { state, draft: false, detail: this.formationDetail(state, false), turn: 0 };
+      const job = { state: { ...state, floor: levelFloor(state.floor) }, draft: false, detail: this.formationDetail(state, false), turn: 0 };
       this.builder.request('course', job, (course) => void this.stageCourse(state, course), failed);
       return;
     }
@@ -727,7 +740,7 @@ export class App {
     this.builder.request(
       'preview',
       {
-        state: state.mode === 'walk' ? { ...state, floor: this.walkFloor(state) } : state,
+        state,
         draft,
         detail: this.formationDetail(state, draft),
         turn,
@@ -849,19 +862,45 @@ export class App {
     if (state.mode === 'walk') {
       const { solid } = this.splats;
       const reach = solid === null ? current.bounds.radius : this.splats.reach;
-      const scene = solid === null && current.cave !== undefined
-        ? this.caveCourse(this.stonesOnStage(), reach)
-        : buildSceneCollision(solid === null ? this.stonesOnStage() : [solid], reach);
       const trail = solid === null ? current.trails?.trails[0] : undefined;
-      this.enterWalk(state, trail === undefined ? scene : onTrail(scene, trail), current);
+      this.enterWalk(state, () => {
+        const scene = solid === null && current.cave !== undefined
+          ? this.caveCourse(this.stonesOnStage(), reach)
+          : this.openCourse(solid === null ? this.stonesOnStage() : [solid], reach);
+        return trail === undefined ? scene : onTrail(scene, trail, (x, z) => this.renderer.floor.topAt(x, z));
+      }, current);
     } else {
       this.furnish(state, current, built !== undefined);
     }
     this.finishStaging(state);
     this.followLevels(state, current);
-    if (this.mining.wanted && !current.draft) {
-      this.mining.resume();
+    if (!current.draft) {
+      this.resumeMining();
     }
+  }
+
+  /** Go on mining the rocks that have come on stage, if they can be. */
+  private resumeMining(): void {
+    const obstacle = this.miningObstacle();
+    this.shell.setObstacle('mine', obstacle);
+    if (!this.mining.wanted) {
+      return;
+    }
+    if (obstacle === undefined) {
+      this.mining.resume();
+      return;
+    }
+    this.mining.leave();
+    this.shell.toast(obstacle);
+    this.syncChrome(this.state.state, false);
+  }
+
+  /** Walk about among rocks, on the ground as it is drawn. */
+  private openCourse(meshes: readonly THREE.Mesh[], radius: number): WalkableCourse {
+    const { floor } = this.renderer;
+    const scene = buildSceneCollision(meshes, radius, [floor.solid(WALK_CONFIG.walker.wade)]);
+    scene.spawn.y += floor.topAt(scene.spawn.x, scene.spawn.z);
+    return scene;
   }
 
   /** Walk in from the back of a cave, towards the light. */
@@ -970,9 +1009,10 @@ export class App {
   private furnish(state: ProjectState, scene: PreviewPacket, rebuilt: boolean): void {
     const { bounds, stand, sculpt, walkability } = scene;
     const floor = this.stageFloor(state);
-    this.figure.show(this.renderer.stoneGroup, state.surface.figure && scene.cave === undefined ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
-    this.layTracks(state);
+    const figure = state.surface.figure && scene.cave === undefined ? stand : undefined;
+    this.layTracks(state, figure);
+    this.figure.show(this.renderer.stoneGroup, figure && this.setDown(figure));
     if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();
     } else {
@@ -1005,8 +1045,17 @@ export class App {
     }
   }
 
-  private layTracks({ snow, surface }: ProjectState): void {
-    this.renderer.floor.layTracks(snow, this.renderer.qualityLevel(surface.quality));
+  /** Put somebody's feet on the ground as it is drawn, unless a rock carries them. */
+  private setDown({ x, y, z }: FigurePosition): FigurePosition {
+    const { floor } = this.renderer;
+    const top = floor.topAt(x, z);
+    return y - top > GROUND_REACH ? { x, y, z } : { x, y: top - floor.give, z };
+  }
+
+  private layTracks({ snow, surface }: ProjectState, stands?: FigurePosition): void {
+    const { floor } = this.renderer;
+    const onGround = stands !== undefined && stands.y - floor.topAt(stands.x, stands.z) <= GROUND_REACH;
+    floor.layTracks(snow, this.renderer.qualityLevel(surface.quality), onGround ? { x: stands.x, z: stands.z, heading: FACING } : undefined);
   }
 
   private finishStaging(state: ProjectState): void {
@@ -1069,13 +1118,9 @@ export class App {
 
   /** Name the stone and how much of it a walker can use. */
   private describeStone(state: ProjectState, { area, levels }: WalkabilityReport): void {
-    const name =
-      state.modelKey === null
-        ? stoneFormLabel(state.archetype)
-        : ROCK_TEXTURE_CONFIG.models[state.modelKey].label;
     const count = levels.length;
     this.shell.setObjectLabel(
-      name,
+      stageName(state),
       `${area.toFixed(1)} m² walkable, ${count} ${count === 1 ? 'level' : 'levels'}`,
       this.creditsFor(state)
     );
@@ -1144,11 +1189,6 @@ export class App {
       });
   }
 
-  /** The walker collides with a level floor, so walks are shown on one. */
-  private walkFloor(state: ProjectState): ProjectState['floor'] {
-    return { ...this.stageFloor(state), relief: 0, bank: 0, mound: 0 };
-  }
-
   private async stageCourse(state: ProjectState, course: CoursePacket): Promise<void> {
     const stones = course.platforms.map(({ platform, geometry }) => {
       const stone = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
@@ -1176,11 +1216,11 @@ export class App {
     }
     this.enterWalk(
       state,
-      {
+      () => ({
         platforms: course.platforms,
         collision: unpackGeometry(course.collision),
         spawn: new THREE.Vector3(...course.spawn)
-      },
+      }),
       { ground: course.ground, bounds: { radius: WALK_REACH } }
     );
     this.finishStaging(state);
@@ -1188,7 +1228,7 @@ export class App {
 
   private enterWalk(
     state: ProjectState,
-    course: WalkableCourse,
+    courseOn: () => WalkableCourse,
     { ground, bounds }: Pick<PreviewPacket, 'ground'> & { readonly bounds: { readonly radius: number } }
   ): void {
     this.leaveLevels();
@@ -1199,7 +1239,7 @@ export class App {
     this.renderer.setTurntable(false);
     this.renderer.stoneGroup.rotation.y = 0;
     const { walk } = state;
-    const floor = this.walkFloor(state);
+    const floor = state.arena.place === 'course' ? levelFloor(this.stageFloor(state)) : this.stageFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
     this.layTracks(state);
     // Baking shade for a whole course would outlast the walk.
@@ -1218,7 +1258,7 @@ export class App {
       restart: () => this.walk?.mode.restart()
     });
     const mode = new WalkMode(
-      course,
+      courseOn(),
       {
         ...WALK_CONFIG.walker,
         gravity: walk.gravity,
@@ -1233,15 +1273,15 @@ export class App {
     this.walk = { mode, panel };
     this.renderer.scene.add(mode.group);
     const { floor: snowfield } = this.renderer;
-    const footsteps = new Footsteps((x, z) => snowfield.landAt(x, z), (step) => {
-      if (snowfield.tracks.tread(step)) {
+    const footsteps = new Footsteps((x, z) => snowfield.topAt(x, z), (step) => {
+      if (snowfield.tread(step, true)) {
         const { velocity } = mode.walker;
-        this.renderer.powder.kick(step.x, snowfield.landAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
+        this.renderer.powder.kick(step.x, snowfield.topAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
       }
     });
     this.renderer.onUpdate((elapsed) => {
       mode.update(elapsed);
-      mode.sinkBy(footsteps.follow(mode.walker) ? snowfield.tracks.depth * SNOW_CONFIG.wade.sink : 0);
+      mode.sinkBy(footsteps.follow(mode.walker) ? snowfield.give : 0);
     });
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
@@ -1277,24 +1317,41 @@ export class App {
     }
   }
 
-  /** Mine what stands on stage; a field or a walk gives way to its stone. */
+  /** Why the rock on stage cannot be mined, for people to read; undefined where it can. */
+  private miningObstacle(): string | undefined {
+    const { archetype, modelKey, mode, source } = this.state.state;
+    const formation = modelKey === null && isFormationId(archetype);
+    const scanned = source.kind === 'pieces';
+    // Neither a field nor a walking course says anything about the rock that takes its place.
+    const rocks = mode === 'field' || mode === 'walk' ? [] : rocksOf(this.stonesOnStage());
+    const obstacle = formation && scanned && rocks.length === 0 ? 'scanned' : mineObstacle(rocks, { formation, scanned });
+    return obstacle && MINING_CONFIG.obstacles[obstacle];
+  }
+
+  /** Mine what stands on stage. A field or a walk gives way to its stone, and part of a formation to the whole. */
   private enterMine(): void {
     if (this.mining.wanted) {
+      return;
+    }
+    const obstacle = this.miningObstacle();
+    if (obstacle !== undefined) {
+      this.shell.toast(obstacle);
       return;
     }
     this.leaveLevels();
     this.tellFile();
     this.mining.enter();
     this.splats.follow();
-    const { mode, sculpt } = this.state.state;
+    const { mode, sculpt, archetype, modelKey } = this.state.state;
+    const stage = modelKey === null && isFormationId(archetype) ? 'cluster' : 'single';
     if (sculpt.active) {
       this.state.adjust('sculpt', (draft) => {
         draft.sculpt.active = false;
       });
     }
-    if (mode === 'field' || mode === 'walk') {
+    if (mode === 'field' || mode === 'walk' || (mode === 'single' && stage === 'cluster')) {
       this.state.update('mode', (draft) => {
-        draft.mode = 'single';
+        draft.mode = stage;
       });
     } else if (this.state.state.mined !== null) {
       this.scheduleRebuild();
@@ -1306,6 +1363,7 @@ export class App {
   }
 
   private toggleSculpt(): void {
+    this.sculptor.settle();
     this.mining.leave();
     if (this.state.state.mode !== 'single') {
       this.state.update('mode', (draft) => {
@@ -1511,6 +1569,9 @@ export class App {
       }
       this.mining.leave();
       this.state.update('mode', (draft) => {
+        if (mode === 'walk' && draft.mode === 'cluster') {
+          draft.arena.place = 'scene';
+        }
         draft.mode = mode as LabMode;
       });
     });
@@ -1799,10 +1860,13 @@ export class App {
   }
 
   private resizeBrush(direction: 1 | -1): void {
+    const { radius } = this.state.state.brush;
+    this.setReach(radius + direction * Math.max(LAB_CONFIG.sculpt.radius.step, radius * BRUSH_STEP));
+  }
+
+  private setReach(reach: number): void {
     const [size] = BRUSH_CONTROLS;
-    this.state.adjust('viewport', (draft) =>
-      size.write(draft, snapToRange(size.read(draft) + direction * BRUSH_STEP, size.range))
-    );
+    this.state.adjust('viewport', (draft) => size.write(draft, snapToRange(reach, size.range)));
   }
 
   private reroll(): void {

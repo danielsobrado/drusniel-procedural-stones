@@ -1,6 +1,8 @@
 import type { IndexedPositions } from '../world/stones/MeshSignals';
+import { falloff } from './SculptPull';
 
 export const SCULPT_TOOLS = [
+  { id: 'mass', label: 'Masses', hint: 'Pull whole lumps of the rock, or its centre of gravity' },
   { id: 'grab', label: 'Grab', hint: 'Pull a region with the pointer' },
   { id: 'vertex', label: 'Vertex', hint: 'Move the single nearest vertex' },
   { id: 'inflate', label: 'Build', hint: 'Add material along the surface' },
@@ -25,8 +27,6 @@ export interface BrushDab {
   readonly normal: Vector;
   readonly radius: number;
   readonly strength: number;
-  /** Pointer travel in body space, for the tools that drag. */
-  readonly drag: Vector;
 }
 
 /** Vertex neighbours in compressed rows. */
@@ -36,7 +36,7 @@ export interface Adjacency {
 }
 
 export function isDragTool(tool: SculptTool): boolean {
-  return tool === 'grab' || tool === 'vertex';
+  return tool === 'mass' || tool === 'grab' || tool === 'vertex';
 }
 
 export function buildAdjacency({ positions, indices }: IndexedPositions): Adjacency {
@@ -56,18 +56,12 @@ export function buildAdjacency({ positions, indices }: IndexedPositions): Adjace
   return { starts, neighbours: Uint32Array.from(sets.flatMap((set) => [...set])) };
 }
 
-function falloff(distance: number, radius: number): number {
-  const t = Math.max(0, 1 - (distance / radius) ** 2);
-  return t * t;
-}
-
 export function mirrorDab(dab: BrushDab): BrushDab {
   const mirror = ([x, y, z]: Vector): Vector => [-x, y, z];
   return {
     ...dab,
     centre: mirror(dab.centre),
-    normal: mirror(dab.normal),
-    drag: mirror(dab.drag)
+    normal: mirror(dab.normal)
   };
 }
 
@@ -87,28 +81,13 @@ export function nearestVertex(positions: Float32Array, [x, y, z]: Vector): numbe
   return best;
 }
 
-/**
- * Apply one dab in place and report whether anything moved.
- *
- * `selection` holds the vertices and weights a drag started with, so a grabbed
- * region stays the same region while the pointer travels.
- */
+/** Apply one dab in place and report whether anything moved. */
 export function applyDab(
   positions: Float32Array,
   adjacency: Adjacency,
-  dab: BrushDab,
-  selection?: ReadonlyMap<number, number>
+  dab: BrushDab
 ): boolean {
-  const { tool, centre, normal, radius, strength, drag } = dab;
-  if (isDragTool(tool)) {
-    for (const [vertex, weight] of selection ?? []) {
-      for (let axis = 0; axis < 3; axis += 1) {
-        positions[vertex * 3 + axis] += drag[axis] * weight;
-      }
-    }
-    return (selection?.size ?? 0) > 0;
-  }
-
+  const { tool, centre, normal, radius, strength } = dab;
   const reach = tool === 'crack' ? radius * CRACK_WIDTH : radius;
   const source = tool === 'smooth' ? positions.slice() : positions;
   let moved = false;
@@ -154,32 +133,4 @@ export function applyDab(
     }
   }
   return moved;
-}
-
-/** Vertices a drag will carry, with their weights. */
-export function selectForDrag(
-  positions: Float32Array,
-  tool: SculptTool,
-  centre: Vector,
-  radius: number
-): Map<number, number> {
-  if (tool === 'vertex') {
-    return new Map([[nearestVertex(positions, centre), 1]]);
-  }
-  const selection = new Map<number, number>();
-  for (let vertex = 0; vertex < positions.length / 3; vertex += 1) {
-    const offset = vertex * 3;
-    const weight = falloff(
-      Math.hypot(
-        positions[offset] - centre[0],
-        positions[offset + 1] - centre[1],
-        positions[offset + 2] - centre[2]
-      ),
-      radius
-    );
-    if (weight > 0) {
-      selection.set(vertex, weight);
-    }
-  }
-  return selection;
 }

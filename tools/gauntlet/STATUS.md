@@ -116,6 +116,11 @@ Named by most critics, largest first: roof snow is one smooth sheet and needs br
 and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
 ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
+## V0.12, not judged
+
+Checked by tests and on a phone-sized screen without a graphics card: walking 47 m over drifts, pulling with a mouse, the menu, mining in seven presets.
+Villagers were looked at up close in two hamlets; two of them can stand in the same spot at a door. Not tried: fingers on a real phone. A long grab over a neighbouring bump can fold the surface.
+
 ## Rocks from detail pieces, not judged yet
 
 - `basalt-columns` reads as a mossy massif, not as columns; the procedural source is better there.
