@@ -466,7 +466,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float warm = low * (exp(-inward / 1.3) * 0.5 + exp(-inward / 7.0) * (0.34 + 0.95 * smoothstep(-0.25, 0.7, proud)) * smoothstep(5.0, 0.6, p.y) + exp(-inward / 9.0) * edgewise * (0.12 + 1.7 * smoothstep(0.1, 0.7, proud)) * smoothstep(4.2, 0.8, p.y) + 1.4 * crest * exp(-inward / 18.0) * smoothstep(3.4, 0.9, p.y) * smoothstep(0.35, 0.6, caveNoise(home.zy * 0.6)) * smoothstep(4.2, 0.8, p.y)) * (1.0 - 0.6 * dirt);
   warm = clamp(warm, 0.0, 0.9);
   // Gold takes the place of the blue; laid over it, it would turn mauve.
-  light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.22), min(warm * 1.4, 1.0)) + uCaveGlow * vec3(0.38, 0.4, 0.2) * warm * (0.35 + 1.1 * edgewise + 0.7 * smoothstep(-0.1, 0.8, proud));
+  light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.22), min(warm * 1.4, 1.0)) + uCaveGlow * vec3(0.38, 0.355, 0.23) * warm * (0.35 + 1.1 * edgewise + 0.7 * smoothstep(-0.1, 0.8, proud));
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.05) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
