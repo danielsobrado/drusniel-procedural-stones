@@ -15,6 +15,7 @@ import { normalizeRockRecipe } from '../src/library/RockRecipe';
 import { generateRockLevels, generateRockScene, type RockScene } from '../src/library/rockScene';
 import { createRockMeshes } from '../src/library/three/rockObject';
 import { geometryKey } from '../src/preview/previewKey';
+import { meshHome, planHome } from '../src/settlement/homes';
 import { Stroller } from '../src/settlement/stroll';
 import { STONE_PRESETS } from '../src/stones/presets';
 import { decodePiece, type PieceSet } from '../src/world/stones/pieces/PieceGeometry';
@@ -233,5 +234,27 @@ describe('trails', () => {
     expect(geometryKey(state, 1)).toBe(key);
     state.paths.homes = 1;
     expect(geometryKey(state, 1)).not.toBe(key);
+  });
+});
+
+describe('a home in the thaw', () => {
+  const site = { x: 0, y: 0, z: 0, yaw: 0, radius: 3.3, trail: 0, point: 0 } as Parameters<typeof planHome>[0];
+  const roofOf = (thaw: number): { readonly triangles: number; readonly snowy: number } => {
+    const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, 0.9, thaw), 1);
+    return { triangles: indices.length / 3, snowy: snowy.reduce((sum, share) => sum + share, 0) };
+  };
+
+  it('is left as it was without one', () => {
+    expect(roofOf(0)).toEqual(((): ReturnType<typeof roofOf> => {
+      const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, 0.9), 1);
+      return { triangles: indices.length / 3, snowy: snowy.reduce((sum, share) => sum + share, 0) };
+    })());
+  });
+
+  it('gets slabs, laths and icicles, and stays light', () => {
+    const [before, after] = [roofOf(0), roofOf(0.7)];
+    expect(after.triangles).toBeGreaterThan(before.triangles);
+    expect(after.triangles).toBeLessThan(before.triangles * 2.5);
+    expect(after.snowy).toBeGreaterThan(0);
   });
 });

@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { DataTexture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyPresetToDraft } from '../src/app/PresetDraft';
 import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
@@ -139,6 +139,30 @@ describe('fine ground', () => {
     expect(floor.tracks.tread({ x: 1, z: 1, heading: 0.4 })).toBe(true);
     floor.tracks.refresh();
     expect(floor.tracks.triangles).toBeGreaterThan(0);
+    floor.dispose();
+  });
+});
+
+describe('the map of marks', () => {
+  it('goes to the graphics card as a whole before any part of it', () => {
+    const floor = new FloorSystem();
+    const { floor: plain } = createDefaultProject();
+    const snowy = { ...plain, key: 'snow', apron: 'snow' };
+    const road = normalizeSnow({ kind: 'wet', tracks: 'wagon' });
+    const ground = { extent: 17.6, resolution: 2, data: new Float32Array(16).fill(5) };
+    floor.applySnow(snowy, road, 'low', 0);
+    floor.settleField(ground, 8, snowy);
+    floor.layTracks(road, 'low');
+    const step = (x: number): void => {
+      floor.tread({ x, z: 0, heading: 0 });
+      floor.tracks.refresh();
+    };
+    step(1);
+    const map = floor.tracks.uniforms.uTrackMap.value as DataTexture;
+    expect(map.updateRanges).toHaveLength(0);
+    map.onUpdate?.(map);
+    step(2);
+    expect(map.updateRanges.length).toBeGreaterThan(0);
     floor.dispose();
   });
 });

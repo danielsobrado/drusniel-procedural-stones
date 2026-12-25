@@ -28,11 +28,20 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.16 every layer on WebGPU, and a road in the thaw
+
+- **WebGPU:** the material for rock packs is built from the same layers as the WebGL one: ore, ice, veins, paint, joints, dust, crusts and lichen discs joined moss, stains and snow. One rock can also blend into the ground it stands on.
+- **Thaw road:** a new preset in low sun. Roof snow has cracked into slabs and slid, laths show between them, icicles hang at the hem, and water that mirrors the sky stands in the ruts.
+- **Two sliders** make it: *Broken roof snow and icicles* under Trails, and *Meltwater in the ruts* under Snow. Both are off elsewhere.
+- **Mended:** the wagon road of *Snowbound road* had vanished under its snow since V0.12.
+
+![V0.16: the thaw road, and packs with moss, ore and ice drawn on WebGPU](docs/images/v0-16-showcase.jpg)
+
 ## V0.15 rock packs for games
 
 - **Built ahead of time:** a pack is a binary glTF file with all levels, baked shade, collision, walkable ground, trails and the recipe. A canyon loads in about 0.05 seconds where building it in the browser took 7 on the same machine.
 - **Few draw calls:** bodies are joined, so a level of the moss terrace is one mesh. A vertex takes 32 bytes on the graphics card instead of 104.
-- **The library's own shader** draws packs under `WebGLRenderer`. Under `WebGPURenderer` a node material has scan, stains, moss, lichen, wetness and snow, but no ore, ice, veins or paint yet.
+- **The library's own shader** draws packs under `WebGLRenderer`. Under `WebGPURenderer` a node material has scan, stains, moss, lichen, wetness and snow.
 - **Many copies:** `RockField` draws each level once for all copies that need it, and skips those out of view.
 - **Caching:** every pack has a key made from its recipe. Bake with the `stone-pack` command in your build, or in a worker on the first visit and keep packs in the browser.
 - **In the Lab:** choose *Library* in the export dialog. [How to use packs](docs/packs.md).

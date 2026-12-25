@@ -43,6 +43,9 @@ export class SnowTracks {
     uTrackMiddle: { value: new THREE.Vector2() },
     uTrackSlush: { value: 0 },
     uTrackSlushColor: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.slush) },
+    uTrackMelt: { value: 0 },
+    uTrackMush: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.mush) },
+    uTrackMud: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.mud) },
     uTrackSoil: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.soil) }
   };
   private readonly fine: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;

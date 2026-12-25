@@ -333,6 +333,7 @@ snow:
   rim: { min: 0, max: 1.5, step: 0.01, default: 0.7 }
   clumps: { min: 0, max: 1.5, step: 0.01, default: 0.6 }
   slush: { min: 0, max: 1, step: 0.01, default: 0 }
+  melt: { min: 0, max: 1, step: 0.01, default: 0 }
   snowedIn: { min: 0, max: 1, step: 0.01, default: 0.1 }
   trackSeed: { min: 0, max: 999, step: 1, default: 1 }
 
@@ -424,6 +425,7 @@ paths:
   lights: { min: 0, max: 1, step: 0.01, default: 0.7 }
   villagers: { min: 0, max: 12, step: 1, default: 0 }
   snowed: { min: 0, max: 1, step: 0.01, default: 0 }
+  thaw: { min: 0, max: 1, step: 0.01, default: 0 }
 
 # Ore in rock with a material; config/materials.yaml has the materials.
 material:

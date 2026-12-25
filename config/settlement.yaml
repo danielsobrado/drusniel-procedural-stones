@@ -50,6 +50,8 @@ homes:
     valley: { label: Timber, wide: 4.5, deep: 3.7, walls: 2.6, pitch: 1.15, eaves: 0.46, batter: 0 }
   door: { wide: 0.95, high: 1.95 }
   window: { wide: 0.62, high: 0.72, sill: 0.95 }
+  # Roof snow that breaks up: slabs and laths to a side, icicles with their greatest length and radius, and heaps that slid down.
+  thaw: { slabs: 4, laths: 5, icicles: { count: 60, length: 0.8, radius: 0.022 }, heaps: 2 }
   # Mesh cells of walls, and how far their courses of stone or brick are broken and their faces wander.
   masonry:
     snow: { cell: 0.15, block: [0.62, 0.34], breaks: 0.16, joint: 0.07, round: 0.14, warp: 0.1 }
@@ -69,3 +71,4 @@ homes:
     clay: [0.36, 0.155, 0.075]
     dark: [0.012, 0.01, 0.009]
     end: [0.33, 0.215, 0.115]
+    ice: [0.5, 0.66, 0.78]

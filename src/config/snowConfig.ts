@@ -39,7 +39,7 @@ export interface TrackQuality {
 
 interface SnowConfig {
   readonly kinds: Readonly<Record<string, SnowKind>>;
-  readonly colors: Readonly<Record<'dry' | 'pressed' | 'slush' | 'soil', Rgb>>;
+  readonly colors: Readonly<Record<'dry' | 'pressed' | 'slush' | 'soil' | 'mush' | 'mud', Rgb>>;
   readonly tracks: Readonly<Record<string, TrackKind>>;
   readonly field: {
     readonly half: { readonly reach: number; readonly limits: readonly [number, number] };

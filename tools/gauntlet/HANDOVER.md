@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.15 and is deployed: rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.16 and is deployed: a road in the thaw, all layers on WebGPU, rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -87,4 +87,11 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
   `readPack`, `packStore`, `packWorker`, `packShader` (lets the GLSL material read packs and copies).
 - `src/library/three/{loadRockPack,packedRock}.ts` and `src/library/webgpu/` for the two renderers. `bin/stone-pack.mjs` is the command.
 - Meshes of a pack are scaled by their size, so nothing may use `normalMatrix` for leaning normals or lengths in mesh units.
-- Left: ore, ice, veins, paint and ground blend in the node material; moss fronds in packs; trying it inside drusniel-world-builder (read-only here).
+- `src/library/webgpu/`: `rockLayers` and `oreLayer` follow the GLSL of `StoneLayerShader`, `StonePatinaShader` and `StoneOreShader`; change both together.
+- Left: material patterns, own images, drawn cracks, toon and clay in the node material; moss fronds in packs; trying it inside drusniel-world-builder (read-only here).
+
+## Thaw, where things are
+
+- `paths.thaw`: `thawedRoof` in `src/settlement/homes.ts`, numbers under `homes.thaw` of `config/settlement.yaml`; huts of stone and hide only.
+- `snow.melt`: mush and pools in `floorSnow.ts`, track kind `thawed` in `config/snow.yaml`, ambience `snow-thaw`.
+- `SnowTracks.unsent`: three.js sends only the update ranges, even the first time, so the map must go whole before any part of it.

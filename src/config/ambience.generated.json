@@ -437,6 +437,49 @@
         "grain": 0.05
       }
     },
+    "snow-thaw": {
+      "label": "Sun after snow",
+      "backdrop": "snow-thaw",
+      "environment": "winter",
+      "sky": "sky",
+      "light": {
+        "azimuth": 226,
+        "elevation": 13,
+        "sun": 3,
+        "ambient": 2.1,
+        "sky": 0.8,
+        "exposure": 0.66,
+        "air": 0.35,
+        "airStart": 0.9,
+        "airGround": 0.4,
+        "airGlow": 0.8,
+        "veil": 0.15,
+        "veilStart": 1,
+        "veilGround": 0.3,
+        "rim": 0.6
+      },
+      "weather": {
+        "kind": "soft",
+        "amount": 0.06,
+        "size": 0.5,
+        "speed": 0.6,
+        "wind": 0.4,
+        "sway": 0.6,
+        "powder": 0.1
+      },
+      "post": {
+        "bloom": 0.3,
+        "bloomThreshold": 0.85,
+        "contrast": 1.08,
+        "saturation": 1.05,
+        "shadowTint": 0.25,
+        "shadowHue": 216,
+        "highlightTint": 0.3,
+        "highlightHue": 34,
+        "vignette": 0.28,
+        "grain": 0.04
+      }
+    },
     "snow-sunrise": {
       "label": "Sunrise on snow",
       "backdrop": "snow-sunrise",

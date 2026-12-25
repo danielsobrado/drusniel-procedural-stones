@@ -32,6 +32,8 @@ export interface SnowNumbers {
   readonly clumps: number;
   /** Soaked snow and bare ground at the bottom of the marks. */
   readonly slush: number;
+  /** Mush with soft edges in the marks, and water standing in the deepest ones. */
+  readonly melt: number;
   /** Snow that has fallen into the marks since. */
   readonly snowedIn: number;
   readonly trackSeed: number;
