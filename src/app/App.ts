@@ -37,6 +37,7 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { kinOf, skinOf } from '../mine/CliffInside';
+import { SNOW_CONFIG } from '../config/snowConfig';
 import { Footsteps } from '../snow/Footsteps';
 import { isLivelySnow } from '../snow/SnowSettings';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
@@ -85,7 +86,8 @@ import {
   snapToRange,
   writeControl,
   type Control,
-  type ControlValue
+  type ControlValue,
+  WALK_IN_SNOW
 } from '../ui/ParameterCatalog';
 import { pieceCredits } from '../ui/credits';
 import { RockBar } from '../ui/RockBar';
@@ -1231,10 +1233,15 @@ export class App {
     this.walk = { mode, panel };
     this.renderer.scene.add(mode.group);
     const { floor: snowfield } = this.renderer;
-    const footsteps = new Footsteps((x, z) => snowfield.landAt(x, z), (step) => snowfield.tracks.tread(step));
+    const footsteps = new Footsteps((x, z) => snowfield.landAt(x, z), (step) => {
+      if (snowfield.tracks.tread(step)) {
+        const { velocity } = mode.walker;
+        this.renderer.powder.kick(step.x, snowfield.landAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
+      }
+    });
     this.renderer.onUpdate((elapsed) => {
       mode.update(elapsed);
-      footsteps.follow(mode.walker);
+      mode.sinkBy(footsteps.follow(mode.walker) ? snowfield.tracks.depth * SNOW_CONFIG.wade.sink : 0);
     });
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
@@ -1437,6 +1444,12 @@ export class App {
       this.shell.toast('Recipe exported. The library rebuilds this rock from it.');
     });
     this.shell.onCommand('export-splats', () => void this.splats.openExport());
+    this.shell.onCommand(WALK_IN_SNOW, () =>
+      this.state.update('mode', (draft) => {
+        draft.mode = 'walk';
+        draft.arena.place = 'scene';
+      })
+    );
     this.shell.onCommand(SPLAT_COMMANDS.again, () => this.splats.again());
     this.shell.onCommand(SPLAT_COMMANDS.compare, () => this.splats.compare(true));
     this.shell.onCommand(SPLAT_COMMANDS.open, () => this.splats.pickFile());

@@ -357,7 +357,8 @@
       "amount": "Amount",
       "speed": "Falling speed",
       "wind": "Wind strength",
-      "sway": "Swirl"
+      "sway": "Swirl",
+      "powder": "Powder snow off ridges"
     },
     "post": {
       "bloom": "Glow of bright parts",

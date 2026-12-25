@@ -50,6 +50,15 @@ interface SnowConfig {
     readonly stepReach: number;
     readonly quality: Readonly<Record<Exclude<QualityLevel, 'auto'>, TrackQuality>>;
   };
+  readonly powder: {
+    readonly most: { readonly high: number; readonly low: number };
+    readonly size: readonly [number, number];
+    readonly glow: number;
+    readonly kicks: number;
+    readonly puffs: number;
+    readonly kickLife: number;
+  };
+  readonly wade: { readonly sink: number; readonly furrow: number; readonly share: number; readonly width: number };
   readonly clumps: { readonly size: readonly [number, number]; readonly scatter: number; readonly facets: number };
 }
 

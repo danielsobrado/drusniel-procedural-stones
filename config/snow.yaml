@@ -18,7 +18,7 @@ kinds:
     settings: { tone: 0.68, fluff: 0.2, glow: 0.8, grain: 0.7, grainSize: 0.16, swell: 0.7, carve: 0, sparkle: 0.05, sheen: 0.7, slush: 0.7 }
   glacial:
     label: Glacier snow
-    settings: { tone: 0.84, fluff: 0.7, glow: 1.2, glowHue: 204, grain: 0.45, grainSize: 0.1, swell: 0.5, carve: 0.5, carveSize: 1.8, sparkle: 0.8, sheen: 0.2, streaming: 0.2 }
+    settings: { tone: 0.84, fluff: 0.7, glow: 1.2, glowHue: 212, grain: 0.45, grainSize: 0.1, swell: 0.5, carve: 0.5, carveSize: 1.8, sparkle: 0.8, sheen: 0.2, streaming: 0.2 }
 
 # Colours in linear light: dry snow, snow pressed down, soaked slush, and the ground beneath it.
 colors:
@@ -99,3 +99,10 @@ field:
 
 # Lumps thrown up beside a trail: smallest and largest radius, and how far they roll.
 clumps: { size: [0.018, 0.085], scatter: 0.42, facets: 1 }
+
+# Snow dust in the wind and from feet.
+#   most: clouds in the air by quality; size: a cloud as it leaves and as it fades, in metres; glow: light sent on when looking into the sun;
+#   kicks: puffs from feet at once; puffs: clouds to a step; kickLife: seconds a puff lasts.
+powder: { most: { high: 620, low: 170 }, size: [0.3, 1.7], glow: 1, kicks: 60, puffs: 6, kickLife: 1.1 }
+# How a walker wades: share of the depth it sinks by, and the depth from which feet drag a furrow, in metres.
+wade: { sink: 0.75, furrow: 0.12, share: 0.6, width: 0.065 }

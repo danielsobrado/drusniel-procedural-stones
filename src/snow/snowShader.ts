@@ -199,7 +199,7 @@ export const SNOW_AMBIENT = `
 if (snowShare > 0.0) {
   // Shade is lit by the sky and by light that has crossed the snow, never by plain grey.
   float snowShade = snowShare * (1.0 - smoothstep(0.0, 0.3, snowLit)) * min(uSnowBody.y, 1.0);
-  reflectedLight.indirectDiffuse *= mix(vec3(1.0), uSnowGlow * 1.25, snowShade * 0.45);
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), uSnowGlow * 1.3, snowShade * 0.7);
   float snowDeep = snowShare * clamp(snowPit, 0.0, 1.0);
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), mix(vec3(0.5), uSnowGlow, min(uSnowBody.y, 1.0)) * 0.9, snowDeep * 0.75);
 }

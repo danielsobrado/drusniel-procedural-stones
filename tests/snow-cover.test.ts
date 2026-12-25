@@ -7,7 +7,8 @@ import { NO_TRACKS, PLAIN_SNOW, SNOW_CONFIG } from '../src/config/snowConfig';
 import { FloorSystem } from '../src/floor/FloorSystem';
 import { Footsteps } from '../src/snow/Footsteps';
 import { buildClumps } from '../src/snow/clumps';
-import { layTracks, printStep, cutOf, type Step } from '../src/snow/layTracks';
+import { powderSources } from '../src/snow/powderSources';
+import { dragFoot, layTracks, printStep, cutOf, type Step } from '../src/snow/layTracks';
 import { hasTracks, normalizeSnow, withSnowKind } from '../src/snow/SnowSettings';
 import { TrackField } from '../src/snow/TrackField';
 import { trackLines, type TrackGround } from '../src/snow/trackLines';
@@ -152,5 +153,50 @@ describe('footsteps', () => {
       footsteps.follow({ feet: new Vector3(0, 1.4, z), velocity: { x: 0, z: 1.6 }, grounded: true });
     }
     expect(steps.length).toBe(walked);
+  });
+});
+
+describe('powder in the wind', () => {
+  /** A wall across the wind, three metres high. */
+  const wall = { positions: Array.from({ length: 20 }, (_, at) => [0, 3, at * 0.5 - 5]).flat(), matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
+
+  it('leaves crests more than the ground, and stays on the stage', () => {
+    const sources = powderSources({ rocks: [wall], landAt: () => 0, wind: [1, 0], reach: 8 }, 200);
+    let fromCrest = 0;
+    for (let at = 0; at < sources.length; at += 4) {
+      fromCrest += sources[at + 3];
+      expect(sources[at + 1]).toBe(sources[at + 3] === 1 ? 3 : 0);
+      expect(Math.hypot(sources[at], sources[at + 2])).toBeLessThan(10);
+    }
+    expect(fromCrest).toBeGreaterThan(80);
+    expect(fromCrest).toBeLessThan(160);
+  });
+
+  it('comes off open ground where there is no rock', () => {
+    const sources = powderSources({ rocks: [], landAt: () => 0.5, wind: [1, 0], reach: 8 }, 40);
+    expect(sources.filter((_, at) => at % 4 === 3).every((crest) => crest === 0)).toBe(true);
+  });
+});
+
+describe('wading', () => {
+  const step: Step = { x: 0, z: 0.6, heading: 0, from: { x: 0, z: -0.6 } };
+
+  it('drags a furrow through deep snow only', () => {
+    expect(dragFoot(field(), step, normalizeSnow({ trackDepth: 0.08 }))).toBeUndefined();
+    const deep = field();
+    expect(dragFoot(deep, step, normalizeSnow({ trackDepth: 0.3 }))).toBeDefined();
+    expect(deep.heightAt(0, 0)).toBeLessThan(-0.03);
+  });
+
+  it('does not pile rim on rim', () => {
+    const marked = field();
+    const cut = cutOf({ trackDepth: 0.2, rim: 1, snowedIn: 0 });
+    const highest = (): number => marked.heights.reduce((most, value) => Math.max(most, value), 0);
+    printStep(marked, SNOW_CONFIG.tracks.boots, { x: 0, z: 0, heading: 0 }, cut);
+    const once = highest();
+    for (let again = 0; again < 6; again += 1) {
+      printStep(marked, SNOW_CONFIG.tracks.boots, { x: 0.3, z: 0, heading: 0 }, cut);
+    }
+    expect(highest()).toBeLessThan(once * 1.6);
   });
 });

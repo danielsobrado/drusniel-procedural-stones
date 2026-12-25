@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.10 and is deployed: procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.10 and is deployed; V0.11 (snow) stands on the local branch `w/snow` until it is pushed. V0.10 has: procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -22,6 +22,17 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 8. Pieces on arches, pillars and `basalt-columns` look like cloth or a massif; the procedural source is better there.
 9. Hero cliff, basalt, split columns, tor, moss boulder, spires and the worlds of V0.5 have not been judged since; see STATUS.md.
 10. Older wishes: picture pickers for ground, sky and palette, the performance screen on phones, instancing in the library, a ground-cover test.
+
+11. Snow (V0.11): the road scene loses to the owner's game picture; the list is in STATUS.md. `mountain-hamlet` draws about 600,000 triangles at high
+    quality, `high-country` about 490,000. Powder clouds overlap a lot, so measure fill rate on a phone first.
+
+## Snow, where things are
+
+- `config/snow.yaml` (kinds, tracks, powder, wading), section `snow` of `lab.yaml`. `plain` compiles the floor and rocks without any of it: same pixels as before.
+- `src/snow/`: `snowShader` (light, grain, glints; shared by floor and rocks), `floorSnow` (tracks, slush, ridges, streaming), `TrackField` and `layTracks`
+  (heights on the processor), `SnowTracks` (map, fine ground, lumps), `Powder` (plumes, sheets, puffs), `Footsteps`.
+- Fine ground replaces the coarse floor tile by tile; its borders return to the coarse surface, or gaps open.
+- Step `weather`, `powder` and the floor's wind by hand when filming; the first frames of a gust are empty.
 
 ## Owner's standing decisions
 

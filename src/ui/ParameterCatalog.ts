@@ -957,6 +957,9 @@ function stoneFamily(state: ProjectState): StoneFamily {
   return isFracturedRockId(state.archetype) ? 'fractured' : 'clipped';
 }
 
+/** Command of the button that sets a walker down in the scene. */
+export const WALK_IN_SNOW = 'walk-in-snow';
+
 const SNOW_KIND_CONTROL = choice(
   'chips', 'snow.kind', 'Kind of snow', labelled(SNOW_CONFIG.kinds), 'floor',
   ({ snow }) => snow.kind,
@@ -996,7 +999,8 @@ function snowGroups({ snow, floor, stages, surface }: ProjectState): ControlGrou
       id: 'tracks',
       tab: 'floor' as const,
       label: 'Tracks in the snow',
-      note: 'Trails go round rocks and end at water. In Walk mode you leave your own.',
+      note: 'Trails go round rocks and end at water. Walk through the snow to leave your own.',
+      actions: [{ actions: [{ command: WALK_IN_SNOW, label: 'Walk in this snow' }] }],
       controls: [TRACKS_CONTROL, ...(snow.tracks === NO_TRACKS ? SNOW_CONTROLS.filter(({ id }) => id === 'snow.trackDepth' || id === 'snow.rim') : SNOW_CONTROLS.slice(TRACK_CONTROLS_FROM))]
     }] : [])
   ];

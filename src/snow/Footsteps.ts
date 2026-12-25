@@ -19,32 +19,41 @@ interface Walker {
 export class Footsteps {
   private last: { x: number; z: number } | null = null;
   private left = false;
+  /** Where the right and the left foot last stood. */
+  private readonly stood: [Step | undefined, Step | undefined] = [undefined, undefined];
 
   public constructor(
     private readonly groundAt: (x: number, z: number) => number,
     private readonly tread: (step: Step) => void
   ) {}
 
-  public follow({ feet, velocity, grounded }: Walker): void {
+  /** Whether the walker stands on the snow. */
+  public follow({ feet, velocity, grounded }: Walker): boolean {
     if (!grounded || Math.abs(feet.y - this.groundAt(feet.x, feet.z)) > CONTACT) {
-      return;
+      return false;
     }
     const { x, z } = feet;
     if (this.last === null) {
       this.last = { x, z };
-      return;
+      return true;
     }
     const gone = Math.hypot(x - this.last.x, z - this.last.z);
     const speed = Math.hypot(velocity.x, velocity.z);
     if (gone < (speed > RUNNING ? STRIDE.run : STRIDE.walk)) {
-      return;
+      return true;
     }
     if (gone < LEAP) {
       const heading = Math.atan2(x - this.last.x, z - this.last.z);
       const aside = (this.left ? GAUGE : -GAUGE) / 2;
-      this.tread({ x: x + Math.cos(heading) * aside, z: z - Math.sin(heading) * aside, heading });
+      const foot = this.left ? 1 : 0;
+      const step = { x: x + Math.cos(heading) * aside, z: z - Math.sin(heading) * aside, heading };
+      this.tread({ ...step, from: this.stood[foot] });
+      this.stood[foot] = step;
       this.left = !this.left;
+    } else {
+      this.stood.fill(undefined);
     }
     this.last = { x, z };
+    return true;
   }
 }

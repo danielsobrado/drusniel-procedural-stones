@@ -69,7 +69,7 @@
         "tone": 0.84,
         "fluff": 0.7,
         "glow": 1.2,
-        "glowHue": 204,
+        "glowHue": 212,
         "grain": 0.45,
         "grainSize": 0.1,
         "swell": 0.5,
@@ -382,5 +382,25 @@
     ],
     "scatter": 0.42,
     "facets": 1
+  },
+  "powder": {
+    "most": {
+      "high": 620,
+      "low": 170
+    },
+    "size": [
+      0.3,
+      1.7
+    ],
+    "glow": 1,
+    "kicks": 60,
+    "puffs": 6,
+    "kickLife": 1.1
+  },
+  "wade": {
+    "sink": 0.75,
+    "furrow": 0.12,
+    "share": 0.6,
+    "width": 0.065
   }
 }

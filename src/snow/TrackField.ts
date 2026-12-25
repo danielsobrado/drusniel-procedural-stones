@@ -5,6 +5,8 @@ const NOISE_SEED = 7129;
 const VISIBLE = 0.002;
 /** Height of a rim as a share of the depth beside it. */
 const RIM_SHARE = 0.34;
+/** Highest that rims pile up, as a multiple of a usual one. */
+const RIM_MOST = 1.25;
 
 /** How a mark is cut. Lengths in metres. */
 export interface Cut {
@@ -97,7 +99,9 @@ export class TrackField {
         const bottom = -depth * (0.86 + 0.28 * uneven);
         const sunk = depth > 0 ? Math.min(1, Math.max(0, -heights[index] / depth)) : 0;
         const pile = Math.exp(-(((away - rimAt) / cut.rimWidth) ** 2)) * (0.3 + 1.6 * uneven);
-        const raised = heights[index] + depth * RIM_SHARE * cut.rim * pile * (1 - inside) * (1 - sunk);
+        // Marks close together push up one rim, not one on top of the other.
+        const highest = Math.max(heights[index], depth * RIM_SHARE * cut.rim * RIM_MOST);
+        const raised = Math.min(highest, heights[index] + depth * RIM_SHARE * cut.rim * pile * (1 - inside) * (1 - sunk));
         heights[index] = raised + (Math.min(bottom, heights[index]) - raised) * inside;
         press[index] = Math.max(press[index], inside * cut.press * strength);
       }

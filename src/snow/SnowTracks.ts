@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SNOW_CONFIG, type TrackQuality } from '../config/snowConfig';
 import { buildClumps } from './clumps';
-import { cutOf, layTracks, printStep, type Step } from './layTracks';
+import { cutOf, dragFoot, layTracks, printStep, type Step } from './layTracks';
 import { hasTracks, type SnowSettings } from './SnowSettings';
 import { TrackField } from './TrackField';
 import type { TrackGround } from './trackLines';
@@ -95,13 +95,22 @@ export class SnowTracks {
     if (Math.max(Math.abs(step.x), Math.abs(step.z)) > field.half - field.tile) {
       return false;
     }
-    const box = printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf({ ...settings, snowedIn: 0 }));
-    if (box !== undefined) {
+    const fresh = { ...settings, snowedIn: 0 };
+    const boxes = [dragFoot(field, step, fresh), printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh))];
+    for (const box of boxes) {
+      if (box === undefined) {
+        continue;
+      }
       const { tile: side } = field;
       const around = { minX: box.minX - side, minZ: box.minZ - side, maxX: box.maxX + side, maxZ: box.maxZ + side };
       this.show(field.tilesIn(around).filter((tile) => field.isMarked(tile)));
     }
     return true;
+  }
+
+  /** How deep a foot goes in, in metres; 0 where snow takes no marks. */
+  public get depth(): number {
+    return this.settings?.trackDepth ?? 0;
   }
 
   /** Take every mark away; the snow takes none until it is laid again. */

@@ -169,6 +169,11 @@ backdrops:
     color: "#7f98bd"
     gradient: { horizon: "#c3cede", middle: "#8aa2c6", top: "#4d6a9b", cloud: "#dfe5ee", cover: 0.5 }
     air: { sunward: "#d9d6d2", away: "#6d88b3", land: "#26364f", ground: "#8fa6c8", cap: "#c9d6e8", skyline: peaks }
+  snow-sunrise:
+    label: Sunrise on snow
+    color: "#a9b4d6"
+    gradient: { horizon: "#ffd9a8", middle: "#b9b6d8", top: "#4a6fae", cloud: "#ffd2bd", cover: 0.35 }
+    air: { sunward: "#ffd09a", away: "#8ea6d4", land: "#4a5b86", ground: "#b9c6e2", cap: "#f3cfc4", skyline: peaks }
   white-storm:
     label: White storm
     color: "#b9c4cf"

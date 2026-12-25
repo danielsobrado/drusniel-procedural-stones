@@ -1,6 +1,6 @@
 # Gauntlet status
 
-Last update: 2026-12-24. Scores are ours vs reference, out of 10, from critics who
+Last update: 2026-12-25. Scores are ours vs reference, out of 10, from critics who
 did not know which was ours.
 
 | Piece | Preset | Reference | Rounds | State |
@@ -98,6 +98,23 @@ Scores are ours vs reference, from three critics a round who did not know which 
 | `snowy-ice-hall` | 6.5-5, 6.5-5, 6.5-5.5 | 4.5-6.5, 5-6.5, 5-7 | 6-5.5, 6-5.5, 6.5-5 | **Won, 3 of 3** |
 
 Round 2 was never merged. None was taken for a photograph. Open points: icecave/critics-3.md.
+
+## Snow (V0.11)
+
+Three new critics a round. Old and new snow were shown from the same camera; the old with its own light. The game picture was supplied by the owner;
+round 1 critics recognised it, so that pair was not blind.
+
+| Pair | Round 1 | Round 2 | State |
+|---|---|---|---|
+| `high-country`, new vs plain snow | 6.5-6, 6.5-6, 6.8-6 | 6.5-5.5, 6.5-5.5, 6.5-5.5 | **Won, 3 of 3** |
+| `snow-pass`, new vs plain snow | 6.5-5, 6.5-5.5, 6.5-5.2 | 6-4.5, 6-5.5, 6-5.5 | **Won, 3 of 3** |
+| `glacier-field`, new vs plain snow | 6-5.5, 6-5, 6.3-5 | 6-4.5, 6-4.5, 6-5 | **Won, 3 of 3** |
+| `snowbound-road` vs the owner's game picture | 4.5-9, 4.5-9, 4.5-9 | 4.5-9, 4.5-8.5, 4.5-8.5 | Behind, 0 of 3 |
+
+Not judged: powder in the wind, walking, `sunrise-drift`, `powder-ridge`, `whiteout`, and the bluer shade added after round 2.
+Named by most critics, largest first: roof snow is one smooth sheet and needs broken slabs, bare boards and icicles; slush reads as flat cut-out patches
+and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
+ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
 ## Rocks from detail pieces, not judged yet
 

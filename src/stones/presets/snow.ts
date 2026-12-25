@@ -35,6 +35,30 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     }
   },
   {
+    id: 'sunrise-drift',
+    name: 'Sunrise drift',
+    description: 'Powder streams off a rock into a low sunrise, and one trail wades towards the light.',
+    tags: ['formation', 'snow', 'tracks', 'sun', 'wind', 'scene', 'world'],
+    archetype: 'granite-tor',
+    paletteKey: 'alpineSlate',
+    textureKey: 'crag',
+    mode: 'cluster',
+    source: { pieces: ['blockWall', 'crackedCliff', 'perchedSlab', 'rustBoulder', 'roundBoulder', 'flatStone', 'wedgeStone'] },
+    ambience: 'snow-sunrise',
+    view: { azimuth: 5, elevation: 4, distance: 20, target: [-3, 2.4, 2], fov: 45 },
+    formation: { detail: 0.7, rubble: 0.5, snowpack: 0.4, snowPillow: 0.85, snowSlip: 0.12, moss: 0 },
+    snow: { kind: 'drifted', tracks: 'trench', streaming: 0.5, trackDepth: 0.24, trackBearing: 14, trackAside: -0.25, trackBend: 0.4, clumps: 0.7 },
+    floor: { ...DRIFTED_GROUND, relief: 1.2, berm: 0.5, bermWidth: 1.6, blendHeight: 0.3, dunes: 4, duneLength: 36, duneSoftness: 0.7, windBearing: 118, drift: 1.2, driftReach: 5, trees: 0.35, treeStart: 1.5, treeBearing: 160, treeArc: 90, treeSnow: 0.7 },
+    seed: 7,
+    valueScale: 1.1,
+    stages: {
+      texture: { enabled: true, params: { strength: 0.6, tint: 0.1, normalStrength: 0.9, size: 3.2, detail: 0.7 } },
+      patina: { enabled: true, params: { stain: 0.2, iron: 0.06, streaks: 0.6, crust: 0.1, cavity: 1, zones: 0, grit: 0.5, cracks: 0.4, scale: 2.2 } },
+      snow: { ...SETTLED_SNOW, params: { ...SETTLED_SNOW.params, amount: 0.68, wind: 118, cling: 1 } },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
     id: 'snowbound-road',
     name: 'Snowbound road',
     description: 'A wagon road churned to slush in the blue shade of a crag, with huts under deep snow beside it.',

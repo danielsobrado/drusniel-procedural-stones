@@ -108,6 +108,8 @@ export interface WeatherSettings {
   /** Strength; the floor sets where it comes from. */
   wind: number;
   sway: number;
+  /** Snow dust the wind takes off crests and open ground. */
+  powder: number;
 }
 
 /** Effects on the finished picture. */

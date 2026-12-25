@@ -25,6 +25,8 @@ export interface Step {
   readonly z: number;
   /** Radians, as Math.atan2(x, z). */
   readonly heading: number;
+  /** Where the same foot stood before, for the furrow it drags through deep snow. */
+  readonly from?: { readonly x: number; readonly z: number };
 }
 
 /** Where lumps of snow may lie: a spot on the edge of a mark and the way out of it. */
@@ -61,6 +63,24 @@ export function printStep(field: TrackField, kind: TrackKind, { x, z, heading }:
     return { away: nearest };
   };
   return field.cut({ minX: x - size, minZ: z - size, maxX: x + size, maxZ: z + size }, outline, cut);
+}
+
+/** Drag a furrow through deep snow from one stand of a foot to its next. */
+export function dragFoot(field: TrackField, { x, z, from }: Step, settings: Pick<SnowSettings, 'trackDepth' | 'rim' | 'snowedIn'>): Box | undefined {
+  const { furrow, share, width } = SNOW_CONFIG.wade;
+  if (from === undefined || settings.trackDepth <= furrow) {
+    return undefined;
+  }
+  const [dx, dz] = [x - from.x, z - from.z];
+  const span = dx * dx + dz * dz || 1;
+  const outline: Outline = (px, pz) => {
+    const along = Math.min(1, Math.max(0, ((px - from.x) * dx + (pz - from.z) * dz) / span));
+    // The foot comes up out of the snow half way.
+    return { away: Math.hypot(px - from.x - dx * along, pz - from.z - dz * along) - width, strength: 0.45 + 1.1 * Math.abs(along - 0.5) };
+  };
+  const cut = cutOf(settings, share * Math.min(1, (settings.trackDepth - furrow) / furrow));
+  const box = { minX: Math.min(x, from.x) - width, minZ: Math.min(z, from.z) - width, maxX: Math.max(x, from.x) + width, maxZ: Math.max(z, from.z) + width };
+  return field.cut(box, outline, { ...cut, press: cut.press * 0.5, soft: cut.soft * 1.8 });
 }
 
 /** Distance from the middle of a line, to its left or right, and metres walked, for places near it. */

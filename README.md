@@ -31,11 +31,12 @@ damage is kept in projects, links, recipes and exports.
 ## V0.11 living snow
 
 - **Six kinds of snow** under Floor: fresh powder, wind-carved, old crust, wet, glacier snow, and the plain white cover of before. Fluffiness, blue light within, lumps, pillows, wind ridges, glitter, glaze and snow blowing over the ground are sliders, and snow on the rocks follows.
-- **Tracks:** boots, several people, a horse, a wolf, a sledge, a wagon road or a waded trench. They are pressed into real ground with raised rims and loose lumps, go round rocks, end at water, and can turn to slush or be snowed in again. In **Walk** you leave your own.
-- **Three scenes:** a powder ridge in low sun, a snowbound road and a whiteout. The six older snow scenes wear the new snow; *Plain white* brings their former cover back.
-- **Weather and light:** fine powder and blizzard, and three ambiences for any rock: winter sun, mountain shade and white storm. Homes can lie under deep snow.
+- **Tracks:** boots, several people, a horse, a wolf, a sledge, a wagon road or a waded trench. They are pressed into real ground with raised rims and loose lumps, go round rocks, end at water, and can turn to slush or be snowed in again. *Walk in this snow* sets you down in it: you sink in, plough a furrow and kick up powder.
+- **Powder in the wind:** plumes stream off the crests and sheets of loose snow run over the ground, glowing where the sun is behind them.
+- **Four scenes:** a sunrise with drifting powder, a powder ridge in low sun, a snowbound road and a whiteout. The six older snow scenes wear the new snow; *Plain white* brings their former cover back.
+- **Weather and light:** fine powder and blizzard, and four ambiences for any rock: sunrise on snow, winter sun, mountain shade and white storm. Homes can lie under deep snow.
 
-![V0.11: a wagon road through a snowed-in hamlet, footprints over a powder ridge, a storm and a mountain pass](docs/images/v0-11-showcase.jpg)
+![V0.11: powder streaming off a rock at sunrise, a wagon road through a snowed-in hamlet, footprints over a powder ridge and a storm](docs/images/v0-11-showcase.jpg)
 
 ## V0.10 ice caves and Gaussian splats
 
