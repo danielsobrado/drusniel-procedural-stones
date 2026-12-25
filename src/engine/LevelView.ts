@@ -4,12 +4,19 @@ import type { BuiltLevels } from '../preview/LevelStore';
 import { levelAt } from '../stones/DetailLevels';
 import { FIGURE_NAME } from './ScaleFigure';
 
+/** Place, normal, colour and texture coordinates of a vertex, and the three corners of a triangle, as they are uploaded. */
+const VERTEX_BYTES = 44;
+const TRIANGLE_BYTES = 6;
+
 /** A level by its place in the list, or the one that suits the distance. */
 export type LevelChoice = number | 'auto';
 
 export interface ShownLevel {
   readonly index: number;
   readonly triangles: number;
+  readonly vertices: number;
+  /** Room that an exported mesh of this level takes on the graphics card. */
+  readonly bytes: number;
   /** Metres from the camera to the middle of the scene. */
   readonly distance: number;
 }
@@ -94,7 +101,9 @@ export class LevelView {
       this.stage.updateMatrixWorld(true);
       stand.shade ??= this.shade(stand.group.children as THREE.Mesh[]);
     }
-    this.onShown({ index, distance, triangles: levels[index].triangles });
+    const { triangles, meshes } = levels[index];
+    const vertices = meshes.reduce((sum, { geometry }) => sum + (geometry as THREE.BufferGeometry).getAttribute('position').count, 0);
+    this.onShown({ index, distance, triangles, vertices, bytes: vertices * VERTEX_BYTES + triangles * TRIANGLE_BYTES });
   }
 
   /** Give the stage back to its own stones. The geometry stays with whoever built it. */

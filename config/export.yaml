@@ -1,0 +1,70 @@
+# Models for games: what the dialog offers, and what each engine starts with. Lengths in metres.
+
+# `note` says what to do with the file. Everything a target sets can be changed afterwards.
+targets:
+  web:
+    label: Web
+    note: For three.js. Give GLTFLoader the MeshoptDecoder. It reads all levels, and LOD objects are made from the names _LOD0, _LOD1 and so on.
+    picks: { layout: together, optimise: compressed, textures: '1024', collision: none, keep: '1', walkable: false }
+  unity:
+    label: Unity
+    note: Import with the glTFast package. Put the levels, one file each, into an LOD Group. For Compressed also add com.unity.meshopt.decompress.
+    picks: { layout: apart, optimise: quantised, textures: '1024', collision: light, keep: '1', walkable: true }
+  unreal:
+    label: Unreal
+    note: Plain files are the safe choice here. Import the first level, then add the others as LODs in the mesh editor.
+    picks: { layout: apart, optimise: none, textures: '1024', collision: hulls, keep: '1', walkable: false }
+  godot:
+    label: Godot
+    note: Godot turns the mesh ending in -colonly into collision and the one ending in -navmesh into navigation. It makes its own levels on import, so the first one is enough.
+    picks: { layout: apart, optimise: none, textures: '1024', collision: light, keep: '1', walkable: true }
+
+choices:
+  layout:
+    label: Files
+    options:
+      together: { label: One file, note: 'All levels in one GLB, with MSFT_lod and the names _LOD0, _LOD1 and so on. Viewers that know neither show the levels on top of each other.' }
+      apart: { label: File per level, note: A zip with a GLB for each level and the recipe. }
+  optimise:
+    label: Mesh data
+    options:
+      none: { label: Plain, note: 'Opens everywhere, and is the largest.' }
+      quantised: { label: Quantised, note: 'Smaller numbers in an order that graphics cards like. Needs KHR_mesh_quantization, and no decoder.' }
+      compressed: { label: Compressed, note: 'The smallest. Needs a decoder for EXT_meshopt_compression.' }
+  keep:
+    label: Simplify
+    options:
+      '1': { label: As built, note: '' }
+      '0.75': { label: 75 %, note: 'Drops triangles where the shape changes least, in every level.' }
+      '0.5': { label: 50 %, note: 'Drops triangles where the shape changes least, in every level.' }
+      '0.25': { label: 25 %, note: 'Drops triangles where the shape changes least, in every level. Edges get softer.' }
+  textures:
+    label: Textures
+    options:
+      full: { label: Full size, note: Lossless PNG. }
+      '1024': { label: '1024', note: Colour as JPEG and the rest as PNG. }
+      '512': { label: '512', note: Colour as JPEG and the rest as PNG. }
+      none: { label: None, note: Vertex colours only. }
+  collision:
+    label: Collision
+    options:
+      none: { label: None, note: '' }
+      light: { label: Light mesh, note: 'The last level with far fewer triangles, named -colonly. Good to walk on.' }
+      mesh: { label: Mesh, note: 'All triangles of the last level, named -colonly.' }
+      hulls: { label: Hulls (UCX_), note: 'A convex hull round every rock of the last level, for Unreal. Openings and ledges are filled in, so use a mesh for carved rock.' }
+
+switches:
+  walkable: { label: Walkable surface, note: 'A mesh ending in -navmesh with everything flat enough to stand on, for the navigation of the engine to start from.' }
+  ground: { label: Ground round the rock, note: 'The ground as it lies on stage, with its colour picture.' }
+
+# Most triangles of the light collision mesh, and how far it may leave the rock, in metres.
+collision: { triangles: 4000, error: 0.35 }
+# Bits kept of texture coordinates when compressed.
+uvBits: 14
+# How much colours and normals count when triangles are dropped.
+weights: { normal: 0.6, color: 0.35, uv: 0.4 }
+# Room over a walkable place, the smallest one worth keeping in square metres, and how far the ground reaches, in radii of the scene.
+walkable: { headroom: 1.8, least: 1.2 }
+ground: { reach: 1.8 }
+# Milliseconds from the last change until sizes are measured.
+settle: 350

@@ -7,7 +7,8 @@ export const GLB_TYPE = 'model/gltf-binary';
 /** Objects as binary glTF. */
 export async function writeGlb(
   objects: readonly THREE.Object3D[],
-  plugins: readonly ((writer: GLTFWriter) => GLTFExporterPlugin)[] = []
+  plugins: readonly ((writer: GLTFWriter) => GLTFExporterPlugin)[] = [],
+  maxTextureSize = Infinity
 ): Promise<ArrayBuffer> {
   if (objects.length === 0) {
     throw new Error('Nothing to export.');
@@ -16,7 +17,8 @@ export async function writeGlb(
   plugins.forEach((plugin) => exporter.register(plugin));
   const result = await exporter.parseAsync(objects as THREE.Object3D[], {
     binary: true,
-    onlyVisible: true
+    onlyVisible: true,
+    maxTextureSize
   });
   if (!(result instanceof ArrayBuffer)) {
     throw new Error('GLB export did not produce binary output.');

@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.12 and is deployed: pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.13 and is deployed: carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -42,6 +42,13 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 - `src/sculpt/SculptPull.ts`: lumps, centre of gravity and pulls, always worked out from the rock before the pull, so a changed reach can repeat it.
 - `src/engine/SculptHandles.ts`: dots and reach ring. Settings in `sculpting` of `interface.yaml`.
 - `src/mine/mineObstacle.ts` and `toolStrength.ts` decide what can be mined and with what.
+
+## Carving and export, where things are
+
+- `config/carving.yaml`; `src/world/stones/carve/`: `CarveField` (distance to what is taken out), `RockWork` (carvings and trails as one step in `FormationMesh`),
+  `suggestCarves` (places found by rays). `src/app/CarveSession.ts` and `src/engine/CarveController.ts` are the tool. Carvings live in `formation.carves`.
+- `config/export.yaml` holds engine targets, choices and their texts. `src/export/ModelExport.ts` builds, `optimiseGlb.ts` rewrites the GLB with meshopt,
+  `measureGlb.ts` reads the sizes. What was measured is the file that is saved.
 
 ## Owner's standing decisions
 

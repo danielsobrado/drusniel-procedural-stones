@@ -59,4 +59,5 @@ others:
   - { label: Walking knight, by: Kay Lousberg (KayKit Adventurers), licence: CC0 }
   - { label: three.js and three-mesh-bvh, by: their contributors, licence: MIT }
   - { label: Spark splat renderer, by: World Labs, licence: MIT }
+  - { label: meshoptimizer, by: Arseny Kapoulkine, licence: MIT }
   - { label: Rapier physics, by: Dimforge, licence: Apache-2.0 }

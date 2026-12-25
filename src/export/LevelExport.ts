@@ -6,6 +6,9 @@ import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { LevelSpec } from '../stones/DetailLevels';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import { writeGlb } from './exporters';
+import { GROUND } from './measureGlb';
+import { COLLISION, WALKABLE } from './optimiseGlb';
+import { walkableSurface } from './walkableSurface';
 import { lodPlugin } from './LodExtension';
 import { createExportSkin, type ExportSkin, type ExportTextures } from './TexturedStoneExport';
 
@@ -18,8 +21,8 @@ export const EXPORT_LAYOUTS = ['together', 'apart'] as const;
 /** Every level in one file, or a file for each. */
 export type ExportLayout = (typeof EXPORT_LAYOUTS)[number];
 
-export const COLLISION_KINDS = ['none', 'hulls', 'mesh'] as const;
-/** Convex hulls named `UCX_…`, or the coarsest mesh named `…-colonly`. */
+export const COLLISION_KINDS = ['none', 'hulls', 'mesh', 'light'] as const;
+/** Convex hulls named `UCX_…`, or the coarsest mesh named `…-colonly`, which `light` marks for `optimiseGlb` to thin out. */
 export type CollisionKind = (typeof COLLISION_KINDS)[number];
 
 export interface LevelExportOptions {
@@ -33,6 +36,12 @@ export interface LevelExportOptions {
   readonly own?: ExportTextures;
   /** Trails and homes, written as empty nodes. */
   readonly places?: TrailPlan;
+  /** The ground round the rocks, in its own material. */
+  readonly ground?: THREE.Mesh;
+  /** Steepest slope, in degrees, of a surface to walk on; absent for none. */
+  readonly maxSlope?: number;
+  /** Longest side of a picture. */
+  readonly textureSize?: number;
 }
 
 export interface ExportFile {
@@ -106,7 +115,37 @@ function collisionNodes(
   };
   return kind === 'hulls'
     ? shapes.map((shape, index) => named(shape, `UCX_${nearest}_${String(index).padStart(2, '0')}`))
-    : [named(merged(shapes), `${base}-colonly`)];
+    : [named(merged(shapes), `${base}${COLLISION}`)];
+}
+
+/** Bare triangles of the rocks where they stand. */
+function solidOf(meshes: readonly THREE.Mesh[]): THREE.BufferGeometry[] {
+  return meshes.map((stone) => {
+    const { geometry } = stone as THREE.Mesh<THREE.BufferGeometry>;
+    const count = geometry.getAttribute('position').count;
+    const bare = new THREE.BufferGeometry().setAttribute('position', geometry.getAttribute('position'));
+    const index = geometry.getIndex()?.array ?? Array.from({ length: count }, (_, at) => at);
+    return placed(bare.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1)), stone);
+  });
+}
+
+function walkableNodes(meshes: readonly THREE.Mesh[], ground: THREE.Mesh | undefined, base: string, maxSlope: number, material: THREE.Material): THREE.Object3D[] {
+  const solid = merged(solidOf(ground === undefined ? meshes : [...meshes, ground]));
+  const found = walkableSurface(solid, maxSlope);
+  solid.dispose();
+  if (found === undefined) {
+    return [];
+  }
+  const node = new THREE.Mesh(found.geometry, material);
+  node.name = `${base}${WALKABLE}`;
+  node.userData = { maxSlope, area: Math.round(found.area) };
+  return [node];
+}
+
+function groundNode(ground: THREE.Mesh, base: string): THREE.Mesh {
+  const node = new THREE.Mesh((ground.geometry as THREE.BufferGeometry).clone(), ground.material);
+  node.name = `${base}${GROUND}`;
+  return node;
 }
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
@@ -151,18 +190,23 @@ function disposeNode(root: THREE.Object3D): void {
 /** Write levels as binary glTF: all in one file with MSFT_lod and `_LODn` names, or a file each. */
 export async function exportLevels(
   levels: readonly ExportLevel[],
-  { name, layout, collision, joined, surface, own, places }: LevelExportOptions
+  { name, layout, collision, joined, surface, own, places, ground, maxSlope, textureSize }: LevelExportOptions
 ): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
   }
-  const skin = createExportSkin(surface, own);
+  const skin = createExportSkin(surface, own, textureSize !== undefined);
   const ghost = new THREE.MeshStandardMaterial();
   ghost.name = 'collision';
   const single = levels.length === 1;
   const nameOf = (index: number): string => (single ? name : `${name}_LOD${index}`);
-  const collisionOf = (nearest: string): THREE.Object3D[] =>
-    collisionNodes(levels[levels.length - 1].meshes, name, nearest, collision, ghost);
+  const last = levels[levels.length - 1].meshes;
+  const extras = (nearest: string): THREE.Object3D[] => [
+    ...collisionNodes(last, name, nearest, collision, ghost),
+    ...(maxSlope === undefined ? [] : walkableNodes(last, ground, name, maxSlope, ghost)),
+    ...(ground === undefined ? [] : [groundNode(ground, name)]),
+    ...placeNodes(places)
+  ];
   try {
     const together = layout === 'together' || single;
     const files: ExportFile[] = [];
@@ -172,9 +216,9 @@ export async function exportLevels(
       root.name = name;
       const first = levels.indexOf(chosen[0]);
       const nodes = chosen.map(({ meshes }, index) => levelNode(meshes, nameOf(first + index), skin, joined));
-      root.add(...nodes, ...(first === 0 ? [...collisionOf(nameOf(0)), ...placeNodes(places)] : []));
+      root.add(...nodes, ...(first === 0 ? extras(nameOf(0)) : []));
       const plugins = nodes.length > 1 ? [lodPlugin(nodes, chosen)] : [];
-      files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins)) });
+      files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins, textureSize)) });
       disposeNode(root);
     }
     return files;

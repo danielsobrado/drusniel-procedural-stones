@@ -28,6 +28,16 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.13 carving, and models for games
+
+- **Carve a formation:** the pencil opens Crack, Opening, Ledge and Plateau for every cliff, tor and column field. Tap the rock, then drag the dot to move it and the ring to size it. *Suggest* finds places by itself: clefts, a way through where the rock is thin, or ledges that climb the rock in jumps.
+- **Kept as settings:** carvings are cut into the solid before it is meshed, so every level of detail, mining, walking, links and library recipes have them.
+- **Export for an engine:** one tap for Web, Unity, Unreal or Godot sets files, collision, textures and mesh data. Every level shows its triangles, vertices and measured size, and the total says what goes to meshes, textures and collision, and how much graphics memory it takes.
+- **Smaller models:** meshopt ordering, quantised or compressed meshes, simplifying to 75, 50 or 25 %, and textures of 1024 or 512 pixels.
+- **More in the file:** a light collision mesh, the walkable surface as a start for navigation, and the ground round the rock.
+
+![V0.13: ledges cut up a canyon tower, the walkable surface of an exported model, an opening being carved, and the export dialog with sizes](docs/images/v0-13-showcase.jpg)
+
 ## V0.12 pulling masses, and a quicker Lab
 
 - **Masses:** the new first tool of Sculpt puts a dot on each lump of a rock and a larger one on its centre of gravity. Pull a lump and it moves as a whole; pull the centre and the rock leans, rises or settles while its foot and its volume stay.

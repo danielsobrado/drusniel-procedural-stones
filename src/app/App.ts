@@ -3,6 +3,9 @@ import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelVie
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
 import { exportCave } from '../cave/CaveExport';
+import { EXPORT_CONFIG } from '../config/exportConfig';
+import { buildModel, type Model } from '../export/ModelExport';
+import { countText, sizeText } from '../ui/ExportDialog';
 import { exportLevels, trianglesOf, zipFiles, type ExportFile } from '../export/LevelExport';
 import { withAddedLevel } from '../stones/DetailLevels';
 import { floorAtSize, recipeAtSize, viewAtSize } from '../stones/SceneSize';
@@ -209,6 +212,8 @@ export class App {
   private readonly levelView: LevelView;
   private readonly levelBar: LevelBar;
   private readonly exportDialog: ExportDialog;
+  private measuring = 0;
+  private model: { readonly key: string; readonly made: Promise<Model> } | null = null;
   /** Level of detail looked at, or null while the stage shows its own stones. */
   private levelChoice: LevelChoice | null = null;
   /** A formation slider is being dragged, so a coarse mesh is enough. */
@@ -388,7 +393,7 @@ export class App {
       },
       onClose: () => this.leaveLevels()
     });
-    this.exportDialog = new ExportDialog(root, (choice) => void this.exportChosen(choice));
+    this.exportDialog = new ExportDialog(root, (choice) => void this.exportChosen(choice), (choice) => this.measureSoon(choice));
 
     this.splats = new SplatSession({
       renderer: this.renderer,
@@ -2009,8 +2014,8 @@ export class App {
     }
   }
 
-  private tellLevel({ index, triangles, distance }: ShownLevel): void {
-    this.levelBar.tell(`Level ${index + 1}: ${triangles.toLocaleString('en')} triangles, seen from ${Math.round(distance)} m`);
+  private tellLevel({ triangles, vertices, bytes, distance }: ShownLevel): void {
+    this.levelBar.tell(`${countText(triangles)} triangles, ${countText(vertices)} vertices, ${sizeText(bytes)} on the graphics card. Seen from ${Math.round(distance)} m`);
   }
 
   private toggleLevels(): void {
@@ -2081,19 +2086,56 @@ export class App {
     }
   }
 
-  private async exportChosen({ levels: chosen, lit, ...options }: ExportChoice): Promise<void> {
+  /** Work out how large the chosen model gets, once the choice has settled. */
+  private measureSoon(choice: ExportChoice): void {
+    window.clearTimeout(this.measuring);
+    this.exportDialog.measure(null);
+    this.measuring = window.setTimeout(() => {
+      const wanted = this.modelFor(choice);
+      wanted.then(
+        ({ sizes }) => {
+          if (this.model?.made === wanted && this.exportDialog.isOpen) {
+            this.exportDialog.measure(sizes);
+          }
+        },
+        (error: unknown) => {
+          console.error(error);
+          this.shell.toast(error instanceof Error ? error.message : 'The model could not be measured.', 'error');
+        }
+      );
+    }, EXPORT_CONFIG.settle);
+  }
+
+  /** The model of a choice; what was measured is what gets saved. */
+  private modelFor(choice: ExportChoice): Promise<Model> {
     const { state } = this.state;
+    const key = JSON.stringify([this.sceneKey(state, false), state.surface, state.floor, state.stages, state.walk.maxSlope, choice]);
+    if (this.model?.key !== key) {
+      const { cave, floor } = this.renderer;
+      const made = this.levels.build(state).then(({ levels }) =>
+        buildModel(
+          {
+            levels, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
+            cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach), ...this.exportSkin(state)
+          },
+          choice
+        )
+      );
+      this.model = { key, made };
+    }
+    return this.model.made;
+  }
+
+  private async exportChosen(choice: ExportChoice): Promise<void> {
+    const { state } = this.state;
+    window.clearTimeout(this.measuring);
     this.exportDialog.setWorking(true);
     try {
-      const { levels } = await this.levels.build(state);
-      const name = this.exportName(state);
-      const picked = chosen.map((index) => levels[index]);
-      const files = this.renderer.cave.shown
-        ? await exportCave(picked, this.renderer.cave, { ...options, name, lit })
-        : await exportLevels(picked, { ...options, name, ...this.exportSkin(state) });
+      const { files } = await this.modelFor(choice);
       if (files.length === 1) {
         downloadBlob(new Blob([files[0].data], { type: GLB_TYPE }), files[0].name);
       } else {
+        const name = this.exportName(state);
         const recipe = new TextEncoder().encode(serializeRockRecipe(recipeFromProject(state)));
         const zip = zipFiles([...files, { name: `${name}.stone.json`, data: recipe }]);
         downloadBlob(new Blob([zip], { type: 'application/zip' }), `${name}-levels.zip`);
@@ -2104,6 +2146,7 @@ export class App {
       console.error(error);
       this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');
     } finally {
+      this.model = null;
       this.exportDialog.setWorking(false);
     }
   }

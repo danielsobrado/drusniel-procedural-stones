@@ -172,6 +172,11 @@
       "licence": "MIT"
     },
     {
+      "label": "meshoptimizer",
+      "by": "Arseny Kapoulkine",
+      "licence": "MIT"
+    },
+    {
       "label": "Rapier physics",
       "by": "Dimforge",
       "licence": "Apache-2.0"

@@ -98,4 +98,11 @@ export class CollisionWorld {
     this.ray.direction.set(0, -1, 0);
     return this.bvh.raycastFirst(this.ray, THREE.DoubleSide)?.distance ?? Infinity;
   }
+
+  /** Metres of room above a place. */
+  public rise(x: number, y: number, z: number): number {
+    this.ray.origin.set(x, y, z);
+    this.ray.direction.set(0, 1, 0);
+    return this.bvh.raycastFirst(this.ray, THREE.DoubleSide)?.distance ?? Infinity;
+  }
 }
