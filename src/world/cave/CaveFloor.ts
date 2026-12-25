@@ -49,7 +49,7 @@ export class CaveFloor {
   }
 
   public stones(): readonly CaveStone[] {
-    const { controls: { stones, blocks, length, frozen }, half } = this.cave;
+    const { controls: { stones, blocks, length, frozen, flutes }, half } = this.cave;
     const random = StoneRandom.fromSeed(this.cave.seed).fork('cave-stones');
     const all: CaveStone[] = [];
     const add = (x: number, z: number, radius: number, sink: number, ice = 0): void => {
@@ -61,6 +61,18 @@ export class CaveFloor {
         });
       }
     };
+    // Broken rock lies in a row along the near bank, half buried, with rubble gathered round it.
+    for (let index = 0; index < 7 * stones * flutes; index += 1) {
+      const z = half * (0.36 - index * 0.085) + random.signed(0.12);
+      const [middle, wide] = this.stream(z);
+      const [x, radius] = [middle - wide + 0.25 + random.signed(0.22), random.range(0.2, 0.46)];
+      add(x, z, radius, 0.02);
+      all[all.length - 1] = { ...all[all.length - 1], form: 1 + 2 * Math.floor(random.range(0, 3)) };
+      for (let near = 0; near < 9; near += 1) {
+        const [turn, away] = [random.range(0, Math.PI * 2), radius * random.range(0.9, 1.9)];
+        add(x + Math.cos(turn) * away, z + Math.sin(turn) * away, 0.03 + random.range(0, 1) ** 2 * 0.11, 0.05);
+      }
+    }
     // A string of larger stones along the near bank, thinning out into the water.
     for (let index = 0; index < 15 * stones; index += 1) {
       const z = -half * 0.75 + random.range(0, 1) * length * 0.62;

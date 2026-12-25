@@ -18,7 +18,7 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
     ambience: 'cave-golden',
     seed: 7,
-    formation: { caveFlutes: 1 }
+    formation: { caveFlutes: 1, caveMouth: 7.4, height: 4.4, caveLayers: 0.7, caveChambers: 1, caveBulges: 3 }
   },
   {
     ...CAVE,

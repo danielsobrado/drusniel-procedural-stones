@@ -227,9 +227,12 @@ varying vec2 vPlace;
 void main() {
   float away = length(vPlace);
   float turn = atan(vPlace.y, vPlace.x) + 0.2;
-  float rays = pow(abs(cos(turn * 7.0)), 60.0) * (0.55 + 0.45 * cos(turn * 3.0 + 1.0)) + 0.35 * pow(abs(cos(turn * 7.0 + 1.1)), 90.0);
-  float light = 0.55 * exp(-away * away * 900.0) + 0.09 * exp(-away * 15.0) + rays * 0.3 * exp(-away * 11.0);
-  gl_FragColor = vec4(uColor * light * smoothstep(1.0, 0.6, away) * uShown, 1.0);
+  // Uneven rays: each has its own length, and most are hardly there.
+  float ray = turn * 2.86;
+  float own = fract(sin(floor(ray + 0.5) * 91.7) * 4375.5);
+  float rays = pow(abs(cos(ray * 3.14159)), 90.0) * own * own * exp(-away * mix(46.0, 15.0, own));
+  float light = 0.5 * exp(-away * away * 2600.0) + 0.16 * exp(-away * 26.0) + 0.035 * exp(-away * 7.0) + rays * 0.32;
+  gl_FragColor = vec4(uColor * light * vec3(1.0, 0.8, 0.5) * smoothstep(1.0, 0.6, away) * uShown, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
