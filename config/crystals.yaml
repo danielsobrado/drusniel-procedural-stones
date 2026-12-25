@@ -23,8 +23,8 @@ species:
   emerald: { label: Emerald, habit: column, absorb: [9, 0.9, 5], zone: 0, milk: 0.35, veils: 1.2, body: [0.4, 0.85, 0.6], bend: 1.58, glow: [0.06, 0.9, 0.38], ember: 0.16 }
   ruby: { label: Ruby, habit: column, absorb: [0.7, 13, 9], zone: 0, milk: 0.3, veils: 0.9, body: [0.9, 0.3, 0.36], bend: 1.76, glow: [1, 0.05, 0.1], ember: 0.2 }
   fluorite: { label: Fluorite, habit: cube, absorb: [3.4, 0.8, 1.5], zone: 0.6, milk: 0.3, veils: 0.5, body: [0.6, 0.86, 0.8], bend: 1.43, glow: [0.15, 0.85, 0.7], ember: 0.14 }
-  azure: { label: Azure glow, habit: point, absorb: [7.5, 1.5, 0.3], zone: 0, milk: 0.45, veils: 1.1, body: [0.2, 0.7, 1], bend: 1.5, glow: [0.012, 0.4, 1], ember: 0.34 }
-  dusk: { label: Dusk glow, habit: point, absorb: [0.9, 6.5, 0.7], zone: 0, milk: 0.45, veils: 1, body: [0.85, 0.5, 1], bend: 1.5, glow: [0.72, 0.06, 0.95], ember: 0.34 }
+  azure: { label: Azure glow, habit: point, absorb: [8, 2, 0.4], zone: 0, milk: 0.16, veils: 0.9, body: [0.12, 0.6, 1], bend: 1.5, glow: [0.012, 0.4, 1], ember: 0.36 }
+  dusk: { label: Dusk glow, habit: point, absorb: [0.9, 6.5, 0.7], zone: 0, milk: 0.18, veils: 1, body: [0.85, 0.5, 1], bend: 1.5, glow: [0.72, 0.06, 0.95], ember: 0.42 }
 
 # Growth in a cave; lengths in metres, counts at amount 1.
 growth:

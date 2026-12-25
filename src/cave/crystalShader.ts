@@ -133,6 +133,9 @@ void main() {
   float bounce = pow((1.0 - inside.w) / (1.0 + inside.w), 2.0);
   float mirror = bounce + (1.0 - bounce) * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
   vec3 color = gemAround(vWorld, reflect(view, n)) * mirror;
+  // Every face has a brightness of its own, by the way it is turned.
+  float turned = 0.5 + 0.5 * dot(vFacing, normalize(vec3(0.45, 0.75, 0.5) - view * 0.4));
+  float faced = mix(0.28, 1.5, turned * turned);
 
   vec3 ray = refract(view, n, 1.0 / inside.w);
   vec3 at = vLocal;
@@ -164,9 +167,10 @@ void main() {
     float fog = 1.0 - exp(-dense * span);
     float crack = gemCrack(at, end, own) * inside.z * uGemClear;
     vec3 tint = exp(-absorb * span * mix(1.0, 0.12 + 1.5 * smoothstep(0.12, 0.7, height), inside.x));
-    // Light the crystal gives off itself: strongest in its heart and where flaws scatter it.
-    vec3 ember = glow * uGemEmber[kind] * (0.55 + 1.5 * veil + 0.9 * (1.0 - height) + 1.2 * crack) * min(span * 1.6, 1.0);
-    vec3 scattered = body * (fall * 0.55 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
+    // Light the crystal gives off itself: deep and dark at the root, bright in its heart towards the tip.
+    float heart = smoothstep(0.02, 0.6, height) * (0.55 + 0.6 * smoothstep(0.17, 0.0, length(middle.xz)));
+    vec3 ember = glow * uGemEmber[kind] * (0.16 + 1.5 * heart + 1.1 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * (turn < 0.5 ? faced : 1.0);
+    vec3 scattered = body * faced * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
     left *= tint * (1.0 - fog);
     color += left * crack * (fall * 0.5 + glow * 0.12 + 0.08 * gemSoft(caveGems(world))) * (0.7 + 0.6 * cos(vec3(0.0, 2.1, 4.2) + dot(end, vec3(9.0, 23.0, 7.0))));

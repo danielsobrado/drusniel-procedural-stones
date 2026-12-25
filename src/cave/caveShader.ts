@@ -190,7 +190,11 @@ vec3 caveFall(vec3 p, vec3 n, vec4 at) {
   light *= mix(0.42, 1.0, smoothstep(0.0, 1.3, at.x));
   vec3 to = uCaveLamp.xyz - p;
   if (uGemLit > 0.5) {
-    light += caveGems(p + n * 0.1) * (0.22 + 0.78 * max(dot(n, caveGemWay(p + n * 0.25)), 0.0));
+    // The eye gets used to one strong colour, so stone keeps some of its own.
+    vec3 gems = caveGems(p + n * 0.1);
+    gems = mix(gems, vec3(max(gems.r, max(gems.g, gems.b))) * vec3(0.62, 0.55, 0.48), 0.45);
+    float turned = dot(n, caveGemWay(p + n * 0.25));
+    light += gems * (0.07 + 1.15 * pow(max(turned * 0.85 + 0.15, 0.0), 1.4));
   }
   return light + caveLampAt(p) * max(dot(n, normalize(to)), 0.0);
 }

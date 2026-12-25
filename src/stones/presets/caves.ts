@@ -98,10 +98,10 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     description: 'Great blue crystals glow over a black lake deep under the rock, with their light in mist and water.',
     tags: ['formation', 'crystal', 'cave', 'underground', 'water', 'glow', 'scene', 'world'],
     ambience: 'cave-deep',
-    seed: 88,
+    seed: 131,
     formation: { height: 7, caveWidth: 14, caveStream: 1.7, cavePillars: 2, caveCrystals: 1.5, caveCrystalSize: 2.6, caveCrystalRoof: 0.45, caveCrystalMix: 0.14, caveCoat: 0.35, caveStones: 0.6 },
     cave: { crystal: 'azure', second: 'amethyst', glow: 1.1, mist: 0.006, ripples: 0.5, motes: 1 },
-    view: { azimuth: 3, elevation: -1, distance: 7.8, target: [-0.3, 2.4, 1], fov: 55 }
+    view: { azimuth: 0, elevation: -1, distance: 8.4, target: [0, 2.4, 1], fov: 58 }
   },
   {
     ...DELVE,

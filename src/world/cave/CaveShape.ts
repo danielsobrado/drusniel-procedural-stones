@@ -368,9 +368,12 @@ export class CaveShape {
       const top = 0.2 + 0.3 * fieldNoise(x * 0.8, side, z * 0.7, this.seed + 103) + 0.35 * clamp01((Math.abs(dx) - half + wide) / 1.6);
       air = -smoothMin(-air, Math.max((y - top) * 0.8, half - wide - Math.abs(dx) + Math.max(0, y) * 0.5), 0.3);
     }
+    const { rock } = this.controls;
     for (const { x: px, z: pz, radius, middle, lean } of this.columns) {
       const away = (y - middle) / Math.max(middle, 0.5);
-      const wide = radius * (0.72 + 0.6 * away * away);
+      // Pillars of rock have grown from drips: fluted, and spread out at foot and head.
+      const flutes = rock > 0 ? 0.13 * Math.abs(Math.sin(Math.atan2(z - pz, x - px) * 3.5 + fieldNoise(px, y * 0.5, pz, this.seed + 115) * 5)) + 0.5 * Math.abs(away) ** 5 : 0;
+      const wide = radius * (0.72 + 0.6 * away * away + flutes);
       const bent = (fieldNoise(px + 5, y * 0.6, pz, this.seed + 91) - 0.5) * 0.5;
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
     }
@@ -470,7 +473,7 @@ export class CaveShape {
     const beds = (hash(at, joint, seed + 7) - 0.5) * 0.85 + (lip - 0.5) * 0.5;
     const crag = Math.abs(fieldNoise(x * 0.8, y * 0.8, z * 0.8, seed + 112) - 0.5) * 2.4 - 0.4;
     const grain = (fieldNoise(x * 2.7, y * 2.7, z * 2.7, seed + 113) - 0.5) * 0.45 + (fieldNoise(x * 6.1, y * 6.1, z * 6.1, seed + 114) - 0.5) * 0.18;
-    return (beds + crag + grain) * scallopDepth * 1.5 * (1 - 0.4 * this.stillness(x, y, z));
+    return (beds + crag + grain) * scallopDepth * 1.5 * (1 - 0.8 * this.stillness(x, y, z));
   }
 
   private walls(x: number, y: number, z: number): number {
