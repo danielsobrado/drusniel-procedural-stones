@@ -184,6 +184,30 @@ export class TrackField {
     }
   }
 
+  /** Let whatever stands steeper than a slope slide down once; nothing is lost on the way. */
+  public slide({ minX, minZ, maxX, maxZ }: Box, repose: number): void {
+    const { heights, press, texels, texel, half, middle } = this;
+    const at = (value: number, axis: 0 | 1): number => Math.min(texels - 2, Math.max(1, Math.round((value - middle[axis] + half) / texel)));
+    const [fromX, toX, fromZ, toZ] = [at(minX, 0), at(maxX, 0), at(minZ, 1), at(maxZ, 1)];
+    const most = repose * texel;
+    for (let row = fromZ; row < toZ; row += 1) {
+      for (let column = fromX; column < toX; column += 1) {
+        const here = row * texels + column;
+        for (const there of [here + 1, here + texels]) {
+          const over = heights[here] - heights[there];
+          if (Math.abs(over) > most) {
+            const moved = (over - Math.sign(over) * most) * 0.4;
+            heights[here] -= moved;
+            heights[there] += moved;
+            // What has slid lies loose.
+            const lower = moved > 0 ? there : here;
+            press[lower] *= 0.93;
+          }
+        }
+      }
+    }
+  }
+
   /** Tiles that a box touches. */
   public tilesIn({ minX, minZ, maxX, maxZ }: Box): number[] {
     const at = (value: number, axis: 0 | 1): number =>

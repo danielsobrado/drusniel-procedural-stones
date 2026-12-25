@@ -22,6 +22,7 @@ uniform float uAmount;
 uniform vec3 uWind;
 uniform vec2 uPlume;
 uniform float uKickLife;
+uniform float uKickSize;
 varying vec2 vCorner;
 varying vec3 vRay;
 varying float vShow;
@@ -51,10 +52,10 @@ void main() {
     vFresh = 1.0;
     float out_ = 1.0 - pow(1.0 - vAge, 2.5);
     float turn = roll.x * 6.2831853;
-    place += vec3(sin(turn), 0.0, cos(turn)) * out_ * 0.28 * (0.4 + roll.y);
+    place += vec3(sin(turn), 0.0, cos(turn)) * out_ * 0.28 * (0.4 + roll.y) * uKickSize;
     place.y += 0.05 + out_ * 0.3 * roll.z - vAge * vAge * 0.16;
     place += uWind * vAge * uKickLife * 0.25;
-    size = mix(0.1, 0.55, out_) * (0.6 + 0.6 * roll.w);
+    size = mix(0.1, 0.55, out_) * (0.6 + 0.6 * roll.w) * uKickSize;
   } else {
     float period = mix(2.6, 5.4, roll.x);
     float phase = uTime / period + roll.y;
@@ -94,6 +95,8 @@ uniform vec3 uShade;
 uniform vec3 uLight;
 /** Share of light sent on towards a viewer who looks into the sun. */
 uniform float uGlow;
+/** Brightness of powder from feet beside that in the wind. */
+uniform float uKickBright;
 varying vec2 vCorner;
 varying vec3 vRay;
 varying float vShow;
@@ -129,7 +132,7 @@ void main() {
   float span = length(vRay);
   float facing = max(dot(vRay / span, labAir[2].xyz), 0.0);
   float through = pow(facing, 5.0) * uGlow;
-  vec3 color = mix(uShade, uLight, clamp(0.5 + 0.25 * wisps + through + 0.35 * vFresh, 0.0, 1.0)) * (1.0 + 0.25 * through);
+  vec3 color = mix(uShade, uLight, clamp(0.5 + 0.25 * wisps + through + uKickBright * vFresh, 0.0, 1.0)) * (1.0 + 0.25 * through);
   color = mix(color, airColor(vRay / span), airShare(vRay, span) * 0.8);
   gl_FragColor = vec4(min(color, 1.0), min(thick * vShow * (1.0 + 0.9 * through), 0.9));
 }
@@ -144,6 +147,8 @@ export interface PowderLook {
   readonly light: THREE.Color;
   readonly shade: THREE.Color;
   readonly full: boolean;
+  /** Dust from feet, where it differs from that of snow: seconds it hangs, its size and brightness. */
+  readonly kick?: { readonly life: number; readonly size: number; readonly bright: number };
 }
 
 /** Snow dust: plumes off the crests, sheets over the ground, and puffs from feet. */
@@ -180,6 +185,8 @@ export class Powder {
         uAmount: { value: 0 },
         uWind: { value: new THREE.Vector3() },
         uPlume: { value: new THREE.Vector2(...SNOW_CONFIG.powder.size) },
+        uKickSize: { value: 1 },
+        uKickBright: { value: SNOW_CONFIG.powder.kickBright },
         uKickLife: { value: SNOW_CONFIG.powder.kickLife },
         uShade: { value: new THREE.Color() },
         uLight: { value: new THREE.Color() },
@@ -207,9 +214,12 @@ export class Powder {
     }
   }
 
-  public set({ amount, wind, light, shade, full }: PowderLook): void {
-    const { most, kicks } = SNOW_CONFIG.powder;
+  public set({ amount, wind, light, shade, full, kick }: PowderLook): void {
+    const { most, kicks, kickLife, kickBright } = SNOW_CONFIG.powder;
     const { uniforms } = this.mesh.material;
+    uniforms.uKickLife.value = kick?.life ?? kickLife;
+    uniforms.uKickSize.value = kick?.size ?? 1;
+    uniforms.uKickBright.value = kick?.bright ?? kickBright;
     uniforms.uAmount.value = amount;
     uniforms.uWind.value.copy(wind);
     uniforms.uLight.value.copy(light);
@@ -258,6 +268,6 @@ export class Powder {
 
   private refresh(): void {
     const age = (this.mesh.material.uniforms.uTime.value as number) - this.kickedAt;
-    this.mesh.visible = this.plumes > 0 || (age >= 0 && age < SNOW_CONFIG.powder.kickLife);
+    this.mesh.visible = this.plumes > 0 || (age >= 0 && age < (this.mesh.material.uniforms.uKickLife.value as number));
   }
 }

@@ -31,6 +31,7 @@ const NOON = {
 
 const STORM = {
   ambience: 'dust-storm',
+  snow: { kind: 'sand', streaming: 0.9 },
   floor: { ...DESERT_FLOOR, brightness: 0.6, tintHue: 16, tintDepth: 0.85 }
 } as const satisfies Partial<StonePreset>;
 
@@ -40,6 +41,7 @@ const DESERT_BASE = {
   mode: 'cluster',
   sky: 'sky',
   floor: DESERT_FLOOR,
+  snow: { kind: 'sand' },
   stages: DESERT_STAGES,
   source: BEDDED_KIT
 } as const satisfies Partial<StonePreset>;

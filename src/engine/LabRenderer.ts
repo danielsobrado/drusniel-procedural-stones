@@ -18,7 +18,11 @@ import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook } from '../config/caveConfig
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { PostChain } from '../ambience/PostChain';
 import { planPost } from '../ambience/PostPlan';
+import { SNOW_CONFIG } from '../config/snowConfig';
+import { Falls } from '../snow/Falls';
+import { Grains } from '../snow/Grains';
 import { Powder, POWDER_NAME } from '../snow/Powder';
+import type { PowderStage } from '../snow/powderSources';
 import { Weather, WEATHER_NAME, type WeatherView } from '../ambience/Weather';
 import type {
   EnvironmentPreset,
@@ -227,6 +231,9 @@ export class LabRenderer {
   private readonly weather = new Weather();
   /** Snow dust in the wind and from feet. */
   public readonly powder = new Powder();
+  /** Sand or snow that runs off ledges, and grains from feet. */
+  private readonly falls = new Falls();
+  private readonly grains = new Grains();
   /** Prepares the stage for every picture and may have it painted more than once, each time in part. */
   public painter: ((paint: () => void) => void) | null = null;
   private post: PostSettings | null = null;
@@ -301,7 +308,7 @@ export class LabRenderer {
 
     this.scene.add(this.floor.mesh);
     this.scene.add(this.skyDome.mesh);
-    this.scene.add(this.weather.mesh, this.powder.mesh);
+    this.scene.add(this.weather.mesh, this.powder.mesh, this.falls.mesh, this.grains.mesh);
     this.gpuTimer = new GpuTimer(
       this.renderer.getContext() as WebGL2RenderingContext,
       (milliseconds) => this.gpuListener?.(milliseconds)
@@ -492,13 +499,22 @@ export class LabRenderer {
     this.post = post;
   }
 
-  private setPowder({ powder, wind }: WeatherSettings, { reach, windBearing }: Omit<WeatherView, 'full'>): void {
+  /** A foot comes down in loose ground at a place: dust, and on sand single grains. */
+  public kickUp(x: number, y: number, z: number, heading: number, strength: number): void {
+    this.powder.kick(x, y, z, strength);
+    if (this.floor.dust !== undefined) {
+      this.grains.kick(x, y, z, heading, strength);
+    }
+  }
+
+  private setPowder({ powder, falls, wind }: WeatherSettings, { reach, windBearing }: Omit<WeatherView, 'full'>): void {
     const { powder: dust } = this;
     const stones = this.stoneGroup.children.filter(
       (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME && child.name !== FIGURE_NAME
     );
     const towards = [-Math.sin(windBearing * DEGREE), -Math.cos(windBearing * DEGREE)] as const;
-    dust.settle(`${stones.map(({ geometry }) => geometry.uuid).join()}:${windBearing}:${reach}`, {
+    const key = `${stones.map(({ geometry }) => geometry.uuid).join()}:${windBearing}:${reach}`;
+    const stage: PowderStage = {
       rocks: stones.map((mesh) => {
         mesh.updateMatrix();
         return { positions: mesh.geometry.getAttribute('position').array, matrix: mesh.matrix.elements };
@@ -506,17 +522,22 @@ export class LabRenderer {
       landAt: (x, z) => this.floor.landAt(x, z),
       wind: towards,
       reach
-    });
+    };
+    dust.settle(key, stage);
+    this.falls.settle(key, stage);
     const speed = POWDER_SPEED * wind + POWDER_LEAST;
     const shade = new THREE.Color();
     this.hemisphere.color.getRGB(shade, THREE.SRGBColorSpace);
-    dust.set({
-      amount: this.cave.shown ? 0 : powder,
+    const sand = this.floor.dust;
+    const look = {
       wind: new THREE.Vector3(towards[0] * speed, 0, towards[1] * speed),
-      light: this.airLight.clone().lerp(new THREE.Color(1, 1, 1), 0.72),
-      shade: shade.lerp(new THREE.Color(0.95, 0.97, 1), 0.55),
+      light: this.airLight.clone().lerp(new THREE.Color(1, 1, 1), 0.72).multiply(sand?.light ?? new THREE.Color(1, 1, 1)),
+      shade: sand?.shade ?? shade.lerp(new THREE.Color(0.95, 0.97, 1), 0.55),
       full: this.richTier
-    });
+    };
+    dust.set({ ...look, amount: this.cave.shown ? 0 : powder, kick: sand && SNOW_CONFIG.sand.kick });
+    this.falls.set({ ...look, amount: this.cave.shown ? 0 : falls });
+    this.grains.set(look.shade.clone().multiplyScalar(SNOW_CONFIG.grains.dark), look.wind);
   }
 
   /** A painted sky with live sun, haze and land. */
@@ -942,6 +963,8 @@ export class LabRenderer {
     this.skyDome.dispose();
     this.weather.dispose();
     this.powder.dispose();
+    this.falls.dispose();
+    this.grains.dispose();
     this.chain?.dispose();
     this.highlight.dispose();
     this.renderer.dispose();
@@ -1056,7 +1079,7 @@ export class LabRenderer {
     const now = performance.now();
     const elapsed = now - this.lastFrameStart;
     const moving =
-      this.steering || this.turntable || this.weather.moving || this.powder.moving || this.floor.streaming || this.settlement.moving || this.cave.shown || this.updateListener !== null;
+      this.steering || this.turntable || this.weather.moving || this.powder.moving || this.falls.moving || this.grains.moving || this.floor.streaming || this.settlement.moving || this.cave.shown || this.updateListener !== null;
     const active = moving || this.world !== null || this.frameListener !== null;
     const asleep = !active && now > this.awakeUntil;
     if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
@@ -1087,6 +1110,8 @@ export class LabRenderer {
     }
     this.weather.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
     this.powder.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+    this.falls.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+    this.grains.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
     this.settlement.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
     if (this.floor.streaming) {
       blowSnow(Math.min(elapsed, LONGEST_STEP) / 1000);

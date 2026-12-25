@@ -1,4 +1,5 @@
 import type { WalkState } from '../engine/WalkMode';
+import { icon } from './icons';
 import { escapeHtml } from '../utils/html';
 
 const STICK_REACH = 42;
@@ -40,7 +41,7 @@ export class WalkPanel {
         <div class="walk-actions">
           <button class="button" data-walk="analyse" title="Run the whole course at once">Analyse</button>
           <button class="button" data-walk="watch" title="Watch the pilot walk the course">Watch</button>
-          <button class="button" data-walk="restart" title="Back to the start">Restart</button>
+          <button class="icon-button" type="button" data-walk="restart" title="Back to the start" aria-label="Back to the start">${icon('reset')}</button>
         </div>
         <p class="walk-readout" data-role="readout"></p>
         <div data-role="results"></div>
@@ -67,7 +68,7 @@ export class WalkPanel {
 
   public show(state: WalkState): void {
     this.element('readout').textContent = [
-      state.driver === 'pilot' ? 'Pilot walking' : 'You are walking',
+      ...(state.driver === 'pilot' ? ['Pilot walking'] : []),
       `${state.speed.toFixed(1)} m/s`,
       state.grounded ? `slope ${Math.round(state.slope)}°` : 'in the air',
       `height ${state.height.toFixed(1)} m`

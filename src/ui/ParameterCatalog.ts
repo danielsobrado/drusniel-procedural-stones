@@ -40,8 +40,8 @@ import {
 } from '../world/stones/StoneLayerShader';
 import { materialGroups } from './MaterialControls';
 import { splatGroups } from './SplatControls';
-import { NO_TRACKS, PLAIN_SNOW, SNOW_CONFIG } from '../config/snowConfig';
-import { withSnowKind } from '../snow/SnowSettings';
+import { NO_TRACKS, LOOSE_SAND, PLAIN_SNOW, SNOW_CONFIG } from '../config/snowConfig';
+import { isLivelySnow, isLooseSand, withSnowKind } from '../snow/SnowSettings';
 import { STONE_PALETTES, type StoneLinearColor, type StonePalette } from '../world/stones/StonePalette';
 
 /** Ranges with more steps than this are picked by number, not by dragging. */
@@ -973,13 +973,16 @@ function stoneFamily(state: ProjectState): StoneFamily {
 /** Command of the button that sets a walker down in the scene. */
 export const WALK_IN_SNOW = 'walk-in-snow';
 
-const SNOW_KIND_CONTROL = choice(
-  'chips', 'snow.kind', 'Kind of snow', labelled(SNOW_CONFIG.kinds), 'floor',
+const groundKind = (label: string, options: readonly ControlOption[]): ChoiceControl => choice(
+  'chips', 'snow.kind', label, options, 'floor',
   ({ snow }) => snow.kind,
   (draft, value) => {
     draft.snow = withSnowKind(draft.snow, value);
   }
 );
+
+const SNOW_KIND_CONTROL = groundKind('Kind of snow', labelled(Object.fromEntries(Object.entries(SNOW_CONFIG.kinds).filter(([, { ground }]) => ground === undefined))));
+const SAND_KIND_CONTROL = groundKind('Ground', [{ id: PLAIN_SNOW, label: 'Firm sand' }, { id: LOOSE_SAND, label: SNOW_CONFIG.kinds[LOOSE_SAND].label }]);
 
 const TRACKS_CONTROL = choice(
   'chips', 'snow.tracks', 'Tracks', labelled(SNOW_CONFIG.tracks), 'floor',
@@ -993,13 +996,31 @@ const SNOW_CONTROLS = sectionControls('snow');
 const TRACK_CONTROLS_FROM = SNOW_CONTROLS.findIndex(({ id }) => id === 'snow.trails');
 
 /** Snow for scenes that have any: how it looks, and what went through it. */
-function snowGroups({ snow, floor, stages, surface }: ProjectState): ControlGroup[] {
+/** Sliders of the snow section that mean something in sand. */
+const SAND_KEYS = new Set(['snow.streaming', 'snow.trackDepth', 'snow.rim']);
+
+function sandGroup({ snow }: ProjectState): ControlGroup {
+  return {
+    id: 'snow',
+    tab: 'floor',
+    label: 'Sand',
+    note: 'Loose sand takes footprints that cave in, and the wind runs over it. Sand off ridges and ledges is under Light, Weather.',
+    ...(isLooseSand(snow) && { actions: [{ actions: [{ command: WALK_IN_SNOW, label: 'Walk in this sand' }] }] }),
+    controls: [SAND_KIND_CONTROL, ...(isLooseSand(snow) ? SNOW_CONTROLS.filter(({ id }) => SAND_KEYS.has(id)) : [])]
+  };
+}
+
+function snowGroups(state: ProjectState): ControlGroup[] {
+  const { snow, floor, stages, surface } = state;
+  if (SNOW_CONFIG.sand.floors.includes(floor.key) && isPhysicalStyle(surface.style)) {
+    return [sandGroup(state)];
+  }
   const lies = SETTLEMENT_CONFIG.scenes.snow.includes(floor.key) ||
     stages.some(({ kind, enabled }) => kind === 'snow' && enabled);
   if (!lies || !isPhysicalStyle(surface.style)) {
     return [];
   }
-  const lively = snow.kind !== PLAIN_SNOW;
+  const lively = isLivelySnow(snow);
   return [
     {
       id: 'snow',

@@ -112,6 +112,8 @@ export interface WeatherSettings {
   sway: number;
   /** Snow dust the wind takes off crests and open ground. */
   powder: number;
+  /** Loose sand or snow that runs off ledges. */
+  falls: number;
 }
 
 /** Effects on the finished picture. */

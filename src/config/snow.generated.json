@@ -79,6 +79,43 @@
         "sheen": 0.2,
         "streaming": 0.2
       }
+    },
+    "sand": {
+      "label": "Loose sand",
+      "ground": "sand",
+      "settings": {
+        "streaming": 0.8,
+        "trackDepth": 0.09,
+        "rim": 0.8,
+        "clumps": 0
+      }
+    }
+  },
+  "sand": {
+    "floors": [
+      "sand"
+    ],
+    "repose": 0.6,
+    "passes": 3,
+    "slides": 7,
+    "packed": 0.2,
+    "stream": 1.7,
+    "dust": {
+      "light": [
+        1,
+        0.87,
+        0.66
+      ],
+      "shade": [
+        0.86,
+        0.72,
+        0.54
+      ]
+    },
+    "kick": {
+      "life": 2,
+      "size": 1.9,
+      "bright": -0.1
     }
   },
   "colors": {
@@ -451,7 +488,24 @@
     "glow": 1,
     "kicks": 60,
     "puffs": 6,
-    "kickLife": 1.1
+    "kickLife": 1.1,
+    "kickBright": 0.35
+  },
+  "falls": {
+    "most": {
+      "high": 80,
+      "low": 26
+    },
+    "width": [
+      0.16,
+      1.1
+    ]
+  },
+  "grains": {
+    "most": 900,
+    "step": 70,
+    "speed": 2.7,
+    "dark": 0.84
   },
   "wade": {
     "sink": 0.75,

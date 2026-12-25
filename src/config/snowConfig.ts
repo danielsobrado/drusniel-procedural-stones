@@ -7,6 +7,8 @@ export interface SnowKind {
   readonly label: string;
   /** Sliders of the `snow` section of lab.yaml; none for the plain cover. */
   readonly settings?: Readonly<Record<string, number>>;
+  /** What it lies as, where that is not snow. */
+  readonly ground?: 'sand';
 }
 
 /** What left its marks in the snow. Lengths in metres. */
@@ -57,7 +59,20 @@ interface SnowConfig {
     readonly kicks: number;
     readonly puffs: number;
     readonly kickLife: number;
+    readonly kickBright: number;
   };
+  readonly sand: {
+    readonly floors: readonly string[];
+    readonly repose: number;
+    readonly passes: number;
+    readonly slides: number;
+    readonly packed: number;
+    readonly stream: number;
+    readonly kick: { readonly life: number; readonly size: number; readonly bright: number };
+    readonly dust: { readonly light: Rgb; readonly shade: Rgb };
+  };
+  readonly falls: { readonly most: { readonly high: number; readonly low: number }; readonly width: readonly [number, number] };
+  readonly grains: { readonly most: number; readonly step: number; readonly speed: number; readonly dark: number };
   readonly wade: { readonly sink: number; readonly furrow: number; readonly share: number; readonly width: number; readonly stretch: number; readonly settle: number; readonly stages: number };
   readonly clumps: { readonly size: readonly [number, number]; readonly scatter: number; readonly facets: number };
 }
@@ -66,3 +81,4 @@ export const SNOW_CONFIG = data as unknown as SnowConfig;
 /** The flat cover, which leaves every effect out. */
 export const PLAIN_SNOW = 'plain';
 export const NO_TRACKS = 'none';
+export const LOOSE_SAND = 'sand';

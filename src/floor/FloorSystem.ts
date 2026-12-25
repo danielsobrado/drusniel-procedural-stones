@@ -12,7 +12,7 @@ import { SNOW_CONFIG } from '../config/snowConfig';
 import type { QualityLevel } from '../config/dressingConfig';
 import { FLOOR_SNOW_OUTPUT } from '../snow/floorSnow';
 import { setSnowLook, SNOW_UNIFORMS } from '../snow/SnowLook';
-import { isLivelySnow, type SnowSettings } from '../snow/SnowSettings';
+import { isLivelySnow, isLooseSand, type SnowSettings } from '../snow/SnowSettings';
 import { lightSnow } from '../snow/snowShader';
 import { SnowTracks, TRACK_PART, type TrackPart } from '../snow/SnowTracks';
 import {
@@ -240,6 +240,7 @@ export class FloorSystem {
     uFloorShore: { value: new THREE.Vector2() },
     uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) },
     uFloorIsSnow: { value: new THREE.Vector2() },
+    uFloorSand: { value: 0 },
     uSnowCarve: { value: new THREE.Vector2(0, 1) },
     ...SNOW_UNIFORMS
   };
@@ -260,7 +261,9 @@ export class FloorSystem {
   /** Marks in the snow, and lumps beside them. */
   public readonly tracks = new SnowTracks((part) => this.createMaterial(part));
   private laid = '';
+  /** Whether the ground takes marks and is blown about, and whether it does so as sand. */
   private snowy = false;
+  private sandy = false;
 
   public constructor() {
     this.mesh = new THREE.Mesh(createGrid(GRID_SEGMENTS), this.createMaterial());
@@ -357,7 +360,9 @@ export class FloorSystem {
     (this.uniforms.uSnowCarve.value as THREE.Vector2).set(snow.carve, snow.carveSize);
     this.tracks.uniforms.uTrackSlush.value = snow.slush;
     this.tracks.uniforms.uTrackMelt.value = snow.melt;
-    this.snowy = lively && isSnow(settings.key) + falling > 0;
+    this.sandy = isLooseSand(snow) && SNOW_CONFIG.sand.floors.includes(settings.key);
+    this.uniforms.uFloorSand.value = this.sandy ? 1 : 0;
+    this.snowy = this.sandy || (lively && isSnow(settings.key) + falling > 0);
     if (this.mesh.material.defines?.FLOOR_SNOW !== (this.snowy ? '' : undefined)) {
       this.mesh.material.defines = { STANDARD: '', ...(this.snowy && { FLOOR_SNOW: '' }) };
       this.mesh.material.needsUpdate = true;
@@ -386,6 +391,15 @@ export class FloorSystem {
     if (stands !== undefined) {
       stepsTo(stands, (x, z) => this.clearanceAt(x, z)).forEach((step) => this.tread(step));
     }
+  }
+
+  /** Colours of sand from this ground in the air, in sun and in shade; undefined where it is not sand. */
+  public get dust(): { readonly light: THREE.Color; readonly shade: THREE.Color } | undefined {
+    if (!this.sandy) {
+      return undefined;
+    }
+    const { light, shade } = SNOW_CONFIG.sand.dust;
+    return { light: new THREE.Color(...light), shade: new THREE.Color(...shade) };
   }
 
   /** Where feet stand on this ground: its height as drawn. */

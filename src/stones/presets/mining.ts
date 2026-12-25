@@ -123,6 +123,7 @@ export const MINING_PRESETS: readonly StonePreset[] = [
       dunes: 4, duneLength: 45, windBearing: 322, ripples: 0.5, rippleSize: 0.26, drift: 0.5, driftReach: 3,
       berm: 0.2, bermWidth: 1, apronWidth: 1, growth: 'desert', cover: 0.4, blendHeight: 0.3, blendStrength: 0.9
     },
+    snow: { kind: 'sand' },
     seed: 9,
     stages: { ...BARE, dust: { enabled: true, params: { amount: 0.35, coverage: 0.35 } } }
   },

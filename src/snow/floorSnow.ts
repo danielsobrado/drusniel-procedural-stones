@@ -1,3 +1,4 @@
+import { SNOW_CONFIG } from '../config/snowConfig';
 import { SNOW_COMMON } from './snowShader';
 import { TRACK_PART } from './SnowTracks';
 
@@ -93,30 +94,15 @@ float snowStream(vec2 place, float pixel) {
   return smoothstep(0.42, 0.8, thread) * gust * uSnowBody.w;
 }
 float snowVeil = 0.0;
+uniform float uFloorSand;
+float sandVeil = 0.0;
 /** Standing water, which mirrors the sky. */
 float snowPool = 0.0;
 #endif
 `;
 
-export const FLOOR_SNOW_START = `
-#ifdef FLOOR_SNOW
-openTracks(vFloorPosition.xz);
-#endif
-`;
-
-/** Runs after the floor has its colour, slope and roughness, and lays snow over them. */
-export const FLOOR_SNOW_COLOR = `
-#ifdef FLOOR_SNOW
-snowShare = max(mix(uFloorIsSnow.x, uFloorIsSnow.y, floorApron), floorSnow) * (1.0 - floorBankWet);
-if (snowShare > 0.0) {
-  snowPlace = vFloorPosition;
-  float snowPixel = max(length(dFdx(vFloorPosition)), length(dFdy(vFloorPosition)));
-  vec2 place = vFloorPosition.xz;
-  vec2 cut = vec2(0.0);
-  float wet = 0.0;
-  float mush = 0.0;
-  float pool = 0.0;
-  if (uTrackArea.x > 0.0 && uTrackPart < TRACK_CLUMPS && trackAway(place) < uTrackArea.x - 0.1) {
+/** Reads the marks at a place: slope of their walls, how pressed and deep they are, and whether the sun gets in. */
+const READ_MARKS = `
     vec2 mark = trackAt(place);
     float reach = max(uTrackArea.y, snowPixel * 0.5);
     cut = vec2(
@@ -141,7 +127,28 @@ if (snowShare > 0.0) {
       }
       snowSun = 1.0 - clamp(hidden, 0.0, 1.0);
     #endif
-    float soaked = snowNoise(vec3(place * 1.1, 6.0)).x * 0.6 + snowNoise(vec3(place * 4.3, 8.0)).x * 0.4;
+`;
+
+export const FLOOR_SNOW_START = `
+#ifdef FLOOR_SNOW
+openTracks(vFloorPosition.xz);
+#endif
+`;
+
+/** Runs after the floor has its colour, slope and roughness, and lays snow over them. */
+export const FLOOR_SNOW_COLOR = `
+#ifdef FLOOR_SNOW
+snowShare = max(mix(uFloorIsSnow.x, uFloorIsSnow.y, floorApron), floorSnow) * (1.0 - floorBankWet);
+if (snowShare > 0.0) {
+  snowPlace = vFloorPosition;
+  float snowPixel = max(length(dFdx(vFloorPosition)), length(dFdy(vFloorPosition)));
+  vec2 place = vFloorPosition.xz;
+  vec2 cut = vec2(0.0);
+  float wet = 0.0;
+  float mush = 0.0;
+  float pool = 0.0;
+  if (uTrackArea.x > 0.0 && uTrackPart < TRACK_CLUMPS && trackAway(place) < uTrackArea.x - 0.1) {
+${READ_MARKS}    float soaked = snowNoise(vec3(place * 1.1, 6.0)).x * 0.6 + snowNoise(vec3(place * 4.3, 8.0)).x * 0.4;
     wet = smoothstep(0.0, 0.16, mark.y * 0.9 - 1.0 + uTrackSlush * 0.75 + (soaked - 0.5) * 0.9) * step(0.001, uTrackSlush);
     if (uTrackMelt > 0.0) {
       float sunk = clamp(-mark.x / uTrackArea.w, 0.0, 1.5);
@@ -193,6 +200,24 @@ if (snowShare > 0.0) {
   floorRoughness = mix(floorRoughness, snowRough, snowShare);
   floorTilt = mix(floorTilt, floorRipple + snowTilt, snowShare);
   snowShare *= 1.0 - wet;
+}
+if (uFloorSand > 0.0) {
+  // Sand keeps the look of the floor; marks, shade in them and the blown stream are laid over it.
+  float sandy = uFloorSand * (1.0 - snowShare) * (1.0 - floorBankWet);
+  float snowPixel = max(length(dFdx(vFloorPosition)), length(dFdy(vFloorPosition)));
+  vec2 place = vFloorPosition.xz;
+  vec2 cut = vec2(0.0);
+  if (uTrackArea.x > 0.0 && trackAway(place) < uTrackArea.x - 0.1) {
+${READ_MARKS}
+    diffuseColor.rgb *= mix(1.0, (1.0 - ${SNOW_CONFIG.sand.packed.toFixed(3)} * snowPress) * mix(0.5, 1.0, snowSun), sandy);
+    // Ripples are trodden flat.
+    floorTilt = mix(floorTilt, floorTilt * (1.0 - 0.8 * snowPress), sandy) - vec3(cut.x, 0.0, cut.y) * sandy;
+  }
+  if (uSnowBody.w > 0.0) {
+    sandVeil = snowStream(place, snowPixel) * (1.0 - 0.6 * snowPit) * sandy;
+    diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb * ${SNOW_CONFIG.sand.stream.toFixed(3)} + 0.03, vec3(1.0)), sandVeil);
+    floorTilt *= 1.0 - 0.75 * sandVeil;
+  }
 }
 #endif
 `;

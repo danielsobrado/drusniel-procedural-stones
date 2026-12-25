@@ -1309,7 +1309,7 @@ export class App {
       tread: (step, first) => {
         if (snowfield.tread(step, true) && first) {
           const { velocity } = mode.walker;
-          this.renderer.powder.kick(step.x, snowfield.topAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
+          this.renderer.kickUp(step.x, snowfield.topAt(step.x, step.z), step.z, step.heading, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
         }
       },
       drag: (stretch) => snowfield.drag(stretch)

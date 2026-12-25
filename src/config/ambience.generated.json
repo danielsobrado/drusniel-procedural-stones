@@ -738,7 +738,9 @@
         "size": 1,
         "speed": 1,
         "wind": 0.6,
-        "sway": 0.4
+        "sway": 0.4,
+        "powder": 0.5,
+        "falls": 0.6
       },
       "post": {
         "bloom": 0.25,
@@ -787,7 +789,9 @@
         "size": 1.4,
         "speed": 1,
         "wind": 1.8,
-        "sway": 0.7
+        "sway": 0.7,
+        "powder": 0.8,
+        "falls": 0.9
       },
       "post": {
         "bloom": 0.45,

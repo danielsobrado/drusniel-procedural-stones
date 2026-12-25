@@ -78,9 +78,14 @@ export function withSnowKind(settings: SnowSettings, kind: string): SnowSettings
 
 /** Whether the effects of this file are drawn at all. */
 export function isLivelySnow({ kind }: Pick<SnowSettings, 'kind'>): boolean {
-  return kind !== PLAIN_SNOW;
+  return kind !== PLAIN_SNOW && !isLooseSand({ kind });
+}
+
+/** Whether the ground is to behave as loose sand rather than as snow. */
+export function isLooseSand({ kind }: Pick<SnowSettings, 'kind'>): boolean {
+  return SNOW_CONFIG.kinds[kind]?.ground === 'sand';
 }
 
 export function hasTracks(settings: SnowSettings): boolean {
-  return isLivelySnow(settings) && settings.tracks !== NO_TRACKS && settings.trails > 0;
+  return settings.kind !== PLAIN_SNOW && settings.tracks !== NO_TRACKS && settings.trails > 0;
 }
