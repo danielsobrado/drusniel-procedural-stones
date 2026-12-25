@@ -3,6 +3,7 @@ import type { Point } from '../MiningTypes';
 
 const PLACE = 1e4;
 const SCALARS = ['tones', 'wears', 'bounces', 'mosses', 'minerals', 'weatherings', 'cavities', 'scanShares'] as const;
+const PAIRS = ['ice'] as const;
 const VECTORS = ['positions', 'normals', 'scanGains', 'scanColors'] as const;
 
 /** Stones that a mesh is made of: the triangles of each, and the box round it. */
@@ -58,7 +59,7 @@ export function meshPart(mesh: StoneMeshData, indices: ArrayLike<number>): Stone
   });
   const from = [...copies.keys()];
   const streams: Record<string, Float32Array> = {};
-  for (const [names, width] of [[SCALARS, 1], [VECTORS, 3]] as const) {
+  for (const [names, width] of [[SCALARS, 1], [VECTORS, 3], [PAIRS, 2]] as const) {
     for (const name of names) {
       const stream = mesh[name];
       if (stream !== undefined) {

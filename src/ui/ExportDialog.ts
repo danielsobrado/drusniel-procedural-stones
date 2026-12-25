@@ -8,6 +8,8 @@ export interface ExportChoice {
   readonly layout: ExportLayout;
   readonly collision: CollisionKind;
   readonly joined: boolean;
+  /** Bake the light of a cave into its colours. */
+  readonly lit: boolean;
 }
 
 export interface ExportRow {
@@ -56,6 +58,7 @@ export class ExportDialog {
         ${chips('layout', 'Files', LAYOUTS)}
         ${chips('collision', 'Collision', COLLISIONS)}
         <label class="field toggle-field"><span class="field-label">Join the rocks of a level into one mesh</span><input class="switch" type="checkbox" role="switch" data-joined checked></label>
+        <label class="field toggle-field" data-cave hidden><span class="field-label">Bake the light of the cave into the colours</span><input class="switch" type="checkbox" role="switch" data-lit checked></label>
         <button class="button is-primary" type="button" data-export>${icon('cube')}<span>Export</span></button>
       </div>`;
     parent.append(this.dialog);
@@ -80,7 +83,8 @@ export class ExportDialog {
     }
   }
 
-  public show(rows: readonly ExportRow[]): void {
+  public show(rows: readonly ExportRow[], cave = false): void {
+    (this.dialog.querySelector('[data-cave]') as HTMLElement).hidden = !cave;
     this.levels.innerHTML = rows
       .map(({ label, triangles, from, spare }, index) => {
         const detail = spare ? 'no lighter than the one before' : index === 0 ? 'nearest' : `from ${Math.round(from)} m`;
@@ -114,7 +118,8 @@ export class ExportDialog {
       levels: [...checked].map(({ value }) => Number(value)),
       layout: this.picks.layout as ExportLayout,
       collision: this.picks.collision as CollisionKind,
-      joined: this.dialog.querySelector<HTMLInputElement>('[data-joined]')?.checked ?? true
+      joined: this.dialog.querySelector<HTMLInputElement>('[data-joined]')?.checked ?? true,
+      lit: this.dialog.querySelector<HTMLInputElement>('[data-lit]')?.checked ?? true
     };
   }
 

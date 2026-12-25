@@ -29,6 +29,7 @@ vStoneOcclusion *= 1.0 - 0.9 * uMineOpen;
 `;
 
 export const MINE_FRAGMENT_COMMON = `
+#define STONE_MINED
 /** How far cracks have run, their half width, how much of them shows, and hairlines. */
 uniform vec4 uMineCrack;
 /** Grit at the lips and depth. */

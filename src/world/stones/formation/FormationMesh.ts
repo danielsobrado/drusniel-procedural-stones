@@ -2,6 +2,7 @@ import {
   FORMATION_CONFIG,
   MANTLES,
   SNOW_PILLOW,
+  isCaveId,
   torLayoutOf,
   type FormationControls,
   type FormationId,
@@ -33,6 +34,7 @@ import { layTrails, type TrailBody, type TrailWork } from '../trails/TrailWork';
 import type { TrailPlan } from '../trails/TrailPlan';
 import type { PathPlan } from '../../../settlement/PathSettings';
 import type { TorField } from './TorField';
+import { cavePiece, caveSolids, generateCave, type CaveScene } from '../../cave/CaveFormation';
 import { planTor, torDistance } from './TorLayout';
 import { bedMineral, bedShade, type WindRelief } from './WindRelief';
 
@@ -102,6 +104,8 @@ export interface Formation {
   readonly height: number;
   /** Trails cut into the rock and places for homes beside them. */
   readonly trails?: TrailPlan;
+  /** Light and furniture of a hollow that is seen from within. */
+  readonly cave?: CaveScene;
 }
 
 /** Answers how far a point is from rock, optionally leaving out one body. */
@@ -507,6 +511,9 @@ export function generateFormation(
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults,
   paths?: PathPlan
 ): Formation {
+  if (isCaveId(id)) {
+    return generateCave(seed, controls);
+  }
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
     return generateTor(id, seed, controls, paths);
   }
@@ -579,6 +586,9 @@ export interface FormationSolids {
 
 /** Plan the solids of a formation again, without meshing them. */
 export function formationSolids(id: FormationId, seed: number, controls: FormationControls, paths?: PathPlan): FormationSolids {
+  if (isCaveId(id)) {
+    return caveSolids(seed, controls);
+  }
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
     const plan = planTor(seed, controls, torLayoutOf(id));
     const trails = paths && layTrails(plan.bodies.filter(({ loose }) => !loose).map(({ field }) => coreBody('block', field, coarsenessOf(field) > 1)), seed, paths);
@@ -705,6 +715,9 @@ export function planFormationCore(id: FormationId, seed: number, controls: Forma
 }
 
 function uncutCore(id: FormationId, seed: number, controls: FormationControls): FormationCore {
+  if (isCaveId(id)) {
+    return { bodies: caveSolids(seed, controls).bodies.map(({ field, distant }) => coreBody('block', field, distant)), loose: [], stand: { x: 0, y: 0, z: 0 } };
+  }
   const { columnStyle } = FORMATION_CONFIG.kinds[id];
   if (columnStyle === 'massive') {
     const { bodies, stand } = planTor(seed, controls, torLayoutOf(id));
@@ -743,6 +756,9 @@ export function generateFormationPiece(
   seed: number,
   controls: FormationControls = FORMATION_CONFIG.kinds[id].defaults
 ): StoneMeshData {
+  if (isCaveId(id)) {
+    return cavePiece(seed);
+  }
   if (FORMATION_CONFIG.kinds[id].columnStyle === 'massive') {
     return generateTor(id, seed, { ...controls, columns: 1, rubble: 0 }).pieces[0].mesh;
   }

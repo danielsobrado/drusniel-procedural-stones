@@ -5,12 +5,19 @@ import type { CellMesh } from '../mining/cliffs/cellMesh';
 import type { CliffPiece, FormationBiteResult, FormationChange, FormationDamage, FormationSource } from '../mining/cliffs/MinedFormation';
 import type { Strike } from '../mining/MiningTypes';
 import type { MineMaterial } from './MineMaterial';
+import type { SkinCarrier } from './SkinCarrier';
 import { solidFromStage, stageGeometry, type RockLook } from './StageSolid';
 
 /** A formation on stage, with its meshes in the order they were made. */
 export interface CliffStage {
   readonly source: FormationSource;
   readonly stones: readonly THREE.Mesh[];
+  /** Follows what is left of the stage's own skin. */
+  readonly carrier?: SkinCarrier;
+  /** Clear ice, in which cracks are seen as sheets: how bright they are in the light of the place. */
+  readonly clear?: number;
+  /** Told of the box round every new hole, and of nothing once the cliff is whole again. */
+  readonly onHole?: (hole?: Pick<FormationChange, 'min' | 'max'>) => void;
 }
 
 /** The meshes of one piece of a cliff: the stage's own, and what mining has added. */
@@ -124,12 +131,14 @@ export class CliffFace {
   /** Show what a blow has left, and give the crystals that came off with it. */
   public apply(change: FormationChange, damage?: FormationDamage): THREE.BufferGeometry[] {
     this.damage = damage ?? this.damage;
+    this.stage.onHole?.(change);
     const grown: THREE.BufferGeometry[] = [];
     for (const { piece, indices, patch, gone } of change.pieces) {
       const face = this.faces[piece];
       if (gone !== undefined) {
         grown.push(this.sharing(face.whole, gone));
       }
+      this.stage.carrier?.cut(face.mesh, indices);
       const old = face.mesh.geometry;
       face.mesh.geometry = this.sharing(face.whole, indices);
       if (old !== face.whole) {
@@ -214,6 +223,7 @@ export class CliffFace {
   /** Put the stage's own rock back. */
   public dispose(): void {
     this.closed = true;
+    this.stage.onHole?.();
     this.mine?.close();
     for (const face of this.faces) {
       const { mesh, whole, patch } = face;

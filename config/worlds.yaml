@@ -10,6 +10,9 @@ worlds:
   - label: Alpine and snow
     description: Frost-split granite under snow and cold light.
     presets: [frozen-shore, glacier-field, high-country, snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
+  - label: Ice caves
+    description: Tunnels melted through a glacier, lit through the ice.
+    presets: [blue-tunnel, crystal-skylight, dirty-ice-gallery, pillared-ice-hall, snowy-ice-hall, flooded-ice-tunnel]
   - label: Hamlets
     description: Trails to climb and homes beside them, with people about.
     presets: [canyon-hamlet, mountain-hamlet, valley-hamlet]

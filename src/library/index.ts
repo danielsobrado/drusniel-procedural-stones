@@ -88,3 +88,4 @@ export type { StonePaletteKey } from '../world/stones/StonePalette';
 export type { StoneStage, StoneStageKind } from '../stones/StoneStages';
 export type { StoneSurfaceData } from '../stones/StoneSurface';
 export { STONE_STYLES, type StoneStyle } from '../world/stones/StoneStyle';
+export type { CaveScene } from '../world/cave/CaveFormation';

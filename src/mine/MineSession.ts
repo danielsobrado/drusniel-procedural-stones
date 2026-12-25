@@ -24,6 +24,7 @@ import type { Worth } from './MineLedger';
 import { kinOf } from './CliffInside';
 import { MineMode } from './MineMode';
 import { guessMaterial, normalizeMineSettings, type MineSettings } from './MineSettings';
+import type { SkinCarrier } from './SkinCarrier';
 import { MineSound } from './MineSound';
 
 export interface MineHost {
@@ -33,6 +34,8 @@ export interface MineHost {
   formation?(): FormationSource | undefined;
   /** What the cliff on stage has been through, and a place to keep it. */
   damage?(): FormationDamage | null;
+  /** Splats that stand for the skin of the rocks, if those are on stage. */
+  carrier?(): SkinCarrier | undefined;
   keepDamage?(damage: FormationDamage | null): void;
   project(): ProjectState;
   /** The rocks on stage. */
@@ -136,6 +139,7 @@ export class MineSession {
     const isOre = (stone: THREE.Mesh): boolean => (stone.geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
     const source = this.host.formation?.();
     const all = [...stones, ...this.host.standing()];
+    const carrier = this.host.carrier?.();
     const mode = new MineMode(
       {
         scene: renderer.scene,
@@ -144,11 +148,12 @@ export class MineSession {
         controls: renderer.controls,
         canvas: renderer.canvas,
         stones: stones.filter((stone) => !isOre(stone)),
-        formation: source !== undefined && stones.some(({ userData }) => userData.grid !== undefined) ? { source, stones: all } : undefined,
+        formation: source !== undefined && stones.some(({ userData }) => userData.grid !== undefined) ? { source, stones: all, carrier, ...(renderer.cave.shown && { clear: renderer.cave.brightness, onHole: (hole) => renderer.cave.dig(hole) }) } : undefined,
+        carrier,
         shadowsOf: ({ geometry }) =>
           renderer.stoneGroup.children.filter((child) => child.name === OUTLINE_NAME && (child as THREE.Mesh).geometry === geometry),
         growth: renderer.growth,
-        heightAt: (x, z) => renderer.floor.landAt(x, z),
+        heightAt: (x, z) => (renderer.cave.shown ? renderer.cave.groundAt(x, z) : renderer.floor.landAt(x, z)),
         radius: this.host.radius(),
         surroundings: surroundingsOf(renderer, this.host.standing(), this.host.radius()),
         material: host,

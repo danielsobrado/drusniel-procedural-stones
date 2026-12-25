@@ -18,6 +18,7 @@ Procedural Stone Lab
         +-- ./presets    the Lab's presets as recipes
         +-- ./collision  merged triangles, places to stand
         +-- ./mining     blows, cracks and solid pieces of broken rock
+        +-- ./splats     splat files, and splats of a surface
         +-- ./three      objects, materials, levels of detail, moss
         +-- ./worker     geometry off the main thread
 ```
@@ -545,6 +546,86 @@ const result = await mine.bite(strike); // answered in order; `mine.close()` whe
 
 Ask when the swing starts, and the chunk is ready when the tool lands.
 
+## Splats
+
+`./splats` reads and writes Gaussian splats and lays them on a surface. It has no dependencies and needs no
+three.js. A cloud is typed arrays with y up: position, scale, rotation (x y z w), opacity, colour as shown on
+screen, and optionally how the colour changes with the view (linear spherical harmonics).
+
+```ts
+import { readPly, readSpz, writePly, writeSpz, writeSplatGlb } from '@drusniel/procedural-stone/splats';
+
+const cloud = readPly(new Uint8Array(await (await fetch('/rocks/cliff.ply')).arrayBuffer()));
+const small = await writeSpz(cloud);
+```
+
+| Format | Reads | Writes | Notes |
+|---|---|---|---|
+| PLY | binary little-endian | the layout of the original Gaussian splatting work | `'y-down'` unless told otherwise, as trained scans are |
+| SPZ | versions 2 and 3 | version 3 | about a sixth of PLY; needs `CompressionStream` |
+| GLB | `KHR_gaussian_splatting` | the same, float scales and 16-bit rotations | viewers without the extension show coloured points |
+
+Harmonics beyond the linear ones are left out when a file is read.
+
+- `sampleSurface(surface, { count, detail })` spreads points evenly over triangles, denser where they bend.
+- `bakeSplats(surface, probes, views, options)` lays flat splats and takes their colours from pictures with depth.
+  The same input gives the same splats.
+- `solidFromSplats(cloud, { cells, solidity })` draws a rough closed mesh round dense splats, to walk on.
+- `placeCloud` crops, turns, scales and stands a cloud on the ground; `thinnedCloud` makes lighter levels.
+
+### In the Lab
+
+**Look, Shader or splats** draws the scene by its shader, as splats, or as both. Splats are made on the device from
+pictures of the lit scene, so the light is part of them; change the light and they are made again. Expect them to be a
+little softer than the shader, most of all on clear rock, whose inside looks different from every side: there the side
+you look from counts most. **Hybrid** keeps the shader and adds light, veins and bubbles inside clear rock; it is
+offered only there. Ground, plants and water stay meshes and are not in the files.
+
+**Export splats** in the menu saves PLY, SPZ and GLB, in three weights, with the usual mesh GLB beside them if wanted.
+
+**Your own splats** opens `.ply`, `.spz`, `.sog`, `.splat`, `.ksplat` and `.glb` files in the place of the rock. They
+stay on the device; links and projects only name them. Use files that you made or may use. The mesh to walk on is
+worked out from how dense the splats are, so thin things may be missing from it. A file cannot be mined.
+
+In **Mine**, splats go with the skin of a cliff: they vanish from a hole at once and leave on its pieces. Broken faces
+are drawn by the shader, and so is a loose rock from the first blow on.
+
+## Ice caves
+
+The formation `ice-cave` is a hollow that is seen from within: a tunnel melted through a glacier, with its mouth
+at the far end (-z), a stream at height 0, and icicles, spires and fallen blocks as loose bodies. Its controls start
+with `cave` (`caveLength`, `caveMouth`, `cavePillars`, `caveSnow`, ...); all are 0 on other formations. Presets:
+`blue-tunnel`, `crystal-skylight`, `dirty-ice-gallery`, `pillared-ice-hall`, `snowy-ice-hall`, `flooded-ice-tunnel`.
+
+```ts
+import * as THREE from 'three';
+import { createRockRecipe, generateRockScene } from '@drusniel/procedural-stone';
+import { CaveView, createRockGeometry, CAVE_LOOK } from '@drusniel/procedural-stone/three';
+
+const cave = generateRockScene(createRockRecipe('blue-tunnel'));
+const view = new CaveView();
+view.show(cave.cave);                       // ground, stones, stream, sky and the light in the ice
+view.setLook(CAVE_LOOK, 186, 3);            // colours of the hour, bearing and height of the sun
+const ice = view.freeze(new THREE.MeshStandardMaterial());
+scene.add(view.group, ...cave.parts.map((part) => new THREE.Mesh(createRockGeometry(part), ice)));
+
+// Every frame
+view.confine(camera.position, target);      // keeps a camera out of walls and ground
+view.flare(camera);                         // glare of a sun that looks past an edge
+view.advance(seconds);
+```
+
+- `cave.light` is a coarse volume of 4 bytes per point: distance to the ice, ice towards the sky, and how open a point
+  lies to the mouth and to a hole in the roof. Ice, ground, water and stones all read it.
+- `CaveView.show(scene, quality)` and `setQuality(quality)` take a tier of `config/caves.yaml`. Low draws about
+  105,000 to 140,000 triangles and no mirrored picture; high mirrors the cave in the stream, which draws it twice.
+- `view.solids(pitch, parts)` gives ground, stones and water as plain geometry for collision.
+- Mining works through `biteFormation`. A blow on an icicle, spire or block snaps it off by itself, which a damage
+  keeps as a cut of the kind `snap`. Call `view.dig(change)` with the box of a change, so that light and camera
+  follow the hole.
+- The Lab exports ice, ground, stones and water at every level, one `name-colonly` mesh to walk on, and on request
+  the light of the cave baked into the vertex colours with an unlit material.
+
 ## Workers
 
 ```ts
@@ -607,4 +688,5 @@ only when the format does.
   between copies, but each part is still a draw call.
 - Fronds and cover are drawn at the nearest level only.
 - Ground blending bakes a height map per rock and needs a ground colour map.
+- `createRock` shows a cave with the ordinary stone material; use `CaveView` for clear ice.
 - Large formations take seconds to build on a slow machine. Use a worker.

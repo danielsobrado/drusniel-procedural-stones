@@ -34,8 +34,15 @@ export interface CliffPiece extends Pick<FormationPiece, 'mesh' | 'place' | 'gri
   readonly occlusion?: Float32Array;
 }
 
+/** A spike or block of ice that a blow has knocked off by itself. */
+export interface Snap {
+  readonly kind: 'snap';
+  readonly point: Point;
+  readonly direction: Point;
+}
+
 /** `open` marks what went through trails and homes. */
-export type Cut = (({ readonly kind: 'bite' } & Bite) | ({ readonly kind: 'fall' } & Fall)) & { readonly open?: boolean };
+export type Cut = (({ readonly kind: 'bite' } & Bite) | ({ readonly kind: 'fall' } & Fall) | Snap) & { readonly open?: boolean };
 
 /** Everything that has to be saved about a mined formation; plain JSON. */
 export interface FormationDamage {
@@ -113,6 +120,8 @@ const MOST_FALLS = 4;
 const SAME = 0.8;
 /** A layer over a chunk comes off a little beyond its rim. */
 const OVERLAP = 0.05;
+/** How near a blow must come to a spike of ice to snap it off. */
+const SNAP = 0.1;
 
 const rounded = (value: readonly number[]): Point => value.map((entry) => Math.round(entry * PRECISION) / PRECISION) as unknown as Point;
 
@@ -122,6 +131,10 @@ export function biteSize(material: string, tool: string, force = 1): number {
   const { hardness } = MATERIAL_CONFIG.materials[material];
   // Work goes into new surface, so the edge grows with its square root.
   return Math.min(most, Math.sqrt((MATERIAL_CONFIG.tools[tool].power * force) / (work * hardness)));
+}
+
+function snapBox([x, y, z]: Point): Cutter {
+  return { min: [x - SNAP, y - SNAP, z - SNAP], max: [x + SNAP, y + SNAP, z + SNAP], distance: (px, py, pz) => Math.hypot(px - x, py - y, pz - z) - SNAP };
 }
 
 /** A formation that chunks can be taken out of. */
@@ -282,6 +295,10 @@ export class MinedFormation {
       throw new RangeError(`Unknown ${material === undefined ? `rock material "${this.material}"` : `tool "${strike.tool}"`}.`);
     }
     const [x, y, z] = strike.point;
+    const snapped = tool.tier < material.tier ? undefined : this.snap(strike);
+    if (snapped !== undefined) {
+      return snapped;
+    }
     if (this.minable.length === 0 || Math.abs(this.distance(x, y, z)) > 0.6) {
       return still('miss');
     }
@@ -346,6 +363,30 @@ export class MinedFormation {
     };
   }
 
+  /** Knock off a spike or block of clear ice that stands free, and nothing else. */
+  private snap({ point, direction, ...strike }: Strike): FormationBiteResult | undefined {
+    const cutter = snapBox(point);
+    const [x, y, z] = point;
+    const struck = this.heapList().some(({ piece, stones, gone }) => {
+      const { mesh: { ice, positions }, grown } = this.all[piece];
+      return ice !== undefined && grown !== true && stones.some(({ indices, min, max }, index) =>
+        !gone.has(index) && point.every((value, axis) => value > min[axis] - SNAP && value < max[axis] + SNAP) &&
+        indices.some((vertex) => Math.hypot(positions[vertex * 3] - x, positions[vertex * 3 + 1] - y, positions[vertex * 3 + 2] - z) < SNAP));
+    });
+    if (!struck) {
+      return undefined;
+    }
+    this.off.clear();
+    const taken = this.apply({ kind: 'snap', point: rounded(point), direction: rounded(direction) }, false, true);
+    return taken && {
+      damage: this.damage,
+      strain: 0,
+      chunk: { ...taken.chunk, strike: { ...strike, point, direction, facing: rounded(direction.map((value) => -value)) } },
+      falls: [],
+      change: { ...this.changeOf([...taken.touched]), min: cutter.min, max: cutter.max }
+    };
+  }
+
   private biteAt(point: Point, { direction }: Strike, size: number): Bite {
     return { point: rounded(point), facing: rounded(this.facingAt(point)), direction: rounded(direction), size: Math.round(size * 1e3) / 1e3 };
   }
@@ -383,6 +424,9 @@ export class MinedFormation {
   }
 
   private cutterOf(cut: Cut, open: boolean): Cutter {
+    if (cut.kind === 'snap') {
+      return snapBox(cut.point);
+    }
     const shape = cut.kind === 'bite' ? biteShape(cut, this.material, this.grain) : this.weighed().regionOf(cut, this.seed + this.cuts.length * 31);
     return open ? shape : this.guarded(shape);
   }
@@ -390,7 +434,7 @@ export class MinedFormation {
   private apply(cut: Cut, open: boolean, wanted: boolean): { readonly chunk: FormationChunk; readonly touched: ReadonlySet<number>; readonly box: Cutter } | undefined {
     const cutter = this.cutterOf(cut, open);
     const overlaps = (solid: LatticeSolid, box: Cutter): boolean => solid.overlaps(box.min, box.max);
-    const near = this.minable.filter(({ solid }) => overlaps(solid, cutter));
+    const near = cut.kind === 'snap' ? [] : this.minable.filter(({ solid }) => overlaps(solid, cutter));
     const touched = new Set<number>();
     const parts: { readonly body: Body; readonly triangles: readonly CellTriangle[] }[] = [];
     // Every body is cut against the others as they were before this blow.
@@ -416,7 +460,7 @@ export class MinedFormation {
     const name = this.cuts.length;
     const shards: RockShard[] = [];
     let volume = 0;
-    if (parts.length === 0) {
+    if (parts.length === 0 && cut.kind !== 'snap') {
       return undefined;
     }
     const { breaking } = MATERIAL_CONFIG;
@@ -451,7 +495,9 @@ export class MinedFormation {
     }
     this.cuts = [...this.cuts, open && cut.open !== true ? { ...cut, open: true } : cut];
     this.boxes.push({ min: cutter.min, max: cutter.max });
-    this.support?.cut(cutter);
+    if (cut.kind !== 'snap') {
+      this.support?.cut(cutter);
+    }
     return { chunk: { shards, volume }, touched, box: cutter };
   }
 
@@ -461,7 +507,7 @@ export class MinedFormation {
       const rubble = new Rubble(mesh, fresh, solid.occlusion);
       return rubble.whole().map((lump, index) => finishShard(solid, rubble, lump, `${id}.${index}`, index, []));
     }
-    const strike = cut.kind === 'bite' ? { point: cut.point, direction: cut.direction, tool: '' } : undefined;
+    const strike = cut.kind !== 'fall' ? { point: cut.point, direction: cut.direction, tool: '' } : undefined;
     return breakSolid(solid, { strike });
   }
 

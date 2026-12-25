@@ -142,8 +142,42 @@ labels:
     snowpack: Snow depth (m)
     snowPillow: Rounded snow
     snowSlip: Bare steep sides
+    caveLength: Length (m)
+    caveWidth: Width (m)
+    caveBend: Bend (m)
+    caveChambers: Side rooms
+    caveMouth: Mouth width (m)
+    caveSkylight: Skylight width (m)
+    caveScallops: Melt cup size (m)
+    caveScallopDepth: Melt cup depth (m)
+    caveRibs: Hoop depth (m)
+    caveLayers: Dirty beds
+    caveIcicles: Icicles
+    cavePillars: Ice pillars
+    caveBulges: Bulging walls
+    caveBlocks: Fallen blocks
+    caveRoof: Ice over the vault (m)
+    caveStream: Stream
+    caveStones: Stones
+    caveSpires: Spires of ice
+    caveTeeth: Hanging masses
+    caveSteps: Steps of ice
+    caveSnow: Snow blown in
+    caveFrozen: Frozen stream
     moss: Moss on tops
     detail: Mesh detail
+  cave:
+    fibres: Fibres in the ice
+    fractures: White fractures
+    bubbles: Bubble trails
+    cloud: Cloudiness
+    dirt: Dirt near the floor
+    frost: Frost by the openings
+    wet: Wet film
+    size: Size of the veins (m)
+    depth: Colour with depth
+    lamp: Lamp
+    mist: Mist
   pieces:
     seed: Arrangement
     cover: Rock face cover
@@ -221,6 +255,17 @@ labels:
     skylineHeight: Skyline height
     aurora: Aurora
     auroraHue: Aurora hue (°)
+  splats:
+    detail: More splats on edges
+    inner: Light inside
+    depth: Depth of the light
+    fileSize: Size
+    fileTurn: Turn
+    fileTilt: Tilt
+    fileLift: Height
+    cropWide: Keep of the width
+    cropHigh: Keep of the height
+    cropDeep: Keep of the depth
   weather:
     amount: Amount
     speed: Falling speed

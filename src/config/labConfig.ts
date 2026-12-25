@@ -20,6 +20,7 @@ export interface LabConfig {
   readonly scene: Record<string, ControlRange>;
   readonly levels: Record<string, ControlRange>;
   readonly formation: Record<string, ControlRange>;
+  readonly cave: Record<string, ControlRange>;
   readonly paths: Record<string, ControlRange>;
   readonly material: Record<string, ControlRange>;
   readonly pieces: Record<string, ControlRange>;
@@ -30,6 +31,7 @@ export interface LabConfig {
   readonly post: Record<string, ControlRange>;
   readonly sculpt: Record<string, ControlRange>;
   readonly walk: Record<string, ControlRange>;
+  readonly splats: Record<string, ControlRange>;
 }
 
 function asRange(value: unknown, path: string): ControlRange {
@@ -85,6 +87,7 @@ function parseLabConfig(source: unknown): LabConfig {
     scene: asRangeMap(raw.scene, 'scene'),
     levels: asRangeMap(raw.levels, 'levels'),
     formation: asRangeMap(raw.formation, 'formation'),
+    cave: asRangeMap(raw.cave, 'cave'),
     paths: asRangeMap(raw.paths, 'paths'),
     material: asRangeMap(raw.material, 'material'),
     pieces: asRangeMap(raw.pieces, 'pieces'),
@@ -94,7 +97,8 @@ function parseLabConfig(source: unknown): LabConfig {
     weather: asRangeMap(raw.weather, 'weather'),
     post: asRangeMap(raw.post, 'post'),
     sculpt: asRangeMap(raw.sculpt, 'sculpt'),
-    walk: asRangeMap(raw.walk, 'walk')
+    walk: asRangeMap(raw.walk, 'walk'),
+    splats: asRangeMap(raw.splats, 'splats')
   };
 }
 

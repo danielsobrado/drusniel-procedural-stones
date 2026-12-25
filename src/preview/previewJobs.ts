@@ -64,7 +64,7 @@ function stonesOf(state: ProjectState, detail: number, pieces?: PieceSet): Stone
 }
 
 function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): PreviewPacket {
-  const { meshes, bounds, sculpt, stand, view, trails } = stonesOf(state, detail, pieces);
+  const { meshes, bounds, sculpt, stand, view, trails, cave } = stonesOf(state, detail, pieces);
   const turned = new THREE.Matrix4().makeRotationY(turn);
   const ground = computeGroundField(
     meshes.filter(({ userData }) => userData.worn !== true).map((mesh) => {
@@ -86,6 +86,7 @@ function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): Previ
     stand,
     view,
     trails,
+    cave,
     sculpt: sculpt && { base: sculpt.base, key: sculpt.key },
     walkability:
       state.mode === 'single'

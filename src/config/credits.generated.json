@@ -167,6 +167,11 @@
       "licence": "MIT"
     },
     {
+      "label": "Spark splat renderer",
+      "by": "World Labs",
+      "licence": "MIT"
+    },
+    {
       "label": "Rapier physics",
       "by": "Dimforge",
       "licence": "Apache-2.0"

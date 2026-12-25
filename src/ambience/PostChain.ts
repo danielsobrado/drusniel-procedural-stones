@@ -117,7 +117,8 @@ export class PostChain {
   public constructor() {
     this.frame = new THREE.WebGLRenderTarget(1, 1, {
       samples: SAMPLES,
-      depthTexture: new THREE.DepthTexture(1, 1),
+      stencilBuffer: true,
+      depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat),
       colorSpace: THREE.SRGBColorSpace,
       internalFormat: 'RGBA8'
     });

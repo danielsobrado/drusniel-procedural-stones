@@ -14,7 +14,8 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
-import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
+import { CAVE_CONFIG, CAVE_LOOK, type CaveLook } from '../config/caveConfig';
+import { CAVE_KEYS, FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
 import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
@@ -23,6 +24,7 @@ import { normalizeFormationDamage } from '../mining/cliffs/damage';
 import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
+import { normalizeSplats, type SplatSettings } from '../splatting/SplatSettings';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
@@ -224,15 +226,19 @@ export interface ProjectState {
   ambience: string;
   weather: WeatherSettings;
   post: PostSettings;
+  /** Look and light of an ice cave; other scenes ignore it. */
+  cave: Mutable<CaveLook>;
   sculpt: SculptSettings;
   brush: BrushSettings;
   sculptLayer: SculptLayer | null;
   walk: WalkSettings;
   arena: { place: WalkPlace };
+  /** Whether the scene is drawn by its shader or as splats, and the file of splats in its place. */
+  splats: Mutable<SplatSettings>;
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
-type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'sculpt' | 'walk';
+type RangeTable = 'stone' | 'cluster' | 'formation' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'cave' | 'sculpt' | 'walk';
 
 function rangeDefault(table: RangeTable, key: string): number {
   const range = LAB_CONFIG[table][key];
@@ -305,11 +311,13 @@ export function createDefaultProject(): ProjectState {
     ambience: PRESET_AMBIENCE,
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
     post: tableDefaults<PostSettings>('post'),
+    cave: { ...CAVE_LOOK },
     sculpt: { active: false, tool: 'grab', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,
     walk: tableDefaults<WalkSettings>('walk'),
-    arena: { place: 'course' }
+    arena: { place: 'course' },
+    splats: normalizeSplats({})
   };
 }
 
@@ -428,6 +436,10 @@ export function minedKey({ archetype, seed, formation, paths, scene, source, flo
   void [lights, villagers];
   const { detail, ...shape } = formation;
   void detail;
+  if (!isCaveId(archetype)) {
+    // Keys of formations that were mined before there were caves stay valid.
+    CAVE_KEYS.forEach((key) => Reflect.deleteProperty(shape, key));
+  }
   return JSON.stringify([archetype, seed, shape, paths.count > 0 && [laid, floor.key], scene, source.kind]);
 }
 
@@ -543,6 +555,10 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.light, raw.light, 'light');
   normalizeRanges(base.weather, raw.weather, 'weather');
   normalizeRanges(base.post, raw.post, 'post');
+  normalizeRanges(base.cave, raw.cave, 'cave');
+  if (isRecord(raw.cave) && typeof raw.cave.sky === 'string' && raw.cave.sky in CAVE_CONFIG.skies) {
+    base.cave.sky = raw.cave.sky;
+  }
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');
   normalizeChoices(base, raw);
@@ -552,6 +568,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   base.paths = normalizePaths(raw.paths);
   base.mined = normalizeMined(raw.mined);
   base.levels = normalizeLevels(raw.levels);
+  base.splats = normalizeSplats(raw.splats);
   if (isRecord(raw.field)) {
     for (const key of Object.keys(base.field) as (keyof FieldSettings)[]) {
       const value = rangedNumberOr(raw.field[key], base.field[key], 'field', key);

@@ -101,3 +101,7 @@ Mining in the Lab uses [Rapier](https://github.com/dimforge/rapier.js)
 (`@dimforge/rapier3d-compat`, Copyright Dimforge), under the
 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). It is loaded
 on demand and is not part of the npm package.
+
+Splats in the Lab are drawn by [Spark](https://github.com/sparkjsdev/spark)
+(`@sparkjsdev/spark`, Copyright © 2025 World Labs Technologies, Inc.), MIT. It is
+loaded on demand and is not part of the npm package.

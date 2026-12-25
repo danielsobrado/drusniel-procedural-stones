@@ -12,6 +12,7 @@ import type { RockRecipe } from '../library/RockRecipe';
 import { decodeSculpt } from '../sculpt/SculptCodec';
 import { applySculptOffsets, prepareSculptMesh, sculptKey } from '../sculpt/SculptMesh';
 import { pathPlan } from '../settlement/PathSettings';
+import type { CaveScene } from '../world/cave/CaveFormation';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
 import type { FormationStand } from '../world/stones/formation/FormationLayout';
 import { generateFormation, type Formation, type MeshGrid } from '../world/stones/formation/FormationMesh';
@@ -128,6 +129,8 @@ export interface Composition {
   readonly sculpt?: SculptBase;
   /** Trails and places for homes, on the ground at 0. */
   readonly trails?: TrailPlan;
+  /** Light and furniture of a hollow that is seen from within. */
+  readonly cave?: CaveScene;
   /** The same rocks in the same places at another mesh density. */
   readonly remeshed: (detail: number) => readonly PlacedRock[];
 }
@@ -402,7 +405,7 @@ function composeFormationScene(
   const prepared = source.kind === 'pieces'
     ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, source.bridge, paths))
     : undefined;
-  const { pieces, stand, radius, height, trails } =
+  const { pieces, stand, radius, height, trails, cave } =
     prepared === undefined
       ? (options.formation ??
         generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }, paths))
@@ -428,6 +431,7 @@ function composeFormationScene(
     height,
     stand: { ...stand, y: stand.y + ground },
     trails,
+    cave,
     view: FORMATION_CONFIG.kinds[id].view,
     // Coarse bodies may vanish into their neighbours, so the whole is built again.
     remeshed: (at) =>

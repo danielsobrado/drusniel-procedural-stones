@@ -1,0 +1,60 @@
+# Light and picture quality of ice caves, which are seen from within.
+
+# Colours are linear light and may exceed 1. The bearing and height of the sun come from the light
+# settings; bearing 180 shines straight in through the mouth.
+#   sun: direct light; zenith, horizon, glow: the sky overhead, at the horizon and round the sun;
+#   roof: daylight on the glacier, which comes through the ice; mouth: soft light from the opening.
+skies:
+  golden:
+    label: Golden mouth
+    sun: [9, 4.4, 1.5]
+    zenith: [0.1, 0.25, 0.58]
+    horizon: [0.62, 0.66, 0.72]
+    glow: [2.1, 0.85, 0.16]
+    roof: [0.85, 1.95, 2.5]
+    mouth: [0.95, 0.8, 0.7]
+    stars: 0
+  noon:
+    label: Blue noon
+    sun: [6, 5.8, 5.4]
+    zenith: [0.12, 0.34, 0.85]
+    horizon: [0.75, 0.88, 1.0]
+    glow: [0.5, 0.48, 0.45]
+    roof: [2.9, 2.1, 2.75]
+    mouth: [1.15, 1.35, 1.5]
+    stars: 0
+  overcast:
+    label: White opening
+    sun: [0.4, 0.42, 0.45]
+    zenith: [1.5, 1.75, 1.85]
+    horizon: [1.9, 2.15, 2.2]
+    glow: [0.1, 0.1, 0.1]
+    roof: [0.62, 0.95, 1.15]
+    mouth: [1.3, 1.5, 1.6]
+    stars: 0
+  moon:
+    label: Moonlit
+    sun: [0.42, 0.52, 0.7]
+    zenith: [0.006, 0.012, 0.035]
+    horizon: [0.03, 0.055, 0.1]
+    glow: [0.1, 0.14, 0.2]
+    roof: [0.13, 0.3, 0.45]
+    mouth: [0.09, 0.14, 0.22]
+    stars: 1
+  lantern:
+    label: Lantern
+    sun: [0.06, 0.08, 0.12]
+    zenith: [0.006, 0.012, 0.03]
+    horizon: [0.05, 0.08, 0.14]
+    glow: [0.06, 0.08, 0.12]
+    roof: [0.09, 0.22, 0.36]
+    mouth: [0.07, 0.11, 0.18]
+    stars: 1
+
+# Layers looked at inside the ice, and the size of the mirrored picture on the stream as a share of
+# the canvas; 0 mirrors the coarse light of the cave instead. Ground: metres between its points. Stones:
+# how finely pebbles and larger stones are divided. Low stays under 250,000 drawn triangles.
+quality:
+  low: { steps: 3, mirror: 0, ground: 0.34, stones: [2, 4] }
+  medium: { steps: 5, mirror: 0.4, ground: 0.2, stones: [4, 7] }
+  high: { steps: 6, mirror: 0.5, ground: 0.14, stones: [5, 9] }
