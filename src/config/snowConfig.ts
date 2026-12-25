@@ -58,7 +58,7 @@ interface SnowConfig {
     readonly puffs: number;
     readonly kickLife: number;
   };
-  readonly wade: { readonly sink: number; readonly furrow: number; readonly share: number; readonly width: number };
+  readonly wade: { readonly sink: number; readonly furrow: number; readonly share: number; readonly width: number; readonly stretch: number; readonly settle: number; readonly stages: number };
   readonly clumps: { readonly size: readonly [number, number]; readonly scatter: number; readonly facets: number };
 }
 

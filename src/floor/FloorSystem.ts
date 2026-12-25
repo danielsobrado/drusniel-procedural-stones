@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { duneHeight, windFrom } from './Dunes';
-import { stepsTo, type Step } from '../snow/layTracks';
+import { stepsTo, type Drag, type Step } from '../snow/layTracks';
 import { shoreDepth, type ShoreSettings } from './Shore';
 import { WaterSurface } from './WaterSurface';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
@@ -401,6 +401,11 @@ export class FloorSystem {
   /** Mark the ground with a step; false where it takes no marks. */
   public tread(step: Step, leads = false): boolean {
     return this.tracks.tread(step, leads);
+  }
+
+  /** Cut the furrow of a foot on its way through deep snow. */
+  public drag(stretch: Drag): void {
+    this.tracks.drag(stretch);
   }
 
   /** The ground as drawn, for walkers to stand on. Nobody wades deeper than `wade` metres. */

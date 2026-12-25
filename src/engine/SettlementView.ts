@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Footsteps } from '../snow/Footsteps';
+import type { Drag } from '../snow/layTracks';
 import type { Step } from '../snow/layTracks';
 import type { HomeStyle } from '../config/settlementConfig';
 import { Stroller } from '../settlement/stroll';
@@ -42,6 +43,8 @@ export interface StrollGround {
   /** How far feet go in, in metres. */
   readonly give: number;
   tread(step: Step): boolean;
+  /** Pull a foot through it. */
+  drag(stretch: Drag): void;
 }
 
 interface Villager {
@@ -270,7 +273,10 @@ export class SettlementView {
   /** Someone new, with the steps that brought them here. */
   private moveIn(stroller: Stroller): Villager {
     const { ground } = this;
-    const footsteps = new Footsteps((x, z) => ground?.topAt(x, z) ?? -Infinity, (step) => ground?.tread(step));
+    const footsteps = new Footsteps((x, z) => ground?.topAt(x, z) ?? -Infinity, {
+      tread: (step) => ground?.tread(step),
+      drag: (stretch) => ground?.drag(stretch)
+    });
     let before: readonly [number, number, number] | undefined;
     for (const [x, y, z] of stroller.past(PAST.length, PAST.step)) {
       const feet = { x, y: Math.max(y, ground?.topAt(x, z) ?? y), z };
@@ -295,7 +301,7 @@ export class SettlementView {
       }
       const { x, z, yaw, stride, pace } = stroller.pose;
       const feet = { x, y: Math.max(stroller.pose.y, this.ground?.topAt(x, z) ?? -Infinity), z };
-      const onGround = footsteps.follow({ feet, velocity: AT_REST, grounded: true });
+      const onGround = footsteps.follow({ feet, velocity: AT_REST, grounded: true }, seconds);
       const give = onGround ? (this.ground?.give ?? 0) : 0;
       villager.sunk = seconds > 0 ? villager.sunk + (give - villager.sunk) * Math.min(1, SINK_RATE * seconds) : give;
       const y = feet.y - villager.sunk;

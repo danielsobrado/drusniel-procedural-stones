@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { SNOW_CONFIG, type TrackQuality } from '../config/snowConfig';
 import { buildClumps } from './clumps';
-import { cutOf, dragFoot, layTracks, printStep, type Step } from './layTracks';
+import { cutOf, dragFoot, layTracks, printStep, type Drag, type Step } from './layTracks';
 import { hasTracks, type SnowSettings } from './SnowSettings';
-import { KEY_ROW, TrackField } from './TrackField';
+import { KEY_ROW, TrackField, type Box } from './TrackField';
 import type { TrackGround } from './trackLines';
 
 /** What a material of the floor is worn by; the shader reads it from `uTrackPart`. */
@@ -120,16 +120,27 @@ export class SnowTracks {
       return true;
     }
     const fresh = { ...settings, snowedIn: 0 };
-    const boxes = [dragFoot(field, step, fresh), printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh))];
-    for (const box of boxes) {
-      if (box === undefined) {
-        continue;
-      }
-      const { tile: side } = field;
-      const around = { minX: box.minX - side, minZ: box.minZ - side, maxX: box.maxX + side, maxZ: box.maxZ + side };
-      field.tilesIn(around).forEach((tile) => this.pending.add(tile));
+    if (step.from !== undefined) {
+      this.touch(field, dragFoot(field, { ...step, from: step.from, swing: [0, 1] }, fresh));
     }
+    this.touch(field, printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh, step.share)));
     return true;
+  }
+
+  /** Cut the furrow of a foot on its way; only deep snow that has been trodden takes one. */
+  public drag(stretch: Drag): void {
+    if (this.settings !== null && this.field !== null) {
+      this.touch(this.field, dragFoot(this.field, stretch, { ...this.settings, snowedIn: 0 }));
+    }
+  }
+
+  /** Have the ground round a fresh mark brought up to date. */
+  private touch(field: TrackField, box: Box | undefined): void {
+    if (box === undefined) {
+      return;
+    }
+    const { tile: side } = field;
+    field.tilesIn({ minX: box.minX - side, minZ: box.minZ - side, maxX: box.maxX + side, maxZ: box.maxZ + side }).forEach((tile) => this.pending.add(tile));
   }
 
   /** Bring the ground up to date with every step since the last call. */

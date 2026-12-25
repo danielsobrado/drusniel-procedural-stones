@@ -1302,15 +1302,18 @@ export class App {
     this.walk = { mode, panel };
     this.renderer.scene.add(mode.group);
     const { floor: snowfield } = this.renderer;
-    const footsteps = new Footsteps((x, z) => snowfield.topAt(x, z), (step) => {
-      if (snowfield.tread(step, true)) {
-        const { velocity } = mode.walker;
-        this.renderer.powder.kick(step.x, snowfield.topAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
-      }
+    const footsteps = new Footsteps((x, z) => snowfield.topAt(x, z), {
+      tread: (step, first) => {
+        if (snowfield.tread(step, true) && first) {
+          const { velocity } = mode.walker;
+          this.renderer.powder.kick(step.x, snowfield.topAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
+        }
+      },
+      drag: (stretch) => snowfield.drag(stretch)
     });
     this.renderer.onUpdate((elapsed) => {
       mode.update(elapsed);
-      mode.sinkBy(footsteps.follow(mode.walker) ? snowfield.give : 0);
+      mode.sinkBy(footsteps.follow(mode.walker, elapsed) ? snowfield.give : 0);
     });
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
