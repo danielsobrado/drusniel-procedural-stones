@@ -30,6 +30,8 @@ export interface LayerContext {
   /** Compile the finest surface layers. */
   readonly rich?: boolean;
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
+  /** Uniforms of snow with a light of its own. */
+  readonly snowLight?: Readonly<Record<string, THREE.IUniform>>;
   /** What the rock is made of; plain rock when absent. */
   readonly material?: MaterialSettings | null;
 }

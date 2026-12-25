@@ -25,6 +25,7 @@ import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizeSplats, type SplatSettings } from '../splatting/SplatSettings';
+import { normalizeSnow, type SnowSettings } from '../snow/SnowSettings';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
@@ -221,6 +222,8 @@ export interface ProjectState {
   levels: LevelSpec[];
   surface: SurfaceSettings;
   floor: Mutable<FloorSettings>;
+  /** How the snow looks and what has walked through it. */
+  snow: Mutable<SnowSettings>;
   light: LightSettings;
   /** Ambience last picked, or `preset` for the preset's own. */
   ambience: string;
@@ -307,6 +310,7 @@ export function createDefaultProject(): ProjectState {
     levels: normalizeLevels(undefined),
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
+    snow: normalizeSnow({}),
     light: tableDefaults<LightSettings>('light'),
     ambience: PRESET_AMBIENCE,
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
@@ -552,6 +556,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   }
   normalizeRanges(base.formation, raw.formation, 'formation');
   normalizeRanges(base.floor, raw.floor, 'floor');
+  base.snow = normalizeSnow(raw.snow);
   normalizeRanges(base.light, raw.light, 'light');
   normalizeRanges(base.weather, raw.weather, 'weather');
   normalizeRanges(base.post, raw.post, 'post');

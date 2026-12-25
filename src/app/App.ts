@@ -37,6 +37,7 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { kinOf, skinOf } from '../mine/CliffInside';
+import { isLivelySnow } from '../snow/SnowSettings';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { MineSession } from '../mine/MineSession';
 import { formationSourceOf } from '../library/minedScene';
@@ -561,6 +562,7 @@ export class App {
       sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       material: state.mode === 'field' ? null : state.material ?? this.insideOf(state),
+      snowLight: isLivelySnow(state.snow) ? this.renderer.floor.snowUniforms : undefined,
       floor: this.renderer.floor.stoneUniforms
     };
   }
@@ -599,7 +601,9 @@ export class App {
   }
 
   private applyFloorSurface(state: ProjectState): void {
-    this.renderer.floor.applySurface(state.floor, resolveSnow(state.stages)?.amount ?? 0);
+    const lying = resolveSnow(state.stages)?.amount ?? 0;
+    this.renderer.floor.applySurface(state.floor, lying);
+    this.renderer.floor.applySnow(state.floor, state.snow, this.renderer.qualityLevel(state.surface.quality), lying);
   }
 
   /** Occlusion, moss fronds and ground cover for what stands on stage. */
@@ -965,6 +969,7 @@ export class App {
     const floor = this.stageFloor(state);
     this.figure.show(this.renderer.stoneGroup, state.surface.figure && scene.cave === undefined ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
+    this.layTracks(state);
     if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();
     } else {
@@ -995,6 +1000,10 @@ export class App {
       this.floorShape = shape;
       this.renderer.floor.settleField(ground, reach, floor);
     }
+  }
+
+  private layTracks({ snow, surface }: ProjectState): void {
+    this.renderer.floor.layTracks(snow, this.renderer.qualityLevel(surface.quality));
   }
 
   private finishStaging(state: ProjectState): void {
@@ -1189,6 +1198,7 @@ export class App {
     const { walk } = state;
     const floor = this.walkFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
+    this.layTracks(state);
     // Baking shade for a whole course would outlast the walk.
     if (state.arena.place === 'course' || this.renderer.cave.shown) {
       this.renderer.undress();

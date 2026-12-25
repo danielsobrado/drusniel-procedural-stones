@@ -40,6 +40,7 @@ import { SETTLEMENT_NAME, SettlementView } from './SettlementView';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
+import { blowSnow } from '../snow/SnowLook';
 import { installAir, setAir, setDust } from './Air';
 import { SKY_NAME, SkyDome } from './SkyDome';
 import { createGradientSky } from './GradientSky';
@@ -1010,7 +1011,7 @@ export class LabRenderer {
     const now = performance.now();
     const elapsed = now - this.lastFrameStart;
     const moving =
-      this.steering || this.turntable || this.weather.moving || this.settlement.moving || this.cave.shown || this.updateListener !== null;
+      this.steering || this.turntable || this.weather.moving || this.floor.streaming || this.settlement.moving || this.cave.shown || this.updateListener !== null;
     const active = moving || this.world !== null || this.frameListener !== null;
     const asleep = !active && now > this.awakeUntil;
     if (asleep && this.asleep && elapsed < PERFORMANCE_CONFIG.idle.frameMs) {
@@ -1041,6 +1042,9 @@ export class LabRenderer {
     }
     this.weather.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
     this.settlement.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
+    if (this.floor.streaming) {
+      blowSnow(Math.min(elapsed, LONGEST_STEP) / 1000);
+    }
     if (!this.asleep) {
       this.chain?.stir();
     }

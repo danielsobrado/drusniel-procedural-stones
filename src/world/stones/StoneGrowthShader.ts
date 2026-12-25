@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lightSnow } from "../../snow/snowShader";
 import type { WorldConfig } from "../WorldConfig";
 import {
   STONE_TEXTURE_COLOR,
@@ -767,6 +768,9 @@ export function applyStoneSurfaceShader(
         "#include <metalnessmap_fragment>",
         `#include <metalnessmap_fragment>${ore(STONE_ORE_METAL)}`,
       );
+    if (layers.snowLight && isPhysicalStyle(layers.style)) {
+      shader.fragmentShader = lightSnow(shader.fragmentShader);
+    }
   };
 
   material.customProgramCacheKey = () =>

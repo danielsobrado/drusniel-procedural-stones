@@ -6,6 +6,14 @@ import { WaterSurface } from './WaterSurface';
 import { valueNoise3 } from '../world/stones/fractured/RidgedNoise';
 import { ROCK_TEXTURE_CONFIG } from '../config/rockTextureConfig';
 import { surfaceMaps } from '../stones/SurfaceMaps';
+import { SETTLEMENT_CONFIG } from '../config/settlementConfig';
+import { SNOW_CONFIG } from '../config/snowConfig';
+import type { QualityLevel } from '../config/dressingConfig';
+import { FLOOR_SNOW_OUTPUT } from '../snow/floorSnow';
+import { setSnowLook, SNOW_UNIFORMS } from '../snow/SnowLook';
+import { isLivelySnow, type SnowSettings } from '../snow/SnowSettings';
+import { lightSnow } from '../snow/snowShader';
+import { SnowTracks, TRACK_PART, type TrackPart } from '../snow/SnowTracks';
 import {
   FLOOR_COLOR,
   FLOOR_FRAGMENT_COMMON,
@@ -224,10 +232,15 @@ export class FloorSystem {
     uFloorCrust: { value: 0 },
     uFloorDuneSoftness: { value: 0 },
     uFloorShore: { value: new THREE.Vector2() },
-    uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) }
+    uFloorShade: { value: new THREE.Vector4(0, 1, 2, SHADE.darkest) },
+    uFloorIsSnow: { value: new THREE.Vector2() },
+    uSnowCarve: { value: new THREE.Vector2(0, 1) },
+    ...SNOW_UNIFORMS
   };
   private field: GroundField | null = null;
   private relief = 0;
+  /** Counts how often the ground has settled. */
+  private settled = 0;
   private hills = 0;
   private hillStart = 0;
   private reach = 1;
@@ -237,6 +250,10 @@ export class FloorSystem {
   private dunes = { height: 0, length: 1, bearing: 0, softness: 0 };
   private shore: ShoreSettings = { depth: 0, bearing: 0, start: 0 };
   private readonly water: WaterSurface;
+  /** Marks in the snow, and lumps beside them. */
+  public readonly tracks = new SnowTracks((part) => this.createMaterial(part));
+  private laid = '';
+  private snowy = false;
 
   public constructor() {
     this.mesh = new THREE.Mesh(createGrid(GRID_SEGMENTS), this.createMaterial());
@@ -245,7 +262,7 @@ export class FloorSystem {
     this.mesh.frustumCulled = false;
     const { uFloorField, uFloorExtent } = this.uniforms;
     this.water = new WaterSurface({ uFloorField, uFloorExtent });
-    this.mesh.add(this.water.mesh);
+    this.mesh.add(this.water.mesh, this.tracks.group);
   }
 
   /** Shared by reference, so stones follow every floor change without a rebuild. */
@@ -272,6 +289,11 @@ export class FloorSystem {
       uFloorBrightness,
       uFloorTint
     };
+  }
+
+  /** What snow on the stones shares with snow on the ground. */
+  public get snowUniforms(): Readonly<Record<string, THREE.IUniform>> {
+    return { ...SNOW_UNIFORMS, uFloorIsSnow: this.uniforms.uFloorIsSnow };
   }
 
   /** Update the surface only; the ground shape is left as it is. */
@@ -318,6 +340,48 @@ export class FloorSystem {
     );
   }
 
+  /** Look of the snow on the ground, and on everything that shares its uniforms. */
+  public applySnow(settings: FloorSettings, snow: SnowSettings, quality: Exclude<QualityLevel, 'auto'>, falling: number): void {
+    const isSnow = (key: string): number => (SETTLEMENT_CONFIG.scenes.snow.includes(key) ? 1 : 0);
+    const lively = isLivelySnow(snow);
+    const { octaves } = SNOW_CONFIG.field.quality[quality];
+    setSnowLook(snow, { windBearing: settings.windBearing, brightness: settings.brightness, octaves });
+    (this.uniforms.uFloorIsSnow.value as THREE.Vector2).set(isSnow(settings.key), isSnow(settings.apron));
+    (this.uniforms.uSnowCarve.value as THREE.Vector2).set(snow.carve, snow.carveSize);
+    this.tracks.uniforms.uTrackSlush.value = snow.slush;
+    this.snowy = lively && isSnow(settings.key) + falling > 0;
+    if (this.mesh.material.defines?.FLOOR_SNOW !== (this.snowy ? '' : undefined)) {
+      this.mesh.material.defines = { STANDARD: '', ...(this.snowy && { FLOOR_SNOW: '' }) };
+      this.mesh.material.needsUpdate = true;
+    }
+  }
+
+  /** Lay trails over the settled ground, unless the ones asked for are there. */
+  public layTracks(snow: SnowSettings, quality: Exclude<QualityLevel, 'auto'>): void {
+    const { trails, tracks, trackDepth, trackBearing, trackAside, trackBend, rim, clumps, snowedIn, trackSeed } = snow;
+    const wanted = JSON.stringify([this.snowy, quality, this.settled, trails, tracks, trackDepth, trackBearing, trackAside, trackBend, rim, clumps, snowedIn, trackSeed]);
+    if (wanted === this.laid) {
+      return;
+    }
+    this.laid = wanted;
+    if (!this.snowy) {
+      this.tracks.clear();
+      return;
+    }
+    this.tracks.lay(snow, {
+      reach: this.reach,
+      clearanceAt: (x, z) => this.clearanceAt(x, z),
+      heightAt: (x, z) => this.landAt(x, z),
+      surfaceAt: (x, z, normal) => this.surfaceAt(x, z, normal),
+      waterLevel: this.shore.depth > 0 ? this.uniforms.uFloorShore.value.y : undefined
+    }, SNOW_CONFIG.field.quality[quality]);
+  }
+
+  /** Whether loose snow is running over the ground. */
+  public get streaming(): boolean {
+    return this.snowy && this.mesh.visible && SNOW_UNIFORMS.uSnowBody.value.w > 0;
+  }
+
   /** Rebuild the ground around the given stones. */
   public settle(sources: readonly FootprintSource[], reach: number, settings: FloorSettings): void {
     this.settleField(computeGroundField(sources, groundFieldOptions(settings, reach)), reach, settings);
@@ -325,6 +389,7 @@ export class FloorSystem {
 
   /** Take on a ground field computed elsewhere. */
   public settleField(field: GroundField, reach: number, settings: FloorSettings): void {
+    this.settled += 1;
     this.relief = settings.relief;
     this.hills = settings.hills;
     this.reach = reach;
@@ -410,10 +475,43 @@ export class FloorSystem {
   }
 
   public dispose(): void {
+    this.tracks.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.water.dispose();
     this.fieldTexture.dispose();
+  }
+
+  /** Height and normal of the mesh as drawn, between its corners. */
+  private surfaceAt(x: number, z: number, normal: THREE.Vector3): number {
+    const positions = this.mesh.geometry.getAttribute('position');
+    const normals = this.mesh.geometry.getAttribute('normal');
+    const row = Math.round(Math.sqrt(positions.count));
+    // Rows and columns stand at the same distances, so the first row serves for both.
+    const cellOf = (value: number): number => {
+      let [low, high] = [0, row - 1];
+      while (high - low > 1) {
+        const middle = (low + high) >> 1;
+        if (positions.getX(middle) <= value) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      return low;
+    };
+    const [column, line] = [cellOf(x), cellOf(z)];
+    const [left, right] = [positions.getX(column), positions.getX(column + 1)];
+    const [near, far] = [positions.getX(line), positions.getX(line + 1)];
+    const [u, v] = [(x - left) / (right - left), (z - near) / (far - near)];
+    const corner = line * row + column;
+    // The mesh splits its cells from the far left to the near right.
+    const [origin, across, along] = u + v <= 1 ? [corner, corner + 1, corner + row] : [corner + row + 1, corner + row, corner + 1];
+    const [a, b] = u + v <= 1 ? [u, v] : [1 - u, 1 - v];
+    const blend = (read: (index: number) => number): number =>
+      read(origin) * (1 - a - b) + read(across) * a + read(along) * b;
+    normal.set(blend((at) => normals.getX(at)), blend((at) => normals.getY(at)), blend((at) => normals.getZ(at))).normalize();
+    return blend((at) => positions.getY(at));
   }
 
   private shapeMesh(field: GroundField): void {
@@ -445,11 +543,14 @@ export class FloorSystem {
     normals.needsUpdate = true;
   }
 
-  private createMaterial(): THREE.MeshStandardMaterial {
+  private createMaterial(part: TrackPart = TRACK_PART.ground): THREE.MeshStandardMaterial {
     const material = new THREE.MeshStandardMaterial({ metalness: 0 });
     material.name = 'lab-floor-material';
+    if (part !== TRACK_PART.ground) {
+      material.defines = { STANDARD: '', FLOOR_SNOW: '' };
+    }
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, this.tracks.uniforms, { uTrackPart: { value: part } });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${FLOOR_VERTEX_COMMON}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>${FLOOR_VERTEX}`);
@@ -464,7 +565,11 @@ export class FloorSystem {
         .replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>${FLOOR_NORMAL}`
-        );
+        )
+        .replace('#include <opaque_fragment>', `${FLOOR_SNOW_OUTPUT}#include <opaque_fragment>`);
+      if (material.defines?.FLOOR_SNOW !== undefined) {
+        shader.fragmentShader = lightSnow(shader.fragmentShader);
+      }
     };
     return material;
   }

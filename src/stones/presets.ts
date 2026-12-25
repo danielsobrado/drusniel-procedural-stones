@@ -7,6 +7,7 @@ import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { LevelSpec } from './DetailLevels';
 import type { MaterialSettings } from '../mining/MaterialSettings';
 import type { SceneSettings } from './SceneSize';
+import type { SnowSettings } from '../snow/SnowSettings';
 import type { PathSettings } from '../settlement/PathSettings';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
@@ -34,6 +35,8 @@ export interface StonePreset {
   readonly textureKey?: RockTextureKey;
   /** Floor surfaces the Lab shows the stone on. */
   readonly floor?: Readonly<Record<string, string | number>>;
+  /** Kind of snow and what has gone through it; the plain cover when absent. */
+  readonly snow?: Readonly<Partial<SnowSettings>>;
   readonly look?: StoneStyle;
   readonly backdrop?: string;
   /** Land on the horizon; the backdrop's own when absent. */

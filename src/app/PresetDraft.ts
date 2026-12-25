@@ -6,6 +6,8 @@ import { presetStages, tuneStagesForLook } from '../stones/LookTuning';
 import { normalizeLevels } from '../stones/DetailLevels';
 import { normalizePaths } from '../settlement/PathSettings';
 import { normalizeMaterial } from '../mining/MaterialSettings';
+import { SNOW_CONFIG } from '../config/snowConfig';
+import { normalizeSnow } from '../snow/SnowSettings';
 import { normalizeScene } from '../stones/SceneSize';
 import { normalizeRockSource } from '../stones/RockSource';
 import { STONE_PRESETS, type StonePreset } from '../stones/presets';
@@ -85,6 +87,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   applyLook(draft, preset.look ?? 'realistic');
   draft.stages = presetStages(preset);
   Object.assign(draft.floor, preset.floor);
+  draft.snow = normalizeSnow({ ...SNOW_CONFIG.kinds[preset.snow?.kind ?? '']?.settings, ...preset.snow });
   draft.mode = preset.mode ?? (draft.mode === 'cluster' ? 'single' : draft.mode);
   Object.assign(draft.cluster, preset.cluster);
   draft.material = normalizeMaterial(preset.material);
