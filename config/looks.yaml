@@ -81,6 +81,12 @@ skylines:
       - { shape: peaks, distance: 70, haze: 0.78, height: 15, count: 9, width: [0, 0], roughness: 30 }
       - { shape: peaks, distance: 32, haze: 0.55, height: 9, count: 14, width: [0, 0], roughness: 36 }
       - { shape: peaks, distance: 12, haze: 0.3, height: 4, count: 22, width: [0, 0], roughness: 44 }
+  ranges:
+    label: Snowy ranges
+    layers:
+      - { shape: massif, distance: 70, haze: 0.62, height: 15, count: 9, width: [0, 0], roughness: 30 }
+      - { shape: massif, distance: 32, haze: 0.4, height: 11, count: 14, width: [0, 0], roughness: 36 }
+      - { shape: massif, distance: 14, haze: 0.24, height: 4.5, count: 22, width: [0, 0], roughness: 44 }
   treeline:
     label: Misty treeline
     layers:

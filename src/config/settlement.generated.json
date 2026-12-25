@@ -172,6 +172,21 @@
       },
       "heaps": 2
     },
+    "aged": {
+      "colour": [
+        0.36,
+        0.335,
+        0.3
+      ],
+      "uneven": 0.35,
+      "of": [
+        "log",
+        "plank",
+        "grey",
+        "shingle",
+        "end"
+      ]
+    },
     "masonry": {
       "snow": {
         "cell": 0.15,

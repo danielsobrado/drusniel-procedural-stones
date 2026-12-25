@@ -426,6 +426,7 @@ paths:
   villagers: { min: 0, max: 12, step: 1, default: 0 }
   snowed: { min: 0, max: 1, step: 0.01, default: 0 }
   thaw: { min: 0, max: 1, step: 0.01, default: 0 }
+  aged: { min: 0, max: 1, step: 0.01, default: 0 }
 
 # Ore in rock with a material; config/materials.yaml has the materials.
 material:

@@ -186,7 +186,7 @@ function peakCrest(layer: SkylineLayer, salt: number, columns: number): Float32A
   });
 }
 
-const CRESTS = { rocks: rockCrest, peaks: peakCrest, trees: treeCrest } as const;
+const CRESTS = { rocks: rockCrest, peaks: peakCrest, massif: peakCrest, trees: treeCrest } as const;
 /** Columns either side over which the lie of the land is judged, as a share of a turn. */
 const SLOPE_REACH = 0.0025;
 

@@ -168,7 +168,8 @@
       "lights": "Lit windows",
       "villagers": "People",
       "snowed": "Snow on the homes",
-      "thaw": "Broken roof snow and icicles"
+      "thaw": "Broken roof snow and icicles",
+      "aged": "Weathered timber"
     },
     "stone": {
       "valueScale": "Brightness"

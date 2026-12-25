@@ -45,7 +45,7 @@ export class HomeBuilder {
   private net: { positions: number[]; indices: number[]; facings: number[] } = { positions: [], indices: [], facings: [] };
 
   /** `detail` scales the mesh density; below about a third, small things are left out. */
-  public constructor(public readonly random: StoneRandom, public readonly detail: number, private readonly seed: number) {}
+  public constructor(public readonly random: StoneRandom, public readonly detail: number, private readonly seed: number, private readonly aged = 0) {}
 
   public get fine(): boolean {
     return this.detail >= 0.3;
@@ -239,14 +239,17 @@ export class HomeBuilder {
 
   /** Everything as one mesh, turned and set down at a place. */
   public finish([x, y, z]: Vector, yaw: number, size: number): HomeMesh {
-    const { colours } = SETTLEMENT_CONFIG.homes;
+    const { colours, aged: weathered } = SETTLEMENT_CONFIG.homes;
     const count = this.parts.reduce((sum, { mesh }) => sum + mesh.positions.length / 3, 0);
     const [positions, normals, tints] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 3)];
     const [ridge, crease, snowy] = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
     const indices: number[] = [];
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
     let first = 0;
-    for (const { mesh, material, shade } of this.parts) {
+    for (const [index, { mesh, material, shade }] of this.parts.entries()) {
+      const uneven = 1 - weathered.uneven * fieldNoise(index * 1.7, 0.5, 0.5, this.seed + 31);
+      const silver = weathered.of.includes(material) ? this.aged * uneven : 0;
+      const colour = colours[material].map((channel, axis) => channel + (weathered.colour[axis] - channel) * silver);
       const vertices = mesh.positions.length / 3;
       for (let vertex = 0; vertex < vertices; vertex += 1) {
         const [from, to] = [vertex * 3, (first + vertex) * 3];
@@ -258,7 +261,7 @@ export class HomeBuilder {
         // Rain and dirt darken the foot of a wall; edges are rubbed pale.
         const foot = 0.72 + 0.28 * Math.min(1, Math.max(0, py / 0.7));
         const light = shade * (1 + patch * 0.45) * (material === 'snow' ? 1 : foot) * (1 + mesh.ridge[vertex] * 0.35) * (1 - mesh.crease[vertex] * 0.35);
-        tints.set(colours[material].map((channel) => Math.min(0.95, channel * light)), to);
+        tints.set(colour.map((channel) => Math.min(0.95, channel * light)), to);
       }
       snowy.fill(material === 'snow' ? 1 : 0, first, first + vertices);
       ridge.set(mesh.ridge, first);

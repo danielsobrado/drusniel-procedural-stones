@@ -80,6 +80,8 @@ uniform vec4 uLandDistance;
 uniform sampler2D uLandGrain;
 /** 1 for layers of trees. */
 uniform vec4 uLandLeaf;
+/** 1 for layers of mountains with ribs and gullies of their own. */
+uniform vec4 uLandMass;
 uniform vec3 uLandColor;
 /** Colour of snow on the heights, and whether there is any. */
 uniform vec4 uLandCap;
@@ -100,6 +102,16 @@ float landGrain(vec2 place, float turns, float stretch, float pixel) {
   return textureLod(
     uLandGrain, vec2(place.x * turns, place.y * perDegree * stretch), log2(max(pixel * perDegree * GRAIN_SIZE * max(stretch, 1.0), 1.0))
   ).r;
+}
+
+/** Height of the ribs between the gullies of a mountain face, 0 to 1. */
+float massRibs(vec2 place, float pixel) {
+  float bend = landGrain(place, 9.0, 1.0, pixel) - 0.5;
+  place.x += bend * 2.4 / 360.0;
+  float broad = 1.0 - abs(2.0 * landGrain(place, 22.0, 0.42, pixel) - 1.0);
+  float middle = 1.0 - abs(2.0 * landGrain(place + 0.31, 57.0, 0.6, pixel) - 1.0);
+  float fine = landGrain(place + 0.17, 150.0, 0.9, pixel);
+  return broad * 0.55 + middle * 0.3 + fine * 0.15;
 }
 
 /** Curtains of light hung in folds round the sky, by a share of a turn and degrees up. */
@@ -185,6 +197,15 @@ void main() {
       vec3 rock = uLandColor * max(tone, 0.2);
       float cap = smoothstep(0.45, 0.85, height + (shade[layer] - 1.0) * 1.1);
       rock = mix(rock, uLandCap.rgb * mix(1.0, tone, 0.5), cap * uLandCap.a);
+      if (uLandMass[layer] > 0.0) {
+        float ribs = massRibs(spot, pixel);
+        float lit = clamp((ribs - massRibs(spot + vec2(sign(sunSide) * 0.3 / 360.0, 0.16), pixel)) * 5.0 + 0.1, -1.0, 1.0);
+        vec3 bare = uLandColor * (1.0 + 0.55 * lit);
+        // Snow keeps to the gullies and the gentler heights, and turns blue away from the sun.
+        float held = smoothstep(0.46, 0.6, (1.0 - ribs) * 0.62 + height * 0.42 + landGrain(spot, 210.0, 0.5, pixel) * 0.24 - 0.14);
+        vec3 white = mix(mix(uLandCap.rgb, uLandColor, 0.45), uLandCap.rgb, smoothstep(-0.35, 0.3, lit));
+        rock = mix(bare, white, held * uLandCap.a);
+      }
       rock = mix(rock, horizon, clamp(uLandHaze[layer] * mix(1.45, 0.82, smoothstep(0.0, 0.75, height)), 0.0, 1.0));
       rock = mix(rock, air, airShare(direction * uLandDistance[layer], uLandDistance[layer]));
       // Mist lies among the trunks and hides where they stand.
@@ -220,6 +241,7 @@ export class SkyDome {
         uLand: { value: null },
         uLandGrain: { value: null },
         uLandLeaf: { value: new THREE.Vector4() },
+        uLandMass: { value: new THREE.Vector4() },
         uLandHaze: { value: new THREE.Vector4() },
         uLandDistance: { value: new THREE.Vector4() },
         uLandColor: { value: new THREE.Color() },
@@ -256,6 +278,7 @@ export class SkyDome {
       uniforms.uLand.value = this.landTexture(skyline, layers);
       layers.forEach(({ haze, distance, shape }, index) => {
         (uniforms.uLandLeaf.value as THREE.Vector4).setComponent(index, shape === 'trees' ? 1 : 0);
+        (uniforms.uLandMass.value as THREE.Vector4).setComponent(index, shape === 'massif' ? 1 : 0);
         (uniforms.uLandHaze.value as THREE.Vector4).setComponent(index, haze);
         (uniforms.uLandDistance.value as THREE.Vector4).setComponent(index, distance * reach);
       });

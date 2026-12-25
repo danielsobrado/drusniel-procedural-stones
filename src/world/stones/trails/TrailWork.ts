@@ -2,7 +2,7 @@ import { MANTLE_MARK } from '../StoneMantle';
 import { SETTLEMENT_CONFIG } from '../../../config/settlementConfig';
 import type { PathPlan } from '../../../settlement/PathSettings';
 import { meshHome } from '../../../settlement/homes';
-import { TRODDEN_MARK } from '../StoneMantle';
+import { SHELTERED_MARK, TRODDEN_MARK } from '../StoneMantle';
 import { StoneRandom } from '../StoneRandom';
 import { meshBlocks, type RockBlock } from '../formation/BlockNet';
 import { splitCreases } from '../formation/CreaseNormals';
@@ -117,7 +117,7 @@ export class TrailWork {
         mesh: {
           ...dressed,
           // Deep snow on a roof is snow all through; a dusting is left to the surface.
-          mosses: plan.snowed > 0 ? mesh.snowy.map((share) => share * MANTLE_MARK.snow) : new Float32Array(dressed.mosses.length),
+          mosses: plan.snowed > 0 ? mesh.snowy.map((share) => (share > 0 ? share * MANTLE_MARK.snow : plan.thaw > 0 ? SHELTERED_MARK : 0)) : new Float32Array(dressed.mosses.length),
           scanGains: new Float32Array(mesh.colours.length).fill(1),
           scanColors: mesh.colours,
           scanShare: 1,

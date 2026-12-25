@@ -6,3 +6,6 @@ export const MANTLE_MARK = { moss: 2, snow: -1 } as const;
 
 /** Marks ground that feet keep clear of snow. */
 export const TRODDEN_MARK = -4;
+
+/** Marks walls under a roof, which snow does not reach. */
+export const SHELTERED_MARK = -6;

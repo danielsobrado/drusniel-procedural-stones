@@ -257,7 +257,8 @@ export function laySnow(face: RockFace, { normal, up, pixel, mantle }: RockSite,
   const facing = dot(normal.xz, vec2(wind.x, wind.y)).toVar();
   const [lee, scour] = [clamp(facing, 0, 1), clamp(facing.negate(), 0, 1)];
   const hollow = float(0.5).sub(face.relief).toVar();
-  const trodden = step(mantle, -2.5);
+  const sheltered = step(mantle, -5);
+  const trodden = step(mantle, -2.5).sub(sheltered);
   let cap: Float;
   let tone: Vec3 = vec3(...SNOW);
   if (tatter > 0) {
@@ -289,8 +290,8 @@ export function laySnow(face: RockFace, { normal, up, pixel, mantle }: RockSite,
     cap = smoothstep(start, start.add(SETTINGS.snow), up.add(hollow.mul(0.45)).add(drift.mul(0.38))).mul(Math.min(1, amount * 5));
   }
   // Layers of snow are marked in the mesh; trodden ground is kept clear.
-  const layer = clamp(mantle.negate(), 0, 1).mul(trodden.oneMinus());
-  const lies = max(cap.mul(trodden.mul(0.94).oneMinus()), layer).toVar();
+  const layer = clamp(mantle.negate(), 0, 1).mul(trodden.oneMinus()).mul(sheltered.oneMinus());
+  const lies = max(cap.mul(trodden.mul(0.94).oneMinus()).mul(sheltered.oneMinus()), layer).toVar();
   face.color = mix(face.color, tone, lies).toVar();
   face.roughness = mix(face.roughness, float(0.72), lies);
   face.tilt = face.tilt.mul(lies.mul(0.85).oneMinus());

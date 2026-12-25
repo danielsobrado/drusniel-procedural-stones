@@ -61,6 +61,8 @@ export interface SettlementConfig {
     readonly styles: Readonly<Record<HomeStyle, HomeForm>>;
     readonly door: { readonly wide: number; readonly high: number };
     readonly window: { readonly wide: number; readonly high: number; readonly sill: number };
+    /** Timber that has stood in the weather. */
+    readonly aged: { readonly colour: LinearColour; readonly uneven: number; readonly of: readonly HomeMaterial[] };
     /** Roof snow that breaks up. */
     readonly thaw: {
       readonly slabs: number;

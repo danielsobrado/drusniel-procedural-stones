@@ -43,7 +43,7 @@ export interface BackdropAir {
   readonly skyline: string;
 }
 
-export type SkylineShape = 'rocks' | 'peaks' | 'trees';
+export type SkylineShape = 'rocks' | 'peaks' | 'trees' | 'massif';
 
 /** One layer of land on the horizon. */
 export interface SkylineLayer {

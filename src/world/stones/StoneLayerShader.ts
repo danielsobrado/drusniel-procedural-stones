@@ -569,7 +569,9 @@ export const STONE_COVER_COLOR = `
   }
   #endif
   // Feet keep trodden ground clear.
-  float snowTrodden = step(vStoneMantle, -2.5);
+  float snowSheltered = step(vStoneMantle, -5.0);
+  float snowTrodden = step(vStoneMantle, -2.5) * (1.0 - snowSheltered);
+  snowCap *= 1.0 - snowSheltered;
   #ifdef STONE_SNOW_LIGHT
     // Or, where snow packs down, press it firm.
     snowCap = mix(snowCap, 0.62 + 0.3 * smoothstep(0.3, 0.7, stoneNoise3(vStoneWorldPosition * 1.7)), snowTrodden);
@@ -590,7 +592,7 @@ export const STONE_COVER_COLOR = `
   #ifdef STONE_SNOW_TATTER
     snowCrack = 0.0;
   #endif
-  float snow = clamp(max(max(snowCap, snowSkirt), snowCrack), 0.0, 1.0);
+  float snow = clamp(max(max(snowCap, snowSkirt), snowCrack), 0.0, 1.0) * (1.0 - snowSheltered);
   #ifdef STONE_SNOW_LIGHT
     vec3 snowTone = snowColor(vStoneWorldPosition);
   #else

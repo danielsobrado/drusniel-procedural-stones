@@ -46,6 +46,8 @@ export interface HomePlan {
   /** Snow on the roof, 0 to 1, and how far it has broken up. */
   readonly snowed: number;
   readonly thaw: number;
+  /** Weathering of the timber, 0 to 1. */
+  readonly aged: number;
   readonly seed: number;
   readonly openings: readonly Opening[];
   /** Trail it belongs to, and the index of the point on it that the door looks to. */
@@ -517,7 +519,7 @@ function logHouse(frame: Frame): void {
 const BUILDERS: Readonly<Record<HomeStyle, (frame: Frame) => void>> = { snow: snowHut, desert: mudHouse, valley: logHouse };
 
 /** Decide everything about the home for a site but its mesh. */
-export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number, snowed = 0, thaw = 0): HomePlan {
+export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number, { snowed = 0, thaw = 0, aged = 0 }: Partial<Pick<HomePlan, 'snowed' | 'thaw' | 'aged'>> = {}): HomePlan {
   const { site: ground, styles, door } = SETTLEMENT_CONFIG.homes;
   const form = styles[style];
   const random = StoneRandom.fromSeed(seed).fork(`home:${index}`);
@@ -535,7 +537,7 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   const placed = ([px, py, pz]: Vector): Vector => [x + (px * cos + pz * sin) * size, y + py * size, z + (pz * cos - px * sin) * size];
   return {
-    x, y, z, yaw, size, style, wide, deep, walls, openings, snowed, thaw,
+    x, y, z, yaw, size, style, wide, deep, walls, openings, snowed, thaw, aged,
     seed: random.integer(0, SEED_LIMIT),
     trail: site.trail,
     point: site.point,
@@ -551,9 +553,9 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
 
 /** The mesh of a home in the scene's space; `detail` scales its density. */
 export function meshHome(plan: HomePlan, detail: number): HomeMesh {
-  const { style, wide, deep, walls, openings, seed, snowed, thaw } = plan;
+  const { style, wide, deep, walls, openings, seed, snowed, thaw, aged } = plan;
   const random = StoneRandom.fromSeed(seed);
-  const build = new HomeBuilder(random.fork('wear'), detail, seed);
+  const build = new HomeBuilder(random.fork('wear'), detail, seed, aged);
   BUILDERS[style]({ build, random: random.fork('build'), wide, deep, walls, openings, snowed, thaw });
   return build.finish([plan.x, plan.y, plan.z], plan.yaw, plan.size);
 }
