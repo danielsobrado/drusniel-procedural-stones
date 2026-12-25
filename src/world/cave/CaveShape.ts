@@ -187,7 +187,7 @@ export class CaveShape {
       const lift = this.lift(at);
       const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
       return {
-        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.62) * (1 + jitter(index, 43) * 0.4),
+        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.8) * (1 + jitter(index, 43) * 0.4),
         foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
       };
     };
@@ -195,6 +195,12 @@ export class CaveShape {
     this.cones = [...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
     const z = -this.half + 0.5 * length;
     this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
+  }
+
+  /** The side room that lies open to the sky: its middle and radius. */
+  public get daylit(): readonly [number, number, number, number] {
+    const [room] = this.rooms;
+    return room === undefined ? [0, -99, 0, 1] : [room.x, room.y, room.z, room.rx];
   }
 
   /** Line that the tunnel follows. */

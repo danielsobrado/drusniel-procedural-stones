@@ -318,6 +318,7 @@ export class CaveView {
       uCaveSnow: { value: 0 },
       uCaveFrozen: { value: 0 },
       uCaveFlutes: { value: 0 },
+      uCaveRoom: { value: new THREE.Vector4() },
       uCaveLine: { value: new THREE.Vector2(0, 1) },
       uClip: { value: -100 }
     };
@@ -358,6 +359,7 @@ export class CaveView {
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveFlutes.value = controls.flutes;
+    uniforms.uCaveRoom.value.set(...cave.daylit);
     uniforms.uCaveLine.value.set(controls.bend, half);
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;

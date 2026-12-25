@@ -74,7 +74,7 @@ export function stoneBody(form: number, sharp: boolean, parts = 9, slab = false)
   const { positions, indices } = ball(parts);
   const seed = (sharp ? 900 : 400) + form * 13;
   const random = StoneRandom.fromSeed(seed).fork('cave-stone');
-  const cuts = Array.from({ length: sharp ? 8 : 9 }, () => {
+  const cuts = Array.from({ length: sharp ? (slab ? 8 : 15) : 9 }, () => {
     const up = random.signed(slab ? 0.12 : 0.95);
     const turn = random.range(0, Math.PI * 2);
     const ring = Math.sqrt(1 - up * up);
@@ -170,8 +170,8 @@ export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => n
     for (let ring = 0; ring <= rings; ring += 1) {
       const share = ring / rings;
       const y = from + share * tall;
-      const bulge = 1 + (fieldNoise(index * 5.3, y * 2.6, 1.5, seed) - 0.5) * 0.75 + (fieldNoise(index * 3.1, y * 7, 4.5, seed) - 0.5) * 0.2;
-      const wide = radius * ((1 - share) ** 0.62 * (1 - 0.35 * share) * bulge + 2.6 * Math.exp(-share * tall * 2.6)) * Math.min(1, (1 - share) * 14 + 0.12) + 0.006;
+      const bulge = 1 + (fieldNoise(index * 5.3, y * 1.9, 1.5, seed) - 0.5) * 1.15 + (fieldNoise(index * 3.1, y * 7, 4.5, seed) - 0.5) * 0.2;
+      const wide = radius * ((1 - share) ** 0.62 * (1 - 0.35 * share) * bulge + 1.9 * Math.exp(-share * tall * 2.6)) * Math.min(1, (1 - share) * 14 + 0.12) + 0.006;
       const [leanX, leanZ] = [(fieldNoise(index, y * 0.8, 7.5, seed) - 0.5) * 0.3 * share, (fieldNoise(index, y * 0.8, 2.5, seed) - 0.5) * 0.3 * share];
       for (let side = 0; side < sides; side += 1) {
         const turn = (side / sides) * Math.PI * 2;
