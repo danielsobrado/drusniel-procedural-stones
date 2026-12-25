@@ -18,6 +18,7 @@
     "package-dist",
     "bin",
     "docs/library.md",
+    "docs/packs.md",
     "README.md",
     "LICENSE"
   ],

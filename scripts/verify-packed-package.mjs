@@ -89,11 +89,15 @@ import {
   generateStoneFromAssetRecipe
 } from '@drusniel/procedural-stone';
 import { createRockCollision } from '@drusniel/procedural-stone/collision';
+import { bakeRockPack } from '@drusniel/procedural-stone/pack';
+import { createRockNodeMaterial } from '@drusniel/procedural-stone/webgpu';
 import { breakSolid, crackField, createBallisticAnimator, NO_DAMAGE, strikeRock } from '@drusniel/procedural-stone/mining';
 import {
   createRock,
+  createPackedRock,
   createStoneAssetGeometry,
-  createStoneGeometry
+  createStoneGeometry,
+  loadRockPack
 } from '@drusniel/procedural-stone/three';
 
 const generated = generateStone({ archetype: 'boulder', seed: 5 });
@@ -131,6 +135,11 @@ const rock = await createRock(recipe, { quality: 'low' });
 await rock.ready;
 if (rock.object.children.length === 0) throw new Error('The rock object is empty.');
 rock.dispose();
+const pack = await loadRockPack(await bakeRockPack(recipe));
+if (createPackedRock(pack, createRockNodeMaterial(pack.info.recipe)).levels.length !== recipe.levels.length) {
+  throw new Error('The rock pack lacks levels.');
+}
+pack.dispose();
 `;
   const physicsSource = `
 import { generateStone } from '@drusniel/procedural-stone';

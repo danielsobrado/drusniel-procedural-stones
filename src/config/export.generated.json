@@ -13,6 +13,15 @@
         "walkable": false
       }
     },
+    "library": {
+      "label": "Library",
+      "note": "A rock pack. Give it to loadRockPack of the npm library, in a WebGL or a WebGPU game. It holds what the shader needs, shade worked out ahead of time, levels, collision and the recipe, so nothing is built in the game. Textures are shared by all rocks and stay outside.",
+      "pack": true,
+      "picks": {
+        "simplify": "0.01",
+        "walkable": true
+      }
+    },
     "unity": {
       "label": "Unity",
       "note": "Import with the glTFast package. Add an LOD Group to the root and give it the objects _LOD0, _LOD1 and so on. Compressed needs com.unity.meshopt.decompress, and GPU textures need KTX for Unity.",

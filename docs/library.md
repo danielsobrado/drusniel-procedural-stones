@@ -30,7 +30,7 @@ npm install @drusniel/procedural-stone three
 ```
 
 three.js `>=0.185` is an optional peer dependency: only `./three` needs it. Materials patch the GLSL of
-three's own materials, so they need `WebGLRenderer`. `WebGPURenderer` is not supported.
+three's own materials, so they need `WebGLRenderer`. Under `WebGPURenderer`, use [rock packs](packs.md) with their node material.
 
 ## Quick start
 

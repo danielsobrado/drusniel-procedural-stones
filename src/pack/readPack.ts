@@ -55,9 +55,12 @@ async function decodeViews({ bufferViews = [] }: Gltf, bin: Uint8Array): Promise
   }));
 }
 
-/** Take a pack apart. Nothing is built, only unpacked. */
-export async function readRockPack(data: Uint8Array): Promise<PackContent> {
-  const { json, bin } = parseGlb(data);
+/** What a pack says about itself, without unpacking its meshes. */
+export function readPackInfo(data: Uint8Array): PackInfo {
+  return infoOf(parseGlb(data).json);
+}
+
+function infoOf(json: Gltf): PackInfo {
   const info = (json as Gltf & { extras?: PackInfo }).extras;
   if (info?.format !== PACK_FORMAT) {
     throw new Error('This file is not a rock pack.');
@@ -65,6 +68,13 @@ export async function readRockPack(data: Uint8Array): Promise<PackContent> {
   if (info.version !== PACK_CONFIG.version) {
     throw new Error(`The rock pack has version ${info.version}, and version ${PACK_CONFIG.version} is needed. Bake it again.`);
   }
+  return info;
+}
+
+/** Take a pack apart. Nothing is built, only unpacked. */
+export async function readRockPack(data: Uint8Array): Promise<PackContent> {
+  const { json, bin } = parseGlb(data);
+  const info = infoOf(json);
   const views = await decodeViews(json, bin);
   const numbersOf = (index: number): PackedNumbers => {
     const { bufferView, componentType, type, normalized = false } = json.accessors![index];

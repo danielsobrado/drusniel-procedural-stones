@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.14 and is deployed: carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.15 and is deployed: rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -80,3 +80,11 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 - Tell a builder what not to touch and who works beside it. Never use `pkill`; stop processes by their id.
 - `node_modules` in worktrees is a link to the main one: install packages only in the main checkout.
 - After an interruption check `git status` and the last commits, scan unreviewed work, then resume the same builder with a short list.
+
+## Rock packs, where things are
+
+- `config/pack.yaml`; raise `version` whenever the same recipe gives a different pack. `src/pack/`: `bakePack`, `packMeshes` (joins bodies), `packKey`,
+  `readPack`, `packStore`, `packWorker`, `packShader` (lets the GLSL material read packs and copies).
+- `src/library/three/{loadRockPack,packedRock}.ts` and `src/library/webgpu/` for the two renderers. `bin/stone-pack.mjs` is the command.
+- Meshes of a pack are scaled by their size, so nothing may use `normalMatrix` for leaning normals or lengths in mesh units.
+- Left: ore, ice, veins, paint and ground blend in the node material; moss fronds in packs; trying it inside drusniel-world-builder (read-only here).

@@ -3,6 +3,8 @@
 The export dialog writes binary glTF. A file with several levels has the objects `<name>_LOD0`, `<name>_LOD1` and so on under one root. The first one lists
 the metres from which each level is meant to be seen.
 
+For games that use the library, *Library* writes a [rock pack](packs.md) instead.
+
 ## three.js
 
 ```ts
