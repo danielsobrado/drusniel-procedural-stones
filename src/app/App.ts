@@ -5,6 +5,7 @@ import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
 import { exportCave } from '../cave/CaveExport';
 import { EXPORT_CONFIG } from '../config/exportConfig';
 import { buildModel, type Model } from '../export/ModelExport';
+import { buildPack } from '../export/packExport';
 import { countText, sizeText } from '../ui/ExportDialog';
 import { exportLevels, trianglesOf, zipFiles, type ExportFile } from '../export/LevelExport';
 import { withAddedLevel } from '../stones/DetailLevels';
@@ -2111,7 +2112,7 @@ export class App {
     const key = JSON.stringify([this.sceneKey(state, false), state.surface, state.floor, state.stages, state.walk.maxSlope, choice]);
     if (this.model?.key !== key) {
       const { cave, floor } = this.renderer;
-      const made = this.levels.build(state).then(({ levels, size }) =>
+      const made = choice.pack ? buildPack(state, choice, this.exportName(state)) : this.levels.build(state).then(({ levels, size }) =>
         buildModel(
           {
             levels, size, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
@@ -2140,7 +2141,7 @@ export class App {
         downloadBlob(new Blob([zip], { type: 'application/zip' }), `${name}-levels.zip`);
       }
       this.exportDialog.close();
-      this.shell.toast('Model exported. Growth shading is baked as vertex colour.');
+      this.shell.toast(choice.pack ? 'Rock pack exported.' : 'Model exported. Growth shading is baked as vertex colour.');
     } catch (error) {
       console.error(error);
       this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');

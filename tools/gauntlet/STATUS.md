@@ -116,6 +116,11 @@ Named by most critics, largest first: roof snow is one smooth sheet and needs br
 and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
 ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
+## V0.15, not judged
+
+Rock packs. A pack under WebGL looks like the rock built in the browser: canyon, snow pass, copper outcrop and moss terrace were compared by eye. The
+WebGPU material was seen on canyon, snow pass and moss terrace, and is a simpler one. Real WebGPU ran in software only; no phone or graphics card was tried.
+
 ## V0.14, not judged
 
 Exported files were reloaded in three.js and compared with the plain one: canyon and crystal, near and at the measured distance. Not tried: other engines, a real

@@ -42,6 +42,11 @@ const SLOPE: readonly [number, number] = [-0.45, 0.95];
 const EDGE: readonly [number, number] = [1.5, -0.35];
 const RIM: readonly [number, number] = [-0.05, 0.12];
 
+/** The numbers of the formula, for shading languages other than GLSL. */
+export const MOSS_FIELD = {
+  octaves: OCTAVES, contrast: NOISE_CONTRAST, shelter: SHELTER, layering: LAYERING, ledgeMean: LEDGE_MEAN, slope: SLOPE, edge: EDGE, rim: RIM
+} as const;
+
 function smoothstep(from: number, to: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);

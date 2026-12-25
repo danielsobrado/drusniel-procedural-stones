@@ -7,7 +7,7 @@ import type { LevelSpec } from '../stones/DetailLevels';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import { writeGlb } from './exporters';
 import { GROUND } from './measureGlb';
-import { COLLISION, WALKABLE } from './optimiseGlb';
+import { COLLISION, WALKABLE } from './nodeNames';
 import { walkableSurface } from './walkableSurface';
 import { lodPlugin } from './LodExtension';
 import { solidOf } from './levelError';

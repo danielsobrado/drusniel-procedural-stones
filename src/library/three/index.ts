@@ -8,3 +8,6 @@ export { NamedTextures, UrlTextures, type StoneTextureSource, type TextureUse } 
 export type { LevelSpec as RockLevel } from '../../config/libraryConfig';
 export { CaveView } from '../../cave/CaveView';
 export { CAVE_CONFIG, CAVE_LOOK, type CaveLook, type CaveQuality } from '../../config/caveConfig';
+export { loadRockPack, type PackLevel, type PackPart, type RockPack } from './loadRockPack';
+export { createPackedRock, RockField } from './packedRock';
+export { createGroundContact, type GroundContact } from './groundContact';

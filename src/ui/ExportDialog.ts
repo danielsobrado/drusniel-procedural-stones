@@ -9,6 +9,8 @@ export interface ExportChoice extends ExportPicks {
   readonly joined: boolean;
   /** Bake the light of a cave into its colours. */
   readonly lit: boolean;
+  /** Bake a pack for the library instead of a model. */
+  readonly pack: boolean;
 }
 
 export interface ExportRow {
@@ -23,6 +25,8 @@ const SWITCHES = Object.entries(EXPORT_CONFIG.switches) as [SwitchName, (typeof 
 const TARGETS = Object.entries(EXPORT_CONFIG.targets);
 /** Choices that mean nothing for a cave, which has neither pictures nor hulls. */
 const NOT_IN_CAVES: ReadonlySet<string> = new Set(['textures', 'pictures', 'walkable', 'ground']);
+/** All that is left to choose for a pack. */
+const IN_PACKS: ReadonlySet<string> = new Set(['simplify', 'walkable']);
 const [KILO, MEGA] = [1e3, 1e6];
 
 /** Bytes in words, with as many digits as tell. */
@@ -47,6 +51,7 @@ export class ExportDialog {
   private readonly dialog = document.createElement('dialog');
   private readonly picks: Record<ChoiceName, string>;
   private target: string = TARGETS[0][0];
+  private cave = false;
 
   public constructor(parent: HTMLElement, onExport: (choice: ExportChoice) => void, private readonly onChange: (choice: ExportChoice) => void) {
     this.dialog.className = 'dialog export-dialog';
@@ -100,9 +105,7 @@ export class ExportDialog {
 
   public show(rows: readonly ExportRow[], cave = false): void {
     (this.dialog.querySelector('[data-cave]') as HTMLElement).hidden = !cave;
-    for (const part of this.dialog.querySelectorAll<HTMLElement>('[data-choice]')) {
-      part.hidden = cave && NOT_IN_CAVES.has(part.dataset.choice!);
-    }
+    this.cave = cave;
     this.levels.innerHTML = rows
       .map(({ label, triangles, spare }, index) => {
         const detail = spare ? 'no lighter than the one before' : '';
@@ -194,12 +197,18 @@ export class ExportDialog {
       ...switches,
       levels: [...this.levels.querySelectorAll<HTMLInputElement>('input:checked')].map(({ value }) => Number(value)),
       joined: isOn('[data-joined]'),
-      lit: isOn('[data-lit]')
+      lit: isOn('[data-lit]'),
+      pack: EXPORT_CONFIG.targets[this.target].pack === true
     };
   }
 
   private refresh(): void {
-    const { levels } = this.choice();
+    const { levels, pack } = this.choice();
+    for (const part of this.dialog.querySelectorAll<HTMLElement>('[data-choice]')) {
+      const name = part.dataset.choice!;
+      part.hidden = (this.cave && NOT_IN_CAVES.has(name)) || (pack && !IN_PACKS.has(name));
+    }
+    (this.dialog.querySelector('[data-joined]')!.closest('.field') as HTMLElement).hidden = pack;
     const picked: Readonly<Record<string, string>> = { ...this.picks, target: this.target };
     for (const button of this.dialog.querySelectorAll<HTMLElement>('[data-pick]')) {
       button.setAttribute('aria-checked', String(picked[button.dataset.pick!] === button.dataset.value));

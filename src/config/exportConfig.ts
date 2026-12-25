@@ -11,7 +11,7 @@ interface Option {
 
 /** Models for games; config/export.yaml explains it. */
 export const EXPORT_CONFIG = data as unknown as Omit<typeof data, 'targets' | 'choices' | 'switches'> & {
-  readonly targets: Readonly<Record<string, Option & { readonly picks: Readonly<Partial<ExportPicks>> }>>;
+  readonly targets: Readonly<Record<string, Option & { readonly pack?: boolean; readonly picks: Readonly<Partial<ExportPicks>> }>>;
   readonly choices: Readonly<Record<ChoiceName, { readonly label: string; readonly options: Readonly<Record<string, Option>> }>>;
   readonly switches: Readonly<Record<SwitchName, Option>>;
 };

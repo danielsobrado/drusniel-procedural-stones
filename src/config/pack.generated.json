@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "defaults": {
+    "simplify": 0.01,
+    "rays": 220000,
+    "walkable": true,
+    "maxSlope": 40
+  },
+  "spans": {
+    "growth": [
+      -1,
+      2
+    ],
+    "moss": [
+      -4,
+      2
+    ],
+    "bedding": [
+      -1,
+      1
+    ]
+  },
+  "field": {
+    "hold": 0.08,
+    "margin": 1
+  },
+  "nodes": {
+    "roughness": 0.88,
+    "wetDarken": 0.58,
+    "wetRoughness": 0.16,
+    "moss": [
+      -0.05,
+      0.12
+    ],
+    "snow": 0.12,
+    "occlusion": 0.9
+  },
+  "cache": "procedural-stone-packs"
+}
