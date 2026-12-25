@@ -3,7 +3,7 @@ import { isSculptLayer } from '../sculpt/SculptCodec';
 import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import type { SculptLayer } from '../sculpt/SculptMesh';
 import { STONE_DEBUG_VIEWS, type StoneDebugView, type StoneStyle } from '../world/stones/StoneLayerShader';
-import { DRESSING_CONFIG, GROUND_GROWTH, QUALITY_LEVELS, type QualityLevel } from '../config/dressingConfig';
+import { DRESSING_CONFIG, GROUND_GROWTH, QUALITY_LEVELS, USUAL_MESH, type QualityLevel } from '../config/dressingConfig';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
@@ -170,6 +170,8 @@ export interface SurfaceSettings {
   sky: string;
   /** How much fine detail to draw. */
   quality: QualityLevel;
+  /** Density of the meshes of rock and snow, by a key of `meshes` in config/dressing.yaml. */
+  mesh: string;
   /** Show a person beside a formation. */
   figure: boolean;
 }
@@ -314,7 +316,7 @@ export function createDefaultProject(): ProjectState {
     scene: normalizeScene({}),
     paths: normalizePaths({}),
     levels: normalizeLevels(undefined),
-    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
+    surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', mesh: USUAL_MESH, figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
     snow: normalizeSnow({}),
     light: tableDefaults<LightSettings>('light'),
@@ -422,6 +424,7 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
         Object.fromEntries(QUALITY_LEVELS.map((level) => [level, true])),
         base.surface.quality
       ),
+      mesh: choice(raw.surface.mesh, DRESSING_CONFIG.meshes, base.surface.mesh),
       figure: booleanOr(raw.surface.figure, base.surface.figure)
     };
   }
@@ -442,7 +445,8 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
 
 /** Controls that came after the first saved damage: at their usual value they leave a key as it was. */
 const LATER_KEYS = [
-  'snowTidy', 'caveRock', 'caveCrystals', 'caveCrystalSize', 'caveCrystalRoof', 'caveCrystalMix', 'caveCoat', 'caveBeams'
+  'snowTidy', 'caveRock', 'caveCrystals', 'caveCrystalSize', 'caveCrystalRoof', 'caveCrystalMix', 'caveCoat', 'caveBeams',
+  'cavePillarRibs', 'caveSockets', 'terraces', 'gullies'
 ] as const satisfies readonly (keyof FormationControls)[];
 
 /** Tells formations apart that a damage would fit differently. */

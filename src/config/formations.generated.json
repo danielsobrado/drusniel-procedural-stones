@@ -370,7 +370,10 @@
         "splitWidth": 0.16,
         "swell": 0.3,
         "swellPeriod": 3.6,
-        "round": 0.5
+        "round": 0.5,
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4
       },
       "masses": [
         {

@@ -2,6 +2,7 @@ import { CRYSTAL_CONFIG } from '../../config/crystalConfig';
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
 import { LIGHT_SPAN, type CaveLight } from './CaveLight';
+import type { CaveStone } from './CaveFloor';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
 
@@ -19,6 +20,13 @@ export interface Crystal {
   readonly own: number;
   /** 0 for the first species of a cave, 1 for the second. */
   readonly species: 0 | 1;
+}
+
+/** Where a cluster is rooted: the place, the way out of the rock, and the length of its great crystal. */
+export interface CrystalRoot {
+  readonly at: Point;
+  readonly out: Point;
+  readonly main: number;
 }
 
 /** Light of both species on the grid of the cave's own light: two bytes per point, as square roots. */
@@ -84,10 +92,11 @@ class CaveProbe {
 const { growth, light } = CRYSTAL_CONFIG;
 
 /** Crystals on the walls, the roof and the ground of a cave, and beams across it. */
-export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): Crystal[] {
+export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[] } {
   const { crystals, crystalSize, crystalRoof, crystalMix, coat, beams, length } = cave.controls;
   const probe = new CaveProbe(cave, ground);
   const found: Crystal[] = [];
+  const roots: CrystalRoot[] = [];
   const species = (at: Point, random: StoneRandom): 0 | 1 =>
     fieldNoise(at[0] * 0.35 + 4, at[1] * 0.35, at[2] * 0.35, cave.seed + 311) * 0.7 + random.range(0, 0.3) < crystalMix * 0.98 ? 1 : 0;
   const grow = (at: Point, along: Point, long: number, girth: number, kind: 0 | 1, random: StoneRandom): void => {
@@ -150,6 +159,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       grow(add(add(root, aside, main * (0.05 + 0.1 * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3), kind, random);
     }
     skirt(root, out, main, kind, random);
+    roots.push({ at: root, out, main });
   }
 
   const patches = Math.round(growth.patches * coat);
@@ -207,7 +217,29 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       }
     }
   }
-  return found;
+  return { all: found, roots };
+}
+
+/** Lumps of broken rock that a cluster has grown out of, half sunk in the wall round its root. */
+export function socketStones(cave: CaveShape, ground: (x: number, z: number) => number, roots: readonly CrystalRoot[]): CaveStone[] {
+  const { count, away, size, sunk } = CRYSTAL_CONFIG.growth.socket;
+  const probe = new CaveProbe(cave, ground);
+  return roots.flatMap(({ at, out, main }, index) => {
+    const random = StoneRandom.fromSeed(cave.seed).fork(`crystal-socket:${index}`);
+    const [one, two] = besides(out);
+    return Array.from({ length: Math.round(count * cave.controls.sockets) }, (_, lump): CaveStone | undefined => {
+      const turn = lump * 2.4 + random.signed(0.6);
+      const far = main * random.range(...away);
+      const radius = main * random.range(...size) * (1.25 - 0.5 * (far / (main * away[1])));
+      const above = add(add(add(at, one, Math.cos(turn) * far), two, Math.sin(turn) * far), out, 0.5);
+      const place = probe.room(above) < 0.05 ? undefined : probe.strike(above, [-out[0], -out[1], -out[2]], 1.6);
+      if (place === undefined) {
+        return undefined;
+      }
+      const [x, y, z] = add(place, probe.outward(place), -radius * sunk);
+      return { x, y, z, radius, yaw: random.range(0, Math.PI * 2), tilt: random.signed(0.9), form: random.integer(0, 5), ice: 0 };
+    }).filter((stone) => stone !== undefined);
+  });
 }
 
 /** How far the wall at each of many points is crusted with small crystals: 0 to 1, below 0 for the second species. */

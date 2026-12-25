@@ -12,8 +12,13 @@ const CROSSED_WITHIN = Math.sqrt(3) * 1.5;
 const CENTRING = 0.08;
 /** Corners stay this far inside their cell, so neighbouring triangles never fold over. */
 const MARGIN = 0.02;
-const PROBE = 0.06;
+/** Reach of the measurement of a slope, in cells: steps finer than the mesh even out instead of tilting single triangles. */
+const PROBE = 0.2;
+/** The same where edges were cut on purpose. */
+const EXACT_PROBE = 0.06;
 const TRUSTED_AGREEMENT = 0.8;
+/** How far a soft mesh evens out each time. */
+const EVENING = 0.5;
 const EDGES = [
   [0, 1, 0], [2, 3, 0], [4, 5, 0], [6, 7, 0],
   [0, 2, 1], [1, 3, 1], [4, 6, 1], [5, 7, 1],
@@ -30,11 +35,26 @@ export interface SolidField<Part> {
   readonly slack: number;
   /** Most that relief adds outside the plain shape, where that is less. */
   readonly proud?: number;
+  /** Cut by hand, so that steps are kept to the letter. */
+  readonly exact?: boolean;
   /** Box around everything a part can touch, grown by a margin. */
   boxOf(part: Part, margin: number): readonly [Corner, Corner];
+  /** Soft by nature: how often its mesh is evened out, so that rims run in curves instead of points. */
+  readonly soft?: number;
   /** Distance without relief, for coarse tests. */
   shape(x: number, y: number, z: number, parts: readonly Part[]): number;
   surface(x: number, y: number, z: number, parts: readonly Part[]): number;
+}
+
+/** The same solid as a soft one. */
+export function softly<Part>(field: SolidField<Part>, soft: number): SolidField<Part> {
+  const { parts, bounds, slack, proud, exact } = field;
+  return {
+    parts, bounds, slack, proud, exact, soft,
+    boxOf: (part, margin) => field.boxOf(part, margin),
+    shape: (x, y, z, near) => field.shape(x, y, z, near),
+    surface: (x, y, z, near) => field.surface(x, y, z, near)
+  };
 }
 
 /** Welded triangles with one surface normal per triangle, so creases stay known. */
@@ -111,7 +131,7 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
     const px = origin[0] + x * cell + (axis === 0 ? share : 0);
     const py = origin[1] + y * cell + (axis === 1 ? share : 0);
     const pz = origin[2] + z * cell + (axis === 2 ? share : 0);
-    const step = cell * PROBE;
+    const step = cell * (field.exact ? EXACT_PROBE : PROBE);
     const near = partsAt(x, y, z);
     const p = field.surface(px + step, py - step, pz - step, near);
     const q = field.surface(px - step, py - step, pz + step, near);
@@ -247,7 +267,51 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
       }
     }
   }
+  if (field.soft) {
+    const cells = crossed.map((at) => {
+      const z = Math.floor(at / strideZ);
+      const y = Math.floor((at - z * strideZ) / strideY);
+      return [at - z * strideZ - y * strideY, y, z] as const;
+    });
+    const clamped = (vertex: number, axis: number, value: number): number => {
+      const low = origin[axis] + (cells[vertex][axis] + MARGIN) * cell;
+      return Math.min(low + (1 - 2 * MARGIN) * cell, Math.max(low, value));
+    };
+    const even = evened(positions, indices, field.soft, clamped);
+    return { positions: even, indices, facings: facingsOf(even, indices) };
+  }
   return { positions, indices, facings };
+}
+
+/** Move every vertex towards the middle of its neighbours, as far as its own cell allows: other work relies on where it lies. */
+function evened(
+  positions: readonly number[], indices: readonly number[], rounds: number, clamped: (vertex: number, axis: number, value: number) => number
+): number[] {
+  let from = positions;
+  for (let round = 0; round < rounds; round += 1) {
+    const sums = new Float64Array(positions.length);
+    const beside = new Uint16Array(positions.length / 3);
+    for (let corner = 0; corner < indices.length; corner += 1) {
+      const [vertex, next] = [indices[corner], indices[corner % 3 === 2 ? corner - 2 : corner + 1]];
+      beside[vertex] += 1;
+      for (let axis = 0; axis < 3; axis += 1) {
+        sums[vertex * 3 + axis] += from[next * 3 + axis];
+      }
+    }
+    from = from.map((value, at) => {
+      const vertex = Math.floor(at / 3);
+      return beside[vertex] === 0 ? value : clamped(vertex, at % 3, value + (sums[at] / beside[vertex] - value) * EVENING);
+    });
+  }
+  return [...from];
+}
+
+export function facingsOf(positions: readonly number[], indices: readonly number[]): number[] {
+  const facings: number[] = [];
+  for (let face = 0; face < indices.length; face += 3) {
+    facings.push(...triangleNormal(positions, indices[face], indices[face + 1], indices[face + 2]));
+  }
+  return facings;
 }
 
 /** Point closest to all crossing planes, drawn gently to the middle of the crossings. */

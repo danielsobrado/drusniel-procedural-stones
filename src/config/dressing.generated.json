@@ -31,6 +31,27 @@
       "pixelRatio": 2
     }
   },
+  "meshes": {
+    "auto": {
+      "label": "By quality"
+    },
+    "coarse": {
+      "label": "Coarse",
+      "detail": 0.6
+    },
+    "usual": {
+      "label": "Usual",
+      "detail": 1
+    },
+    "fine": {
+      "label": "Fine",
+      "detail": 1.5
+    },
+    "finest": {
+      "label": "Finest (slow)",
+      "detail": 2.1
+    }
+  },
   "occlusion": {
     "reach": 0.45,
     "reachLimits": [

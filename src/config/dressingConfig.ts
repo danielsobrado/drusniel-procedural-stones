@@ -3,6 +3,9 @@ import data from './dressing.generated.json';
 export const QUALITY_LEVELS = ['auto', 'low', 'medium', 'high'] as const;
 export type QualityLevel = (typeof QUALITY_LEVELS)[number];
 
+/** Mesh density that follows the quality. */
+export const USUAL_MESH = 'auto';
+
 export interface QualityTier {
   readonly label: string;
   readonly rockDetail: number;
@@ -43,6 +46,8 @@ interface Growth {
 
 interface DressingConfig {
   readonly quality: Readonly<Record<Exclude<QualityLevel, 'auto'>, QualityTier>>;
+  /** Densities to choose from; one without a number follows the quality. */
+  readonly meshes: Readonly<Record<string, { readonly label: string; readonly detail?: number }>>;
   readonly occlusion: {
     readonly reach: number;
     readonly reachLimits: readonly [number, number];

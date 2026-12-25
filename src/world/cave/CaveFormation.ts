@@ -2,13 +2,13 @@ import type { FormationControls } from '../../config/formationConfig';
 import { measureBody } from '../stones/MeshSignals';
 import { fingerprintMesh, type StoneMeshData } from '../stones/StoneGeometry';
 import { splitCreases } from '../stones/formation/CreaseNormals';
-import { meshField, type SolidField } from '../stones/formation/DualContour';
+import { facingsOf, meshField, type SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
 import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
-import { bakeCrystalLight, crustOn, growCrystals, type Crystal, type CrystalLight } from './CaveCrystals';
+import { bakeCrystalLight, crustOn, growCrystals, socketStones, type Crystal, type CrystalLight } from './CaveCrystals';
 import { CaveField } from './CaveField';
-import { CaveFloor } from './CaveFloor';
+import { CaveFloor, type CaveStone } from './CaveFloor';
 import { bakeCaveLight, type CaveLight } from './CaveLight';
 import { CaveShape, type CaveControls } from './CaveShape';
 
@@ -27,8 +27,13 @@ const FLOOR = -0.7;
 const LEAST_DETAIL = 0.2;
 const LIGHT_PITCH = 0.42;
 const SMOOTH = Math.cos((58 * Math.PI) / 180);
-/** Marks for the second number of `ice`: skin, snowy outside. */
+/** Marks for the second number of `ice`: skin, snowy outside, and flowstone at its strongest. */
 const SNOWY = -1;
+const FLOW = 0.45;
+/** Divisions of the rock round a root. */
+const SOCKET_PARTS = 5;
+/** Sides of a chip meet in edges sharper than this, as a cosine. */
+const CHIP_EDGE = Math.cos((20 * Math.PI) / 180);
 
 export function caveControls(controls: FormationControls): CaveControls {
   return {
@@ -63,7 +68,9 @@ export function caveControls(controls: FormationControls): CaveControls {
     crystalRoof: controls.caveCrystalRoof,
     crystalMix: controls.caveCrystalMix,
     coat: controls.caveCoat,
-    beams: controls.caveBeams
+    beams: controls.caveBeams,
+    pillarRibs: controls.cavePillarRibs,
+    sockets: controls.caveSockets
   };
 }
 
@@ -121,8 +128,8 @@ function drifted(mesh: StoneMeshData, above: (x: number, y: number, z: number) =
   return mesh;
 }
 
-function plain({ positions, normals, indices }: PlainMesh, proud: number): StoneMeshData {
-  const ice = Float32Array.from({ length: (positions.length / 3) * 2 }, (_, at) => (at % 2 === 0 ? proud : 0));
+function plain({ positions, normals, indices }: PlainMesh, proud: number, flow = 0): StoneMeshData {
+  const ice = Float32Array.from({ length: (positions.length / 3) * 2 }, (_, at) => (at % 2 === 0 ? proud : flow));
   return dressIce({ positions: Float32Array.from(positions), normals: Float32Array.from(normals), indices }, ice);
 }
 
@@ -149,7 +156,7 @@ function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMesh
   for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
     const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
     ice[vertex * 2] = proudness(cave, x, y, z);
-    ice[vertex * 2 + 1] = -cave.snowOnSteps(x, y, z);
+    ice[vertex * 2 + 1] = cave.controls.pillarRibs > 0 ? FLOW * cave.controls.pillarRibs * cave.onPillar(x, y, z) : -cave.snowOnSteps(x, y, z);
   }
   return { mesh: dressIce(mesh, ice), cell };
 }
@@ -171,21 +178,36 @@ function meshGlacier(cave: CaveShape, detail: number): { readonly mesh: StoneMes
   return { mesh: dressIce(mesh, ice), cell };
 }
 
+/** A body of radius 1 at the place, size and turn of a stone. */
+function settled({ positions, normals, indices }: PlainMesh, { x, y, z, radius, yaw, tilt }: CaveStone): PlainMesh {
+  const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
+  const turn = (list: number[], size: number, move: readonly number[]): number[] => {
+    const out: number[] = [];
+    for (let at = 0; at < list.length; at += 3) {
+      const [px, py, pz] = [list[at], list[at + 1] * ct - list[at + 2] * st, list[at + 1] * st + list[at + 2] * ct];
+      out.push((px * cy + pz * sy) * size + move[0], py * size + move[1], (pz * cy - px * sy) * size + move[2]);
+    }
+    return out;
+  };
+  return { positions: turn(positions, radius, [x, y, z]), normals: turn(normals, 1, [0, 0, 0]), indices };
+}
+
+/** A body with hard edges. */
+function chipped({ positions, indices }: PlainMesh): PlainMesh {
+  const { positions: placed, normals, indices: corners } = splitCreases({ positions, indices, facings: facingsOf(positions, indices) }, CHIP_EDGE);
+  return { positions: [...placed], normals: [...normals], indices: Array.from(corners) };
+}
+
 function fallenBlocks(cave: CaveShape): PlainMesh[] {
   const rugged = cave.controls.sculpt > 0;
-  return new CaveFloor(cave).stones().filter(({ ice }) => ice > 0).map(({ x, y, z, radius, yaw, tilt, form, ice }) => {
-    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : rugged ? 10 : 7, ice === 2, rugged);
-    const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
-    const turn = (list: number[], size: number, move: readonly number[]): number[] => {
-      const out: number[] = [];
-      for (let at = 0; at < list.length; at += 3) {
-        const [px, py, pz] = [list[at], list[at + 1] * ct - list[at + 2] * st, list[at + 1] * st + list[at + 2] * ct];
-        out.push((px * cy + pz * sy) * size + move[0], py * size + move[1], (pz * cy - px * sy) * size + move[2]);
-      }
-      return out;
-    };
-    return { positions: turn(positions, radius, [x, y, z]), normals: turn(normals, 1, [0, 0, 0]), indices };
-  });
+  return new CaveFloor(cave).stones().filter(({ ice }) => ice > 0)
+    .map((stone) => settled(stoneBody(stone.form, true, stone.ice === 2 ? 14 : rugged ? 10 : 7, stone.ice === 2, rugged), stone));
+}
+
+/** Let small crystals crust the rock under them. */
+function crusted(mesh: StoneMeshData, crystals: readonly Crystal[]): StoneMeshData {
+  crustOn(mesh.positions, crystals).forEach((crust, vertex) => { mesh.ice![vertex * 2] = crust; });
+  return mesh;
 }
 
 /** A tunnel in a glacier: its icy lining, the mass around it, icicles and fallen blocks. */
@@ -199,10 +221,12 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const spires = raiseSpires(cave, (x, z) => ground.height(x, z));
   const blocks = fallenBlocks(cave);
   const light = bakeCaveLight(cave, LIGHT_PITCH);
-  const all = growCrystals(cave, (x, z) => ground.height(x, z));
+  const { all, roots } = growCrystals(cave, (x, z) => ground.height(x, z));
+  const sockets = socketStones(cave, (x, z) => ground.height(x, z), roots).map((stone) => settled(chipped(stoneBody(stone.form, true, SOCKET_PARTS)), stone));
+  const ribbed = FLOW * own.pillarRibs;
   if (own.rock > 0) {
     // Walls of rock carry their crust where those of ice tell how far they stand out.
-    crustOn(lining.mesh.positions, all).forEach((crust, vertex) => { lining.mesh.ice![vertex * 2] = crust; });
+    crusted(lining.mesh, all);
   }
   const standZ = -cave.half * 0.25;
   const [streamAt, wide] = new CaveFloor(cave).stream(standZ);
@@ -211,8 +235,9 @@ export function generateCave(seed: number, controls: FormationControls): Formati
     pieces: [
       { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
-      ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), own.rock > 0 ? 0 : 0.75) }] : []),
-      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), own.rock > 0 ? 0 : 0.15), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
+      ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), own.rock > 0 ? 0 : 0.75, ribbed) }] : []),
+      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), own.rock > 0 ? 0 : 0.15, ribbed), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
+      ...(sockets.length > 0 ? [{ part: 'rubble' as const, mesh: crusted(plain(join(sockets), 0), all) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },

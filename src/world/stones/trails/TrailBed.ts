@@ -228,6 +228,7 @@ export function carved<Part>(field: SolidField<Part>, bed: TrailBed): SolidField
     bounds: field.bounds,
     slack: field.slack,
     proud: field.proud,
+    exact: field.exact,
     boxOf: (part, margin) => field.boxOf(part, margin),
     shape: (x, y, z, parts) => Math.max(field.shape(x, y, z, parts), -bed.open(x, y, z)),
     surface: (x, y, z, parts) => Math.max(field.surface(x, y, z, parts), -bed.open(x, y, z))

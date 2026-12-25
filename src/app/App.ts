@@ -2,6 +2,7 @@ import { LevelStore, type BuiltLevels } from '../preview/LevelStore';
 import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelView';
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
+import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { exportCave } from '../cave/CaveExport';
 import { isShut } from '../cave/CaveView';
 import { EXPORT_CONFIG } from '../config/exportConfig';
@@ -1190,8 +1191,11 @@ export class App {
 
   /** Mesh density the device can afford, and less for a draft. */
   private formationDetail({ surface }: ProjectState, draft: boolean): number {
-    const { rockDetail } = this.renderer.qualityTier(surface.quality);
-    return rockDetail * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
+    return this.meshDetail(surface) * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
+  }
+
+  private meshDetail({ mesh, quality }: ProjectState['surface']): number {
+    return DRESSING_CONFIG.meshes[mesh].detail ?? this.renderer.qualityTier(quality).rockDetail;
   }
 
   private awaitPieces(keys: readonly string[]): void {
@@ -1976,8 +1980,8 @@ export class App {
     const { radius, height } = bounds;
     this.inspector.setFact(SCENE_FACT, `${(radius * 2).toFixed(1)} m wide, ${height.toFixed(1)} m high`);
     const built = this.levels.ready(state);
-    // A lower quality thins the stones on stage, never the exported ones.
-    const asExported = built !== null || this.renderer.qualityTier(state.surface.quality).rockDetail === 1;
+    // The density on screen never changes the exported stones.
+    const asExported = built !== null || this.meshDetail(state.surface) === 1;
     state.levels.forEach(({ reach }, index) => {
       const level = built?.levels[index];
       const count = level?.triangles ?? (index === 0 ? trianglesOf(this.stonesOnStage()) : undefined);

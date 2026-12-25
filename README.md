@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.21 rock from close by
+
+- **No stray triangles:** ledges thinner than the mesh no longer leave single dark triangles, and snow ends in soft curves.
+- **Choose the mesh:** *Look > Display > Rock and snow mesh* goes from Coarse to Finest. `meshes` in `config/dressing.yaml` holds the numbers.
+- **Broken cliffs:** *Stepped shoulders* and *Gullies* work on every massive cliff and tor. Winter camp uses both.
+- **Crystal caves:** ribbed pillars with light round their edges, and broken rock round the root of every great crystal. Each has a slider.
+
+![V0.21: Winter camp under stepped cliffs, crystals bedded in rock, and red rock before and after](docs/images/v0-21-showcase.jpg)
+
 ## V0.20 measured on real graphics cards
 
 - **Effects without the stall:** on Windows, sun shafts and depth blur copied the whole picture through the processor each frame. They no longer do.

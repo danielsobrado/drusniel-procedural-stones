@@ -346,6 +346,7 @@ export class CaveView {
       uCaveGems: { value: null },
       uGemLight: { value: [new THREE.Vector3(), new THREE.Vector3()] },
       uGemLit: { value: 0 },
+      uCaveRim: { value: 0 },
       uCaveBoulder: { value: new THREE.Vector4(0, -99, 0, 1) },
       uClip: { value: -100 }
     };
@@ -614,6 +615,7 @@ export class CaveView {
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
     uniforms.uIceSkin.value.set(look.dirt, look.frost, look.wet, look.size);
     uniforms.uCaveRipples.value = look.ripples;
+    uniforms.uCaveRim.value = look.rim;
     this.crystals.setLook(look);
     uniforms.uCaveAbsorb.value.set(...ABSORB).multiplyScalar(look.depth);
   }

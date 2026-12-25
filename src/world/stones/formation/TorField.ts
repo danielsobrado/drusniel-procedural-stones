@@ -54,6 +54,12 @@ export interface TorRelief {
   readonly round: number;
   /** Reach over which masses flow into each other; 0 leaves a crease between them. */
   readonly blend?: number;
+  /** How far sides rise in steep walls with level shoulders between them, 0 to 1, and the mean height of a wall. */
+  readonly terraces?: number;
+  readonly terraceHeight?: number;
+  /** Depth of the gullies that run down the sides, and the distance between them. */
+  readonly gullies?: number;
+  readonly gullyPeriod?: number;
 }
 
 const FAR = 1e3;
@@ -66,6 +72,10 @@ const HEART = 0.05;
 const SPLIT_CHIP = { period: 0.33, reach: 0.24 } as const;
 const SPLIT_RUN = { period: 1.3, rise: 0.6 } as const;
 const SPLIT_WANDER = { period: 1.8, reach: 0.7 } as const;
+/** Share of a terrace that is wall, and how unevenly walls follow each other and wander along the rock. */
+const TERRACE = { wall: 0.66, uneven: 0.17, wander: 1.8, period: 9, faulted: 0.9 } as const;
+/** Width of a gully beside the distance to the next, how it stretches upright, and its smaller side channels. */
+const GULLY = { wide: 0.3, tall: 3.6, side: 0.38, share: 0.35 } as const;
 
 interface Placed extends TorMass {
   readonly cos: number;
@@ -91,6 +101,7 @@ export class TorField implements SolidField<Placed> {
   /** Relief cuts inwards; only the swell reaches out. */
   public readonly proud: number;
   private readonly blend: number;
+  private readonly terraces: number;
   private readonly local: [number, number, number] = [0, 0, 0];
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
   private readonly blocks: BlockSample = { depth: 0, joint: 0, seam: 0 };
@@ -109,9 +120,10 @@ export class TorField implements SolidField<Placed> {
       0,
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
-    this.slack = relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.terraces = (relief.terraces ?? 0) * (relief.terraceHeight ?? 0);
+    this.slack = this.terraces + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
     this.blend = relief.blend ?? 0;
-    this.proud = relief.swell + this.blend / 4;
+    this.proud = relief.swell + this.blend / 4 + this.terraces / 2;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
     const end = (side: 0 | 1, axis: 0 | 1 | 2): number =>
       boxes.reduce(
@@ -152,7 +164,7 @@ export class TorField implements SolidField<Placed> {
     sampleSheets(x, y, z, relief.sheeting, this.sheet);
     const [width, height] = relief.block;
     sampleBlocks((x * 0.86 + z * 0.51) / width, y / height, (z * 0.86 - x * 0.51) / width, 7, this.blocks);
-    const back = this.sheet.recess * relief.step + this.blocks.depth * relief.breaks;
+    const back = this.sheet.recess * relief.step + this.blocks.depth * relief.breaks + this.gullyAt(x, y, z);
     let distance = FAR;
     for (const part of parts) {
       const swell =
@@ -209,12 +221,43 @@ export class TorField implements SolidField<Placed> {
     return this.breakOff(part, ((level - 1) * sum) / (level * Math.sqrt(gx * gx + gy * gy + gz * gz)), local);
   }
 
+  /**
+   * Metres by which a height is moved so that a wall keeps the outline of its foot and a shoulder takes up the
+   * slope. Shoulders start again higher up where the rock is faulted, so that none runs all the way round.
+   */
+  private terraceShift(x: number, y: number, z: number): number {
+    const { terraceHeight = 1, sheeting: { tilt } } = this.relief;
+    const { wall, uneven, wander, period } = TERRACE;
+    const plain = (y + x * tilt[0] + z * tilt[1]) / terraceHeight + (fieldNoise(x / period, 3.5, z / period, 911) - 0.5) * wander +
+      Math.min(1, Math.max(0, (fieldNoise(x / 5.3 + z / 7.1, 9.5, z / 5.3 - x / 9.7, 912) - 0.47) * 12)) * TERRACE.faulted;
+    const phase = plain + uneven * Math.sin(plain * 2.3);
+    const within = phase - Math.floor(phase);
+    const risen = Math.max(0, (within - wall) / (1 - wall));
+    // Some stretches keep their plain slope.
+    const share = Math.min(1, Math.max(0, (fieldNoise(x / 6.1, y / 6.1, z / 6.1, 917) - 0.28) * 4));
+    return (risen - within + wall / 2) * this.terraces * share;
+  }
+
+  /** Depth of the gullies at a point: narrow, winding and deepest where they have gathered. */
+  private gullyAt(x: number, y: number, z: number): number {
+    const { gullies = 0, gullyPeriod = 1 } = this.relief;
+    if (gullies === 0) {
+      return 0;
+    }
+    const channel = (period: number, seed: number): number => {
+      const beside = Math.abs(fieldNoise(x / period, y / (period * GULLY.tall), z / period, seed) - 0.5) * 2;
+      return Math.max(0, 1 - beside / GULLY.wide);
+    };
+    const gathered = fieldNoise(x / (gullyPeriod * 2.2), 7.5, z / (gullyPeriod * 2.2), 919);
+    return gullies * (channel(gullyPeriod, 907) * (0.35 + 0.9 * gathered) + channel(gullyPeriod * GULLY.side, 913) * GULLY.share * gathered);
+  }
+
   /** A point in the frame of a mass; the array is used again by the next call. */
-  private toLocal({ x, y, z, cos, sin }: Placed, px: number, py: number, pz: number): readonly [number, number, number] {
+  private toLocal({ x, y, z, cos, sin, share }: Placed, px: number, py: number, pz: number): readonly [number, number, number] {
     const dx = px - x;
     const dz = pz - z;
     this.local[0] = dx * cos - dz * sin;
-    this.local[1] = py - y;
+    this.local[1] = py - y + (this.terraces > 0 ? this.terraceShift(px, py, pz) * share : 0);
     this.local[2] = dx * sin + dz * cos;
     return this.local;
   }

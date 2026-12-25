@@ -9,6 +9,14 @@ quality:
   medium: { label: Medium, rockDetail: 0.85, fronds: 8000, cover: 0.6, rays: 110000, rich: true, shadowMap: 2048, pixelRatio: 2 }
   high: { label: High, rockDetail: 1, fronds: 17000, cover: 1, rays: 220000, rich: true, shadowMap: 4096, pixelRatio: 2 }
 
+# Mesh density of rock and snow on screen, as a multiple of what a scene asks for. Triangles grow with its square.
+meshes:
+  auto: { label: By quality }
+  coarse: { label: Coarse, detail: 0.6 }
+  usual: { label: Usual, detail: 1 }
+  fine: { label: Fine, detail: 1.5 }
+  finest: { label: Finest (slow), detail: 2.1 }
+
 occlusion:
   # Share of the scene radius a ray may travel, within these limits in metres.
   reach: 0.45

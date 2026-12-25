@@ -159,6 +159,8 @@ labels:
     snowPillow: Rounded snow
     snowSlip: Bare steep sides
     snowTidy: Clean snow edges
+    terraces: Stepped shoulders
+    gullies: Gullies
     caveLength: Length (m)
     caveWidth: Width (m)
     caveBend: Bend (m)
@@ -190,6 +192,8 @@ labels:
     caveCrystalMix: Share of the second crystal
     caveCoat: Crystal coat on walls
     caveBeams: Giant beams
+    cavePillarRibs: Ribs on pillars
+    caveSockets: Rock round crystals
     moss: Moss on tops
     detail: Mesh detail
   cave:
@@ -208,6 +212,7 @@ labels:
     glow: Glow of the crystals
     flaws: Flaws in the crystals
     motes: Drifting motes
+    rim: Light round edges
   pieces:
     seed: Arrangement
     cover: Rock face cover

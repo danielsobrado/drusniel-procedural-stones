@@ -138,7 +138,7 @@ describe('a way up', () => {
   it('can be climbed on foot', () => {
     const { defaults } = FORMATION_CONFIG.kinds[CLIMBED];
     const meshesOf = (carves: readonly Carve[]): THREE.Mesh[] =>
-      generateFormation(CLIMBED, 7, { ...defaults, detail: 0.6, ...(carves.length > 0 && { carves }) }).pieces.map(({ mesh: { positions, indices } }) =>
+      generateFormation(CLIMBED, 6, { ...defaults, detail: 0.6, ...(carves.length > 0 && { carves }) }).pieces.map(({ mesh: { positions, indices } }) =>
         new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1))));
     const whole = meshesOf([]);
     whole.forEach(({ geometry }) => geometry.computeVertexNormals());

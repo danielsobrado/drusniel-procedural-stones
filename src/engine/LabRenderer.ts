@@ -533,7 +533,7 @@ export class LabRenderer {
     const sand = this.floor.dust;
     const look = {
       wind: new THREE.Vector3(towards[0] * speed, 0, towards[1] * speed),
-      light: this.airLight.clone().lerp(new THREE.Color(1, 1, 1), 0.72).multiply(sand?.light ?? new THREE.Color(1, 1, 1)),
+      light: this.airLight.clone().lerp(new THREE.Color(1, 1, 1), sand === undefined ? 0.72 : 0.9).multiply(sand?.light ?? new THREE.Color(1, 1, 1)),
       shade: sand?.shade ?? shade.lerp(new THREE.Color(0.95, 0.97, 1), 0.55),
       full: this.richTier
     };

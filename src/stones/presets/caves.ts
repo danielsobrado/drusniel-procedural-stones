@@ -101,7 +101,7 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     seed: 131,
     formation: { height: 7, caveWidth: 14, caveStream: 1.7, cavePillars: 2, caveCrystals: 1.5, caveCrystalSize: 2.6, caveCrystalRoof: 0.45, caveCrystalMix: 0.14, caveCoat: 0.35, caveStones: 0.6 },
     cave: { crystal: 'azure', second: 'amethyst', glow: 1.1, mist: 0.006, ripples: 0.5, motes: 1 },
-    view: { azimuth: 0, elevation: -1, distance: 8.4, target: [0, 2.4, 1], fov: 58 }
+    view: { azimuth: -20, elevation: -1, distance: 8.4, target: [2.1, 2.1, 0.5], fov: 58 }
   },
   {
     ...DELVE,

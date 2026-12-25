@@ -110,6 +110,10 @@ layout:
       swell: 0.3
       swellPeriod: 3.6
       round: 0.5
+      # Stepped cliffs: ledges to a wall. Gullies: their depth at 1 and the metres between them.
+      terraceLedges: 4
+      gullyDepth: 1.6
+      gullyPeriod: 4.4
     masses:
       # The dome: steep on the left, falling away to the right.
       - at: [1.8, 2.4, -2]

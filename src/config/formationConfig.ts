@@ -92,6 +92,9 @@ export interface FormationControls {
   readonly bedTint: number;
   /** Openings worn right through the rock. */
   readonly arches: number;
+  /** How far a massive cliff rises in walls with shoulders between them, and gullies that run down it. */
+  readonly terraces: number;
+  readonly gullies: number;
   /** Depth of a moss cushion, and of snow, that lies on the rock as a body of its own. */
   readonly cushion: number;
   readonly snowpack: number;
@@ -145,6 +148,9 @@ export interface FormationControls {
   readonly caveCoat: number;
   /** Great crystals that lie across the cave from wall to wall. */
   readonly caveBeams: number;
+  /** Flowstone that ribs pillars and teeth, and broken rock round the roots of great crystals. */
+  readonly cavePillarRibs: number;
+  readonly caveSockets: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -309,7 +315,11 @@ export interface TorLayoutConfig {
   /** Depth inside lower rock from which an underside is left out. */
   readonly resting?: number;
   readonly sheeting: Omit<StoneSheeting, 'thickness' | 'open'>;
-  readonly relief: Omit<TorRelief, 'sheeting'>;
+  readonly relief: Omit<TorRelief, 'sheeting' | 'terraces' | 'terraceHeight' | 'gullies'> & {
+    /** Ledges that make up one steep wall, and the depth of gullies at 1, in metres. */
+    readonly terraceLedges: number;
+    readonly gullyDepth: number;
+  };
   readonly masses: readonly TorMassSpec[];
   readonly rubble: {
     readonly count: number;
@@ -469,13 +479,14 @@ const SOLID = {
   caveLength: 0, caveWidth: 0, caveBend: 0, caveChambers: 0, caveMouth: 0, caveSkylight: 0, caveScallops: 0, caveScallopDepth: 0, caveRibs: 0,
   caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0,
   caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveSculpt: 0, caveShelf: 0,
-  caveRock: 0, caveCrystals: 0, caveCrystalSize: 0, caveCrystalRoof: 0, caveCrystalMix: 0, caveCoat: 0, caveBeams: 0
+  caveRock: 0, caveCrystals: 0, caveCrystalSize: 0, caveCrystalRoof: 0, caveCrystalMix: 0, caveCoat: 0, caveBeams: 0,
+  cavePillarRibs: 0, caveSockets: 0
 } as const;
 
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
 
 /** Rock is bare and evenly broken unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0, terraces: 0, gullies: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [

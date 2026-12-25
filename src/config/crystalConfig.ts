@@ -39,6 +39,7 @@ interface CrystalConfig {
     readonly others: Span;
     readonly lean: Span;
     readonly skirt: number;
+    readonly socket: { readonly count: number; readonly away: Span; readonly size: Span; readonly sunk: number };
     readonly sunk: number;
     readonly patches: number;
     readonly patch: Span;

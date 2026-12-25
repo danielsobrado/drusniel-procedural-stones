@@ -323,7 +323,7 @@ const WEATHER_CONTROL = choice(
 
 const surfaceChoice = (
   type: ChoiceControl['type'],
-  key: 'backdrop' | 'skyline' | 'debugView' | 'sky' | 'quality',
+  key: 'backdrop' | 'skyline' | 'debugView' | 'sky' | 'quality' | 'mesh',
   label: string,
   options: readonly ControlOption[]
 ): ChoiceControl =>
@@ -485,6 +485,7 @@ function lookGroups(state: ProjectState): ControlGroup[] {
           { id: 'auto', label: 'Automatic' },
           ...labelled(DRESSING_CONFIG.quality)
         ]),
+        surfaceChoice('select', 'mesh', 'Rock and snow mesh', labelled(DRESSING_CONFIG.meshes)),
         surfaceChoice('select', 'debugView', 'View', STONE_DEBUG_VIEWS),
         toggle('viewport.wireframe', 'Wireframe', 'viewport', 'wireframe')
       ]

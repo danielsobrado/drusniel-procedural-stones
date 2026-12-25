@@ -446,6 +446,12 @@ The script draws the shadow map in every frame, so it shows the full cost of a s
 - `red-basin`, a walk: do the sides and top of the falling sand look soft?
 - A shadow that lags or jumps while orbiting a scene with villagers, such as `valley-hamlet`.
 
-### F. Still open from round 2
+### F. Mesh density
+
+V0.21 changed the meshes of all formations, added gullies and shoulders to `winter-camp`, and ribs, sockets and an edge light to the crystal caves. Compare those scenes with round 2 with that in mind.
+
+*Look > Display > Rock and snow mesh* now sets the density of rock and snow. For `winter-camp`, `azure-lake` and `red-basin` at 1920×1080, high quality, note frame time, triangles and the time to build for *Usual*, *Fine* and *Finest*, and save one close picture of each as `docs/performance/round-3/pictures/<preset>-<mesh>-close.jpg`. If *Fine* costs less than 1 ms more on the RTX card, it could become the usual one there.
+
+### G. Still open from round 2
 
 The other ten scenes, walks on the Intel card, and a real phone (section 11 E). The phone matters most of these.

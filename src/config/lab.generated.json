@@ -1052,6 +1052,18 @@
       "step": 0.01,
       "default": 0
     },
+    "terraces": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "gullies": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "caveLength": {
       "min": 0,
       "max": 60,
@@ -1236,6 +1248,18 @@
       "min": 0,
       "max": 16,
       "step": 1,
+      "default": 0
+    },
+    "cavePillarRibs": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveSockets": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
       "default": 0
     },
     "detail": {
@@ -2185,6 +2209,12 @@
       "max": 2,
       "step": 0.01,
       "default": 0
+    },
+    "rim": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
     }
   },
   "paths": {

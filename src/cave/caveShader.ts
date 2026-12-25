@@ -34,6 +34,7 @@ uniform float uCaveTime;
 uniform sampler3D uCaveGems;
 uniform vec3 uGemLight[2];
 uniform float uGemLit;
+uniform float uCaveRim;
 
 float caveHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -201,7 +202,7 @@ vec3 caveFall(vec3 p, vec3 n, vec4 at) {
     vec3 gems = caveGems(p + n * 0.1);
     gems = mix(gems, vec3(max(gems.r, max(gems.g, gems.b))) * vec3(0.56, 0.6, 0.56), 0.6);
     float turned = dot(n, caveGemWay(p + n * 0.25));
-    light += gems * (0.1 + 0.06 * n.y + 1.15 * pow(max(turned * 0.85 + 0.15, 0.0), 1.4));
+    light += gems * (0.14 + 0.08 * n.y + 1.15 * pow(max(turned * 0.85 + 0.15, 0.0), 1.4));
   }
   return light + caveLampAt(p) * max(dot(n, normalize(to)), 0.0);
 }
@@ -259,9 +260,25 @@ vec4 crustPoint(vec3 q) {
   return vec4(found, best.y - best.x);
 }
 
+/** Relief of flowstone: ribs that run down, finer ones on them, and the hems of curtains. */
+float drape(vec3 p) {
+  vec2 sway = vec2(caveNoise(vec2(p.y * 0.9, p.x * 0.8)), caveNoise(vec2(p.y * 0.9 + 7.0, p.z * 0.8))) - 0.5;
+  float rib = 1.0 - abs(caveNoise(p.xz * 7.0 + sway * 1.1) * 2.0 - 1.0);
+  float hem = fract(p.y * 1.9 + caveNoise(p.xz * 2.3) * 1.7);
+  return rib * rib * 0.6 + caveNoise(p.xz * 23.0 + sway * 3.0) * 0.14 + smoothstep(0.0, 0.14, hem) * (1.0 - hem) * 0.3;
+}
+
 /** Walls of rock: damp in patches, stained by seepage, with grains that glint. */
-vec3 caveRockLight(vec3 p, vec3 n, vec3 face, vec3 eye, vec3 own, float crust) {
+vec3 caveRockLight(vec3 p, vec3 n, vec3 face, vec3 eye, vec3 own, float crust, float flow) {
   float far = length(p - eye);
+  if (flow > 0.01) {
+    const float reach = 0.014;
+    float high = drape(p);
+    vec3 slope = vec3(drape(p + vec3(reach, 0.0, 0.0)), drape(p + vec3(0.0, reach, 0.0)), drape(p + vec3(0.0, 0.0, reach))) - high;
+    slope *= flow * 0.14 / reach / (1.0 + far * 0.04);
+    n = normalize(n - slope + n * dot(slope, n));
+    own *= mix(1.0, 0.45 + 1.25 * high, min(flow * 2.2, 1.0));
+  }
   float ragged = caveNoise(p.zy * 9.0 + p.x * 5.0) * 0.6 + caveNoise(p.xy * 23.0 + p.z * 11.0) * 0.4;
   float grown = smoothstep(0.3, 0.75, abs(crust) + (ragged - 0.5) * 0.7);
   if (grown > 0.01) {
@@ -285,8 +302,11 @@ vec3 caveRockLight(vec3 p, vec3 n, vec3 face, vec3 eye, vec3 own, float crust) {
   if (uGemLit > 0.5) {
     // Wet planes that throw the light of crystals back show how the rock is broken.
     vec3 way = caveGemWay(p + face * 0.3);
-    vec3 slick = normalize(mix(face, n, 0.45));
+    vec3 slick = normalize(mix(face, n, 0.75));
     light += caveGems(p + face * 0.2) * (glint * pow(max(dot(reflect(view, n), way), 0.0), 2.0) * 1.6 + pow(max(dot(reflect(view, slick), way), 0.0), 12.0) * (0.03 + 0.12 * damp));
+    // What shines behind the rock wraps a little way round its edges.
+    float edge = pow(1.0 - abs(dot(normalize(mix(face, n, 0.35)), view)), 2.0);
+    light += caveGems(p + view * 0.7 + face * 0.5) * edge * uCaveRim * (0.01 + own * 0.75);
   }
   return light;
 }
@@ -621,7 +641,7 @@ if (vIceWorld.y < uClip) discard;
   #endif
   vec3 iceFace = normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0);
   #ifdef CAVE_ROCK
-    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), iceFace, cameraPosition, diffuseColor.rgb, vIce.y > 0.5 ? 0.0 : vIce.x);
+    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), iceFace, cameraPosition, diffuseColor.rgb, vIce.y > 0.5 ? 0.0 : vIce.x, vIce.y > 0.5 ? 0.0 : max(vIce.y, 0.0));
   #else
     outgoingLight = iceLight(vIceWorld, vIceHome(vIceWorld), iceFace, cameraPosition, vIce.x, vIce.y, iceCrack);
   #endif

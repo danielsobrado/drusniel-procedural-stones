@@ -44,7 +44,7 @@
     "round": 0.8
   },
   "tidy": {
-    "detail": 0.6,
+    "detail": 0.85,
     "scrap": 1.6
   },
   "layouts": {
@@ -72,6 +72,9 @@
         ]
       },
       "relief": {
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4,
         "step": 0.12,
         "breaks": 0.42,
         "block": [
@@ -733,6 +736,9 @@
         ]
       },
       "relief": {
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4,
         "step": 0.34,
         "breaks": 0.36,
         "block": [
@@ -1203,6 +1209,9 @@
         ]
       },
       "relief": {
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4,
         "step": 0.06,
         "breaks": 0.46,
         "block": [
@@ -1740,6 +1749,9 @@
         ]
       },
       "relief": {
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4,
         "step": 0,
         "breaks": 0.22,
         "block": [
@@ -2050,6 +2062,9 @@
         ]
       },
       "relief": {
+        "terraceLedges": 4,
+        "gullyDepth": 1.6,
+        "gullyPeriod": 4.4,
         "step": 0.1,
         "breaks": 0.5,
         "block": [
@@ -2924,6 +2939,8 @@
         "caveCrystalSize": 1,
         "caveCrystalRoof": 0.3,
         "caveCoat": 0.4,
+        "cavePillarRibs": 0.8,
+        "caveSockets": 1,
         "detail": 0.8
       },
       "view": {

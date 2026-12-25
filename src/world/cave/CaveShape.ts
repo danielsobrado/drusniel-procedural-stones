@@ -48,6 +48,10 @@ export interface CaveControls {
   readonly crystalMix: number;
   readonly coat: number;
   readonly beams: number;
+  /** Ribs of flowstone on pillars, 0 to 1. */
+  readonly pillarRibs: number;
+  /** Broken rock round the roots of great crystals. */
+  readonly sockets: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -369,11 +373,11 @@ export class CaveShape {
       const top = 0.2 + 0.3 * fieldNoise(x * 0.8, side, z * 0.7, this.seed + 103) + 0.35 * clamp01((Math.abs(dx) - half + wide) / 1.6);
       air = -smoothMin(-air, Math.max((y - top) * 0.8, half - wide - Math.abs(dx) + Math.max(0, y) * 0.5), 0.3);
     }
-    const { rock } = this.controls;
+    const { rock, pillarRibs } = this.controls;
     for (const { x: px, z: pz, radius, middle, lean } of this.columns) {
       const away = (y - middle) / Math.max(middle, 0.5);
       // Pillars of rock have grown from drips: fluted, and spread out at foot and head.
-      const flutes = rock > 0 ? 0.13 * Math.abs(Math.sin(Math.atan2(z - pz, x - px) * 3.5 + fieldNoise(px, y * 0.5, pz, this.seed + 115) * 5)) + 0.5 * raise(Math.abs(away), 5) : 0;
+      const flutes = rock > 0 ? 0.13 * Math.abs(Math.sin(Math.atan2(z - pz, x - px) * 3.5 + fieldNoise(px, y * 0.5, pz, this.seed + 115) * 5)) + 0.5 * raise(Math.abs(away), 5) + pillarRibs * this.flowstone(x - px, y, z - pz) : 0;
       const wide = radius * (0.72 + 0.6 * away * away + flutes);
       const bent = (fieldNoise(px + 5, y * 0.6, pz, this.seed + 91) - 0.5) * 0.5;
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
@@ -390,6 +394,24 @@ export class CaveShape {
     const sway = fieldNoise(x * 0.35, y * 0.35, z * 0.35, this.seed + 31) - 0.5;
     const away = Math.hypot(x - this.middle(z), y);
     return [z - y * 0.3 + away * 0.6 + sway * 1.7, angle * (half + tall) * 0.52 + sway * 0.8];
+  }
+
+  /** What drips have added to a pillar, as a share of its radius: lobes with sharp folds between, laid down in curtains. */
+  private flowstone(x: number, y: number, z: number): number {
+    const turn = Math.atan2(z, x) + (fieldNoise(1.5, y * 0.55, 4.5, this.seed + 117) - 0.5) * 1.2;
+    const lobes = raise(Math.abs(Math.sin(turn * 2.5)), 0.6) * 0.42;
+    const curtain = y / 0.95 + fieldNoise(x * 1.4, 2.5, z * 1.4, this.seed + 118) * 1.8;
+    const hem = 1 - (curtain - Math.floor(curtain));
+    return lobes + 0.3 * hem * hem - 0.24;
+  }
+
+  /** 1 on a pillar, 0 a little beside it. */
+  public onPillar(x: number, y: number, z: number): number {
+    const near = this.columns.reduce((least, { x: px, z: pz, radius, middle, lean }) => {
+      const away = (y - middle) / Math.max(middle, 0.5);
+      return Math.min(least, Math.hypot(x - px - lean * (y - middle), z - pz) - radius * (1 + 0.7 * away * away));
+    }, Infinity);
+    return 1 - smooth(clamp01(near / 0.5 + 0.2));
   }
 
   /** 1 on masses that stand in the stream of air, which wears them smooth. */

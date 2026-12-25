@@ -213,6 +213,8 @@ formation:
   snowPillow: { min: 0, max: 1, step: 0.01, default: 0 }
   snowSlip: { min: 0, max: 0.6, step: 0.01, default: 0 }
   snowTidy: { min: 0, max: 1, step: 0.01, default: 0 }
+  terraces: { min: 0, max: 1, step: 0.01, default: 0 }
+  gullies: { min: 0, max: 1, step: 0.01, default: 0 }
   # Tunnels in a glacier; other formations leave these at 0.
   caveLength: { min: 0, max: 60, step: 0.5, default: 0 }
   caveWidth: { min: 0, max: 20, step: 0.1, default: 0 }
@@ -245,6 +247,8 @@ formation:
   caveCrystalMix: { min: 0, max: 1, step: 0.01, default: 0 }
   caveCoat: { min: 0, max: 2, step: 0.05, default: 0 }
   caveBeams: { min: 0, max: 16, step: 1, default: 0 }
+  cavePillarRibs: { min: 0, max: 1, step: 0.01, default: 0 }
+  caveSockets: { min: 0, max: 2, step: 0.05, default: 0 }
   detail: { min: 0.3, max: 1.4, step: 0.05, default: 1 }
 
 # Rocks built from detail pieces; only read by the "Scanned & sculpted" source.
@@ -423,6 +427,7 @@ cave:
   glow: { min: 0, max: 4, step: 0.05, default: 1 }
   flaws: { min: 0, max: 2, step: 0.01, default: 1 }
   motes: { min: 0, max: 2, step: 0.01, default: 0 }
+  rim: { min: 0, max: 2, step: 0.01, default: 1 }
 
 # Trails up a formation, and who lives beside them; off until a scene asks for them.
 paths:

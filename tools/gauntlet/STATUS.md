@@ -192,6 +192,15 @@ clusters hang in the wall without a crusted rocky base; blue patches on the back
 Next: ribbed flowstone pillars, light from crystals on edges that face away from the eye, a socket of rock and small points round every root,
 and a camera or layout with one whole cluster in the open. The falling sand, still thin like water up close, was not judged.
 
+## Stepped cliffs and bedded crystals (V0.21)
+
+Three critics on both scenes, 0 of 3 each. `winter-camp` against the owner's game picture 5.5-7.5, 5.5-7.5, 5-7.5; `azure-lake` against the painted cave,
+from a new viewpoint, 5-8.5 three times. Changed after that and not judged again: softer light on edges, smaller and sharper rock round crystal roots, thinner snow.
+Camp, still open: the rock is a clump on a plain where a mountainside should run out of the picture; a near-black main face without big planes; blue-grey plinths
+under the cabins; a pale faceted block at the foot of the right-hand steps; hardly any talus. Cave, still open: the back wall closes the space, so it needs arches
+and a dark passage in mist; ribs hardly show on pillars in the dark; crystals are stubby and evenly bright.
+`Fine` meshes help most on rock; snow edges stay a little angular from close by, as every corner has to stay in its own cell for mining.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.

@@ -61,6 +61,8 @@ export interface CaveLook {
   readonly glow: number;
   readonly flaws: number;
   readonly motes: number;
+  /** Light of crystals that wraps round the edges of rock before them. */
+  readonly rim: number;
 }
 
 /** Clear ice as the Lab first shows it. */

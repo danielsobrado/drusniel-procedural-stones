@@ -35,7 +35,9 @@ growth:
   leading: 1.7
   others: [9, 18]
   lean: [0.2, 1.15]
-  skirt: 34
+  skirt: 46
+  # Broken rock round the root: lumps at strength 1, how far out and how large as shares of the great crystal, and how deep they sit.
+  socket: { count: 26, away: [0.08, 0.62], size: [0.06, 0.2], sunk: 0.3 }
   # Share of its length that a crystal stands in the rock.
   sunk: 0.16
   # Patches of small crystals that crust the wall: how many, their radius, and crystals to a square metre.

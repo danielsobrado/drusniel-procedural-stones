@@ -27,7 +27,7 @@ import { BodyField, type Bounds, type FormationBody } from './FormationField';
 import { planFormation, type FormationStand } from './FormationLayout';
 import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
-import { meshField, type FacetNet, type SolidField } from './DualContour';
+import { meshField, softly, type FacetNet, type SolidField } from './DualContour';
 import { MantleField, settleMantle, type RockDistance } from './MantleField';
 import { MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
@@ -384,6 +384,8 @@ export function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundin
 const MANTLE_SMOOTH = Math.cos((85 * Math.PI) / 180);
 /** Depth inside the rock at which a mantle cannot show. */
 const MANTLE_COVER = 0.015;
+/** How often a layer of snow is evened out. */
+const SNOW_ROUNDS = 4;
 
 function coarsenessOf({ parts: [{ coarse = 1 }] }: TorField): number {
   return coarse;
@@ -407,7 +409,8 @@ function mantleOver<Part>(
   const slip = kind === 'snow' ? snowSlip : 0;
   const form = { ...settled, hold: [settled.hold[0] + slip, settled.hold[1] + slip] as const };
   const settledOn = new MantleField(field, around, form, depth, seed);
-  return { solid: trails?.cutLayer(settledOn) ?? settledOn, cell: form.cell };
+  const solid = trails?.cutLayer(settledOn) ?? settledOn;
+  return { solid: kind === 'snow' ? softly(solid, SNOW_ROUNDS) : solid, cell: form.cell };
 }
 
 /** The part of a moss or snow layer over one body that shows above the rock. */

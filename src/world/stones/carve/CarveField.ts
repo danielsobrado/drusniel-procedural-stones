@@ -119,6 +119,7 @@ export class CarveField {
           bounds: field.bounds,
           slack: field.slack,
           proud: field.proud,
+          exact: true,
           boxOf: (part, margin) => field.boxOf(part, margin),
           shape: (x, y, z, parts) => Math.max(field.shape(x, y, z, parts), -this.open(x, y, z)),
           surface: (x, y, z, parts) => Math.max(field.surface(x, y, z, parts), -this.open(x, y, z))
