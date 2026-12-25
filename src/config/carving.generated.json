@@ -100,8 +100,7 @@
     },
     "opening": {
       "longest": 26,
-      "beyond": 1.5,
-      "foot": 0.05
+      "beyond": 1.5
     }
   }
 }

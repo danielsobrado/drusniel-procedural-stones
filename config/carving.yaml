@@ -45,4 +45,4 @@ suggest:
   top: 0.85
   climb: { rise: 0.85, headroom: 2.4, width: 3.4, depth: 1.9, most: 12, inset: 0.4, step: [2.7, 4.4], behind: 0.6, starts: 20, seen: 1.6 }
   crack: { count: 3, apart: 3 }
-  opening: { longest: 26, beyond: 1.5, foot: 0.05 }
+  opening: { longest: 26, beyond: 1.5 }

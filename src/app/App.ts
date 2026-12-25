@@ -63,7 +63,7 @@ import {
   platformMatrix,
   type WalkableCourse
 } from '../walk/CourseBuilder';
-import { applyPresetToDraft, isOnPreset } from './PresetDraft';
+import { applyPresetToDraft, isOnPreset, startFormation } from './PresetDraft';
 import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
@@ -1492,12 +1492,12 @@ export class App {
         return;
       }
       if (isFormationId(archetype)) {
-        const { paletteKey, textureKey, defaults } = FORMATION_CONFIG.kinds[archetype];
+        const { paletteKey, textureKey } = FORMATION_CONFIG.kinds[archetype];
         draft.paletteKey = paletteKey;
         draft.textureKey = textureKey;
         draft.mode = 'cluster';
         draft.floor.relief = 0;
-        draft.formation = { ...defaults };
+        startFormation(draft, archetype);
         return;
       }
       if (!isFracturedRockId(archetype)) {

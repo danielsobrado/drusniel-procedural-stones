@@ -1,6 +1,6 @@
 import data from './carving.generated.json';
 
-export type CarveKind = keyof typeof data.kinds;
+export type CarveKind = 'crack' | 'opening' | 'ledge' | 'plateau';
 export type CarveNumber = 'width' | 'height' | 'depth' | 'turn';
 
 export interface CarveKindConfig {
@@ -13,10 +13,24 @@ export interface CarveKindConfig {
 
 type Span = readonly [number, number];
 
-/** Everything about carving formations; config/carving.yaml explains it. */
-export const CARVING_CONFIG = data as unknown as Omit<typeof data, 'kinds' | 'walls'> & {
+export interface CarvingConfig {
+  /** Most carvings in one scene. */
+  readonly most: number;
   readonly kinds: Readonly<Record<CarveKind, CarveKindConfig>>;
-  readonly walls: Readonly<Omit<typeof data.walls, 'limits' | 'periods'>> & { readonly limits: Span; readonly periods: Span };
-};
+  readonly walls: { readonly ragged: number; readonly limits: Span; readonly periods: Span; readonly zigzag: number };
+  readonly lead: number;
+  readonly round: number;
+  readonly fall: number;
+  readonly suggest: {
+    readonly rays: number;
+    readonly top: number;
+    readonly climb: Readonly<Record<'rise' | 'headroom' | 'width' | 'depth' | 'most' | 'inset' | 'behind' | 'starts' | 'seen', number>> & { readonly step: Span };
+    readonly crack: { readonly count: number; readonly apart: number };
+    readonly opening: { readonly longest: number; readonly beyond: number };
+  };
+}
 
-export const CARVE_KINDS = Object.keys(data.kinds) as CarveKind[];
+/** Everything about carving formations; config/carving.yaml explains it. */
+export const CARVING_CONFIG = data as unknown as CarvingConfig;
+
+export const CARVE_KINDS = Object.keys(CARVING_CONFIG.kinds) as CarveKind[];

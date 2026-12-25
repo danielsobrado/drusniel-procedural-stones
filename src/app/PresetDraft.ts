@@ -1,4 +1,4 @@
-import { FORMATION_CONFIG, isFormationId } from '../config/formationConfig';
+import { FORMATION_CONFIG, isFormationId, type FormationId } from '../config/formationConfig';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE, type Ambience } from '../config/ambienceConfig';
 import { BACKDROP_SKYLINE, LOOKS_CONFIG } from '../config/looksConfig';
 import type { StoneStyle } from '../world/stones/StoneLayerShader';
@@ -81,7 +81,8 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.ambience = PRESET_AMBIENCE;
   applySetting(draft, settingOf(preset));
   if (isFormationId(preset.archetype)) {
-    draft.formation = { ...FORMATION_CONFIG.kinds[preset.archetype].defaults, ...preset.formation };
+    startFormation(draft, preset.archetype);
+    Object.assign(draft.formation, preset.formation);
   }
   Object.assign(draft.floor, createDefaultProject().floor);
   applyLook(draft, preset.look ?? 'realistic');
@@ -118,7 +119,7 @@ export function startingPoint({ presetId, archetype, ambience }: ProjectState): 
     }
     if (formation !== undefined && draft.archetype !== formation) {
       draft.archetype = formation;
-      draft.formation = { ...FORMATION_CONFIG.kinds[formation].defaults };
+      startFormation(draft, formation);
     }
     // Projects hold values inside their ranges, so the comparison must too.
     start = normalizeProject(draft);
@@ -131,4 +132,10 @@ export function startingPoint({ presetId, archetype, ambience }: ProjectState): 
 export function isOnPreset(state: ProjectState): boolean {
   const start = startingPoint(state);
   return state.archetype === start.archetype && state.seed === start.seed && state.modelKey === start.modelKey;
+}
+
+/** Give a draft the usual numbers of a formation, with nothing carved out of it. */
+export function startFormation(draft: ProjectState, id: FormationId): void {
+  delete draft.formation.carves;
+  Object.assign(draft.formation, FORMATION_CONFIG.kinds[id].defaults);
 }
