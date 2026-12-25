@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.11 living snow
+
+- **Six kinds of snow** under Floor: fresh powder, wind-carved, old crust, wet, glacier snow, and the plain white cover of before. Fluffiness, blue light within, lumps, pillows, wind ridges, glitter, glaze and snow blowing over the ground are sliders, and snow on the rocks follows.
+- **Tracks:** boots, several people, a horse, a wolf, a sledge, a wagon road or a waded trench. They are pressed into real ground with raised rims and loose lumps, go round rocks, end at water, and can turn to slush or be snowed in again. In **Walk** you leave your own.
+- **Three scenes:** a powder ridge in low sun, a snowbound road and a whiteout. The six older snow scenes wear the new snow; *Plain white* brings their former cover back.
+- **Weather and light:** fine powder and blizzard, and three ambiences for any rock: winter sun, mountain shade and white storm. Homes can lie under deep snow.
+
+![V0.11: a wagon road through a snowed-in hamlet, footprints over a powder ridge, a storm and a mountain pass](docs/images/v0-11-showcase.jpg)
+
 ## V0.10 ice caves and Gaussian splats
 
 - **Ice caves:** six caves to stand in, walk through and mine, from a blue tunnel at sunset to a snowy hall and a flooded tunnel. Shape, scallops, clarity, veins, stream, sun and lantern are settings.
@@ -168,7 +177,7 @@ Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, vei
 - Public npm boundary: `src/library/*`
 - Rock kernels, free of Three.js: `src/world/stones/` (clipped), `fractured/`, `faceted/` (carved) and `formation/`
 - Stages, materials and compositions: `src/stones/*`
-- Shaders: `src/world/stones/*Shader.ts`; ground: `src/floor/*`; moss, plants and litter: `src/dressing/*`
+- Shaders: `src/world/stones/*Shader.ts`; ground: `src/floor/*`; snow and tracks: `src/snow/*`, numbers in `config/snow.yaml`; moss, plants and litter: `src/dressing/*`
 - Mining: `src/mining/*` for the library, `src/mine/*` for the Lab; numbers in `config/rubble.yaml` and `config/mining.yaml`
 - Sculpting: `src/sculpt/*`; walking test: `src/walk/*`; profiler: `src/performance/*`
 - Settings: `config/*.yaml`. Run `npm run generate:config` after editing them.

@@ -436,8 +436,9 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
 
 /** Tells formations apart that a damage would fit differently. */
 export function minedKey({ archetype, seed, formation, paths, scene, source, floor }: ProjectState): string {
-  const { lights, villagers, ...laid } = paths;
+  const { lights, villagers, snowed, ...rest } = paths;
   void [lights, villagers];
+  const laid = snowed > 0 ? { ...rest, snowed } : rest;
   const { detail, ...shape } = formation;
   void detail;
   if (!isCaveId(archetype)) {

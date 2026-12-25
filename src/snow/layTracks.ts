@@ -8,9 +8,11 @@ const STEP_SEED = 5381;
 /** Side of the blocks of the map that long marks are cut in, in texels. */
 const BLOCK = 32;
 /** Metres over which a trail fades in and out. */
-const FADE = 1.4;
+const FADE = 5;
+/** How far a groove strays from its line, in metres, and how unevenly deep it is. */
+const STRAY = { size: 0.13, uneven: 0.3 } as const;
 /** Depth of a trampled bed and of the steps in it, as shares of the whole. */
-const BED = { depth: 0.62, steps: 0.4, press: 0.55, wander: 0.22 } as const;
+const BED = { depth: 0.62, steps: 0.4, press: 0.8, wander: 0.34 } as const;
 /** Wide marks lean more and pile up wider rims. */
 const BED_RIM = 2.1;
 /** How far marks lose their depth, edges and firmness once they are fully snowed in. */
@@ -105,13 +107,15 @@ function bandAlong(line: readonly TrackPoint[], reach: number): (x: number, z: n
 /** Cut a groove or a bed along a line, block by block so that empty ground is passed over. */
 function cutBand(field: TrackField, line: readonly TrackPoint[], offset: number, width: number, cut: Cut, wander: number, phase: number): void {
   const total = (line.length - 1) * Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
-  const reach = Math.abs(offset) + width * (1 + wander) + marginOf(cut);
+  const reach = Math.abs(offset) + STRAY.size * 1.5 + width * (1 + wander) + marginOf(cut);
   const near = bandAlong(line, reach);
   const outline: Outline = (x, z) => {
     const { aside, walked } = near(x, z);
     const uneven = Math.sin(walked * 1.9 + phase) + Math.sin(walked * 4.7 + phase * 3 + Math.sign(aside));
     const ends = Math.min(1, Math.max(0, Math.min(walked, total - walked) / FADE));
-    return { away: Math.abs(aside - offset) - width * (1 + wander * uneven * 0.5), strength: ends * ends * (3 - 2 * ends) };
+    const stray = STRAY.size * (Math.sin(walked * 0.6 + phase) + 0.5 * Math.sin(walked * 1.7 + phase * 2));
+    const deep = 1 - STRAY.uneven * (0.5 + 0.5 * Math.sin(walked * 0.9 + phase * 1.3) * Math.sin(walked * 2.3 + phase));
+    return { away: Math.abs(aside - offset - stray) - width * (1 + wander * uneven * 0.5), strength: deep * ends * ends * (3 - 2 * ends) };
   };
   const blocks = Math.ceil(field.texels / BLOCK);
   const blockAt = (value: number): number => Math.min(blocks - 1, Math.max(0, Math.floor((value + field.half) / field.texel / BLOCK)));
@@ -182,13 +186,13 @@ export function layTracks(field: TrackField, settings: SnowSettings, ground: Tra
       }
       for (const [aside, width, depth] of ruts) {
         const rut = cutOf(settings, depth);
-        cutBand(field, line, aside, width, tread === undefined ? rut : { ...rut, rim: rut.rim * 0.4 }, 0.12, phase);
+        cutBand(field, line, aside, width, tread === undefined ? rut : { ...rut, rim: rut.rim * 0.4, soft: rut.soft * 1.6 }, 0.3, phase);
       }
       const steps = stepsAlong(line, kind, random);
       const cut = cutOf(settings, tread === undefined ? 1 : BED.depth + BED.steps);
       const width = Math.max(tread ?? 0, ...ruts.map(([aside, rut]) => Math.abs(aside) + rut), 0.06);
       steps.forEach((step, index) => {
-        const ends = Math.min(1, Math.min(index + 1, steps.length - index) / 3);
+        const ends = Math.min(1, Math.min(index + 1, steps.length - index) / 6);
         const pressed = { ...cut, depth: cut.depth * ends * (0.75 + random.next() * 0.4), rim: tread === undefined ? cut.rim : cut.rim * 0.3 };
         printStep(field, kind, step, pressed);
         edges.push({ ...step, width });

@@ -19,6 +19,8 @@ const TRAIL_ROOM = 0.35;
 const TRAIL_REACH = 3;
 const TRAIL_DEPTH = 0.07;
 const TRAIL_LOW = 0.4;
+/** Snow that fills a trail to over its edge, in metres. */
+const TRAIL_COVER = 0.17;
 
 /** A placed stone: body-space mesh and its column-major world matrix. */
 export interface FootprintSource {
@@ -41,6 +43,8 @@ export interface GroundFieldOptions {
   readonly drift?: DriftSettings;
   /** Ground under the stones; the rolling floor when absent. */
   readonly heightAt?: (x: number, z: number) => number;
+  /** Snow lying over low trails and yards, 0 to 1. */
+  readonly trailSnow?: number;
   /** Trails the ground runs up to: metres to the edge of the nearest, negative on it, and its height. */
   readonly worn?: (x: number, z: number) => { readonly edge: number; readonly height: number };
 }
@@ -204,14 +208,14 @@ function scoopAt(metres: number, x: number, z: number, scoop: GroundFieldOptions
 }
 
 /** Ground kept just under a trail, and running back to its own height beside it. */
-function besideTrail(height: number, { edge, height: bed }: { readonly edge: number; readonly height: number }): number {
+function besideTrail(height: number, { edge, height: bed }: { readonly edge: number; readonly height: number }, cover: number): number {
   if (edge > TRAIL_REACH) {
     return height;
   }
   const away = Math.min(1, Math.max(0, edge - TRAIL_ROOM) / (TRAIL_REACH - TRAIL_ROOM));
   const share = away * away * (3 - 2 * away);
   // A trail that has left the ground only keeps drifts off.
-  const wanted = bed < TRAIL_LOW ? bed - TRAIL_DEPTH : Math.min(height, bed - TRAIL_DEPTH);
+  const wanted = bed < TRAIL_LOW ? bed - TRAIL_DEPTH + cover : Math.min(height, bed - TRAIL_DEPTH);
   return wanted + (height - wanted) * share;
 }
 
@@ -220,7 +224,7 @@ export function computeGroundField(
   sources: readonly FootprintSource[],
   options: GroundFieldOptions
 ): GroundField {
-  const { extent, resolution, berm, bermWidth, apronWidth } = options;
+  const { extent, resolution, berm, bermWidth, apronWidth, trailSnow = 0 } = options;
   const groundAt = groundOf(options);
   const distance = new Float32Array(resolution * resolution).fill(Infinity);
   const windblown = Boolean(options.drift?.height || options.scoop?.depth);
@@ -254,7 +258,7 @@ export function computeGroundField(
       let worn: ReturnType<NonNullable<typeof options.worn>> | undefined;
       if (options.worn !== undefined) {
         worn = options.worn(worldX, worldZ);
-        data[offset] = besideTrail(data[offset], worn);
+        data[offset] = besideTrail(data[offset], worn, trailSnow * (TRAIL_COVER + berm * Math.exp(-((metres / bermWidth) ** 2)) * 0.8));
       }
       data[offset + 1] = Math.exp(-metres / OCCLUSION_REACH) * fade;
       data[offset + 2] = apronWidth > 0 ? Math.max(0, 1 - metres / apronWidth) * fade : 0;

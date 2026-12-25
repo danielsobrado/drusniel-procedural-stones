@@ -37,11 +37,11 @@ export const HAMLET_PRESETS: readonly StonePreset[] = [
     backdrop: undefined,
     skyline: undefined,
     environment: undefined,
-    light: { exposure: 0.72 },
+    light: { exposure: 0.6 },
     snow: { kind: 'powder', tone: 0.8 },
     view: { azimuth: 24, elevation: 11, distance: 43, target: [1, 3.6, 3], fov: 45 },
     scene: { size: 1.6 },
-    paths: { count: 2, width: 1.5, climb: 0.7, homes: 5, villagers: 6, winding: 0.4, lights: 1 }
+    paths: { count: 2, width: 1.5, climb: 0.7, homes: 5, villagers: 6, winding: 0.4, lights: 1, snowed: 0.7 }
   },
   {
     ...valley,

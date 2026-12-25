@@ -75,7 +75,7 @@ function buildPreview({ state, draft, detail, turn, pieces }: PreviewJob): Previ
         matrix: new THREE.Matrix4().multiplyMatrices(turned, mesh.matrix).elements
       };
     }),
-    { ...groundFieldOptions(floorAtSize(state.floor, stageSize(state)), bounds.radius), worn: trails && turn === 0 ? groundOfTrails(trails) : undefined }
+    { ...groundFieldOptions(floorAtSize(state.floor, stageSize(state)), bounds.radius), worn: trails && turn === 0 ? groundOfTrails(trails) : undefined, trailSnow: state.paths.snowed }
   );
   const [first] = meshes;
   return {

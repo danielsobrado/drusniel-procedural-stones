@@ -152,7 +152,8 @@
       "homes": "Homes",
       "homeSize": "Size of homes",
       "lights": "Lit windows",
-      "villagers": "People"
+      "villagers": "People",
+      "snowed": "Snow on the homes"
     },
     "stone": {
       "valueScale": "Brightness"

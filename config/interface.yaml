@@ -106,6 +106,7 @@ labels:
     homeSize: Size of homes
     lights: Lit windows
     villagers: People
+    snowed: Snow on the homes
   stone: { valueScale: Brightness }
   cluster:
     seed: Cluster seed

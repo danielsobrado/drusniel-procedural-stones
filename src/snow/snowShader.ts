@@ -23,6 +23,8 @@ float snowPit = 0.0;
 float snowSun = 1.0;
 /** Share of the sun that shadows leave, once it has been lit. */
 float snowOpen = 1.0;
+/** The same, after the slope has taken its part. */
+float snowLit = 1.0;
 vec3 snowPlace = vec3(0.0);
 
 float snowHash(vec3 p) {
@@ -138,7 +140,7 @@ float snowGlints(vec3 place, vec3 halfway, vec3 normal, float pixel) {
     vec3 from = fract(spot) - (0.25 + 0.5 * roll);
     from -= normal * dot(from, normal);
     vec3 facet = normalize(normal * 0.9 + (snowHash3(id + 71.0) - 0.5) * 2.2);
-    float turned = smoothstep(0.965, 0.995, dot(facet, halfway));
+    float turned = smoothstep(0.972, 0.996, dot(facet, halfway)) * (0.15 + 1.7 * roll.x * roll.x);
     float radius = 0.09 + 0.09 * roll.z * roll.z;
     found += (1.0 - smoothstep(radius * 0.3, radius, length(from))) * turned * (step < 0.5 ? 1.0 - share : share);
   }
@@ -174,7 +176,8 @@ void snowDirect(
   // Skylight and haze soften what a bare sun would show at the very rim.
   rough = min(rough, vec3(1.9));
   vec3 diffuse = sun * passed * round * rough * BRDF_Lambert(material.diffuseContribution);
-  float dark = 1.0 - open * lit;
+  snowLit = open * lit;
+  float dark = 1.0 - snowLit;
   float high = inverseTransformDirection(directLight.direction, viewMatrix).y;
   diffuse += sun * uSnowGlow * uSnowBody.y * (0.022 + 0.05 * snowPit) * dark * smoothstep(-0.05, 0.4, high);
   reflectedLight.directDiffuse += mix(plain.directDiffuse, diffuse, snowShare);
@@ -194,6 +197,9 @@ void snowDirect(
 /** Skylight in hollows has been through snow as well. */
 export const SNOW_AMBIENT = `
 if (snowShare > 0.0) {
+  // Shade is lit by the sky and by light that has crossed the snow, never by plain grey.
+  float snowShade = snowShare * (1.0 - smoothstep(0.0, 0.3, snowLit)) * min(uSnowBody.y, 1.0);
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), uSnowGlow * 1.25, snowShade * 0.45);
   float snowDeep = snowShare * clamp(snowPit, 0.0, 1.0);
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), mix(vec3(0.5), uSnowGlow, min(uSnowBody.y, 1.0)) * 0.9, snowDeep * 0.75);
 }

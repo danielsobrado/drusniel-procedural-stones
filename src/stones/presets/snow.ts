@@ -45,12 +45,12 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     mode: 'cluster',
     source: { pieces: ['crackedCliff', 'seaCliff', 'jaggedBoulder', 'splitBlocks', 'squareBlock', 'chunkStone', 'brokenStone'] },
     ambience: 'mountain-shade',
-    view: { azimuth: 284, elevation: 6, distance: 15.5, target: [0.4, 1.3, 8.2], fov: 45 },
-    snow: { kind: 'wet', tracks: 'wagon', tone: 0.82, fluff: 0.7, sparkle: 0.25, sheen: 0.2, trackDepth: 0.24, trackBearing: 256, trackAside: 0.255, trackBend: 0.2, rim: 1, clumps: 1, slush: 0.62 },
-    floor: { ...DRIFTED_GROUND, relief: 0.7, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, windBearing: 318, drift: 0.7, driftReach: 2.5, cover: 0.8, growth: 'frost', trees: 0.45, treeStart: 1.1, treeBearing: 180, treeArc: 200, treeSnow: 0.6 },
-    formation: { detail: 0.8 },
+    view: { azimuth: 291, elevation: 7, distance: 16.5, target: [0.6, 1.7, 8.7], fov: 45 },
+    snow: { kind: 'wet', tracks: 'wagon', tone: 0.82, fluff: 0.7, sparkle: 0.25, sheen: 0.2, trackDepth: 0.24, trackBearing: 256, trackAside: 0.255, trackBend: 0.2, rim: 1, clumps: 1, slush: 0.66 },
+    floor: { ...DRIFTED_GROUND, relief: 0.7, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, windBearing: 318, drift: 0.7, driftReach: 2.5, cover: 1.2, growth: 'frost', trees: 0.55, treeStart: 0.7, treeSize: 1.3, treeBearing: 130, treeArc: 200, treeSnow: 0.6 },
+    formation: { detail: 0.7 },
     scene: { size: 1.4 },
-    paths: { count: 1, width: 1.4, climb: 0.3, homes: 3, villagers: 2, winding: 0.4, lights: 1 },
+    paths: { count: 1, width: 1.4, climb: 0.3, homes: 3, villagers: 2, winding: 0.4, lights: 1, snowed: 0.9 },
     seed: 3,
     valueScale: 1.1,
     stages: {
@@ -161,7 +161,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
     light: { azimuth: 292, elevation: 15, sun: 2.6, ambient: 1, sky: 0.55, exposure: 0.82, air: 0.45, airStart: 1.2, airGround: 0.5, airGlow: 0.8, veil: 0.2, veilStart: 1.2, veilGround: 0.4, rim: 0.8, bounce: 0.4 },
     floor: {
       key: 'snow', apron: 'snow', relief: 0.8, berm: 0.45, bermWidth: 1.4, blendHeight: 0.4, blendStrength: 1, occlusion: 0.4, brightness: 0.75,
-      cover: 1, growth: 'winter', dunes: 5, duneLength: 48, duneSoftness: 0.8, windBearing: 292, drift: 1, driftReach: 3.5, crust: 0.6,
+      cover: 0.85, growth: 'winter', dunes: 5, duneLength: 48, duneSoftness: 0.8, windBearing: 292, drift: 1, driftReach: 3.5, crust: 0.6,
       trees: 0.7, treeStart: 1.05, treeBearing: 180, treeArc: 200, treeSize: 1.2, treeSnow: 0.45
     },
     view: { azimuth: 14, elevation: 8, distance: 16, target: [0, 2.1, 5], fov: 45 },
