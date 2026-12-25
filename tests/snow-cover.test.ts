@@ -134,6 +134,7 @@ describe('fine ground', () => {
     floor.layTracks(powder, 'low');
     expect(floor.tracks.triangles).toBe(0);
     expect(floor.tracks.tread({ x: 1, z: 1, heading: 0.4 })).toBe(true);
+    floor.tracks.refresh();
     expect(floor.tracks.triangles).toBeGreaterThan(0);
     floor.dispose();
   });

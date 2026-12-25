@@ -4,6 +4,8 @@ import type { SnowSettings } from './SnowSettings';
 import { marginOf, type Box, type Cut, type Outline, type TrackField } from './TrackField';
 import { trackLines, type TrackGround, type TrackPoint } from './trackLines';
 
+/** How somebody came to stand where they are: metres between steps and feet, how many steps, their turn, and the room they need. */
+const ARRIVAL = { stride: 0.62, gauge: 0.2, count: 26, bend: 0.035, room: 0.3 } as const;
 const STEP_SEED = 5381;
 /** Side of the blocks of the map that long marks are cut in, in texels. */
 const BLOCK = 32;
@@ -181,6 +183,23 @@ function stepsAlong(line: readonly TrackPoint[], { stride = 0.7, gauge = 0.2, ga
       heading: heading + side * 0.12 + (random.next() - 0.5) * 0.16
     });
     foot += 1;
+  }
+  return steps;
+}
+
+/** Steps of somebody who has walked up to a place in a gentle curve and stands there, the last ones first. */
+export function stepsTo({ x, z, heading }: Step, clearanceAt: (x: number, z: number) => number): Step[] {
+  const { stride, gauge, count, bend, room } = ARRIVAL;
+  const steps: Step[] = [];
+  const at = { x, z, heading };
+  for (let index = 0; index < count && clearanceAt(at.x, at.z) > room; index += 1) {
+    const aside = ((index % 2 === 0 ? 1 : -1) * gauge) / 2;
+    steps.push({ x: at.x + Math.cos(at.heading) * aside, z: at.z - Math.sin(at.heading) * aside, heading: at.heading });
+    if (index > 0) {
+      at.heading += bend;
+      at.x -= Math.sin(at.heading) * stride;
+      at.z -= Math.cos(at.heading) * stride;
+    }
   }
   return steps;
 }

@@ -19,6 +19,7 @@ import type { BrokenRock } from './MineExport';
 import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
 import { MineMaterial } from './MineMaterial';
 import { MineParticles, type Spray } from './MineParticles';
+import { isCliffSized, measureRock } from './mineObstacle';
 import type { MineSettings } from './MineSettings';
 import type { MineSound } from './MineSound';
 import { MineTool } from './MineTool';
@@ -371,15 +372,13 @@ export class MineMode {
     const [position, quaternion, scale] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
     source.matrixWorld.decompose(position, quaternion, scale);
     const box = new THREE.Box3().setFromObject(source);
-    const size = box.getSize(new THREE.Vector3());
-    const breadth = Math.max(size.x, size.y, size.z);
-    const triangles = (source.geometry.getIndex()?.count ?? source.geometry.getAttribute('position').count) / 3;
-    const { largest } = MINING_CONFIG;
+    const measured = measureRock(source, box);
+    const { breadth } = measured;
     this.rocks.set(key, {
       key, source, crystals: this.stage.crystalsOf(source), position, quaternion, box, breadth,
       home: new THREE.Matrix4().compose(position, quaternion, new THREE.Vector3(1, 1, 1)),
       look: { constants: {}, skin: [0.5, 0.5, 0.5] },
-      cliff: breadth > largest.size || triangles > largest.triangles
+      cliff: isCliffSized(measured)
     });
   }
 
@@ -536,7 +535,7 @@ export class MineMode {
       return;
     }
     if (this.isCliff(hit.key) && !this.cliffReady) {
-      this.hint(this.cliff === null ? 'Scanned cliffs and packed columns cannot be mined yet.' : 'The cliff is being weighed. One moment.');
+      this.hint(this.cliff === null ? 'This part cannot be mined. The loose stones here can.' : 'The cliff is being weighed. One moment.');
       return;
     }
     if (this.aimed !== null || this.swing?.ready === false) {

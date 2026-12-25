@@ -3,7 +3,7 @@ import { SNOW_CONFIG, type TrackQuality } from '../config/snowConfig';
 import { buildClumps } from './clumps';
 import { cutOf, dragFoot, layTracks, printStep, type Step } from './layTracks';
 import { hasTracks, type SnowSettings } from './SnowSettings';
-import { TrackField } from './TrackField';
+import { KEY_ROW, TrackField } from './TrackField';
 import type { TrackGround } from './trackLines';
 
 /** What a material of the floor is worn by; the shader reads it from `uTrackPart`. */
@@ -14,6 +14,10 @@ const CHANNELS = 2;
 /** The renderer counts update ranges as if every texel had four numbers. */
 const RANGE_STRIDE = 4;
 const MARK = 255;
+/** The window moves on once the walker is this near to its edge, by this share of its half width. */
+const SHIFT = { edge: 6, by: 0.5 } as const;
+/** Snow pressed firmer than this takes no further marks from those who follow. */
+const FIRM = 0.6;
 /** Middle of the stretch that gets fine ground first, as a share of the way from the centre to the edge. */
 const NEAR = 0.6;
 
@@ -26,6 +30,8 @@ export interface TrackFloor extends Omit<TrackGround, 'half'> {
 /** Footsteps of whoever walks over the snow. */
 const WALKED = 'boots';
 
+const besides = (key: number): readonly number[] => [key - 1, key + 1, key - KEY_ROW, key + KEY_ROW];
+
 /** Marks in the snow: their map, the fine ground that shows their depth, and the lumps beside them. */
 export class SnowTracks {
   public readonly group = new THREE.Group();
@@ -34,6 +40,7 @@ export class SnowTracks {
     uTrackTiles: { value: null },
     /** Half width, size of a texel, tiles along a side, and usual depth. */
     uTrackArea: { value: new THREE.Vector4() },
+    uTrackMiddle: { value: new THREE.Vector2() },
     uTrackSlush: { value: 0 },
     uTrackSlushColor: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.slush) },
     uTrackSoil: { value: new THREE.Color().setRGB(...SNOW_CONFIG.colors.soil) }
@@ -44,8 +51,12 @@ export class SnowTracks {
   private floor: TrackFloor | null = null;
   private settings: SnowSettings | null = null;
   private quality: TrackQuality | null = null;
-  /** Place of each tile among those that have fine ground. */
+  /** Place of each tile among those that have fine ground, by the name of the tile. */
   private readonly slots = new Map<number, number>();
+  /** Tiles near this spot have fine ground first. */
+  private readonly focus = new THREE.Vector2();
+  /** Tiles that were marked since the ground was last brought up to date. */
+  private readonly pending = new Set<number>();
 
   public constructor(createMaterial: (part: TrackPart) => THREE.Material) {
     this.fine = this.createMesh('lab-snow-tracks', createMaterial(TRACK_PART.fine));
@@ -68,10 +79,7 @@ export class SnowTracks {
     // Fine ground goes first to the near stretch of the first trail, which is where it is seen from.
     const bearing = THREE.MathUtils.degToRad(settings.trackBearing);
     const near = Math.min(floor.reach, field.half) * NEAR;
-    const from = [Math.sin(bearing) * near, Math.cos(bearing) * near];
-    const distance = (tile: number): number =>
-      Math.hypot(((tile % field.tiles) + 0.5) * field.tile - field.half - from[0], (Math.floor(tile / field.tiles) + 0.5) * field.tile - field.half - from[1]);
-    marked.sort((a, b) => distance(a) - distance(b));
+    this.focus.set(Math.sin(bearing) * near, Math.cos(bearing) * near);
     this.show(marked);
     const count = Math.round(quality.clumps * settings.clumps);
     if (count > 0) {
@@ -85,15 +93,26 @@ export class SnowTracks {
     }
   }
 
-  /** Leave one step where somebody treads; false where snow takes no marks. */
-  public tread(step: Step): boolean {
+  /**
+   * Leave one step where somebody treads; false where snow takes no marks.
+   * The marked stretch goes along with the one who leads.
+   */
+  public tread(step: Step, leads = false): boolean {
     const { settings, floor, quality } = this;
     if (settings === null || floor === null || quality === null) {
       return false;
     }
     const field = this.field ?? this.open(floor, quality);
-    if (Math.max(Math.abs(step.x), Math.abs(step.z)) > field.half - field.tile) {
+    if (leads) {
+      this.focus.set(step.x, step.z);
+      this.follow(field, step);
+    }
+    const [middleX, middleZ] = field.origin;
+    if (Math.max(Math.abs(step.x - middleX), Math.abs(step.z - middleZ)) > field.half - field.tile) {
       return false;
+    }
+    if (!leads && field.pressAt(step.x, step.z) > FIRM) {
+      return true;
     }
     const fresh = { ...settings, snowedIn: 0 };
     const boxes = [dragFoot(field, step, fresh), printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf(fresh))];
@@ -103,9 +122,37 @@ export class SnowTracks {
       }
       const { tile: side } = field;
       const around = { minX: box.minX - side, minZ: box.minZ - side, maxX: box.maxX + side, maxZ: box.maxZ + side };
-      this.show(field.tilesIn(around).filter((tile) => field.isMarked(tile)));
+      field.tilesIn(around).forEach((tile) => this.pending.add(tile));
     }
     return true;
+  }
+
+  /** Bring the ground up to date with every step since the last call. */
+  public refresh(): void {
+    const { field, pending } = this;
+    if (field !== null && pending.size > 0) {
+      this.show([...pending].filter((tile) => field.isMarked(tile)));
+      pending.clear();
+    }
+  }
+
+  /** Move the marked stretch on before the walker leaves it. */
+  private follow(field: TrackField, { x, z }: Step): void {
+    const { half, origin } = field;
+    const shift = (at: number, middle: number): number =>
+      Math.abs(at - middle) > half - SHIFT.edge ? middle + Math.sign(at - middle) * half * SHIFT.by : middle;
+    const [nextX, nextZ] = [shift(x, origin[0]), shift(z, origin[1])];
+    if (nextX === origin[0] && nextZ === origin[1]) {
+      return;
+    }
+    this.pending.clear();
+    field.moveTo(nextX, nextZ);
+    (this.uniforms.uTrackMiddle.value as THREE.Vector2).set(...field.origin);
+    const map = this.uniforms.uTrackMap.value as THREE.DataTexture;
+    (map.image.data as Uint16Array).fill(0);
+    map.clearUpdateRanges();
+    this.slots.clear();
+    this.show(Array.from({ length: field.tiles ** 2 }, (_, tile) => tile).filter((tile) => field.isMarked(tile)));
   }
 
   /** How deep a foot goes in, in metres; 0 where snow takes no marks. */
@@ -118,6 +165,7 @@ export class SnowTracks {
     this.settings = null;
     this.field = null;
     this.slots.clear();
+    this.pending.clear();
     for (const mesh of [this.fine, this.clumps]) {
       mesh.visible = false;
       mesh.geometry.dispose();
@@ -127,6 +175,8 @@ export class SnowTracks {
       this.uniforms[name].value = null;
     }
     (this.uniforms.uTrackArea.value as THREE.Vector4).set(0, 1, 1, 1);
+    (this.uniforms.uTrackMiddle.value as THREE.Vector2).set(0, 0);
+    this.focus.set(0, 0);
   }
 
   public dispose(): void {
@@ -191,17 +241,17 @@ export class SnowTracks {
     return field;
   }
 
-  /** Bring the map and the fine ground of these tiles up to date, as far as there is room. */
+  /** Bring the map and the fine ground of these tiles up to date, nearest to the focus first. */
   private show(tiles: readonly number[]): void {
     const { field, quality } = this;
     if (field === null || quality === null || tiles.length === 0) {
       return;
     }
     const map = this.uniforms.uTrackMap.value as THREE.DataTexture;
-    const mask = this.uniforms.uTrackTiles.value as THREE.DataTexture;
     const fresh = this.slots.size === 0;
     const data = map.image.data as Uint16Array;
-    for (const tile of tiles) {
+    const shaped = new Set<number>();
+    for (const tile of [...tiles].sort((a, b) => this.farness(field.keyOf(a)) - this.farness(field.keyOf(b)))) {
       const { fromX, toX, fromZ, toZ } = field.texelsOf(tile);
       for (let row = fromZ; row < toZ; row += 1) {
         for (let column = fromX; column < toX; column += 1) {
@@ -213,22 +263,56 @@ export class SnowTracks {
           map.addUpdateRange((row * field.texels + fromX) * RANGE_STRIDE, (toX - fromX) * RANGE_STRIDE);
         }
       }
-      if (!this.slots.has(tile) && this.slots.size < quality.tiles) {
-        this.slots.set(tile, this.slots.size);
-        (mask.image.data as Uint8Array)[tile] = MARK;
-        mask.needsUpdate = true;
+      const key = field.keyOf(tile);
+      shaped.add(key);
+      for (const touched of this.claim(key, quality.tiles)) {
+        shaped.add(touched);
       }
     }
-    for (const tile of tiles) {
-      this.shapeTile(field, tile, quality.cells);
-    }
+    shaped.forEach((key) => this.shapeTile(field, key, quality.cells));
     map.needsUpdate = true;
+    this.markSlots(field);
     this.fine.geometry.setDrawRange(0, this.slots.size * quality.cells ** 2 * 6);
     this.fine.visible = true;
   }
 
-  private shapeTile(field: TrackField, tile: number, cells: number): void {
-    const slot = this.slots.get(tile);
+  /** Give a tile fine ground, if need be that of the farthest one. Returns the tiles whose borders change with it. */
+  private claim(key: number, most: number): readonly number[] {
+    if (this.slots.has(key)) {
+      return [];
+    }
+    if (this.slots.size < most) {
+      this.slots.set(key, this.slots.size);
+      return besides(key);
+    }
+    const farthest = [...this.slots.keys()].reduce((far, other) => (this.farness(other) > this.farness(far) ? other : far));
+    if (this.farness(farthest) <= this.farness(key)) {
+      return [];
+    }
+    this.slots.set(key, this.slots.get(farthest)!);
+    this.slots.delete(farthest);
+    return [...besides(key), ...besides(farthest)];
+  }
+
+  /** Metres from the focus to the middle of a tile. */
+  private farness(key: number): number {
+    const [x, z] = this.field!.cornerOf(key);
+    const half = this.field!.tile / 2;
+    return Math.hypot(x + half - this.focus.x, z + half - this.focus.y);
+  }
+
+  /** Tell the coarse floor where fine ground stands in for it. */
+  private markSlots(field: TrackField): void {
+    const mask = this.uniforms.uTrackTiles.value as THREE.DataTexture;
+    const data = mask.image.data as Uint8Array;
+    for (let tile = 0; tile < data.length; tile += 1) {
+      data[tile] = this.slots.has(field.keyOf(tile)) ? MARK : 0;
+    }
+    mask.needsUpdate = true;
+  }
+
+  private shapeTile(field: TrackField, key: number, cells: number): void {
+    const slot = this.slots.get(key);
     if (slot === undefined || this.floor === null) {
       return;
     }
@@ -236,10 +320,9 @@ export class SnowTracks {
     const normals = this.fine.geometry.getAttribute('normal') as THREE.BufferAttribute;
     const normal = new THREE.Vector3();
     const corners = (cells + 1) ** 2;
-    const left = (tile % field.tiles) * field.tile - field.half;
-    const top = Math.floor(tile / field.tiles) * field.tile - field.half;
+    const [left, top] = field.cornerOf(key);
     // Where fine ground ends it returns to the coarse surface, or a gap would open.
-    const open = { left: !this.slots.has(tile - 1), right: !this.slots.has(tile + 1), top: !this.slots.has(tile - field.tiles), bottom: !this.slots.has(tile + field.tiles) };
+    const open = { left: !this.slots.has(key - 1), right: !this.slots.has(key + 1), top: !this.slots.has(key - KEY_ROW), bottom: !this.slots.has(key + KEY_ROW) };
     for (let corner = 0; corner < corners; corner += 1) {
       const [column, row] = [corner % (cells + 1), Math.floor(corner / (cells + 1))];
       const x = left + (column / cells) * field.tile;

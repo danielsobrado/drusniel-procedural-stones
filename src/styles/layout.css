@@ -115,7 +115,26 @@
   pointer-events: none;
 }
 
-.stage-label strong { font-size: var(--text-title); font-weight: 620; }
+.stage-label p { margin: 0; }
+.stage-label p span { display: block; }
+.preset-button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 40px;
+  margin-bottom: 4px;
+  padding: 0 8px 0 14px;
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--overlay);
+  color: var(--ink);
+  text-shadow: none;
+  pointer-events: auto;
+}
+
+.preset-button strong { overflow: hidden; font-size: var(--text-title); font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.preset-button .icon { flex: none; width: 18px; height: 18px; transform: rotate(90deg); }
 .stage-label a { color: inherit; pointer-events: auto; }
 
 .tool-rail {
@@ -285,7 +304,7 @@
 
 .is-sculpting .level-bar,
 [data-on-stage="walk"] .tool-rail,
-[data-on-stage="walk"] .stage-label,
+[data-on-stage="walk"] .stage-label p,
 [data-on-stage="mine"] :is([data-command="sculpt"], [data-command="compare"], [data-command="reroll"], .performance-hud) { display: none; }
 
 .toast {
@@ -379,7 +398,8 @@
 
   .tabs [data-panel="library"] { display: grid; }
 
-  .stage-label { top: calc(var(--bar) + 10px); }
+  .stage-label { top: calc(var(--bar) + 10px); left: 8px; }
+  .preset-button { min-height: 46px; }
   .tool-rail { top: calc(var(--bar) + 10px); right: 8px; }
   .tool-rail .icon-button { width: 46px; height: 46px; }
   .compare-bar { top: calc(var(--bar) + 10px); }

@@ -51,6 +51,8 @@ export class WalkMode {
   private readonly held = { x: 0, z: 0, run: false };
   private readonly actions = new Map<ClipName, THREE.AnimationAction>();
   private readonly followed = new THREE.Vector3();
+  /** Below this the walker has fallen out of the scene. */
+  private readonly abyss: number;
   private body: WalkerBody;
   private pilot: CoursePilot | null = null;
   private results: readonly LegResult[] = [];
@@ -71,6 +73,8 @@ export class WalkMode {
     private readonly onChange: (state: WalkState) => void
   ) {
     this.world = new CollisionWorld(course.collision);
+    course.collision.computeBoundingBox();
+    this.abyss = Math.min(0, course.collision.boundingBox!.min.y) + WALK_CONFIG.walker.killDepth;
     this.body = new WalkerBody(this.world, settings);
     this.markers = course.platforms.map((built) => this.createMarker(built));
     this.group.add(this.figure);
@@ -152,7 +156,7 @@ export class WalkMode {
       }
     } else {
       this.body.update(delta, this.playerInput());
-      if (this.body.feet.y < WALK_CONFIG.walker.killDepth) {
+      if (this.body.feet.y < this.abyss) {
         this.restart();
       }
     }

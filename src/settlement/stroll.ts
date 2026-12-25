@@ -147,20 +147,42 @@ export class Stroller {
     return [(after.z - before.z) / length, -(after.x - before.x) / length];
   }
 
-  private place(seconds: number, still: boolean): void {
-    const { pose, points } = this;
-    const low = Math.min(points.length - 2, Math.max(0, Math.floor(this.at)));
+  /** Where the way leads at a place along the trail, `off` of the way to a stop beside it. */
+  private spotAt(at: number, off: number): readonly [number, number, number] {
+    const { points, way } = this;
+    const low = Math.min(points.length - 2, Math.max(0, Math.floor(at)));
     const [a, b] = [points[low], points[low + 1]];
-    const share = Math.min(1, this.at - low);
-    const { way } = this;
+    const share = Math.min(1, at - low);
     const half = a.half + (b.half - a.half) * share;
-    const aside = Math.min(MOST_ASIDE, half * KEEP_SIDE) * way * (1 - this.off);
+    const aside = Math.min(MOST_ASIDE, half * KEEP_SIDE) * way * (1 - off);
     const [from, to] = [this.sideOf(low), this.sideOf(low + 1)];
     const x = a.x + (b.x - a.x) * share + (from[0] + (to[0] - from[0]) * share) * aside;
     const z = a.z + (b.z - a.z) * share + (from[1] + (to[1] - from[1]) * share) * aside;
     const y = a.y + (b.y - a.y) * share;
     const [sx, sy, sz] = (this.from ?? this.stop).spot;
-    const next = [x + (sx - x) * this.off, y + (sy - y) * this.off, z + (sz - z) * this.off] as const;
+    return [x + (sx - x) * off, y + (sy - y) * off, z + (sz - z) * off];
+  }
+
+  /** The way that led here, from the farthest place on. */
+  public past(length: number, step: number): (readonly [number, number, number])[] {
+    const { at, off, way, points, spacing } = this;
+    const beside = off * this.reachOf(this.from ?? this.stop);
+    const spots: (readonly [number, number, number])[] = [];
+    for (let back = 0; back <= length; back += step) {
+      const along = at - (way * Math.max(0, back - beside)) / spacing;
+      if (along < 0 || along > points.length - 1) {
+        break;
+      }
+      spots.unshift(this.spotAt(along, beside > 0 ? Math.max(0, off * (1 - back / beside)) : 0));
+    }
+    return spots;
+  }
+
+  private place(seconds: number, still: boolean): void {
+    const { pose, points, way } = this;
+    const low = Math.min(points.length - 2, Math.max(0, Math.floor(this.at)));
+    const [a, b] = [points[low], points[low + 1]];
+    const next = this.spotAt(this.at, this.off);
     const [dx, dz] = [next[0] - pose.x, next[2] - pose.z];
     [pose.x, pose.y, pose.z] = next;
     if (still) {

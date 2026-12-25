@@ -7,6 +7,12 @@ closeness: 1.15
 
 largest: { size: 7, triangles: 90000 }
 
+# Why the rock on stage cannot be mined, as the Lab says it.
+obstacles:
+  scanned: This cliff is laid from scanned pieces, which have no inside to mine. Pick Generated under Rocks made of, or another preset.
+  packed: Packed columns cannot be mined. Pick another preset, such as Quarry granite.
+  large: This rock is too large to break. Make it smaller, or pick another preset.
+
 # What the name of a rock's shape or texture says it is; the first match counts, and `usual` is for the rest.
 usual: granite
 guess:

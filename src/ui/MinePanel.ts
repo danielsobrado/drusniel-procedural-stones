@@ -1,4 +1,5 @@
 import { MATERIAL_CONFIG } from '../config/materialConfig';
+import { weakness } from '../mine/toolStrength';
 import { MINING_CONFIG } from '../config/miningConfig';
 import type { MineView } from '../mine/MineMode';
 import type { MineSettings } from '../mine/MineSettings';
@@ -109,6 +110,12 @@ export class MinePanel {
   public describe(host: string, material: string): void {
     const { hardness, tier, label } = MATERIAL_CONFIG.materials[host];
     const weakest = Object.values(MATERIAL_CONFIG.tools).filter((tool) => tool.tier >= tier).sort((a, b) => a.tier - b.tier)[0];
+    for (const button of this.dock.querySelectorAll<HTMLElement>('[data-mine-tool]')) {
+      const tool = button.dataset.mineTool!;
+      const weak = weakness(tool, host);
+      button.setAttribute('aria-disabled', String(weak !== undefined));
+      button.title = weak ?? `${MATERIAL_CONFIG.tools[tool].label} (${Object.keys(MATERIAL_CONFIG.tools).indexOf(tool) + 1})`;
+    }
     this.card.querySelector('[data-role="material"]')!.textContent = host === material ? label : `${label} with ${MATERIAL_CONFIG.materials[material].label.toLowerCase()}`;
     this.card.querySelector('[data-role="hardness"]')!.textContent = `${hardness.toFixed(2)} × granite, from ${weakest?.label.toLowerCase() ?? 'no tool'}`;
   }
@@ -197,7 +204,7 @@ export class MinePanel {
     const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (way !== undefined) {
       event.preventDefault();
-      const tools = Object.keys(MATERIAL_CONFIG.tools);
+      const tools = [...this.dock.querySelectorAll<HTMLElement>('[data-mine-tool]:not([aria-disabled="true"])')].map(({ dataset }) => dataset.mineTool!);
       const tool = tools[(tools.indexOf(this.settings.tool) + way + tools.length) % tools.length];
       this.callbacks.onChange({ tool });
       this.dock.querySelector<HTMLElement>(`[data-mine-tool="${tool}"]`)?.focus();

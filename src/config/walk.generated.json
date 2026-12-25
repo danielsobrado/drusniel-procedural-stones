@@ -9,7 +9,8 @@
     "acceleration": 22,
     "airControl": 0.35,
     "substep": 0.008333,
-    "killDepth": -6
+    "killDepth": -6,
+    "wade": 0.5
   },
   "pilot": {
     "arriveDistance": 0.45,

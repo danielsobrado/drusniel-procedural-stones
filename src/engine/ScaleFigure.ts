@@ -6,7 +6,7 @@ export const FIGURE_NAME = 'scale-figure';
 
 const IDLE_CLIP = 'Idle';
 /** Turned towards the rock, a little off the camera axis. */
-const FACING = 2.6;
+export const FACING = 2.6;
 
 export interface FigurePosition {
   readonly x: number;

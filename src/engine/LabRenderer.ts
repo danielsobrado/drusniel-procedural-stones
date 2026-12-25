@@ -309,6 +309,7 @@ export class LabRenderer {
 
     this.scene.add(this.stoneGroup);
     this.stoneGroup.add(this.dressing.growth, this.settlement.group);
+    this.settlement.standOn(this.floor);
     this.scene.add(this.dressing.cover);
     this.scene.add(this.cave.group);
 
@@ -1094,6 +1095,7 @@ export class LabRenderer {
       this.chain?.stir();
     }
     this.updateListener?.(elapsed / 1000);
+    this.floor.tracks.refresh();
     this.controls.update();
     this.keepAboveGround();
     let wanted: THREE.Vector3 | undefined;

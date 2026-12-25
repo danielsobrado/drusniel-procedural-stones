@@ -126,3 +126,9 @@ export function startingPoint({ presetId, archetype, ambience }: ProjectState): 
   }
   return start;
 }
+
+/** Whether a project still shows the rock of the preset it began with. */
+export function isOnPreset(state: ProjectState): boolean {
+  const start = startingPoint(state);
+  return state.archetype === start.archetype && state.seed === start.seed && state.modelKey === start.modelKey;
+}

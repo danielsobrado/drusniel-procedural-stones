@@ -23,6 +23,7 @@ import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import type { Worth } from './MineLedger';
 import { kinOf } from './CliffInside';
 import { MineMode } from './MineMode';
+import { toolFor, weakness } from './toolStrength';
 import { guessMaterial, normalizeMineSettings, type MineSettings } from './MineSettings';
 import type { SkinCarrier } from './SkinCarrier';
 import { MineSound } from './MineSound';
@@ -89,6 +90,8 @@ function oreWorth(stone: THREE.Mesh, kind: MaterialSettings): Worth | undefined 
 /** Mining as a way to look at the stage: its panel, its settings and what goes on for as long as it is open. */
 export class MineSession {
   private open = false;
+  /** Material of the rock on stage. */
+  private rock: string | null = null;
   private settings: MineSettings = normalizeMineSettings({});
   private panel: MinePanel | null = null;
   private mode: MineMode | null = null;
@@ -127,7 +130,8 @@ export class MineSession {
     // Plain rock has fresh faces too, so it is taken for the material it looks like.
     const kind = state.material ?? normalizeMaterial(guessMaterial(archetype, textureKey))!;
     const { host = kind.key } = MATERIAL_CONFIG.materials[kind.key];
-    this.settings = { ...this.settings, explode: 0, damage: this.host.damage?.() ?? null };
+    this.rock = host;
+    this.settings = { ...this.settings, tool: toolFor(host, this.settings.tool), explode: 0, damage: this.host.damage?.() ?? null };
     this.panel?.show(this.settings);
     this.panel?.describe(host, kind.key);
     this.builder ??= new RockBuilder(() => new Worker(new URL('../library/worker.ts', import.meta.url), { type: 'module' }));
@@ -194,10 +198,8 @@ export class MineSession {
     renderer.wake();
     if (mode.cliffState === 'opening') {
       this.panel?.say('Weighing the cliff.');
-    } else if (mode.scene.cliffs && state.mode === 'single') {
-      this.panel?.say('This is one part of a cliff. Show the whole scene to mine it.');
-    } else if (mode.scene.cliffs) {
-      this.panel?.say(mode.scene.stones > 0 ? 'This cliff cannot be mined yet, but the loose stones here can.' : 'Scanned cliffs and packed columns cannot be mined yet. Try a generated cliff.');
+    } else if (mode.scene.cliffs && mode.cliffState === 'none') {
+      this.panel?.say('Only the loose stones here can be mined.');
     }
   }
 
@@ -234,6 +236,11 @@ export class MineSession {
   }
 
   private change(change: Partial<MineSettings>): void {
+    const weak = change.tool === undefined || this.rock === null ? undefined : weakness(change.tool, this.rock);
+    if (weak !== undefined) {
+      this.panel?.say(weak);
+      return;
+    }
     this.settings = normalizeMineSettings({ ...this.settings, ...change });
     this.panel?.show(this.settings);
     this.mode?.apply(this.settings);
