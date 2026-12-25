@@ -87,6 +87,19 @@ branching, much smaller, random clumps; black hollow left of centre; empty blurr
 background with bluish smudges; red-brown rock should be muted grey-ochre granite;
 sink the base and run moss into the soil; smaller, varied ferns.
 
+## Ice caves (V0.10)
+
+Three critics, one round. Scores are ours vs reference.
+
+| Preset | Reference | Round 1 | State |
+|---|---|---|---|
+| `flooded-ice-tunnel` | blue tunnel with water, supplied by the owner | 6.5-5, 6.5-5.5, 7-5 | **Won, 3 of 3** |
+| `snowy-ice-hall` | snowy ice hall, supplied by the owner | 6.5-5, 6.5-5, 6.5-5.5 | **Won, 3 of 3** |
+| `blue-tunnel` | ice cave at sunset, supplied by the owner | 6-7.5, 6.5-7.5, 6.5-8 | Behind, 0 of 3 |
+
+Faults named by all three: evenly sized puffy lumps, hair-like scratches laid over the ice, no warm light on the ice near the sun,
+poor joins where walls meet water or ground.
+
 ## Rocks from detail pieces, not judged yet
 
 - `basalt-columns` reads as a mossy massif, not as columns; the procedural source is better there.

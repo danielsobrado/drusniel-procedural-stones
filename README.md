@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.10 ice caves and Gaussian splats
+
+- **Ice caves:** six caves to stand in, walk through and mine, from a blue tunnel at sunset to a snowy hall and a flooded tunnel. Shape, scallops, clarity, veins, stream, sun and lantern are settings.
+- **Mining clear ice:** cracks run into the wall as white sheets, holes turn deeper blue, and icicles snap off.
+- **Three looks:** Shader, Splats and, where light enters the rock, Hybrid, with a Compare divider. Splats are made from any scene of the Lab or read from your own PLY, SPZ, SOG, SPLAT and KSPLAT files, which stay on your device.
+- **Export:** caves as GLB with collision and baked light; splats as PLY, SPZ or GLB with `KHR_gaussian_splatting`.
+
+![V0.10: a blue ice tunnel at sunset, a snowy ice hall and a flooded tunnel](docs/images/v0-10-showcase.jpg)
+
 ## V0.9 mining
 
 - **Mine:** strike rocks and cliffs with a pickaxe, hammer, drill or cutting beam. They crack, split into solid pieces that fit together, and fall under physics against everything around them.

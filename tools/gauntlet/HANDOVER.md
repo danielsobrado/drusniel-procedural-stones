@@ -24,7 +24,6 @@ critics only JUDGE.md, scores are in STATUS.md.
 Goal in the owner's words: very realistic ice caves that can be mined and cracked, with Gaussian splats or just shaders, several options
 to try and to export. Three looks over one cave: Shader, Splats, Hybrid, and a Compare view with the same camera.
 
-Progress picture: `docs/images/v0-10-ice-cave-progress.jpg` (shader look).
 
 What is taken from the research on ice, and what is left:
 
