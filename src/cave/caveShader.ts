@@ -361,7 +361,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float back_ = dot(n, normalize(vec3(uCaveMouthAt - p.x, 2.2, 5.0)));
     light *= mix(0.3, 1.7, smoothstep(-0.75, 0.85, turnedTo)) + 0.75 * pow(max(back_, 0.0), 2.0) * (1.0 - smoothstep(-0.2, 0.5, turnedTo));
     light *= mix(vec3(0.62, 0.8, 0.9), vec3(1.0), smoothstep(-0.7, 0.15, relief));
-    light += (uCaveMouth * here.z * 0.8 + uCaveRoof * (0.05 + here.w * 0.6)) * vec3(0.32, 0.55, 0.66) * pow(max(turnedTo, 0.0), 2.0) * (0.3 + 0.7 * milky);
+    light += (uCaveMouth * here.z * 0.8 + uCaveRoof * (0.05 + here.w * 0.6)) * vec3(0.2, 0.5, 0.64) * pow(max(turnedTo, 0.0), 2.0) * (0.25 + 0.5 * milky);
   }
   light *= clamp(1.0 + 1.5 * dot(n - face, normalize(toMouth + vec3(0.0, 0.7, 0.0))), 0.35, 1.8);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
@@ -377,11 +377,14 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   if (carved) {
     // Milky ice is pale and even, old ice nearly black blue; the foot of a wall lies in shadow.
     float pale = dot(light, vec3(0.25, 0.5, 0.25));
-    light = mix(light, (light * 0.35 + vec3(0.6, 0.98, 1.12) * pale * 0.75) * 1.12, milky * 0.75);
+    light = mix(light, (light * 0.35 + vec3(0.5, 1.0, 1.2) * pale * 0.68) * 1.05, milky * 0.6);
+    // In clear ice the light gathers behind thin places and fills them with a deep glow.
+    float thinness = smoothstep(-0.2, 0.8, relief) * (1.0 - milky);
+    light += uCaveRoof * caveThrough(max(here.y * 0.55, 0.4)) * vec3(0.25, 0.75, 0.95) * thinness * 0.42;
     light *= mix(vec3(1.0), vec3(0.34, 0.5, 0.62), dark * 0.85);
     light *= mix(0.4, 1.0, smoothstep(0.0, 0.55, p.y));
   }
-  light += hairline * 0.7 + wisp;
+  light += hairline * (carved ? 1.25 - 0.9 * milky : 0.7) + wisp;
   // Broken faces are clean and clear, and bent like glass, with fine steps running out from the blow.
   if (fresh > 0.5) {
     float ledge = sin(length(home - floor(home * 1.6) / 1.6 - 0.3) * 95.0 + broad * 14.0);
@@ -440,7 +443,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float upward = max(dot(glance, normalize(vec3(0.25, 0.8, -0.4))), 0.0);
   float edgeOn = 0.35 + 2.2 * pow(1.0 - max(dot(slick, -view), 0.0), 3.0);
   light += ((uCaveMouth * 1.6 + uCaveGlow * 0.5) * (pow(toward, 260.0) * 2.6 + pow(toward, 40.0) * 0.12) * sqrt(here.z)
-    + uCaveRoof * caveThrough(here.y * 0.6 + 0.8) * (pow(upward, 160.0) * 0.8 + pow(upward, 24.0) * 0.05)) * wet * edgeOn * mix(0.12, 1.0, smoothWet);
+    + uCaveRoof * caveThrough(here.y * 0.6 + 0.8) * (pow(upward, 160.0) * 0.8 + pow(upward, 24.0) * 0.05)) * wet * edgeOn * mix(0.12, 1.0, smoothWet) * (carved ? 2.4 : 1.0);
   light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);
@@ -449,7 +452,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float low = clamp((uCaveGlow.r - uCaveGlow.b) * 0.7, 0.0, 1.0) * (1.0 - max(fresh, 0.0));
     float inward = max(p.z - uCaveOpen.x, 0.0);
     float edgewise = smoothstep(0.1, 0.9, dot(n, toMouth));
-    float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 9.0) * edgewise * 1.15 * smoothstep(4.4, 0.6, p.y)) * (1.0 - 0.6 * dirt);
+    float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 9.0) * edgewise * 1.5 * smoothstep(3.8, 0.4, p.y)) * (1.0 - 0.6 * dirt);
     warm = clamp(warm, 0.0, 0.9);
     light = light * mix(vec3(1.0), vec3(0.9, 0.72, 0.42), min(warm * 1.3, 1.0)) + uCaveGlow.r * vec3(0.42, 0.25, 0.1) * warm * (0.2 + 1.3 * edgewise);
   }
