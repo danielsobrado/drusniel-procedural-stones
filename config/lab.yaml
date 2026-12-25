@@ -166,6 +166,13 @@ levels:
   detail: { min: 0.05, max: 1.5, step: 0.01, default: 1 }
   reach: { min: 0, max: 200, step: 0.5, default: 0 }
 
+# Cracks, openings and level ground carved into a formation; carving.yaml says what each kind starts with.
+carve:
+  width: { min: 0.2, max: 20, step: 0.05, default: 2 }
+  height: { min: 0.4, max: 40, step: 0.05, default: 3 }
+  depth: { min: 0.3, max: 40, step: 0.05, default: 3 }
+  turn: { min: -80, max: 80, step: 1, default: 0 }
+
 # Rock formations; each kind brings its own values from formations.yaml.
 formation:
   columns: { min: 1, max: 16, step: 1, default: 8 }

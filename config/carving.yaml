@@ -1,0 +1,48 @@
+# Cracks, openings and level ground that are carved into a formation. Lengths in metres, angles in degrees.
+
+# Most of them in one scene.
+most: 24
+
+# `sliders` are the numbers that mean something for a kind, with the words for them; `start` is what a tap makes.
+kinds:
+  crack:
+    label: Crack
+    hint: Tap the rock to split it. Good for clefts to squeeze through or climb.
+    start: { width: 0.7, height: 6, depth: 2.6, turn: 10 }
+    sliders: { width: Width, height: Length, depth: Depth, turn: Lean }
+  opening:
+    label: Opening
+    hint: Tap the rock for a cave mouth. Make it deeper and it comes out on the other side.
+    start: { width: 2.6, height: 3, depth: 5, turn: 0 }
+    sliders: { width: Width, height: Height, depth: Depth }
+  ledge:
+    label: Ledge
+    hint: Tap a wall for level ground to stand on.
+    start: { width: 5, height: 2.6, depth: 2.4, turn: 0 }
+    sliders: { width: Width, height: Headroom, depth: Depth }
+  plateau:
+    label: Plateau
+    hint: Tap near the top to level everything above.
+    start: { width: 7, height: 30, depth: 7, turn: 0 }
+    sliders: { width: Width }
+
+# How the carved walls look: how ragged they are as a share of the size, the least and most of it, and the sizes of the bumps.
+walls: { ragged: 0.09, limits: [0.03, 0.3], periods: [1.7, 0.6], zigzag: 0.55 }
+# Metres in front of the rock from which carving starts, so that nothing stays standing before it.
+lead: 1.2
+# Rounding where walls meet roofs, in metres, and how far ledges and floors fall outwards, as a share.
+round: 0.35
+fall: 0.03
+
+# Places found without a tap.
+#   rays: directions tried round the rock; top: highest share of the rock that is tried
+#   climb: ledges one above the other: their rise, headroom, width and depth, how many at most, how high over a floor the wall is felt,
+#     how far the next one may be, how much rock has to stay behind it, how many places round the rock
+#     a way is begun from, and how much more a way is worth that the viewer can see
+#   crack: how many a tap on Suggest makes; opening: longest way through that is dug, and how much farther than the rock is thick
+suggest:
+  rays: 72
+  top: 0.85
+  climb: { rise: 0.85, headroom: 2.4, width: 3.4, depth: 1.9, most: 12, inset: 0.4, step: [1.6, 4.2], behind: 0.6, starts: 20, seen: 1.6 }
+  crack: { count: 3, apart: 3 }
+  opening: { longest: 26, beyond: 1.5, foot: 0.05 }

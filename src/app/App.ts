@@ -65,6 +65,7 @@ import { createStarterProject } from './StarterProject';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import { isFacetedRockId, FACETED_ROCK_CONFIG } from '../config/facetedRockConfig';
 import { levelFloor } from '../floor/FloorSystem';
+import { canCarve, CarveSession } from './CarveSession';
 import { mineObstacle, rocksOf } from '../mine/mineObstacle';
 import { FACING, ScaleFigure, type FigurePosition } from '../engine/ScaleFigure';
 import { FORMATION_CONFIG, isCaveId, isFormationId } from '../config/formationConfig';
@@ -203,6 +204,7 @@ export class App {
   private readonly outline = createOutlineMaterial();
   private readonly figure = new ScaleFigure();
   private readonly presetMenu: PresetMenu;
+  private readonly carving: CarveSession;
   private readonly levels = new LevelStore();
   private readonly levelView: LevelView;
   private readonly levelBar: LevelBar;
@@ -428,6 +430,24 @@ export class App {
       onDone: () => this.toggleSculpt()
     });
 
+    this.carving = new CarveSession(
+      {
+        canvas: this.renderer.canvas,
+        camera: this.renderer.camera,
+        controls: this.renderer.controls,
+        scene: this.renderer.scene,
+        viewport: this.shell.elements.viewport,
+        rocks: () => this.stonesOnStage().filter(({ userData }) => userData.home === undefined && userData.worn !== true),
+        extent: () => this.shown?.packet.bounds ?? { radius: 1, height: 1 },
+        say: (message) => this.shell.toast(message),
+        onActive: () => {
+          this.syncChrome(this.state.state, false);
+          this.showRocks();
+        },
+        wake: () => this.renderer.wake()
+      },
+      this.state
+    );
     this.rockBar = new RockBar(this.shell.elements.viewport, {
       onStep: (direction) => this.stepRock(direction),
       onOpen: () => this.shell.openPanel('shape')
@@ -436,7 +456,7 @@ export class App {
       this.renderer.canvas,
       this.renderer.camera,
       INTERFACE_CONFIG.limits.tapTravel,
-      () => (canPickRocks(this.state.state) && !this.mining.wanted ? this.stonesOnStage() : null),
+      () => (canPickRocks(this.state.state) && !this.mining.wanted && !this.carving.active ? this.stonesOnStage() : null),
       (mesh) => this.pickRock(this.placesOnStage().find(({ stones }) => stones.some((stone) => stone === mesh))?.place ?? null)
     );
 
@@ -467,6 +487,7 @@ export class App {
     const named = project.mode === 'single' && reason !== 'mode' && reason !== 'project';
     this.syncChrome(project, !named);
     this.showRocks();
+    this.carving.follow();
 
     this.renderer.wake();
     if (this.committingStroke && this.shown !== null) {
@@ -526,9 +547,11 @@ export class App {
   private syncChrome(state: ProjectState, refreshLabel: boolean): void {
     this.shell.setMode(this.mining.wanted ? 'mine' : state.mode);
     this.shell.setSource(state.source.kind);
-    const sculpting = state.sculpt.active && state.mode === 'single';
+    const carving = this.carving?.active === true;
+    const sculpting = carving || (state.sculpt.active && state.mode === 'single');
     this.shell.setPressed('sculpt', sculpting);
     this.shell.setSculpting(sculpting);
+    this.shell.setCarving(carving);
     this.shell.setPressed('turntable', state.turntable);
     this.shell.setEnabled('undo', this.state.canUndo());
     this.shell.setEnabled('redo', this.state.canRedo());
@@ -979,7 +1002,7 @@ export class App {
   /** Outline the picked rock and those with kits of their own, and name the picked one. */
   private showRocks(): void {
     const { state } = this.state;
-    if (!canPickRocks(state) || this.mining.wanted) {
+    if (!canPickRocks(state) || this.mining.wanted || this.carving?.active === true) {
       this.renderer.highlight.show([], []);
       this.rockBar.hide();
       return;
@@ -1340,6 +1363,7 @@ export class App {
     }
     this.leaveLevels();
     this.tellFile();
+    this.carving.leave();
     this.mining.enter();
     this.splats.follow();
     const { mode, sculpt, archetype, modelKey } = this.state.state;
@@ -1360,6 +1384,19 @@ export class App {
     }
     this.syncChrome(this.state.state, false);
     this.showRocks();
+  }
+
+  /** Edit the rock on stage: a formation is carved, a single rock is sculpted. */
+  private editRock(): void {
+    if (this.carving.active) {
+      this.carving.leave();
+    } else if (canCarve(this.state.state) && !this.mining.wanted) {
+      this.leaveLevels();
+      this.shell.openPanel(null);
+      this.carving.enter();
+    } else {
+      this.toggleSculpt();
+    }
   }
 
   private toggleSculpt(): void {
@@ -1455,7 +1492,7 @@ export class App {
         draft.textureKey = textureKey;
         draft.mode = 'cluster';
         draft.floor.relief = 0;
-        Object.assign(draft.formation, defaults);
+        draft.formation = { ...defaults };
         return;
       }
       if (!isFracturedRockId(archetype)) {
@@ -1537,7 +1574,7 @@ export class App {
       exportPngDataUrl(this.renderer.snapshotPng(snapshotLongEdge), 'stone-lab.png');
       this.shell.toast('Picture saved.');
     });
-    this.shell.onCommand('sculpt', () => this.toggleSculpt());
+    this.shell.onCommand('sculpt', () => this.editRock());
     this.shell.onCommand('performance', () => this.performanceScreen.toggle());
     this.shell.onCommand('help', () => this.shell.showDialog('help'));
     this.shell.onCommand('credits', () => this.shell.showDialog('credits'));

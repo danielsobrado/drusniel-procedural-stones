@@ -1,3 +1,4 @@
+import type { CarveNumber } from './carvingConfig';
 import labConfigData from './lab.generated.json';
 
 export interface ControlRange {
@@ -22,6 +23,7 @@ export interface LabConfig {
   readonly formation: Record<string, ControlRange>;
   readonly cave: Record<string, ControlRange>;
   readonly paths: Record<string, ControlRange>;
+  readonly carve: Record<CarveNumber, ControlRange>;
   readonly material: Record<string, ControlRange>;
   readonly pieces: Record<string, ControlRange>;
   readonly field: Record<string, ControlRange>;
@@ -90,6 +92,7 @@ function parseLabConfig(source: unknown): LabConfig {
     formation: asRangeMap(raw.formation, 'formation'),
     cave: asRangeMap(raw.cave, 'cave'),
     paths: asRangeMap(raw.paths, 'paths'),
+    carve: asRangeMap(raw.carve, 'carve') as Record<CarveNumber, ControlRange>,
     material: asRangeMap(raw.material, 'material'),
     pieces: asRangeMap(raw.pieces, 'pieces'),
     field: asRangeMap(raw.field, 'field'),

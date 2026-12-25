@@ -1,0 +1,107 @@
+{
+  "most": 24,
+  "kinds": {
+    "crack": {
+      "label": "Crack",
+      "hint": "Tap the rock to split it. Good for clefts to squeeze through or climb.",
+      "start": {
+        "width": 0.7,
+        "height": 6,
+        "depth": 2.6,
+        "turn": 10
+      },
+      "sliders": {
+        "width": "Width",
+        "height": "Length",
+        "depth": "Depth",
+        "turn": "Lean"
+      }
+    },
+    "opening": {
+      "label": "Opening",
+      "hint": "Tap the rock for a cave mouth. Make it deeper and it comes out on the other side.",
+      "start": {
+        "width": 2.6,
+        "height": 3,
+        "depth": 5,
+        "turn": 0
+      },
+      "sliders": {
+        "width": "Width",
+        "height": "Height",
+        "depth": "Depth"
+      }
+    },
+    "ledge": {
+      "label": "Ledge",
+      "hint": "Tap a wall for level ground to stand on.",
+      "start": {
+        "width": 5,
+        "height": 2.6,
+        "depth": 2.4,
+        "turn": 0
+      },
+      "sliders": {
+        "width": "Width",
+        "height": "Headroom",
+        "depth": "Depth"
+      }
+    },
+    "plateau": {
+      "label": "Plateau",
+      "hint": "Tap near the top to level everything above.",
+      "start": {
+        "width": 7,
+        "height": 30,
+        "depth": 7,
+        "turn": 0
+      },
+      "sliders": {
+        "width": "Width"
+      }
+    }
+  },
+  "walls": {
+    "ragged": 0.09,
+    "limits": [
+      0.03,
+      0.3
+    ],
+    "periods": [
+      1.7,
+      0.6
+    ],
+    "zigzag": 0.55
+  },
+  "lead": 1.2,
+  "round": 0.35,
+  "fall": 0.03,
+  "suggest": {
+    "rays": 72,
+    "top": 0.85,
+    "climb": {
+      "rise": 0.85,
+      "headroom": 2.4,
+      "width": 3.4,
+      "depth": 1.9,
+      "most": 12,
+      "inset": 0.4,
+      "step": [
+        1.6,
+        4.2
+      ],
+      "behind": 0.6,
+      "starts": 20,
+      "seen": 1.6
+    },
+    "crack": {
+      "count": 3,
+      "apart": 3
+    },
+    "opening": {
+      "longest": 26,
+      "beyond": 1.5,
+      "foot": 0.05
+    }
+  }
+}

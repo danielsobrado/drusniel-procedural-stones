@@ -1,3 +1,4 @@
+import type { Carve } from '../world/stones/carve/Carve';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { MantleForm, PillowForm } from '../world/stones/formation/MantleField';
@@ -40,6 +41,8 @@ type Vector = readonly [number, number, number];
 
 /** Everything that shapes a formation. Lengths are in metres. */
 export interface FormationControls {
+  /** What has been carved out by hand; absent while the rock is as it grew. */
+  readonly carves?: readonly Carve[];
   readonly columns: number;
   readonly height: number;
   readonly heightVariation: number;

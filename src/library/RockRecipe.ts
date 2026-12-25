@@ -1,5 +1,5 @@
 import { LAB_CONFIG } from '../config/labConfig';
-import { FORMATION_CONFIG, isFormationId, type FormationControls } from '../config/formationConfig';
+import { FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { LOOKS_CONFIG } from '../config/looksConfig';
 import {
   DEFAULT_ROCK_TEXTURE_KEY,
@@ -9,6 +9,7 @@ import {
 } from '../config/rockTextureConfig';
 import { isSculptLayer } from '../sculpt/SculptCodec';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
+import { normalizeCarves } from '../world/stones/carve/Carve';
 import { normalizeFormationDamage } from '../mining/cliffs/damage';
 import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
@@ -170,12 +171,14 @@ function normalizeCluster(raw: unknown): RockCluster {
 function normalizeFormation(raw: unknown, archetype: StoneFormId): FormationControls {
   const source = fieldsOf(raw);
   const kind = isFormationId(archetype) ? FORMATION_CONFIG.kinds[archetype].defaults : undefined;
-  return Object.fromEntries(
+  const numbers = Object.fromEntries(
     Object.keys(LAB_CONFIG.formation).map((key) => [
       key,
-      ranged(source[key], 'formation', key, kind?.[key as keyof FormationControls])
+      ranged(source[key], 'formation', key, (kind as Fields | undefined)?.[key] as number | undefined)
     ])
   ) as unknown as FormationControls;
+  const carves = isFormationId(archetype) && !isCaveId(archetype) ? normalizeCarves(source.carves) : [];
+  return carves.length === 0 ? numbers : { ...numbers, carves };
 }
 
 function normalizeGround(raw: unknown): RockGroundSettings {

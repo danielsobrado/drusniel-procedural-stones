@@ -81,7 +81,7 @@ export function applyPresetToDraft(draft: ProjectState, preset: StonePreset): vo
   draft.ambience = PRESET_AMBIENCE;
   applySetting(draft, settingOf(preset));
   if (isFormationId(preset.archetype)) {
-    Object.assign(draft.formation, FORMATION_CONFIG.kinds[preset.archetype].defaults, preset.formation);
+    draft.formation = { ...FORMATION_CONFIG.kinds[preset.archetype].defaults, ...preset.formation };
   }
   Object.assign(draft.floor, createDefaultProject().floor);
   applyLook(draft, preset.look ?? 'realistic');
@@ -118,7 +118,7 @@ export function startingPoint({ presetId, archetype, ambience }: ProjectState): 
     }
     if (formation !== undefined && draft.archetype !== formation) {
       draft.archetype = formation;
-      Object.assign(draft.formation, FORMATION_CONFIG.kinds[formation].defaults);
+      draft.formation = { ...FORMATION_CONFIG.kinds[formation].defaults };
     }
     // Projects hold values inside their ranges, so the comparison must too.
     start = normalizeProject(draft);

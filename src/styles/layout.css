@@ -271,7 +271,10 @@
   transform: translateX(-50%);
 }
 
-.is-sculpting .sculpt-bar { display: block; }
+.is-sculpting:not(.is-carving) .sculpt-bar:not(.carve-bar), .is-carving .carve-bar { display: block; }
+.carve-hint { margin: 0; padding: 10px 14px 0; color: var(--ink-soft); font-size: var(--text-small); line-height: 1.35; }
+.carve-numbers { display: grid; flex: 1; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; min-width: 0; }
+.carve-numbers[hidden] { display: none; }
 .is-sculpting .performance-hud,
 .is-sculpting [data-command="reroll"],
 .is-sculpting [data-command="compare"] { display: none; }

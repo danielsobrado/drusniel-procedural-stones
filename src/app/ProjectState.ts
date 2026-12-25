@@ -20,6 +20,7 @@ import { normalizeStages } from '../library/StoneAssetRecipe';
 import { isMaterialKey, type OwnMaterial } from '../config/materialConfig';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { checkMaterial } from '../mining/OwnMaterials';
+import { normalizeCarves } from '../world/stones/carve/Carve';
 import { normalizeFormationDamage } from '../mining/cliffs/damage';
 import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
@@ -559,6 +560,10 @@ export function normalizeProject(raw: unknown): ProjectState {
     Object.assign(base.formation, FORMATION_CONFIG.kinds[base.archetype].defaults);
   }
   normalizeRanges(base.formation, raw.formation, 'formation');
+  const carves = isFormationId(base.archetype) && !isCaveId(base.archetype) && isRecord(raw.formation) ? normalizeCarves(raw.formation.carves) : [];
+  if (carves.length > 0) {
+    base.formation.carves = carves;
+  }
   normalizeRanges(base.floor, raw.floor, 'floor');
   base.snow = normalizeSnow(raw.snow);
   normalizeRanges(base.light, raw.light, 'light');

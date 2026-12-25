@@ -3,6 +3,7 @@ import { LAB_CONFIG } from '../config/labConfig';
 import { LIBRARY_CONFIG } from '../config/libraryConfig';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
+import { carvesAtSize } from '../world/stones/carve/Carve';
 import type { RockRecipe } from '../library/RockRecipe';
 
 /** How large a scene is, as a multiple of the authored one. */
@@ -23,7 +24,10 @@ function formationAtSize(recipe: RockRecipe, size: number): FormationControls {
     return formation;
   }
   const { columnStyle } = FORMATION_CONFIG.kinds[archetype];
-  const grown = { ...formation, height: formation.height * size, rubble: formation.rubble * size };
+  const grown = {
+    ...formation, height: formation.height * size, rubble: formation.rubble * size,
+    ...(formation.carves && { carves: carvesAtSize(formation.carves, size) })
+  };
   if (columnStyle === 'cave') {
     const { caveLength, caveWidth, caveBend, caveMouth, caveSkylight, caveRoof } = formation;
     return {
