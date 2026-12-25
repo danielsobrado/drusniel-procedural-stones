@@ -51,7 +51,9 @@ export function caveControls(controls: FormationControls): CaveControls {
     teeth: controls.caveTeeth,
     steps: controls.caveSteps,
     snow: controls.caveSnow,
-    frozen: controls.caveFrozen
+    frozen: controls.caveFrozen,
+    sculpt: controls.caveSculpt,
+    shelf: controls.caveShelf
   };
 }
 
@@ -98,6 +100,17 @@ function dressIce({ positions, normals, indices }: Pick<StoneMeshData, 'position
   };
 }
 
+/** Let snow lie against the foot of a body. */
+function drifted(mesh: StoneMeshData, above: (x: number, y: number, z: number) => number, snow: number): StoneMeshData {
+  const { positions, ice } = mesh;
+  for (let vertex = 0; snow > 0 && vertex < positions.length / 3; vertex += 1) {
+    const height = above(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2]);
+    const lies = Math.min(0.98, Math.max(0, 1 - height / (0.3 * snow)));
+    ice![vertex * 2 + 1] = lies > 0.02 ? -lies : 0;
+  }
+  return mesh;
+}
+
 function plain({ positions, normals, indices }: PlainMesh, proud: number): StoneMeshData {
   const ice = Float32Array.from({ length: (positions.length / 3) * 2 }, (_, at) => (at % 2 === 0 ? proud : 0));
   return dressIce({ positions: Float32Array.from(positions), normals: Float32Array.from(normals), indices }, ice);
@@ -124,7 +137,9 @@ function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMesh
   const mesh = splitCreases({ positions, ...kept }, SMOOTH);
   const ice = new Float32Array((mesh.positions.length / 3) * 2);
   for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
-    ice[vertex * 2] = proudness(cave, mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]);
+    const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
+    ice[vertex * 2] = proudness(cave, x, y, z);
+    ice[vertex * 2 + 1] = -cave.snowOnSteps(x, y, z);
   }
   return { mesh: dressIce(mesh, ice), cell };
 }
@@ -147,8 +162,9 @@ function meshGlacier(cave: CaveShape, detail: number): { readonly mesh: StoneMes
 }
 
 function fallenBlocks(cave: CaveShape): PlainMesh[] {
+  const rugged = cave.controls.sculpt > 0;
   return new CaveFloor(cave).stones().filter(({ ice }) => ice > 0).map(({ x, y, z, radius, yaw, tilt, form, ice }) => {
-    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : 7, ice === 2);
+    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : rugged ? 10 : 7, ice === 2, rugged);
     const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
     const turn = (list: number[], size: number, move: readonly number[]): number[] => {
       const out: number[] = [];
@@ -180,7 +196,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
       { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
       ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), 0.75) }] : []),
-      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(spires), 0.15) }] : []),
+      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), 0.15), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },

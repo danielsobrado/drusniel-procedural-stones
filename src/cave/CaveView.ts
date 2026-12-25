@@ -79,7 +79,7 @@ void main() {
   float shore = smoothstep(0.16, 0.0, vWorld.y + h * 0.5);
   albedo *= 1.0 - 0.5 * shore;
   float wet = 0.35 + 0.65 * shore;
-  vec3 color = rockLight(vWorld, n, cameraPosition, albedo, wet);
+  vec3 color = rockLight(vWorld, n, cameraPosition, albedo, wet) * (1.0 - vTone.x);
   if (uCaveSnow > 0.0) {
     float cover = uCaveSnow * 1.25 + (caveNoise(vWorld.xz * 0.8) - 0.5) * 0.5 + (caveNoise(vWorld.xz * 5.0) - 0.5) * 0.14 - h * 6.0 + min(vWorld.y, 0.3) * 0.9;
     float snow = smoothstep(0.62, 0.78, cover);
@@ -119,6 +119,7 @@ const WATER_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
 uniform sampler2D uIceStructure;
 uniform sampler2D uIceWisps;
 uniform float uCaveFrozen;
+uniform float uCaveChop;
 uniform sampler2D uMirror;
 uniform mat4 uMirrorView;
 uniform float uMirrored;
@@ -137,7 +138,7 @@ void main() {
   vec2 c = texture2D(uIceRipple, p * vec2(1.7, 2.6) + vec2(0.1, t * 0.11)).xy - 0.5;
   float rough = 0.55 + 0.9 * caveNoise(p * vec2(0.8, 0.45) + 4.0);
   vec2 wave = (a * vec2(0.12, 0.34) + b * vec2(0.08, 0.2) + c * vec2(0.05, 0.12)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
-  wave *= 1.0 - 0.93 * uCaveFrozen;
+  wave *= (1.0 - 0.93 * uCaveFrozen) * (1.0 + 1.5 * uCaveChop);
   vec3 n = normalize(vec3(wave.x, 1.0, wave.y));
   float bounce = 0.02 + 0.98 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
 
@@ -184,13 +185,19 @@ void main() {
     mirror *= mix(0.38, 1.0, smoothstep(0.7, 1.6, dot(mirror, vec3(0.3333))));
   }
   mirror = min(mirror, vec3(6.0));
+  // On open water a white opening breaks up into ripples, each with a dark side.
+  float bright = smoothstep(0.7, 1.6, dot(mirror, vec3(0.3333)));
+  mirror *= mix(1.0, clamp(0.42 + (a.y * 0.9 + b.y * 1.3 + c.y * 1.5) * 1.5, 0.1, 1.0), uCaveChop * bright);
   color = mix(color, mirror, clamp(bounce * 1.25 + 0.05, 0.0, 0.96));
   // The sun leaves a long broken path on the waves.
   vec2 aside = vec2(dot(back.xz, vec2(uCaveSun.z, -uCaveSun.x)) * 9.0, (back.y - uCaveSun.y) * 2.2);
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
   if (uCaveFrozen > 0.0) {
-    float dusting = smoothstep(0.66, 0.74, caveNoise(p * vec2(0.6, 0.9) + 3.0) * 0.58 + caveNoise(p * 3.7) * 0.24 + caveNoise(p * 17.0) * 0.18 + 0.2 * smoothstep(0.12, 0.0, deep));
+    // Wind has drawn the snow out into thin tongues that come from the banks.
+    vec2 swept = vec2(p.x * 0.55 + p.y * 0.25, p.y * 1.5 - p.x * 0.3) + (vec2(caveNoise(p * 0.8), caveNoise(p * 0.8 + 9.0)) - 0.5) * 1.4;
+    float lying = caveNoise(swept) * 0.5 + caveNoise(swept * 3.1) * 0.25 + caveNoise(p * 11.0) * 0.1 + caveNoise(p * 60.0) * 0.08 + 0.42 * smoothstep(0.17, 0.0, deep);
+    float dusting = 0.35 * smoothstep(0.54, 0.76, lying) + 0.65 * smoothstep(0.66, 0.78, lying);
     color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
   }
   color += uCaveSunColor * sun * path_ * (0.1 + 2.6 * glint) * (0.4 + bounce) * (1.0 - 0.8 * uCaveFrozen);
@@ -200,8 +207,8 @@ void main() {
 }
 `;
 
-function stoneForm(form: number, parts: number): THREE.BufferGeometry {
-  const { positions, normals, indices } = stoneBody(form, false, parts);
+function stoneForm(form: number, parts: number, rugged: boolean): THREE.BufferGeometry {
+  const { positions, normals, indices } = stoneBody(form, false, parts, false, rugged);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -227,9 +234,12 @@ varying vec2 vPlace;
 void main() {
   float away = length(vPlace);
   float turn = atan(vPlace.y, vPlace.x) + 0.2;
-  float rays = pow(abs(cos(turn * 7.0)), 60.0) * (0.55 + 0.45 * cos(turn * 3.0 + 1.0)) + 0.35 * pow(abs(cos(turn * 7.0 + 1.1)), 90.0);
-  float light = 0.55 * exp(-away * away * 900.0) + 0.09 * exp(-away * 15.0) + rays * 0.3 * exp(-away * 11.0);
-  gl_FragColor = vec4(uColor * light * smoothstep(1.0, 0.6, away) * uShown, 1.0);
+  // Uneven rays: each has its own length, and most are hardly there.
+  float ray = turn * 2.86;
+  float own = fract(sin(floor(ray + 0.5) * 91.7) * 4375.5);
+  float rays = pow(abs(cos(ray * 3.14159)), 90.0) * own * own * exp(-away * mix(46.0, 15.0, own));
+  float light = 0.5 * exp(-away * away * 2600.0) + 0.16 * exp(-away * 26.0) + 0.035 * exp(-away * 7.0) + rays * 0.32;
+  gl_FragColor = vec4(uColor * light * vec3(1.0, 0.8, 0.5) * smoothstep(1.0, 0.6, away) * uShown, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -311,6 +321,9 @@ export class CaveView {
       uIceSteps: { value: 6 },
       uCaveSnow: { value: 0 },
       uCaveFrozen: { value: 0 },
+      uCaveSculpt: { value: 0 },
+      uCaveChop: { value: 0 },
+      uCaveBoulder: { value: new THREE.Vector4(0, -99, 0, 1) },
       uClip: { value: -100 }
     };
     this.group.name = CAVE_NAME;
@@ -349,6 +362,9 @@ export class CaveView {
     uniforms.uIceWisps.value = this.wisps;
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
+    uniforms.uCaveSculpt.value = controls.sculpt;
+    uniforms.uCaveChop.value = controls.shelf > 0 ? 1 : 0;
+    uniforms.uCaveBoulder.value.set(...cave.boulder);
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);
@@ -374,7 +390,7 @@ export class CaveView {
       throw new Error('There is no cave on stage.');
     }
     const plain = (geometry: THREE.BufferGeometry): THREE.BufferGeometry => geometry.deleteAttribute('tone');
-    const forms = Array.from({ length: FORMS }, (_, form) => [stoneForm(form, pebbles), stoneForm(form, boulders)] as const);
+    const forms = Array.from({ length: FORMS }, (_, form) => [stoneForm(form, pebbles, cave.controls.sculpt > 0), stoneForm(form, boulders, cave.controls.sculpt > 0)] as const);
     const placed = floor.stones().filter(({ ice, radius }) => ice === 0 && radius >= least).map((stone) => forms[stone.form][stone.radius > PEBBLE ? 1 : 0].clone().applyMatrix4(this.placeOf(stone)));
     const stones = placed.length === 0 ? undefined : mergeGeometries(placed);
     [...placed, ...forms.flat()].forEach((one) => one.dispose());
@@ -657,7 +673,10 @@ export class CaveView {
   }
 
   private buildFloor(cave: CaveShape, floor: CaveFloor, pitch: number): THREE.Mesh {
-    const mesh = new THREE.Mesh(this.keep(this.sheet(cave, (x, z) => floor.height(x, z), () => 0, pitch)), this.shader(FLOOR_FRAGMENT));
+    const near = floor.stones().filter(({ radius, z }) => radius > 0.11 && z > -cave.half);
+    const shade = (x: number, z: number): number =>
+      cave.controls.sculpt > 0 && z > -cave.half && Math.abs(x - cave.middle(z)) < cave.controls.width ? 1 - floor.openness(x, z, near) : 0;
+    const mesh = new THREE.Mesh(this.keep(this.sheet(cave, (x, z) => floor.height(x, z), shade, pitch)), this.shader(FLOOR_FRAGMENT));
     mesh.name = 'ice-cave-floor';
     return mesh;
   }
@@ -680,7 +699,7 @@ export class CaveView {
       const form = index % FORMS;
       const large = index >= FORMS;
       const own = stones.filter((stone) => stone.form === form && stone.radius > PEBBLE === large);
-      const geometry = stoneForm(form, large ? boulders : pebbles);
+      const geometry = stoneForm(form, large ? boulders : pebbles, this.uniforms.uCaveSculpt.value > 0);
       const count = geometry.getAttribute('position').count;
       const tones = new Float32Array(count * 4);
       for (let vertex = 0; vertex < count; vertex += 1) {
@@ -726,7 +745,8 @@ export class CaveView {
     const target = renderer.getRenderTarget();
     const { uClip, uIceSteps } = this.uniforms;
     const steps = uIceSteps.value;
-    uClip.value = 0;
+    // Carved ice goes on a little below the water, so no gap shows along its edge.
+    uClip.value = this.uniforms.uCaveSculpt.value + this.uniforms.uCaveChop.value > 0 ? -0.12 : 0;
     uIceSteps.value = Math.min(steps, 3);
     const flaring = this.burst.visible;
     this.burst.visible = false;

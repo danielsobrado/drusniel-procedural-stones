@@ -215,6 +215,8 @@
       "caveSteps": "Steps of ice",
       "caveSnow": "Snow blown in",
       "caveFrozen": "Frozen stream",
+      "caveSculpt": "Carved walls",
+      "caveShelf": "Ice shelf (m)",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
     },

@@ -1152,6 +1152,18 @@
       "step": 0.01,
       "default": 0
     },
+    "caveSculpt": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveShelf": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,
