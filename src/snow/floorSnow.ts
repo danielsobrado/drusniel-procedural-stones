@@ -17,6 +17,9 @@ uniform vec2 uTrackMiddle;
 uniform float uTrackSlush;
 uniform vec3 uTrackSlushColor;
 uniform vec3 uTrackSoil;
+uniform float uTrackMelt;
+uniform vec3 uTrackMush;
+uniform vec3 uTrackMud;
 uniform float uTrackPart;
 
 const float TRACK_CLUMPS = ${TRACK_PART.clumps.toFixed(1)};
@@ -90,6 +93,8 @@ float snowStream(vec2 place, float pixel) {
   return smoothstep(0.42, 0.8, thread) * gust * uSnowBody.w;
 }
 float snowVeil = 0.0;
+/** Standing water, which mirrors the sky. */
+float snowPool = 0.0;
 #endif
 `;
 
@@ -109,6 +114,8 @@ if (snowShare > 0.0) {
   vec2 place = vFloorPosition.xz;
   vec2 cut = vec2(0.0);
   float wet = 0.0;
+  float mush = 0.0;
+  float pool = 0.0;
   if (uTrackArea.x > 0.0 && uTrackPart < TRACK_CLUMPS && trackAway(place) < uTrackArea.x - 0.1) {
     vec2 mark = trackAt(place);
     float reach = max(uTrackArea.y, snowPixel * 0.5);
@@ -136,7 +143,14 @@ if (snowShare > 0.0) {
     #endif
     float soaked = snowNoise(vec3(place * 1.1, 6.0)).x * 0.6 + snowNoise(vec3(place * 4.3, 8.0)).x * 0.4;
     wet = smoothstep(0.0, 0.16, mark.y * 0.9 - 1.0 + uTrackSlush * 0.75 + (soaked - 0.5) * 0.9) * step(0.001, uTrackSlush);
-    snowPit *= 1.0 - wet;
+    if (uTrackMelt > 0.0) {
+      float sunk = clamp(-mark.x / uTrackArea.w, 0.0, 1.5);
+      float damp = mark.y * 0.5 + sunk * 0.6 + (soaked - 0.5) * 0.7 - 1.0 + uTrackSlush;
+      mush = smoothstep(-0.12, 0.55, damp) * uTrackMelt;
+      pool = smoothstep(0.5, 0.58, damp + (snowNoise(vec3(place * 9.0, 21.0)).x - 0.5) * 0.12) * uTrackMelt;
+      wet *= 1.0 - uTrackMelt;
+    }
+    snowPit *= 1.0 - max(wet, mush);
   }
   vec3 grain = snowSlope(vFloorPosition, snowPixel);
   vec3 snowTilt = -grain;
@@ -161,6 +175,19 @@ if (snowShare > 0.0) {
   lying = mix(lying, mix(uTrackSlushColor, uTrackSoil, bare), wet);
   snowRough = mix(snowRough, 0.13, wet);
   snowTilt *= 1.0 - 0.82 * wet;
+  if (mush > 0.0) {
+    // Snow turns to grey mush that mud is stirred into, and water stands where it is deepest.
+    float stirred = smoothstep(0.4, 0.68, snowNoise(vec3(place * 3.1, 14.0)).x * 0.6 + snowNoise(vec3(place * 13.0, 17.0)).x * 0.4);
+    float crumbs = snowNoise(vec3(place * 47.0, 25.0)).x;
+    vec3 soft = mix(uTrackMush * mix(0.75, 1.2, crumbs), uTrackMud, stirred * smoothstep(0.15, 0.8, mush));
+    lying = mix(lying, soft, mush * 0.9);
+    snowRough = mix(snowRough, 0.42, mush);
+    lying = mix(lying, uTrackMud * 0.45, pool);
+    snowRough = mix(snowRough, 0.045, pool);
+    snowTilt *= 1.0 - 0.97 * pool;
+    wet = max(wet, max(mush * 0.75, pool));
+    snowPool = pool;
+  }
   floorPuddle = max(floorPuddle, max(wet, glazed * 0.5));
   diffuseColor.rgb = mix(diffuseColor.rgb, lying, snowShare);
   floorRoughness = mix(floorRoughness, snowRough, snowShare);
@@ -172,6 +199,14 @@ if (snowShare > 0.0) {
 
 /** Runs on the finished light. */
 export const FLOOR_SNOW_OUTPUT = `
+#if defined(FLOOR_SNOW) && defined(RE_IndirectDiffuse)
+if (snowPool > 0.0) {
+  float poolFacing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+  float poolMirror = 0.1 + 0.9 * pow(1.0 - poolFacing, 3.0);
+  vec2 poolDrift = vec2(snowNoise(vec3(vFloorPosition.xz * vec2(1.3, 2.1), 33.0)).x, snowNoise(vec3(vFloorPosition.xz * 5.0, 37.0)).x);
+  outgoingLight = mix(outgoingLight, irradiance * RECIPROCAL_PI * (0.7 + 0.5 * poolDrift.x + 0.2 * poolDrift.y), poolMirror * snowPool);
+}
+#endif
 #if defined(FLOOR_SNOW) && NUM_DIR_LIGHTS > 0
 if (snowVeil > 0.0) {
   float streamHigh = max(inverseTransformDirection(directionalLights[0].direction, viewMatrix).y, 0.0);

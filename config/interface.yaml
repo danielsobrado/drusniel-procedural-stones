@@ -119,6 +119,7 @@ labels:
     lights: Lit windows
     villagers: People
     snowed: Snow on the homes
+    thaw: Broken roof snow and icicles
   stone: { valueScale: Brightness }
   cluster:
     seed: Cluster seed
@@ -304,6 +305,7 @@ labels:
     rim: Raised rims
     clumps: Loose lumps
     slush: Slush and mud
+    melt: Meltwater in the ruts
     snowedIn: Snowed in again
     trackSeed: Trail seed
   weather:

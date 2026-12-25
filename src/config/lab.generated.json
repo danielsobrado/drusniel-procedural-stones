@@ -1714,6 +1714,12 @@
       "step": 0.01,
       "default": 0
     },
+    "melt": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "snowedIn": {
       "min": 0,
       "max": 1,
@@ -2171,6 +2177,12 @@
       "default": 0
     },
     "snowed": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "thaw": {
       "min": 0,
       "max": 1,
       "step": 0.01,

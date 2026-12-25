@@ -43,8 +43,9 @@ export interface HomePlan {
   readonly wide: number;
   readonly deep: number;
   readonly walls: number;
-  /** Snow on the roof, 0 to 1. */
+  /** Snow on the roof, 0 to 1, and how far it has broken up. */
   readonly snowed: number;
+  readonly thaw: number;
   readonly seed: number;
   readonly openings: readonly Opening[];
   /** Trail it belongs to, and the index of the point on it that the door looks to. */
@@ -63,6 +64,7 @@ interface Frame {
   readonly walls: number;
   readonly openings: readonly Opening[];
   readonly snowed: number;
+  readonly thaw: number;
 }
 
 /** Into the wall's own axes: along it, up, and outwards. */
@@ -168,9 +170,92 @@ function jar({ build, random }: Frame, x: number, z: number, size: number): void
   ], 'clay');
 }
 
+interface Slab {
+  /** Shares of the length and of the fall of the roof. */
+  readonly from: number;
+  readonly to: number;
+  readonly top: number;
+  readonly foot: number;
+  readonly depth: number;
+  readonly gap: number;
+  readonly phase: number;
+}
+
+/** One slab with ragged sides and a rounded top. */
+function slabOfSnow(build: HomeBuilder, lie: (u: number, v: number) => Vector, { from, to, top, foot, depth, gap, phase }: Slab): void {
+  const ragged = (along: number, often: number): number => Math.sin(along * often + phase) * 0.6 + Math.sin(along * often * 2.7 + phase * 2) * 0.4;
+  const wide = to - from - gap * 2;
+  build.sheet((u, v) => {
+    const across = from + gap + wide * u + ragged(v * (foot - top), 11) * 0.02;
+    const down = top + (foot - top) * v + ragged(across * 6, 5) * 0.03;
+    const [x, y, z] = lie(Math.min(0.99, Math.max(0.01, across)), Math.max(0, down));
+    const rim = Math.min(1, 0.35 + Math.min(u, 1 - u) * wide * 14, 0.3 + v * 7, 0.2 + (1 - v) * 7);
+    const lumps = 1 + 0.2 * Math.sin(across * 13 + phase) * Math.sin(down * 6 + phase) + 0.1 * ragged(across + down, 19);
+    return [x, y + 0.03 + depth * lumps * Math.sqrt(rim), z];
+  }, Math.max(5, Math.round(wide * 30)), Math.max(5, Math.round((foot - top) * 13)), 0.05 + depth * 0.4, 'snow');
+}
+
+/** Snow that has cracked into slabs and slid, with laths showing between them, icicles at the hem and heaps below. */
+function thawedRoof({ build, random: shared, wide, deep, snowed, thaw }: Frame, lie: (u: number, v: number) => Vector, side: number): void {
+  const random = shared.fork(`thaw:${side}`);
+  const { slabs, laths, icicles, heaps } = SETTLEMENT_CONFIG.homes.thaw;
+  for (let lath = 1; lath <= laths; lath += 1) {
+    const v = lath / (laths + 1);
+    const lifted = (u: number): Vector => {
+      const [x, y, z] = lie(u, v);
+      return [x, y + 0.045, z];
+    };
+    const middle = random.range(0.4, 0.6);
+    build.log(lifted(0.02), lifted(middle), 0.032, 'grey', 1, 5);
+    build.log(lifted(middle), lifted(0.98), 0.032, 'grey', 1, 5);
+  }
+
+  const cracks = [0.01, ...Array.from({ length: slabs - 1 }, (_, crack) => (crack + 1 + random.signed(0.36)) / slabs), 0.99];
+  const depth = 0.1 + snowed * 0.3;
+  for (let slab = 0; slab < slabs; slab += 1) {
+    const [from, to] = [cracks[slab], cracks[slab + 1]];
+    // The first slabs to go have left the roof; others hang over its edge.
+    if (random.next() < (thaw - 0.45) * 0.45) {
+      continue;
+    }
+    const slid = thaw * random.range(0.04, 0.42);
+    const low = Math.min(1.09, 0.95 + slid * 0.4);
+    // Some have broken once more across, and the lower part has gone on without the upper one.
+    const broken = random.next() < thaw * 0.9;
+    const middle = slid + (low - slid) * random.range(0.35, 0.65);
+    const apart = random.range(0.05, 0.13) * thaw;
+    const parts = broken ? [[slid, middle, 0], [middle + apart, Math.min(1.12, low + apart * 0.5), random.signed(0.018)]] : [[slid, low, 0]];
+    for (const [top, foot, aside] of parts) {
+      slabOfSnow(build, lie, { from: from + aside, to: to + aside, top, foot, depth: depth * random.range(0.75, 1.1), gap: 0.01 + thaw * random.range(0.006, 0.024), phase: random.range(0, 6) });
+    }
+  }
+
+  const count = Math.round(icicles.count * thaw * (build.fine ? 1 : 0.4));
+  for (let icicle = 0; icicle < count; icicle += 1) {
+    const u = random.range(0.03, 0.97);
+    // They hang in clusters where the drip is.
+    const drip = Math.max(0, Math.sin(u * 17 + side * 2) * 0.5 + Math.sin(u * 41) * 0.5);
+    const length = icicles.length * (0.18 + drip * random.range(0.4, 1));
+    const [x, y, z] = lie(u, 1);
+    build.log([x, y + 0.02, z - side * 0.02], [x + random.signed(0.012), y - length, z - side * 0.02], icicles.radius * (0.6 + length / icicles.length), 'ice', 0.08, 5);
+  }
+
+  for (let heap = 0; heap < heaps; heap += 1) {
+    const at = random.signed(wide * 0.36);
+    const [reach, high] = [random.range(0.55, 1), random.range(0.22, 0.42) * thaw];
+    const foot = side * (deep / 2 + random.range(0.55, 0.75));
+    const phase = random.range(0, 6);
+    build.sheet((u, v) => {
+      const [a, b] = [u * 2 - 1, v * 2 - 1];
+      const mound = Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
+      return [at + a * reach, -0.12 + high * mound ** 0.6 * (1 + 0.3 * Math.sin(a * 7 + phase) * Math.cos(b * 6 + phase)), foot + b * 0.5];
+    }, 10, 8, 0.1, 'snow');
+  }
+}
+
 /** A stone hut under hides, with snow lying on them. */
 function snowHut(frame: Frame): void {
-  const { build, random, wide, deep, walls, openings, snowed } = frame;
+  const { build, random, wide, deep, walls, openings, snowed, thaw } = frame;
   const { styles, masonry } = SETTLEMENT_CONFIG.homes;
   const { pitch, eaves, batter } = styles.snow;
   const [x1, z1] = [wide / 2, deep / 2];
@@ -198,6 +283,10 @@ function snowHut(frame: Frame): void {
   };
   for (const side of [1, -1]) {
     build.sheet(slope(side, 0), 14, 6, 0.05, 'hide');
+    if (thaw > 0) {
+      thawedRoof(frame, slope(side, 0), side);
+      continue;
+    }
     // Snow slides off towards the eaves and lies thickest along the ridge.
     const edge = random.range(0.72, 0.86);
     const wave = random.range(0, 6);
@@ -409,7 +498,7 @@ function logHouse(frame: Frame): void {
 const BUILDERS: Readonly<Record<HomeStyle, (frame: Frame) => void>> = { snow: snowHut, desert: mudHouse, valley: logHouse };
 
 /** Decide everything about the home for a site but its mesh. */
-export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number, snowed = 0): HomePlan {
+export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number, snowed = 0, thaw = 0): HomePlan {
   const { site: ground, styles, door } = SETTLEMENT_CONFIG.homes;
   const form = styles[style];
   const random = StoneRandom.fromSeed(seed).fork(`home:${index}`);
@@ -427,7 +516,7 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   const placed = ([px, py, pz]: Vector): Vector => [x + (px * cos + pz * sin) * size, y + py * size, z + (pz * cos - px * sin) * size];
   return {
-    x, y, z, yaw, size, style, wide, deep, walls, openings, snowed,
+    x, y, z, yaw, size, style, wide, deep, walls, openings, snowed, thaw,
     seed: random.integer(0, SEED_LIMIT),
     trail: site.trail,
     point: site.point,
@@ -443,9 +532,9 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
 
 /** The mesh of a home in the scene's space; `detail` scales its density. */
 export function meshHome(plan: HomePlan, detail: number): HomeMesh {
-  const { style, wide, deep, walls, openings, seed, snowed } = plan;
+  const { style, wide, deep, walls, openings, seed, snowed, thaw } = plan;
   const random = StoneRandom.fromSeed(seed);
   const build = new HomeBuilder(random.fork('wear'), detail, seed);
-  BUILDERS[style]({ build, random: random.fork('build'), wide, deep, walls, openings, snowed });
+  BUILDERS[style]({ build, random: random.fork('build'), wide, deep, walls, openings, snowed, thaw });
   return build.finish([plan.x, plan.y, plan.z], plan.yaw, plan.size);
 }

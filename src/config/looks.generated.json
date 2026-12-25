@@ -683,6 +683,25 @@
         "skyline": "peaks"
       }
     },
+    "snow-thaw": {
+      "label": "Clearing sky",
+      "color": "#93aed2",
+      "gradient": {
+        "horizon": "#f2dcc0",
+        "middle": "#93aed2",
+        "top": "#4a72b0",
+        "cloud": "#f4e4d6",
+        "cover": 0.45
+      },
+      "air": {
+        "sunward": "#ffdcae",
+        "away": "#8ba6cf",
+        "land": "#33486b",
+        "ground": "#a9bddb",
+        "cap": "#e6dcdc",
+        "skyline": "peaks"
+      }
+    },
     "snow-sunrise": {
       "label": "Sunrise on snow",
       "color": "#a9b4d6",

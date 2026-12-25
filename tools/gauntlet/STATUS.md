@@ -116,6 +116,22 @@ Named by most critics, largest first: roof snow is one smooth sheet and needs br
 and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
 ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
+## Thaw and snow (V0.16)
+
+Three new critics, scores ours vs the other.
+
+| Pair | Scores | State |
+|---|---|---|
+| `thaw-road` vs `snowbound-road` | 5-3, 5.5-4, 5.5-4 | **Won, 3 of 3** |
+| `thaw-road` vs the owner's game picture | 4-8, 4-8.5, 4-9 | Behind, 0 of 3 |
+| `sunrise-drift`, its snow vs plain snow | 7-6, 6.5-5.5, 6.5-5.5 | **Won, 3 of 3** |
+| `powder-ridge`, its snow vs plain snow | 6-5, 6.5-5.5, 6.5-5.5 | **Won, 3 of 3** |
+
+Named by all three for the road, largest first: the crag is a near-black slab without strata or snow on its ledges; far mountains are pale, streaked like cloth; the road
+is a straight strip with a perforated crust; hut walls are a dark smear with white triangles; the foreground is empty. For the other two: small snowy stones sit on the snow
+like pillows instead of in it, plain snow has the better, lumpier caps, prints lack a pushed-up rim. Black triangular holes show in the boulders of both road scenes.
+The WebGPU material was compared with the WebGL one by eye on ten presets; real WebGPU ran in software only.
+
 ## V0.15, not judged
 
 Rock packs. A pack under WebGL looks like the rock built in the browser: canyon, snow pass, copper outcrop and moss terrace were compared by eye. The

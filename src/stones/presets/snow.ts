@@ -85,6 +85,32 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     }
   },
   {
+    id: 'thaw-road',
+    name: 'Thaw road',
+    description: 'Late sun on a hamlet in the thaw: roof snow slides off in slabs, icicles drip, and water stands in the ruts of the road.',
+    tags: ['formation', 'snow', 'tracks', 'slush', 'homes', 'sun', 'scene', 'world'],
+    archetype: 'cleft-crag',
+    paletteKey: 'alpineSlate',
+    textureKey: 'crag',
+    mode: 'cluster',
+    source: { pieces: ['crackedCliff', 'seaCliff', 'jaggedBoulder', 'splitBlocks', 'squareBlock', 'chunkStone', 'brokenStone'] },
+    ambience: 'snow-thaw',
+    view: { azimuth: 273, elevation: 5, distance: 14.5, target: [-0.3, 1.5, 10.3], fov: 45 },
+    snow: { kind: 'wet', tracks: 'thawed', tone: 0.74, fluff: 0.6, swell: 1, sparkle: 0.25, sheen: 0.35, trackDepth: 0.26, trackBearing: 256, trackAside: 0.255, trackBend: 0.2, rim: 1, clumps: 1, slush: 0.8, melt: 1 },
+    floor: { ...DRIFTED_GROUND, relief: 0.7, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, windBearing: 318, drift: 0.7, driftReach: 2.5, cover: 1.2, growth: 'frost', trees: 0.55, treeStart: 0.7, treeSize: 1.3, treeBearing: 130, treeArc: 200, treeSnow: 0.6 },
+    formation: { detail: 0.7 },
+    scene: { size: 1.4 },
+    paths: { count: 1, width: 1.4, climb: 0.3, homes: 3, villagers: 2, winding: 0.4, lights: 1, snowed: 0.9, thaw: 0.7 },
+    seed: 3,
+    valueScale: 1.3,
+    stages: {
+      texture: { enabled: true, params: { strength: 0.45, tint: 0.2, normalStrength: 0.7, size: 3.4, detail: 0.7 } },
+      patina: { enabled: true, params: { stain: 0.12, zones: 0, iron: 0.08, streaks: 0.8, crust: 0.1, cavity: 0.7, grit: 0.4, cracks: 0.35, scale: 2.4 } },
+      snow: { enabled: true, params: { amount: 0.72, skirt: 0, wind: 318, thickness: 0.035, tatter: 0.85, patchSize: 1.6, cling: 0.9 } },
+      'moss-lichen': { enabled: false }
+    }
+  },
+  {
     id: 'whiteout',
     name: 'Whiteout',
     description: 'A storm over hard drifts: snow streams along the ground and half fills a waded trench.',

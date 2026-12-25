@@ -163,11 +163,11 @@ class TrailPlanner {
       }
       this.sites.push(site);
     }
-    const { style, snowed } = this.wish;
+    const { style, snowed, thaw } = this.wish;
     return {
       trails: this.trails,
       sites: this.sites,
-      homes: this.sites.map((site, index) => planHome(site, index, style, this.seed, snowed))
+      homes: this.sites.map((site, index) => planHome(site, index, style, this.seed, snowed, thaw))
     };
   }
 

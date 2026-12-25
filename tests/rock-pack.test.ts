@@ -126,10 +126,11 @@ describe('packed rocks on stage', () => {
   });
 
   it('makes a node material for WebGPU from any look', () => {
-    for (const preset of ['moss-blanket', 'snow-pass', 'canyon-wall']) {
+    for (const preset of ['moss-blanket', 'snow-pass', 'canyon-wall', 'copper-outcrop', 'blue-ice-block', 'obsidian-field', 'moorland-tor', 'cracked-collection', 'glacier-field']) {
       const material = createRockNodeMaterial(createRockRecipe(preset));
       expect(material.colorNode).not.toBeNull();
       expect(material.normalNode).not.toBeNull();
+      expect(material.metalnessNode).not.toBeNull();
     }
   });
 });

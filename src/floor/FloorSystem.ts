@@ -356,6 +356,7 @@ export class FloorSystem {
     (this.uniforms.uFloorIsSnow.value as THREE.Vector2).set(isSnow(settings.key), isSnow(settings.apron));
     (this.uniforms.uSnowCarve.value as THREE.Vector2).set(snow.carve, snow.carveSize);
     this.tracks.uniforms.uTrackSlush.value = snow.slush;
+    this.tracks.uniforms.uTrackMelt.value = snow.melt;
     this.snowy = lively && isSnow(settings.key) + falling > 0;
     if (this.mesh.material.defines?.FLOOR_SNOW !== (this.snowy ? '' : undefined)) {
       this.mesh.material.defines = { STANDARD: '', ...(this.snowy && { FLOOR_SNOW: '' }) };

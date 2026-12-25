@@ -10,7 +10,7 @@ type Range = readonly [number, number];
 type LinearColour = readonly [number, number, number];
 
 export type HomeMaterial =
-  'stone' | 'mud' | 'log' | 'plank' | 'grey' | 'shingle' | 'hide' | 'cloth' | 'snow' | 'clay' | 'dark' | 'end';
+  'stone' | 'mud' | 'log' | 'plank' | 'grey' | 'shingle' | 'hide' | 'cloth' | 'snow' | 'clay' | 'dark' | 'end' | 'ice';
 
 /** Proportions of a home of size 1, in metres. */
 export interface HomeForm {
@@ -61,6 +61,13 @@ export interface SettlementConfig {
     readonly styles: Readonly<Record<HomeStyle, HomeForm>>;
     readonly door: { readonly wide: number; readonly high: number };
     readonly window: { readonly wide: number; readonly high: number; readonly sill: number };
+    /** Roof snow that breaks up. */
+    readonly thaw: {
+      readonly slabs: number;
+      readonly laths: number;
+      readonly icicles: { readonly count: number; readonly length: number; readonly radius: number };
+      readonly heaps: number;
+    };
     readonly masonry: Readonly<Record<HomeStyle, Masonry>>;
     readonly colours: Readonly<Record<HomeMaterial, LinearColour>>;
   };
