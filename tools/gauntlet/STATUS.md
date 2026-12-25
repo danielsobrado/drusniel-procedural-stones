@@ -186,7 +186,8 @@ real graphics card or phone, where following light through crystals costs the mo
 
 ## Open engineering work
 
-- Never tried on a real phone or a real GPU. Measure frame time there first.
+- Rock packs were measured on two real cards (`docs/webgpu-performance.md`); Lab scenes and phones never were.
+  Section 11 there says what to run next, with `tools/performance/lab.py`; results come to `docs/performance/round-2/`.
 - Cost at high quality: hero 532k triangles and 36 calls, tor 450k, moss 386k.
   Give the far view a cheaper level.
 - Editor: picture pickers for ground, sky and palette; performance screen legible on

@@ -1,0 +1,53 @@
+# What tools/performance/lab.py measures in the running Lab.
+
+# Frames drawn before counting, frames counted, and how often the whole set of variants is gone through in turn.
+frames: { warmup: 12, counted: 40, rounds: 3 }
+# Seconds that a walk lasts, and a frame that counts as a hitch, in milliseconds.
+walk: { seconds: 20, hitchMs: 25 }
+
+views:
+  desktop: { width: 1920, height: 1080, ratio: 1 }
+  laptop: { width: 1280, height: 720, ratio: 1 }
+  phone: { width: 412, height: 780, ratio: 2 }
+
+qualities: [high, medium, low]
+
+# Parts taken away one at a time. The code sees the renderer of the Lab as `r`.
+without:
+  crystals: r.cave.crystals.group.visible = false
+  crystal bounces: r.cave.uniforms.uIceSteps.value = 3
+  water mirror: r.cave.mirrorShare = 0; r.cave.setMirror()
+  cave water: if (r.cave.water) r.cave.water.visible = false
+  walls and rocks: r.stoneGroup.visible = false
+  open ground: r.floor.mesh.visible = false
+  blown powder: r.powder.mesh.visible = false
+  ledge falls: r.falls.mesh.visible = false
+  picture effects: r.post = null
+  sun shadow: r.sun.castShadow = false
+
+# Which parts are worth taking away in which kind of scene.
+kinds:
+  cave: [crystals, crystal bounces, water mirror, cave water, walls and rocks, picture effects]
+  open: [walls and rocks, open ground, blown powder, ledge falls, picture effects, sun shadow]
+
+scenes:
+  azure-lake: cave
+  amethyst-hollow: cave
+  giant-beams: cave
+  dusk-warren: cave
+  blue-tunnel: cave
+  crystal-skylight: cave
+  flooded-ice-tunnel: cave
+  snowy-ice-hall: cave
+  winter-camp: open
+  thaw-road: open
+  sunrise-drift: open
+  powder-ridge: open
+  ember-sands: open
+  red-basin: open
+  desert-pillars: open
+  moorland-tor: open
+  copper-outcrop: open
+  valley-hamlet: open
+
+walks: [powder-ridge, red-basin, ember-sands, azure-lake, winter-camp]

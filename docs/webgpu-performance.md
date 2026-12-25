@@ -329,3 +329,72 @@ Each material was baked onto the same fractured granite boulder (`quarry-granite
 2. **Use `RockField` for Repeated Formations:** Instanced LOD batching scales to **5M+ triangles at 300+ FPS** on the RTX 5050 in 3–5 draw calls with <0.5 ms CPU culling overhead.
 3. **Target Fragment Cost First on Integrated GPUs:** Because single-rock rendering is heavily fragment-bound, reducing render scale (e.g., 720p–900p or disabling MSAA) or simplifying expensive fragment layers (`layJoints`, `layOre` clear refraction, `layGrowth` lichen rosettes) yields far larger frame-time gains on Intel Iris Xe than aggressive mesh decimation.
 4. **Baseline Unit Test Note:** Running `npm test` on this commit passed **924 / 925** executed tests (37/39 suites passed, including `tests/rock-pack.test.ts` which tests WebGPU `createRockNodeMaterial`); 1 pre-existing geometry fingerprint test in `tests/desert.test.ts` (`granite-tor`) differed, and `tests/game-export.test.ts` hit its 10 s `beforeAll` hook timeout under full parallel suite contention.
+
+---
+
+## 11. Next Round: What to Test
+
+Round 1 covers rock packs. Nothing in it covers the Lab itself: caves with crystals or ice, water, snow and sand that keep marks, falling sand, blown powder, picture effects, walking, or phone sizes. Those have only ever run without a graphics card. Leave sections 1–10 as they are; everything from this round goes into `docs/performance/round-2/`.
+
+### Before measuring
+
+- Laptop on mains power, best-performance mode, nothing else drawing on the screen. Note both in the results.
+- `git pull`, `npm ci`, then `npm run dev -- --port 5210 --strictPort` and leave it running.
+- `pip install playwright pyyaml`. The script drives the installed Chrome.
+
+### A. Lab scenes (most important)
+
+```sh
+python tools/performance/lab.py rtx5050 --arg=--force_high_performance_gpu
+python tools/performance/lab.py iris-xe --arg=--force_low_power_gpu --views laptop phone --qualities high low
+```
+
+The script opens each scene in a fresh browser, times it, switches off one part at a time (crystals, light bounces, mirror, water, ground, falls, powder, effects, shadow), then walks for 20 seconds in five scenes. It writes `results.md`, `results.json` and `pictures/` into `docs/performance/round-2/<label>/`. Cases are in `tools/performance/cases.yaml`.
+
+- Check that the card named at the top of `results.md` is the intended one. If the flag has no effect, choose the card for Chrome in the Windows graphics settings.
+- The whole set takes long. To split it, use another label for each part, such as `iris-xe-caves --scenes azure-lake amethyst-hollow giant-beams dusk-warren`; a label that is used again is written over. `--walks` with nothing after it leaves the walks out.
+- Leave the window visible and uncovered during the walks, since Chrome slows hidden windows.
+- If time is short, run only `--scenes azure-lake amethyst-hollow powder-ridge red-basin winter-camp`.
+- The script has only been tried on software rendering, on Linux. If it fails on Windows, fix it and commit the fix.
+
+### B. Results of round 1 that disagree
+
+| Case | One place | Another place |
+|---|---|---|
+| `canyon-wall`, 1280×720 | 0.849 ms (section 9) | 2.104 ms (section 7) |
+| `winter-camp` | 1.759 ms (section 9) | 3.138 ms (section 7) |
+| `moss-blanket` | 0.464 ms (section 9) | 0.825 ms (section 7), 0.868 ms (section 4) |
+| Detail 3 against 6 (section 6) | coarser mesh | slower |
+
+A changing GPU clock would explain all of these. Please repeat them with the script of round 1, going through the cases in turn at least five times instead of finishing one before the next, with 60 or more frames each time. Report median and spread, and the GPU clock (`nvidia-smi --query-gpu=clocks.gr,pstate --format=csv -l 1`) during the run. Commit that script to `tools/performance/` too.
+
+### C. Cost of single layers
+
+- **Joints:** row 14 of section 4 uses another mesh than the other rows. Measure `moorland-tor` with and without its sheeting on the same mesh, same camera.
+- **Moss, lichen, patina, ore:** the same for `moss-terrace`, `crystal-hollow` and `ember-sands`, taking one layer away from the full look instead of adding one to a bare rock.
+- **WebGL2 compile times:** 12–27 ms in section 9 look like shaders that were already cached. Repeat each preset in a fresh browser with `--disable-gpu-shader-disk-cache`.
+
+### D. Two tests that failed
+
+1. `npx vitest run tests/desert.test.ts` alone: copy the whole expected and received list for `granite-tor`. Run it on Node 22 as well, if possible. If the numbers depend on the Node version or system, rocks that players have mined could load differently between browsers, so this matters beyond the test.
+2. `npx vitest run tests/game-export.test.ts` alone: does it pass, and how long does its `beforeAll` take?
+
+### E. A real phone
+
+Open https://danielsobrado.github.io/drusniel-procedural-stones/ on a phone. For `azure-lake`, `amethyst-hollow`, and a walk of half a minute in `red-basin` and `powder-ridge`, save a screenshot of the scene and one of the Performance screen to `docs/performance/round-2/phone/`. Name them `<preset>-scene.jpg` and `<preset>-performance.jpg`. Note phone model, browser, how long each scene took to appear, and whether the phone got hot or the page reloaded by itself.
+
+### F. What to look at in the pictures
+
+Add a few lines to `docs/performance/round-2/notes.md` on anything that looks wrong on a real card:
+
+- crystals: noise, black pixels, bands, edges that flicker when the camera turns
+- water in caves: seams, a mirror picture that lags or doubles
+- walking: marks that appear in jumps, shimmer in the distance, feet above or below the ground
+- falling sand and blown powder: hard edges where they meet rock
+- black triangular holes in boulders of `thaw-road`
+
+Extra screenshots go to `docs/performance/round-2/pictures/`: JPEG, under 500 KB each, named `<preset>-<what>.jpg`.
+
+### G. Hand-over
+
+Commit `docs/performance/round-2/` to `main` with a summary at the top of `notes.md`: the five slowest scenes on each card, the most expensive part of each, and every walk whose p95 is over 16.7 ms.
