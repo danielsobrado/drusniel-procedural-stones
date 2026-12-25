@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.10 and is deployed; V0.11 (snow) stands on the local branch `w/snow` until it is pushed. V0.10 has: procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.11 and is deployed: snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
