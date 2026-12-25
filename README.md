@@ -31,6 +31,7 @@ damage is kept in projects, links, recipes and exports.
 ## V0.21 rock from close by
 
 - **No stray triangles:** ledges thinner than the mesh no longer leave single dark triangles, and snow ends in soft curves.
+- **Snow edges of their own:** snow and dust go by the slope of the place instead of a single triangle, and layers of snow fray out where they thin. This holds in the Lab, in packs and on WebGPU.
 - **Choose the mesh:** *Look > Display > Rock and snow mesh* goes from Coarse to Finest. `meshes` in `config/dressing.yaml` holds the numbers.
 - **Broken cliffs:** *Stepped shoulders* and *Gullies* work on every massive cliff and tor. Winter camp uses both.
 - **Crystal caves:** ribbed pillars with light round their edges, and broken rock round the root of every great crystal. Each has a slider.

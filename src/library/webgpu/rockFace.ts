@@ -14,6 +14,8 @@ export interface RockSite {
   readonly local: Vec3;
   readonly normal: Vec3;
   readonly up: Float;
+  /** How much more level the face lies than the rock around it. */
+  readonly bluff: Float;
   /** Metres that a pixel covers. */
   readonly pixel: Float;
   /** Share of the height of the body. */
@@ -49,6 +51,8 @@ export interface RockFace {
   /** Shares that moss and that dust or snow hide. */
   moss: Float;
   cover: Float;
+  /** Above 0 where a layer has thinned out to nothing. */
+  lost: Float;
   metal: Float;
   /** How far the reflections that dry stone lacks are given back. */
   shine: Float;

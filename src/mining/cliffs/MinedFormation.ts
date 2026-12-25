@@ -8,6 +8,7 @@ import { formationSolids, type FormationPiece, type FormationSolids } from '../.
 import { breakSolid } from '../breakSolid';
 import type { Point, RockShard, Solid, Strike } from '../MiningTypes';
 import { Rubble } from '../Rubble';
+import { MANTLE_MARK } from '../../world/stones/StoneMantle';
 import { finishShard } from '../ShardMesh';
 import { meshVolume } from '../strikeRock';
 import { biteShape, type Bite, type CliffGrain } from './biteShape';
@@ -550,7 +551,7 @@ export class MinedFormation {
   private changeOf(touched: readonly number[]): Pick<FormationChange, 'pieces'> {
     return {
       pieces: touched.map((piece) => {
-        const { mesh } = this.all[piece];
+        const { mesh, grid } = this.all[piece];
         const body = this.bodies.find((other) => other.piece === piece);
         if (body === undefined) {
           const { stones, gone } = this.heapList().find((heap) => heap.piece === piece)!;
@@ -569,7 +570,7 @@ export class MinedFormation {
           this.patch.set(piece, patch);
         }
         // Broken snow is snow all through.
-        const own = mantle ? { mesh: { ...patch.mesh, mosses: patch.mesh.mosses.map(() => mesh.mosses[0]) }, occlusion: patch.occlusion, fresh: new Float32Array(patch.fresh.length) } : patch;
+        const own = mantle ? { mesh: { ...patch.mesh, mosses: patch.mesh.mosses.map(() => MANTLE_MARK[grid!.mantle!]) }, occlusion: patch.occlusion, fresh: new Float32Array(patch.fresh.length) } : patch;
         return { piece, indices: kept, patch: own };
       })
     };

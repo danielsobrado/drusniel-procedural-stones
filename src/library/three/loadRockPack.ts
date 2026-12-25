@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PACK_ATTRIBUTES, type PackInfo, type PackLevelInfo } from '../../pack/packFormat';
 import { readRockPack, unpackTriangles, type PackedMesh } from '../../pack/readPack';
+import { measureBluff } from '../../world/stones/StoneBluff';
 import type { RockCollision } from '../collision';
 
 /** One geometry of a level and its place in the rock. */
@@ -31,7 +32,15 @@ function constant(values: readonly number[]): THREE.InstancedBufferAttribute {
   return new THREE.InstancedBufferAttribute(Float32Array.from(values), values.length, false, 2 ** 30);
 }
 
-function toPart({ attributes, indices, size, matrix, tint }: PackedMesh): PackPart {
+/** Stages that lie by the slope of the rock. */
+const LYING = ['snow', 'dust'];
+
+/** One number of each vertex and axis, whatever the memory it is packed in. */
+function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, step: number): Float32Array {
+  return Float32Array.from({ length: attribute.count * 3 }, (_, at) => attribute.getComponent(Math.floor(at / 3), at % 3) * step);
+}
+
+function toPart({ attributes, indices, size, matrix, tint }: PackedMesh, settled: boolean): PackPart {
   const geometry = new THREE.BufferGeometry();
   for (const [name, { array, width, stride, normalized }] of Object.entries(attributes)) {
     geometry.setAttribute(
@@ -45,6 +54,10 @@ function toPart({ attributes, indices, size, matrix, tint }: PackedMesh): PackPa
   const place = new THREE.Matrix4().fromArray(matrix);
   const { moss, lichen, vein, origin } = tint!;
   const step = place.getMaxScaleOnAxis();
+  if (settled) {
+    const bluff = measureBluff(plain(geometry.getAttribute('position'), step), plain(geometry.getAttribute('normal'), 1), indices);
+    geometry.setAttribute('stoneBluff', new THREE.BufferAttribute(bluff, 1));
+  }
   geometry.setAttribute('stoneMossTint', constant(moss));
   geometry.setAttribute('stoneLichenTint', constant(lichen));
   geometry.setAttribute('stoneOrigin', constant(origin));
@@ -69,7 +82,8 @@ export async function loadRockPack(source: string | URL | Uint8Array): Promise<R
     data = new Uint8Array(await response.arrayBuffer());
   }
   const { info, levels, collision, walkable } = await readRockPack(data);
-  const built = levels.map((meshes, index) => ({ ...info.levels[index], parts: meshes.map(toPart) }));
+  const settled = info.recipe.stages.some(({ kind, enabled }) => enabled && LYING.includes(kind));
+  const built = levels.map((meshes, index) => ({ ...info.levels[index], parts: meshes.map((mesh) => toPart(mesh, settled)) }));
   return {
     info,
     levels: built,

@@ -8,7 +8,7 @@ import { scatterTrees, type TreeSettings } from '../src/dressing/TreeScatter';
 import { duneHeight } from '../src/floor/Dunes';
 import { shoreDepth } from '../src/floor/Shore';
 import { SNOW_PRESETS } from '../src/stones/presets/snow';
-import { MANTLE_MARK } from '../src/world/stones/StoneMantle';
+import { isSnow } from '../src/world/stones/StoneMantle';
 import { generateFormation } from '../src/world/stones/formation/FormationMesh';
 
 const TRIANGLE_BUDGET = 200_000;
@@ -36,7 +36,7 @@ describe('snow scenes', () => {
     const controls = { ...FORMATION_CONFIG.kinds[archetype].defaults, ...formation };
     const { pieces } = generateFormation(archetype, seed, controls);
     expect(pieces.reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0)).toBeLessThan(TRIANGLE_BUDGET);
-    expect(pieces.some(({ mesh }) => mesh.mosses[0] === MANTLE_MARK.snow)).toBe(true);
+    expect(pieces.some(({ mesh }) => isSnow(mesh.mosses[0]))).toBe(true);
   });
 
   it('bares steep sides as snow slips', () => {
@@ -44,7 +44,7 @@ describe('snow scenes', () => {
       generateFormation('snowy-knolls', 3, {
         ...FORMATION_CONFIG.kinds['snowy-knolls'].defaults, rubble: 0, columns: 4, detail: 0.5, snowSlip
       }).pieces
-        .filter(({ mesh }) => mesh.mosses[0] === MANTLE_MARK.snow)
+        .filter(({ mesh }) => isSnow(mesh.mosses[0]))
         .reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
     expect(coverAt(0.4)).toBeLessThan(coverAt(0));
   });
@@ -54,7 +54,7 @@ describe('snow scenes', () => {
       const { pieces } = generateFormation('hero-cliff', 5, {
         ...FORMATION_CONFIG.kinds['hero-cliff'].defaults, moss: 0, cushion: 0, detail: 0.85, snowpack: 0.35, snowTidy
       });
-      const lies = ({ mesh }: (typeof pieces)[number]): boolean => mesh.mosses[0] === MANTLE_MARK.snow;
+      const lies = ({ mesh }: (typeof pieces)[number]): boolean => isSnow(mesh.mosses[0]);
       const triangles = (some: typeof pieces): number => some.reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
       return { snow: triangles(pieces.filter(lies)), rock: triangles(pieces.filter((piece) => !lies(piece))) };
     };

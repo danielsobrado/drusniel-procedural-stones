@@ -199,7 +199,8 @@ from a new viewpoint, 5-8.5 three times. Changed after that and not judged again
 Camp, still open: the rock is a clump on a plain where a mountainside should run out of the picture; a near-black main face without big planes; blue-grey plinths
 under the cabins; a pale faceted block at the foot of the right-hand steps; hardly any talus. Cave, still open: the back wall closes the space, so it needs arches
 and a dark passage in mist; ribs hardly show on pillars in the dark; crystals are stubby and evenly bright.
-`Fine` meshes help most on rock; snow edges stay a little angular from close by, as every corner has to stay in its own cell for mining.
+After a report from the owner: snow on rock no longer ends along triangles (`StoneBluff.ts`: slope of the place; `DrawnRock.ts`: layers fray out near the drawn rock).
+Still angular from close by: thin fins of rock between gullies, and rock corners that stick out of deep snow. `Fine` meshes help there.
 
 ## Open engineering work
 

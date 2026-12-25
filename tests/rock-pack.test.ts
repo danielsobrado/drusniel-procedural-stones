@@ -97,7 +97,7 @@ describe('packed rocks on stage', () => {
     const material = createRockMaterial(recipe, { packed: true });
     const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
     material.onBeforeCompile(shader as never, undefined as never);
-    expect(shader.vertexShader).not.toMatch(/attribute float stone/);
+    expect(shader.vertexShader).not.toMatch(/attribute float stone(?!Bluff)/);
     expect(shader.vertexShader).toContain('(transformed + stoneOrigin)');
     expect(shader.vertexShader).toContain('instanceMatrix');
     expect(shader.fragmentShader).not.toContain('normalMatrix * stoneTilt');

@@ -466,10 +466,11 @@ export interface FormationConfig {
 }
 
 const authored = data as unknown as FormationConfig;
-const { layouts, mantles, pillow, tidy, kinds: massed } = massings as unknown as {
+const { layouts, mantles, pillow, tidy, fringe, kinds: massed } = massings as unknown as {
   readonly mantles: Readonly<Record<MantleKind, MantleForm>>;
   readonly pillow: PillowForm;
   readonly tidy: { readonly detail: number; readonly scrap: number };
+  readonly fringe: { readonly reach: number; readonly share: number };
   readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
@@ -501,6 +502,7 @@ export const MANTLES: Readonly<Record<MantleKind, MantleForm>> = mantles;
 export const SNOW_PILLOW: PillowForm = pillow;
 
 export const SNOW_TIDY = tidy;
+export const SNOW_FRINGE = fringe;
 
 /** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
 export function torLayoutOf(id: FormationId): TorLayoutConfig {

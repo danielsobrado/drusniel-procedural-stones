@@ -2,6 +2,7 @@ import {
   FORMATION_CONFIG,
   MANTLES,
   SNOW_PILLOW,
+  SNOW_FRINGE,
   SNOW_TIDY,
   isCaveId,
   torLayoutOf,
@@ -28,8 +29,9 @@ import { planFormation, type FormationStand } from './FormationLayout';
 import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
 import { meshField, softly, type FacetNet, type SolidField } from './DualContour';
+import { heightOver, type DrawnMesh } from './DrawnRock';
 import { MantleField, settleMantle, type RockDistance } from './MantleField';
-import { MANTLE_MARK } from '../StoneMantle';
+import { FRAYED, MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
 import type { TrailBody, TrailWork } from '../trails/TrailWork';
 import { shapeRock, type RockWork } from '../carve/RockWork';
@@ -413,6 +415,15 @@ function mantleOver<Part>(
   return { solid: kind === 'snow' ? softly(solid, SNOW_ROUNDS) : solid, cell: form.cell };
 }
 
+/** Mark where a layer of snow comes close to the rock, so that its border need not follow its triangles. */
+function frayed(mesh: StoneMeshData, height: RockDistance, reach: number): StoneMeshData {
+  const mosses = mesh.mosses.map((mark, vertex) => {
+    const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
+    return mark - FRAYED * (1 - clamp01(height(x, y, z) / reach));
+  });
+  return { ...mesh, mosses };
+}
+
 /** The part of a moss or snow layer over one body that shows above the rock. */
 function meshMantle<Part>(kind: MantleKind, body: RockBody<Part>, seed: number, controls: FormationControls): GridMesh {
   const { field, around, floor, coarse } = body;
@@ -441,12 +452,14 @@ export function dressMantle(kind: MantleKind, mesh: CreasedMesh, around: Omit<Su
 
 /** Every moss and snow layer that the controls ask for. */
 function layMantles<Part>(
-  bodies: readonly RockBody<Part>[], around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>, controls: FormationControls
+  bodies: readonly RockBody<Part>[], drawn: readonly DrawnMesh[], around: Omit<Surroundings, 'moss' | 'openGround' | 'bedding'>, controls: FormationControls
 ): FormationPiece[] {
   const kinds: MantleKind[] = [
     ...(controls.cushion > 0 ? (['moss'] as const) : []),
     ...(controls.snowpack > 0 ? (['snow'] as const) : [])
   ];
+  const reach = Math.min(SNOW_FRINGE.reach, controls.snowpack * SNOW_FRINGE.share);
+  const height = controls.snowpack > 0 ? heightOver(drawn, reach) : undefined;
   return kinds.flatMap((kind) =>
     bodies
       .map((body, place) => ({ place, mesh: meshMantle(kind, body, around.seed + place, controls) }))
@@ -455,7 +468,7 @@ function layMantles<Part>(
         part: 'block' as const,
         place,
         grid: mesh.grid && { ...mesh.grid, mantle: kind },
-        mesh: dressMantle(kind, mesh, around)
+        mesh: kind === 'snow' && height !== undefined ? frayed(dressMantle(kind, mesh, around), height, reach) : dressMantle(kind, mesh, around)
       }))
   );
 }
@@ -502,6 +515,7 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls,
         floor: -buried,
         coarse: coarsenessOf(field)
       })),
+      pieces.map(({ mesh }) => mesh),
       { index, seed, height },
       controls
     ),
@@ -568,6 +582,7 @@ export function generateFormation(
       floor: -FORMATION_CONFIG.mesh.buriedDepth,
       coarse: 1
     })),
+    meshes.map(({ mesh }) => mesh),
     { index: around, seed, height },
     controls
   );

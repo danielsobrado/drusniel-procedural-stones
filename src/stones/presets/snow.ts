@@ -122,7 +122,7 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     source: { pieces: ['blockWall', 'crackedCliff', 'perchedSlab', 'rustBoulder', 'roundBoulder', 'flatStone', 'wedgeStone'] },
     ambience: 'snow-gulch',
     view: { azimuth: 19, elevation: 2, distance: 31, target: [1.6, 5.7, 8], fov: 45 },
-    formation: { height: 15, detail: 0.45, terraces: 0.75, gullies: 0.8, rubble: 1.4, snowpack: 0.19, snowPillow: 0.45, snowSlip: 0.04, snowTidy: 1, moss: 0 },
+    formation: { height: 15, detail: 0.6, terraces: 0.75, gullies: 0.8, rubble: 1.4, snowpack: 0.19, snowPillow: 0.45, snowSlip: 0.04, snowTidy: 1, moss: 0 },
     floor: { ...DRIFTED_GROUND, relief: 0.8, berm: 0.45, bermWidth: 1.4, blendHeight: 0.4, windBearing: 292, drift: 1, driftReach: 3.5, cover: 1.5, coverSize: 1.4, growth: 'winter', trees: 0.6, treeStart: 0.75, treeSize: 1.3, treeBearing: 180, treeArc: 300, treeSnow: 0.5 },
     snow: { kind: 'wet', tracks: 'thawed', tone: 0.76, fluff: 0.6, swell: 1, sparkle: 0.3, sheen: 0.3, trackDepth: 0.24, trackBearing: 20, trackAside: 0.02, trackBend: 0.55, rim: 1, clumps: 1, slush: 0.8, melt: 0.9 },
     scene: { size: 2.2 },
@@ -132,7 +132,7 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     stages: {
       texture: { enabled: true, params: { strength: 0.9, tint: 0.1, normalStrength: 1, size: 3.6, detail: 0.6 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.4, streaks: 0.8, crust: 0, cavity: 1, zones: 0, grit: 0.3, cracks: 0.4, scale: 2.6 } },
-      snow: { enabled: true, params: { amount: 0.62, skirt: 0, wind: 292, thickness: 0.05, tatter: 0.3, patchSize: 3.2, cling: 1 } },
+      snow: { enabled: true, params: { amount: 0.72, skirt: 0, wind: 292, thickness: 0.05, tatter: 0.3, patchSize: 3.2, cling: 1 } },
       'moss-lichen': { enabled: false }
     }
   },

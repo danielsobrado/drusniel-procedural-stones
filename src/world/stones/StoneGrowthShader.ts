@@ -52,6 +52,8 @@ varying float vStoneWeathering;
 attribute float stoneBedding;
 varying float vStoneBedding;
 attribute float stoneMoss;
+attribute float stoneBluff;
+varying float vStoneBluff;
 attribute float stoneLichen;
 attribute float stoneGrowthSeed;
 attribute vec3 stoneGrowthPosition;
@@ -76,6 +78,7 @@ vStoneWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vStoneWorldNormal = mat3(modelMatrix) * objectNormal;
 vStoneMoss = clamp(stoneMoss, 0.0, 1.0);
 vStoneMantle = stoneMoss - vStoneMoss;
+vStoneBluff = stoneBluff;
 vStoneOcclusion = stoneOcclusion;
 vStoneLichen = stoneLichen;
 vStoneGrowthSeed = stoneGrowthSeed;
@@ -145,6 +148,7 @@ varying vec3 vStoneGrowthPosition;
 varying vec3 vStoneMossColor;
 varying vec3 vStoneLichenColor;
 varying float vStoneMantle;
+varying float vStoneBluff;
 
 float stoneGrowthHash(vec2 p) {
   vec3 p3 = fract(p.xyx * 0.1031);

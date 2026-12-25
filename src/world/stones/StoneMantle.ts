@@ -4,6 +4,13 @@
  */
 export const MANTLE_MARK = { moss: 2, snow: -1 } as const;
 
+/** How much further a mark goes where a layer of snow thins out to nothing: the material frays its border there. */
+export const FRAYED = 1;
+
+export function isSnow(mark: number): boolean {
+  return mark <= MANTLE_MARK.snow && mark >= MANTLE_MARK.snow - FRAYED;
+}
+
 /** Marks ground that feet keep clear of snow. */
 export const TRODDEN_MARK = -4;
 

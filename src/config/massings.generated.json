@@ -44,8 +44,12 @@
     "round": 0.8
   },
   "tidy": {
-    "detail": 0.65,
+    "detail": 0.6,
     "scrap": 1.6
+  },
+  "fringe": {
+    "reach": 0.16,
+    "share": 0.7
   },
   "layouts": {
     "cleft-crag": {

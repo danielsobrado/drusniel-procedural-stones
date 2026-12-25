@@ -6,7 +6,7 @@ import { resolveSheeting, resolveSnow } from '../src/stones/StoneLayerSettings';
 import { createDefaultStages } from '../src/stones/StoneStages';
 import { WORLD_PRESETS } from '../src/stones/presets/worlds';
 import { stoneLayerDefines, type StoneLayers } from '../src/world/stones/StoneLayerShader';
-import { MANTLE_MARK } from '../src/world/stones/StoneMantle';
+import { isSnow, MANTLE_MARK } from '../src/world/stones/StoneMantle';
 import { generateFormation } from '../src/world/stones/formation/FormationMesh';
 
 const TRIANGLE_BUDGET = 200_000;
@@ -36,9 +36,9 @@ describe('composed worlds', () => {
   });
 
   it.each([
-    ['cushion', 'stepped-blocks', MANTLE_MARK.moss],
-    ['snowpack', 'cleft-crag', MANTLE_MARK.snow]
-  ] as const)('lays a %s over %s as meshes of its own', (control, id, mark) => {
+    ['cushion', 'stepped-blocks', (mark: number) => mark === MANTLE_MARK.moss],
+    ['snowpack', 'cleft-crag', isSnow]
+  ] as const)('lays a %s over %s as meshes of its own', (control, id, marked) => {
     const controls = { ...FORMATION_CONFIG.kinds[id].defaults, columns: 2, rubble: 0, detail: 0.5 };
     const build = (depth: number) => generateFormation(id, 3, { ...controls, [control]: depth }).pieces;
     const bare = build(0);
@@ -49,7 +49,7 @@ describe('composed worlds', () => {
     );
     const mantles = covered.slice(bare.length);
     expect(mantles.length).toBeGreaterThan(0);
-    expect(mantles.every(({ mesh }) => mesh.mosses.every((moss) => moss === mark))).toBe(true);
+    expect(mantles.every(({ mesh }) => mesh.mosses.every(marked))).toBe(true);
   });
 
   it('grows snow from torn patches into pillows on every kind of formation', () => {
@@ -58,7 +58,7 @@ describe('composed worlds', () => {
         ...FORMATION_CONFIG.kinds[id].defaults, rubble: 0, detail: 0.4, snowpack, snowPillow
       });
       return pieces
-        .filter(({ mesh }) => mesh.mosses[0] === MANTLE_MARK.snow)
+        .filter(({ mesh }) => isSnow(mesh.mosses[0]))
         .reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
     };
     expect(coverOf('mossy-ledges', 1, 0)).toBe(0);

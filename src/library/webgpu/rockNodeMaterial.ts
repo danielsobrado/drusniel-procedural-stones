@@ -83,6 +83,8 @@ export function createRockNodeMaterial(recipe: unknown, { textures, ground }: Ro
     local: normalize(varying(normalGeometry)).toVar() as unknown as Vec3,
     normal,
     up: normal.y,
+    // Snow and ice together would need more vertex buffers than every device has.
+    bluff: (snow || dust) && !ice ? varying(attribute<'float'>('stoneBluff', 'float')).toVar() : float(0),
     pixel: length(fwidth(point)).toVar(),
     level: unshare('growth', growth.y),
     occlusion: base.a,
@@ -106,6 +108,7 @@ export function createRockNodeMaterial(recipe: unknown, { textures, ground }: Ro
     grain: float(0.5),
     moss: float(0),
     cover: float(0),
+    lost: float(0),
     metal: float(0),
     shine: float(0)
   };
@@ -141,6 +144,7 @@ export function createRockNodeMaterial(recipe: unknown, { textures, ground }: Ro
   material.colorNode = face.color;
   material.roughnessNode = clamp(mix(face.roughness, float(nodes.wetRoughness), wet.mul(0.8)), 0.05, 1);
   material.metalnessNode = face.metal;
+  if (snow) material.maskNode = face.lost.lessThanEqual(0);
   material.emissiveNode = face.glow;
   material.aoNode = mix(float(nodes.leastSky), float(1), clamp(face.open, 0, 1));
   const leaning = normalize(normalViewGeometry.add(turnBetween(face.tilt, body, positionView)));

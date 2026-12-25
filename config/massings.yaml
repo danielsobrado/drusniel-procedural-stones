@@ -15,7 +15,10 @@ mantles:
 # Deep, settled snow; roll, bridge and round grow with its depth.
 pillow: { cell: 0.15, hold: [0.2, 0.7], fray: 0.06, lumps: 0.22, lump: 1.5, roll: 0.9, bridge: 0.9, round: 0.8 }
 # Snow at its tidiest: the least detail of its mesh, and the level area in square metres below which a scrap is dropped.
-tidy: { detail: 0.65, scrap: 1.6 }
+tidy: { detail: 0.6, scrap: 1.6 }
+
+# Where snow thins out, its border is drawn by the material: from this height over the rock, at most this share of the depth.
+fringe: { reach: 0.16, share: 0.7 }
 
 layouts:
   cleft-crag:

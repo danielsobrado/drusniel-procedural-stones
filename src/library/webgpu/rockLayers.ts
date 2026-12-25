@@ -219,9 +219,9 @@ export function layGrowth(face: RockFace, site: RockSite, carpet: StoneCarpet): 
   }
 }
 
-export function layDust(face: RockFace, { up }: RockSite, { amount, coverage }: StoneDust, ground?: Vec3): void {
+export function layDust(face: RockFace, { up, bluff }: RockSite, { amount, coverage }: StoneDust, ground?: Vec3): void {
   const edge = 1.15 + (0.1 - 1.15) * coverage;
-  const signal = up.add(float(0.5).sub(face.relief).mul(0.7)).add(noise(positionWorld.mul(3.1)).sub(0.5).mul(0.5));
+  const signal = up.sub(bluff).add(float(0.5).sub(face.relief).mul(0.7)).add(noise(positionWorld.mul(3.1)).sub(0.5).mul(0.5));
   const dust = smoothstep(edge, edge + 0.35, signal).mul(amount).toVar();
   face.color = mix(face.color, ground ?? vec3(0.24, 0.19, 0.13), dust.mul(0.85)).toVar();
   face.roughness = mix(face.roughness, float(0.96), dust);
@@ -258,7 +258,9 @@ export function layWater(face: RockFace, { wet }: RockSite): void {
   face.color = face.color.mul(mix(float(1), float(SETTINGS.wetDarken), wet)).toVar();
 }
 
-export function laySnow(face: RockFace, { normal, up, pixel, mantle }: RockSite, { amount, tatter, patchSize, cling, wind, thickness }: StoneSnow): void {
+export function laySnow(face: RockFace, { normal, up: raw, bluff, pixel, mantle }: RockSite, { amount, tatter, patchSize, cling, wind, thickness }: StoneSnow): void {
+  // Snow goes by the slope of the place, not of a single face.
+  const up = raw.sub(bluff).toVar();
   const facing = dot(normal.xz, vec2(wind.x, wind.y)).toVar();
   const [lee, scour] = [clamp(facing, 0, 1), clamp(facing.negate(), 0, 1)];
   const hollow = float(0.5).sub(face.relief).toVar();
@@ -288,7 +290,7 @@ export function laySnow(face: RockFace, { normal, up, pixel, mantle }: RockSite,
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.
     face.color = face.color.mul(smoothstep(-0.14, soft.negate(), inside).mul(holds).mul(0.45).oneMinus());
     const rim = smoothstep(0, soft, inside).mul(smoothstep(soft, 0.24, inside).oneMinus()).mul(clamp(mantle.negate(), 0, 1).oneMinus());
-    tone = tone.mul(tinted([0.72, 0.79, 0.9], rim)).mul(mix(vec3(0.62, 0.72, 0.88), vec3(1), smoothstep(-0.2, 0.6, up)));
+    tone = tone.mul(tinted([0.72, 0.79, 0.9], rim)).mul(mix(vec3(0.62, 0.72, 0.88), vec3(1), smoothstep(-0.2, 0.6, raw)));
   } else {
     const drift = noise(positionWorld.mul(2.3)).mul(0.65).add(noise(positionWorld.mul(7.9)).mul(0.35)).sub(0.5);
     const start = float(0.58 + (1 - amount) * 0.36).sub(lee.mul(0.1)).add(scour.mul(0.09)).toVar();
@@ -296,6 +298,10 @@ export function laySnow(face: RockFace, { normal, up, pixel, mantle }: RockSite,
   }
   // Layers of snow are marked in the mesh; trodden ground is kept clear.
   const layer = clamp(mantle.negate(), 0, 1).mul(trodden.oneMinus()).mul(sheltered.oneMinus());
+  // Where the layer thins out it ends in a frayed line of its own, whatever its triangles.
+  const fringe = clamp(mantle.negate().sub(1), 0, 1).mul(layer);
+  const frill = noise(positionWorld.mul(3.7).add(11)).mul(0.5).add(noise(positionWorld.mul(9)).mul(0.32)).add(noise(positionWorld.mul(24)).mul(0.18));
+  face.lost = fringe.sub(frill.mul(0.85)).sub(0.2);
   const lies = max(cap.mul(trodden.mul(0.94).oneMinus()).mul(sheltered.oneMinus()), layer).toVar();
   face.color = mix(face.color, tone, lies).toVar();
   face.roughness = mix(face.roughness, float(0.72), lies);

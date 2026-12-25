@@ -477,7 +477,7 @@ export const STONE_COVER_COLOR = `
 #ifdef STONE_DUST
 {
   float dustNoise = stoneNoise3(vStoneWorldPosition * 3.1);
-  float dustSignal = stoneUp + (0.5 - stoneRelief) * 0.7 + (dustNoise - 0.5) * 0.5;
+  float dustSignal = stoneUp - vStoneBluff + (0.5 - stoneRelief) * 0.7 + (dustNoise - 0.5) * 0.5;
   float dustEdge = mix(1.15, 0.1, uStoneDustCoverage);
   float dust = smoothstep(dustEdge, dustEdge + 0.35, dustSignal) * uStoneDustAmount;
   #ifdef STONE_FLOOR
@@ -519,6 +519,8 @@ export const STONE_COVER_COLOR = `
 
 #ifdef STONE_SNOW
 {
+  // Snow goes by the slope of the place, not of a single face.
+  float snowUp = stoneUp - vStoneBluff;
   float snowNoise = stoneNoise3(vStoneWorldPosition * 2.3) * 0.65 +
     stoneNoise3(vStoneWorldPosition * 7.9) * 0.35 - 0.5;
   float snowFacing = dot(normalize(vStoneWorldNormal).xz, uStoneSnowWind);
@@ -526,7 +528,7 @@ export const STONE_COVER_COLOR = `
   float snowScour = clamp(-snowFacing, 0.0, 1.0);
   float snowHollow = 0.5 - stoneRelief;
   float snowStart = 0.58 + (1.0 - uStoneSnowAmount) * 0.36 - snowLee * 0.1 + snowScour * 0.09;
-  float snowSignal = stoneUp + snowHollow * 0.45 + snowNoise * 0.38;
+  float snowSignal = snowUp + snowHollow * 0.45 + snowNoise * 0.38;
   float snowCap = smoothstep(snowStart, snowStart + 0.12, snowSignal) *
     smoothstep(0.02, 0.2, uStoneSnowAmount);
   #ifdef STONE_SNOW_TATTER
@@ -544,16 +546,16 @@ export const STONE_COVER_COLOR = `
     float crisp = 1.0 - smoothstep(0.003, 0.012, stonePixel);
     float rough = snowHollow * 0.12 * uStoneSnowHabit.z * crisp;
     float hold = (stoneLedge * 0.42 + (1.0 - stoneOpen) * 0.16) * uStoneSnowHabit.z;
-    float torn = smoothstep(-0.05, 1.0, stoneUp) + snowScour * 0.06 - snowLee * 0.04 +
-      (rough + hold) * smoothstep(0.0, 0.4, stoneUp) +
+    float torn = smoothstep(-0.05, 1.0, snowUp) + snowScour * 0.06 - snowLee * 0.04 +
+      (rough + hold) * smoothstep(0.0, 0.4, snowUp) +
       ((broad - 0.5) * 1.1 + (streaks - 0.5) * 0.3 * near) * uStoneSnowHabit.x;
     float tornEdge = mix(1.5, 0.45, uStoneSnowAmount);
     float inside = torn - tornEdge;
     float soft = mix(0.09, 0.035, near);
     // Grain may fray a patch, but scatters no specks beyond it.
-    float calm = torn - rough * smoothstep(0.0, 0.4, stoneUp) - (streaks - 0.5) * 0.3 * near * uStoneSnowHabit.x;
+    float calm = torn - rough * smoothstep(0.0, 0.4, snowUp) - (streaks - 0.5) * 0.3 * near * uStoneSnowHabit.x;
     inside = min(inside, calm - tornEdge);
-    float lying = smoothstep(0.02, 0.22, stoneUp);
+    float lying = smoothstep(0.02, 0.22, snowUp);
     snowCap = smoothstep(-soft, soft, inside) * lying;
     // Thin rime lets the rock show through round every patch.
     snowCap = max(snowCap, smoothstep(-0.22, 0.0, inside) * lying * (0.12 + 0.3 * smoothstep(0.45, 0.7, streaks)));
@@ -563,6 +565,12 @@ export const STONE_COVER_COLOR = `
     stoneHeight = mix(stoneHeight, 0.0, snowCap) + uStoneSnowThickness * mix(0.4, 1.0, crisp) * smoothstep(-soft, 0.2, inside) * lying *
       (0.75 + 0.25 * stoneNoise3(vStoneWorldPosition * 3.1));
     float mantle = clamp(-vStoneMantle, 0.0, 1.0) * step(-2.5, vStoneMantle);
+    // Where the layer thins out it ends in a frayed line of its own, whatever its triangles.
+    float fringe = clamp(-vStoneMantle - 1.0, 0.0, 1.0) * mantle;
+    if (fringe > 0.0) {
+      float frill = stoneNoise3(vStoneWorldPosition * 3.7 + 11.0) * 0.5 + stoneNoise3(vStoneWorldPosition * 9.0) * 0.32 + stoneNoise3(vStoneWorldPosition * 24.0) * 0.18;
+      if (fringe > 0.2 + frill * 0.85) discard;
+    }
     snowCap = mix(snowCap, 1.0, mantle);
     snowShade *= 1.0 - mantle;
     stoneHeight = mix(stoneHeight, 0.02 * snowNoise, mantle);
@@ -586,8 +594,8 @@ export const STONE_COVER_COLOR = `
       sqrt(uStoneSnowAmount) * uStoneSnowSkirt
   );
   float snowSkirt = (1.0 - smoothstep(snowSkirtTop - 0.044, snowSkirtTop, snowLevel)) *
-    smoothstep(-0.4, 0.2, stoneUp) * smoothstep(0.2, 0.5, uStoneSnowAmount);
-  float snowCrack = smoothstep(0.3, 0.5, snowHollow) * smoothstep(-0.05, 0.5, stoneUp) *
+    smoothstep(-0.4, 0.2, snowUp) * smoothstep(0.2, 0.5, uStoneSnowAmount);
+  float snowCrack = smoothstep(0.3, 0.5, snowHollow) * smoothstep(-0.05, 0.5, snowUp) *
     uStoneSnowAmount * (1.0 - snowScour * 0.42);
   #ifdef STONE_SNOW_TATTER
     snowCrack = 0.0;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PartMaterial } from '../rockScene';
 import type { StoneSurfaceData } from '../../stones/StoneSurface';
+import { measureBluff } from '../../world/stones/StoneBluff';
 import type { StoneMeshData } from '../../world/stones/StoneGeometry';
 
 function finalizeGeometry(
@@ -52,6 +53,7 @@ export function createStoneAssetGeometry(asset: {
   geometry.setAttribute('stoneBedding', new THREE.BufferAttribute(surface.bedding, 1));
   geometry.setAttribute('stoneWeathering', new THREE.BufferAttribute(surface.weathering, 1));
   geometry.setAttribute('stoneMoss', new THREE.BufferAttribute(surface.moss, 1));
+  geometry.setAttribute('stoneBluff', new THREE.BufferAttribute(measureBluff(mesh.positions, mesh.normals, mesh.indices), 1));
   geometry.setAttribute('stoneLichen', new THREE.BufferAttribute(surface.lichen, 1));
   geometry.setAttribute('stoneGrowthSeed', new THREE.BufferAttribute(surface.growthSeed, 1));
   geometry.setAttribute(
