@@ -12,12 +12,12 @@ kinds:
     sliders: { width: Width, height: Length, depth: Depth, turn: Lean }
   opening:
     label: Opening
-    hint: Tap the rock for a cave mouth. Make it deeper and it comes out on the other side.
+    hint: Tap the rock for a cave mouth. Suggest digs a way through where the rock is thin.
     start: { width: 2.6, height: 3, depth: 5, turn: 0 }
     sliders: { width: Width, height: Height, depth: Depth }
   ledge:
     label: Ledge
-    hint: Tap a wall for level ground to stand on.
+    hint: Tap a wall for level ground to stand on. Suggest cuts a way up in jumps.
     start: { width: 5, height: 2.6, depth: 2.4, turn: 0 }
     sliders: { width: Width, height: Headroom, depth: Depth }
   plateau:
@@ -43,6 +43,6 @@ fall: 0.03
 suggest:
   rays: 72
   top: 0.85
-  climb: { rise: 0.85, headroom: 2.4, width: 3.4, depth: 1.9, most: 12, inset: 0.4, step: [1.6, 4.2], behind: 0.6, starts: 20, seen: 1.6 }
+  climb: { rise: 0.85, headroom: 2.4, width: 3.4, depth: 1.9, most: 12, inset: 0.4, step: [2.7, 4.4], behind: 0.6, starts: 20, seen: 1.6 }
   crack: { count: 3, apart: 3 }
   opening: { longest: 26, beyond: 1.5, foot: 0.05 }

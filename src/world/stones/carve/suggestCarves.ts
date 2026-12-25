@@ -61,8 +61,13 @@ function climbFrom(rock: ScannedRock, start: number, round: 1 | -1): Carve[] {
     const faces = (before === undefined ? [0] : Array.from({ length: Math.ceil(rays / 3) }, (_, turn) => (round * (turn + 1) * Math.PI * 2) / rays))
       .map((turn) => faceAt(rock, angle + turn, floor + inset))
       .filter((face) => {
-        const away = before === undefined || face === undefined ? near : Math.hypot(face.point[0] - before[0], face.point[2] - before[2]);
-        return face !== undefined && face.solid > depth + behind && away >= near && away <= far;
+        if (face === undefined || face.solid < depth + behind) {
+          return false;
+        }
+        const away = ([x, , z]: CarvePoint): number => Math.hypot(face.point[0] - x, face.point[2] - z);
+        // Room over a lower ledge would take the floor from under one that stands too near to it.
+        const clear = carves.every(({ at }) => floor - at[1] >= headroom || away(at) >= near);
+        return clear && (before === undefined || away(before) <= far);
       });
     const [face] = faces;
     if (face === undefined) {

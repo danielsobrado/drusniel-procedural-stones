@@ -1,12 +1,20 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
 import { CARVE_KINDS, CARVING_CONFIG } from '../src/config/carvingConfig';
 import { FORMATION_CONFIG } from '../src/config/formationConfig';
+import { LAB_CONFIG } from '../src/config/labConfig';
+import { WALK_CONFIG } from '../src/config/walkConfig';
 import { createRockRecipe, normalizeRockRecipe, serializeRockRecipe } from '../src/library/index';
+import { CollisionWorld } from '../src/walk/CollisionWorld';
+import { buildSceneCollision } from '../src/walk/CourseBuilder';
+import { WalkerBody, type WalkerSettings } from '../src/walk/WalkerBody';
 import { carveAt, carvesAtSize, normalizeCarves, type Carve } from '../src/world/stones/carve/Carve';
 import { CarveField } from '../src/world/stones/carve/CarveField';
 import { suggestCarves, type RockHit, type ScannedRock } from '../src/world/stones/carve/suggestCarves';
 import { generateFormation } from '../src/world/stones/formation/FormationMesh';
+
+const CLIMBED = 'canyon-wall';
 
 /** A round tower, as rays find it. */
 const tower = (thick: number, height: number): ScannedRock => ({
@@ -123,5 +131,53 @@ describe('a carved formation', () => {
       }, 0);
     const [before, after] = [inside(whole), inside(surface(id, [carve]))];
     expect(after).toBeLessThanOrEqual(before * 0.1);
+  });
+});
+
+describe('a way up', () => {
+  it('can be climbed on foot', () => {
+    const { defaults } = FORMATION_CONFIG.kinds[CLIMBED];
+    const meshesOf = (carves: readonly Carve[]): THREE.Mesh[] =>
+      generateFormation(CLIMBED, 7, { ...defaults, detail: 0.6, ...(carves.length > 0 && { carves }) }).pieces.map(({ mesh: { positions, indices } }) =>
+        new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(new Uint32Array(indices), 1))));
+    const whole = meshesOf([]);
+    whole.forEach(({ geometry }) => geometry.computeVertexNormals());
+    const caster = new THREE.Raycaster();
+    const box = whole.reduce((sum, mesh) => sum.expandByObject(mesh), new THREE.Box3());
+    const way = suggestCarves('ledge', {
+      radius: Math.min(12, box.max.x),
+      height: box.max.y,
+      facing: 0,
+      cast: (from, to) => [[from, to], [to, from]].flatMap(([start, end]) => {
+        const origin = new THREE.Vector3(...start);
+        caster.set(origin, new THREE.Vector3(...end).sub(origin).normalize());
+        return caster.intersectObjects(whole, false);
+      })
+        .sort((a, b) => a.point.distanceTo(new THREE.Vector3(...from)) - b.point.distanceTo(new THREE.Vector3(...from)))
+        .map(({ point, face }) => ({ point: point.toArray(), normal: face!.normal.toArray() }))
+    }, 1);
+    expect(way.length).toBeGreaterThanOrEqual(4);
+    const settings = { ...WALK_CONFIG.walker, ...Object.fromEntries(Object.entries(LAB_CONFIG.walk).map(([key, range]) => [key, range.default])) } as unknown as WalkerSettings;
+    const world = new CollisionWorld(buildSceneCollision(meshesOf(way), 12).collision);
+    const body = new WalkerBody(world, settings);
+    const stands = way.map(({ at: [x, y, z], yaw, depth }): THREE.Vector3 => {
+      const into = THREE.MathUtils.degToRad(yaw);
+      return new THREE.Vector3(x + (Math.sin(into) * depth) / 2, y, z + (Math.cos(into) * depth) / 2);
+    });
+    body.teleport(stands[0].x, stands[0].y + 0.3, stands[0].z);
+    let climbed = 0;
+    for (const [index, stand] of stands.slice(1).entries()) {
+      body.teleport(stands[index].x, stands[index].y + 0.1, stands[index].z);
+      for (let frame = 0; frame < 420; frame += 1) {
+        const [dx, dz] = [stand.x - body.feet.x, stand.z - body.feet.z];
+        const away = Math.hypot(dx, dz);
+        if (away < 0.7 && body.grounded && Math.abs(body.feet.y - stand.y) < 0.35) {
+          climbed += 1;
+          break;
+        }
+        body.update(1 / 60, { x: dx / away, z: dz / away, run: false, jump: body.grounded && frame % 30 === 20 });
+      }
+    }
+    expect(climbed).toBeGreaterThanOrEqual(way.length - 2);
   });
 });
