@@ -48,8 +48,18 @@ export class CaveFloor {
     return lift - under + bank + bed + drift + rough * (0.6 + 0.4 * clamp01(away + 0.5)) * (1 - 0.7 * snow);
   }
 
+  /** How much light the ground gets beside walls and blocks, 0 to 1. */
+  public openness(x: number, z: number, blocks: readonly CaveStone[]): number {
+    const y = this.height(x, z);
+    let open = 0.25 + 0.75 * smooth(clamp01(this.cave.ice(x, y + 0.25, z) / 0.75));
+    for (const stone of blocks) {
+      open = Math.min(open, 0.3 + 0.7 * smooth(clamp01((Math.hypot(x - stone.x, z - stone.z) / stone.radius - 0.55) / 0.75)));
+    }
+    return open;
+  }
+
   public stones(): readonly CaveStone[] {
-    const { controls: { stones, blocks, length, frozen }, half } = this.cave;
+    const { controls: { stones, blocks, length, frozen, sculpt }, half } = this.cave;
     const random = StoneRandom.fromSeed(this.cave.seed).fork('cave-stones');
     const all: CaveStone[] = [];
     const add = (x: number, z: number, radius: number, sink: number, ice = 0): void => {
@@ -61,6 +71,18 @@ export class CaveFloor {
         });
       }
     };
+    // Broken rock lies in a row along the near bank, half buried, with rubble gathered round it.
+    for (let index = 0; sculpt > 0 && index < 7 * stones; index += 1) {
+      const z = half * (0.36 - index * 0.085) + random.signed(0.12);
+      const [middle, wide] = this.stream(z);
+      const [x, radius] = [middle - wide + 0.25 + random.signed(0.22), random.range(0.2, 0.46)];
+      add(x, z, radius, 0.02);
+      all[all.length - 1] = { ...all[all.length - 1], form: 1 + 2 * Math.floor(random.range(0, 3)) };
+      for (let near = 0; near < 9; near += 1) {
+        const [turn, away] = [random.range(0, Math.PI * 2), radius * random.range(0.9, 1.9)];
+        add(x + Math.cos(turn) * away, z + Math.sin(turn) * away, 0.03 + random.range(0, 1) ** 2 * 0.11, 0.05);
+      }
+    }
     // A string of larger stones along the near bank, thinning out into the water.
     for (let index = 0; index < 15 * stones; index += 1) {
       const z = -half * 0.75 + random.range(0, 1) * length * 0.62;
@@ -89,7 +111,7 @@ export class CaveFloor {
       const z = -half * 0.95 + random.range(0, 1) * length * 0.75;
       const [wide] = this.cave.section(z);
       const side = random.range(0, 1) < 0.5 ? -1 : 1;
-      add(this.cave.middle(z) + side * wide * random.range(0.62, 0.9), z, 0.14 + random.range(0, 1) ** 2 * 0.42, 0.3, 1);
+      add(this.cave.middle(z) + side * wide * random.range(0.62, 0.9), z, 0.14 + random.range(0, 1) ** 2 * 0.42, sculpt > 0 ? 0.08 : 0.3, 1);
     }
     return all;
   }

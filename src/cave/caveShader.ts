@@ -202,6 +202,7 @@ uniform vec4 uIceInside;
 /** Dirt near the floor, frost at the mouth, strength of the wet film, size of what is inside. */
 uniform vec4 uIceSkin;
 uniform float uIceSteps;
+uniform float uCaveSculpt;
 /** Where a point first stood; mining puts its own reading in its place. */
 vec3 vIceHome(vec3 p) { return p; }
 uniform float uCaveSnow;
@@ -266,10 +267,22 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   // Some stretches are washed smooth, others are full of cups.
   float worn = smoothstep(0.36, 0.6, iceMap(uIceStructure, home + 0.4, iceScale(9.0, 9.0)).a);
   float cupped = mix(0.15, 1.15, worn);
-  proud = clamp(proud + (cups.b - 0.42) * 0.6 * cupped * (1.0 - fresh), -1.0, 1.0);
+  bool carved = uCaveSculpt > 0.0;
+  // Milky, clear, and old dark ice lie side by side in great patches.
+  float milky = 0.0;
+  float dark = 0.0;
+  if (carved) {
+    vec3 z = home * vec3(0.23, 0.3, 0.23);
+    milky = smoothstep(0.52, 0.72, caveNoise(z.zy + z.x * 0.7 + 4.0) * 0.8 + caveNoise(home.zy * 0.9 + home.x) * 0.2);
+    dark = smoothstep(0.5, 0.7, caveNoise(z.zy * 1.1 + z.x * 0.9 + 21.0) * 0.8 + caveNoise(home.zy * 0.8 - home.x) * 0.2) * (1.0 - milky);
+  }
+  float relief = clamp(proud + (cups.b - 0.42) * 0.6 * cupped * (1.0 - fresh), -1.0, 1.0);
+  // What makes carved ice bright is light and thickness, not how far it stands out.
+  proud = carved ? relief * 0.22 : relief;
   vec3 slope = iceSlope(iceBend(home) + 0.6, iceScale(4.4, 4.4)) * cupped + iceSlope(home, iceScale(2.6, 2.6)) * 0.45 + iceSlope(home + 0.37, iceScale(0.83, 0.83)) * 0.28 * close;
   float speck = iceMap(uIceRipple, home, iceScale(0.83, 0.83)).a;
   float broad = iceMap(uIceStructure, iceBend(home), iceScale(4.7, 4.7)).a;
+  if (carved) slope *= 1.25;
   vec3 n = normalize(face - (slope - face * dot(slope, face)) * (1.0 - 0.5 * fresh));
   float facing = max(dot(n, -view), 0.02);
 
@@ -328,7 +341,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     vec3 lit = uCaveRoof * caveThrough(max(here.y * 0.62 - proud, 0.2) + deep * 2.0) * 0.95 + (uCaveMouth + uCaveGlow * 0.25) * here.z * (0.5 + 1.5 * ahead) + uCaveRoof * here.w * 0.6 + caveLampAt(p) * 0.35;
     wisp += (smoothstep(0.12, 0.85, thread.r) * 1.05 + thread.g * thread.g * 0.22) * lit * vec3(0.72, 0.98, 1.05) * exp(-layer_ * 0.75);
   }
-  wisp *= uIceInside.x * mix(0.12, 1.2, smoothstep(0.42, 0.6, broad)) * (1.0 - 0.7 * fresh);
+  wisp *= uIceInside.x * mix(0.12, 1.2, smoothstep(0.42, 0.6, broad)) * (1.0 - 0.7 * fresh) * (carved ? 0.2 : 1.0);
 
   vec4 behind = caveAt(p + bent * 2.4);
   light += left * uCaveRoof * caveThrough(behind.y + 2.3) * 0.55;
@@ -339,6 +352,13 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   light *= mix(vec3(1.0), vec3(0.16, 0.4, 0.6), hollow) * (1.0 + 0.7 * ridge);
   // Light travels inwards from the openings, so faces turned to them are the bright ones.
   light *= 0.5 + 0.75 * smoothstep(-0.7, 0.9, dot(n, toMouth) + 0.35 * n.y * here.w);
+  if (carved) {
+    // One side of every ledge and cup faces the light and the other lies in its own shade.
+    vec3 from = normalize(toMouth * (0.55 + 1.6 * sqrt(here.z)) + vec3(0.0, 0.55, 0.0) + vec3(0.0, 2.0, 0.0) * here.w);
+    float turnedTo = dot(n, from);
+    light *= mix(0.3, 1.75, smoothstep(-0.75, 0.85, turnedTo));
+    light += (uCaveMouth * here.z * 0.8 + uCaveRoof * (0.05 + here.w * 0.6)) * vec3(0.32, 0.55, 0.66) * pow(max(turnedTo, 0.0), 2.0) * (0.3 + 0.7 * milky);
+  }
   light *= clamp(1.0 + 1.5 * dot(n - face, normalize(toMouth + vec3(0.0, 0.7, 0.0))), 0.35, 1.8);
   light += uCaveMouth * here.z * max(dot(n, toMouth), 0.0) * vec3(0.09, 0.14, 0.17);
 
@@ -349,6 +369,13 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   // Thin, bright ice pales instead of glaring in one colour.
   float shine = dot(light, vec3(0.25, 0.5, 0.25));
   light = mix(light, vec3(shine) * vec3(0.82, 1.03, 1.07), smoothstep(0.5, 2.2, shine) * 0.62);
+  if (carved) {
+    // Milky ice is pale and even, old ice nearly black blue; the foot of a wall lies in shadow.
+    float pale = dot(light, vec3(0.25, 0.5, 0.25));
+    light = mix(light, (light * 0.35 + vec3(0.6, 0.98, 1.12) * pale * 0.75) * 1.12, milky * 0.75);
+    light *= mix(vec3(1.0), vec3(0.2, 0.32, 0.42), dark * 0.85);
+    light *= mix(0.4, 1.0, smoothstep(0.0, 0.55, p.y));
+  }
   light += hairline * 0.7 + wisp;
   // Broken faces are clean and clear, and bent like glass, with fine steps running out from the blow.
   if (fresh > 0.5) {
@@ -381,6 +408,11 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   dirt *= 0.7 + 0.5 * smoothstep(0.3, 0.6, iceMap(uIceStructure, home, iceScale(3.2, 0.6)).a);
   dirt = clamp(dirt + uIceSkin.x * smoothstep(0.35, 0.05, p.y) * 0.5, 0.0, 0.94) * (1.0 - fresh);
   vec3 grit = vec3(0.05, 0.046, 0.043) * (0.6 + 0.8 * speck) * (caveFall(p, n, here) + uCaveSunColor * sun * turned);
+  if (carved) {
+    float grain = smoothstep(0.62, 0.78, caveNoise(vec2(home.z, home.y) * 31.0) * 0.6 + caveNoise(vec2(home.x + home.z * 0.4, home.y) * 74.0) * 0.4);
+    dirt *= smoothstep(0.42, 0.62, caveNoise(vec2(home.z * 0.5 + home.x * 0.3, floor(bed) * 0.7)));
+    dirt = max(dirt, grain * uIceSkin.x * 0.8 * smoothstep(1.15, 0.1, p.y + broad * 0.5) * (1.0 - fresh));
+  }
   light = mix(light, grit, dirt);
 
   // Clear water over it all mirrors the openings.
@@ -407,6 +439,15 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   light += uCaveRoof * pow(max(back.y, 0.0), 10.0) * here.w * wet * (0.1 + bounce);
   float spark = pow(max(dot(back, uCaveSun), 0.0), 220.0) * 7.0 + pow(max(dot(back, uCaveSun), 0.0), 24.0) * 0.35;
   light += uCaveSunColor * spark * sun * wet * (0.1 + bounce);
+  if (carved) {
+    // A low sun shines through the thin rim of the mouth and strikes whatever faces it further in.
+    float low = clamp((uCaveGlow.r - uCaveGlow.b) * 0.7, 0.0, 1.0) * (1.0 - max(fresh, 0.0));
+    float inward = max(p.z - uCaveOpen.x, 0.0);
+    float edgewise = smoothstep(0.1, 0.9, dot(n, toMouth));
+    float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 9.0) * edgewise * 1.15 * smoothstep(4.4, 0.6, p.y)) * (1.0 - 0.6 * dirt);
+    warm = clamp(warm, 0.0, 0.9);
+    light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.3), min(warm * 1.3, 1.0)) + uCaveGlow * vec3(0.38, 0.33, 0.24) * warm * (0.25 + 1.2 * edgewise);
+  }
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
@@ -447,6 +488,7 @@ if (vIceWorld.y < uClip) discard;
 `;
 
 export const GROUND_LIGHT = `
+uniform float uCaveSculpt;
 /** Round stones packed on the ground: height, and what tells one from the next. */
 vec3 gravelAt(vec2 p) {
   p += (vec2(caveNoise(p * 0.9), caveNoise(p * 0.9 + 17.0)) - 0.5) * 0.9;
@@ -475,8 +517,10 @@ float gravelHeight(vec2 p, out float name) {
   vec3 a = gravelAt(p / 0.1);
   vec3 b = gravelAt(p / 0.042 + 13.0);
   vec3 c = gravelAt(p / 0.019 + 5.0);
-  float big = a.x * step(0.76, a.y) * 0.036;
-  float mid = b.x * step(0.3, b.y) * 0.02;
+  // On carved floors coarse gravel lies in patches, with sand and grit between them.
+  float sorted = uCaveSculpt > 0.0 ? caveNoise(p * 0.75 + 3.0) * 0.7 + caveNoise(p * 2.6) * 0.3 : 0.0;
+  float big = a.x * step(uCaveSculpt > 0.0 ? 1.06 - sorted * 0.62 : 0.76, a.y) * 0.036;
+  float mid = b.x * step(uCaveSculpt > 0.0 ? 0.95 - sorted * 1.1 : 0.3, b.y) * 0.02;
   float small = c.x * 0.009;
   float height = max(big, max(mid, small));
   name = big >= height ? a.y : mid >= height ? b.y : c.y;
@@ -488,7 +532,7 @@ vec3 rockLight(vec3 p, vec3 n, vec3 eye, vec3 albedo, float wet) {
   vec3 view = normalize(p - eye);
   vec4 at = caveAt(p + n * 0.15);
   float sun = caveSunlit(p + n * 0.2, caveHash(gl_FragCoord.xy));
-  vec3 light = albedo * (caveFall(p, n, at) + uCaveSunColor * sun * max(dot(n, uCaveSun), 0.0) * 0.8);
+  vec3 light = albedo * (caveFall(p, n, at) + uCaveSunColor * sun * max(dot(n, uCaveSun), 0.0) * (uCaveSculpt > 0.0 ? 1.5 : 0.8));
   vec3 back = reflect(view, n);
   back.y = abs(back.y);
   float bounce = 0.03 + 0.97 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);

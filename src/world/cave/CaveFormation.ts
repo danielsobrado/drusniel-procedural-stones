@@ -148,8 +148,9 @@ function meshGlacier(cave: CaveShape, detail: number): { readonly mesh: StoneMes
 }
 
 function fallenBlocks(cave: CaveShape): PlainMesh[] {
+  const rugged = cave.controls.sculpt > 0;
   return new CaveFloor(cave).stones().filter(({ ice }) => ice > 0).map(({ x, y, z, radius, yaw, tilt, form, ice }) => {
-    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : 7, ice === 2);
+    const { positions, normals, indices } = stoneBody(form, true, ice === 2 ? 14 : rugged ? 10 : 7, ice === 2, rugged);
     const [cy, sy, ct, st] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
     const turn = (list: number[], size: number, move: readonly number[]): number[] => {
       const out: number[] = [];

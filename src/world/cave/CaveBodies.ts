@@ -68,20 +68,22 @@ function ball(parts: number): Pick<PlainMesh, 'positions' | 'indices'> {
 }
 
 /** A stone of radius 1: worn by water, or a sharp block of broken ice. */
-export function stoneBody(form: number, sharp: boolean, parts = 9, slab = false): PlainMesh {
+export function stoneBody(form: number, sharp: boolean, parts = 9, slab = false, rugged = false): PlainMesh {
+  // Among rugged stones every other one is still blocky.
+  const blocky = rugged && !sharp && form % 2 === 1;
   const { positions, indices } = ball(parts);
   const seed = (sharp ? 900 : 400) + form * 13;
   const random = StoneRandom.fromSeed(seed).fork('cave-stone');
-  const cuts = Array.from({ length: sharp ? 8 : 9 }, () => {
+  const cuts = Array.from({ length: rugged && sharp ? 14 : sharp ? 8 : 9 }, () => {
     const up = random.signed(slab ? 0.12 : 0.95);
     const turn = random.range(0, Math.PI * 2);
     const ring = Math.sqrt(1 - up * up);
-    return [Math.cos(turn) * ring, up, Math.sin(turn) * ring, random.range(0.52, sharp ? 0.8 : 0.88)] as const;
+    return [Math.cos(turn) * ring, up, Math.sin(turn) * ring, random.range(0.52, sharp ? 0.8 : blocky ? 0.78 : 0.88)] as const;
   });
   if (slab) {
     cuts.push([0, 1, 0, 0.27], [0, -1, 0, 0.27]);
   }
-  const soft = slab ? 0.045 : sharp ? 0.035 : 0.2;
+  const soft = slab ? 0.045 : sharp ? 0.035 : blocky ? 0.07 : 0.2;
   const [flat, slim] = slab ? [1, 0.85] : [0.62 + 0.16 * (form % 3), 0.78 + 0.08 * (form % 4)];
   for (let at = 0; at < positions.length; at += 3) {
     const [x, y, z] = [positions[at], positions[at + 1], positions[at + 2]];
@@ -118,14 +120,14 @@ export function join(meshes: readonly PlainMesh[]): PlainMesh {
 const SIDES = 9;
 
 /** A hanging spike of ice, ringed where the drip froze in turns. */
-function icicle(x: number, y: number, z: number, length: number, radius: number, seed: number): PlainMesh {
+function icicle(x: number, y: number, z: number, length: number, radius: number, seed: number, root = 0.55): PlainMesh {
   const rings = Math.max(6, Math.round(length / 0.06));
   const positions: number[] = [];
   const indices: number[] = [];
   const [bendX, bendZ] = [(fieldNoise(x * 9, 1, z * 9, seed) - 0.5) * 0.12, (fieldNoise(x * 9, 5, z * 9, seed) - 0.5) * 0.12];
   for (let ring = 0; ring <= rings; ring += 1) {
     const share = ring / rings;
-    const wide = radius * (1 - share) ** 0.75 * (1 + 0.55 * Math.exp(-share * 14)) * (1 + 0.1 * Math.sin(share * length * 75) * (1 - share)) + 0.0025;
+    const wide = radius * (1 - share) ** 0.75 * (1 + root * Math.exp(-share * (root > 1 ? 7 : 14))) * (1 + 0.1 * Math.sin(share * length * 75) * (1 - share)) + 0.0025;
     for (let side = 0; side < SIDES; side += 1) {
       const turn = (side / SIDES) * Math.PI * 2;
       const rough = 1 + (fieldNoise(Math.cos(turn) * 2 + x * 7, share * length * 5, Math.sin(turn) * 2 + z * 7, seed) - 0.5) * 0.4;
@@ -188,10 +190,10 @@ export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => n
 
 /** Icicles along the mouth, under a hole in the roof, and here and there from the ridges of the vault. */
 export function hangIcicles(cave: CaveShape): PlainMesh[] {
-  const { icicles, height, length } = cave.controls;
+  const { icicles, height, length, sculpt } = cave.controls;
   const random = StoneRandom.fromSeed(cave.seed).fork('cave-icicles');
   const found: PlainMesh[] = [];
-  const hang = (x: number, z: number, long: number): void => {
+  const hang = (x: number, z: number, long: number, root?: number): void => {
     let y = 0.6;
     while (y < height + 4 && cave.ice(x, y, z) > 0) {
       y += 0.05;
@@ -199,9 +201,24 @@ export function hangIcicles(cave: CaveShape): PlainMesh[] {
     const open = y - Math.max(0.3, long * 0.2);
     if (y > 1 && y < height + 3 && cave.ice(x, y + 0.12, z) < 0) {
       const reach = Math.min(long, open * 0.6);
-      found.push(icicle(x, y + 0.07, z, reach + 0.07, 0.018 + reach * random.range(0.035, 0.06), cave.seed + found.length));
+      found.push(icicle(x, y + 0.07, z, reach + 0.07, 0.018 + reach * random.range(0.035, 0.06), cave.seed + found.length, root));
     }
   };
+  if (sculpt > 0) {
+    // Drips gather where the roof hangs lowest: tufts with one long spike and shorter ones, grown together at the root.
+    for (let tuft = 0; tuft < 13 * icicles; tuft += 1) {
+      const outer = tuft < 8 * icicles;
+      const z = -cave.half + (outer ? 0.5 + random.range(0, 1) ** 2 * 1.1 : length * (0.385 + random.range(0, 1) * 0.05));
+      const [half] = cave.section(z);
+      const x = cave.middle(z) + random.signed(half * 0.85);
+      const longest = (outer ? 0.35 : 0.22) + random.range(0, 1) ** 2 * (outer ? 0.75 : 0.45);
+      for (let spike = 0; spike < 5 + Math.floor(random.range(0, 5)); spike += 1) {
+        const away = spike === 0 ? 0 : random.signed(0.34);
+        hang(x + away, z + random.signed(0.06), Math.max(0.05, longest * (1 - Math.abs(away) * 2.2) * random.range(0.35, 1)), 2.4);
+      }
+    }
+    return found;
+  }
   for (let index = 0; index < 46 * icicles; index += 1) {
     const z = -cave.half + 0.45 + random.range(0, 1) ** 2 * 1.3;
     const [half] = cave.section(z);

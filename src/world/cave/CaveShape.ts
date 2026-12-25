@@ -339,8 +339,47 @@ export class CaveShape {
     return 1 - smooth(clamp01(near / 0.6));
   }
 
+  /** Carved walls: ledges of uneven width with one steep side, scallops of many sizes on them, and calm stretches. */
+  private carving(x: number, y: number, z: number): number {
+    const { seed, controls: { scallopSize, scallopDepth, ribs, layers } } = this;
+    const [s, a] = this.wall(x, y, z);
+    const warp = (fieldNoise(s * 0.28, a * 0.3, 8.5, seed + 15) - 0.5) * 2.6 + (fieldNoise(s * 0.9, a * 0.8, 3.5, seed + 17) - 0.5) * 0.7;
+    const u = (s - a * 0.22 + warp) / 0.85;
+    let least = 9;
+    for (let at = Math.floor(u) - 3; at <= Math.floor(u) + 3; at += 1) {
+      if (hash(at, 11, seed) > 0.42) {
+        const off = at + 0.1 + 0.8 * hash(at, 12, seed) - u;
+        least = Math.min(least, (off * (off > 0 ? 1.7 : 0.72)) ** 2);
+      }
+    }
+    const run = smooth(clamp01((fieldNoise(s * 0.3 + 3, a * 0.42, 6.5, seed + 14) - (x < this.middle(z) ? 0.3 : 0.42)) * 3.6));
+    const ledge = (0.5 - Math.min(1.6, least)) * run * ribs * 1.7;
+    const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
+    const small = cups((s + a * 0.2) / (scallopSize * 0.62), a / (scallopSize * 0.75), seed + 2);
+    const large = cups((s - a * 0.15) / (scallopSize * 1.5), (a + s * 0.25) / (scallopSize * 1.9), seed + 12);
+    const size = smooth(clamp01((fieldNoise(s * 0.36 + 7, a * 0.36, 4.5, seed + 13) - 0.42) * 5));
+    const lively = 0.25 + 0.95 * smooth(clamp01((fieldNoise(s * 0.24 + 1, a * 0.26, 2.5, seed + 21) - 0.33) * 3.5));
+    const scallop = ((0.3 - small) * 0.8 * (1 - size) + (0.42 - large) * 1.9 * size) * scallopDepth * lively;
+    let back = (0.32 - broad) * scallopDepth * 2 + ledge + scallop;
+    const still = this.stillness(x, y, z);
+    back *= 1 - 0.55 * still;
+    const low = smooth(clamp01(1.5 - y + this.lift(z)));
+    if (layers > 0 && low > 0) {
+      const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
+      const at = Math.floor(bed);
+      const lens = smooth(clamp01((fieldNoise(z * 0.45, at * 0.7, x * 0.3, seed + 19) - 0.42) * 5));
+      back -= low * lens * Math.min(1.35, layers) * ((hash(at, 7, seed) - 0.45) * 0.3 * Math.min(1, Math.min(bed - at, 1 - bed + at) * 5) - 0.02);
+    }
+    // Meltwater eats a notch along the foot.
+    const foot = clamp01(1 - Math.abs(y - this.lift(z) - 0.14) / 0.32);
+    return back + smooth(foot) * (0.12 + 0.3 * fieldNoise(z * 0.7, 1.5, x * 0.4, seed + 20)) * (1 - 0.6 * still);
+  }
+
   /** How far the wall is melted back, in metres; negative where it stands proud. */
   public relief(x: number, y: number, z: number): number {
+    if (this.controls.sculpt > 0) {
+      return this.carving(x, y, z);
+    }
     const { scallopSize, scallopDepth, ribs, layers } = this.controls;
     const [s, a] = this.wall(x, y, z);
     const { seed } = this;

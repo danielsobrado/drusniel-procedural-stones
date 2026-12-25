@@ -17,7 +17,10 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     description: 'A scalloped vault of clear blue ice over a shallow stream, with the low sun in its mouth.',
     tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
     ambience: 'cave-golden',
-    seed: 7
+    seed: 7,
+    formation: { caveSculpt: 1, caveMouth: 7.4, height: 4.4, caveLayers: 0.7 },
+    light: { azimuth: 189 },
+    view: { azimuth: 10.8, elevation: -0.7, distance: 7, target: [-0.81, 1.48, -0.28], fov: 56 }
   },
   {
     ...CAVE,
