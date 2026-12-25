@@ -170,8 +170,8 @@ export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => n
       const girth = (at: number): number => 0.78 + 0.44 * fieldNoise(at * 3.7, index * 5.3, 9.5, seed);
       const own = girth(Math.floor(lump)) + (girth(Math.floor(lump) + 1) - girth(Math.floor(lump))) * part * part * (3 - 2 * part);
       const bulge = own * (0.86 + 0.2 * Math.sin(Math.PI * part) ** 0.6) + 0.035 * Math.sin(y * 62 + fieldNoise(index, y * 5, 2.5, seed) * 5);
-      const head = Math.sqrt(Math.max(0, 1 - Math.max(0, (share - 0.94) / 0.06) ** 2));
-      const wide = radius * ((1 - 0.68 * share ** 0.8) * bulge + 1.15 * Math.exp(-share * tall * 2.4)) * head + 0.004;
+      const head = Math.sqrt(Math.max(0, 1 - Math.max(0, (share - 0.96) / 0.04) ** 2));
+      const wide = radius * ((1 - 0.8 * share ** 0.85) * bulge + 1.15 * Math.exp(-share * tall * 2.4)) * head + 0.004;
       const [leanX, leanZ] = [(fieldNoise(index, y * 0.8, 7.5, seed) - 0.5) * 0.3 * share, (fieldNoise(index, y * 0.8, 2.5, seed) - 0.5) * 0.3 * share];
       for (let side = 0; side < sides; side += 1) {
         const turn = (side / sides) * Math.PI * 2;

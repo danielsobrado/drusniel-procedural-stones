@@ -167,7 +167,7 @@ export class CaveShape {
   public readonly shaft: { readonly x: number; readonly z: number; readonly radius: number };
 
   public constructor(public readonly controls: CaveControls, public readonly seed: number) {
-    const { length, width, height, chambers, bulges, pillars, skylight, sculpt } = controls;
+    const { length, width, height, chambers, bulges, pillars, skylight, sculpt, shelf } = controls;
     const carved = sculpt > 0;
     this.half = length / 2;
     this.stairs = -this.half + length * 0.47;
@@ -195,7 +195,7 @@ export class CaveShape {
       const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
       return {
         x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.95) * (1 + jitter(index, 43) * 0.4),
-        foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
+        foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ * (shelf > 0 ? 1.25 : 1) : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
       };
     };
     this.spires = SPIRES.slice(0, Math.round(controls.spires)).map(cone(false));
@@ -255,9 +255,9 @@ export class CaveShape {
     if (run < -0.3 || run > steps + 0.3 || Math.abs(y - top) > 0.2) {
       return 0;
     }
-    const corner = smooth(clamp01((over - 0.62) / 0.4)) + smooth(clamp01((0.1 - over) / 0.12)) * 0.8;
+    const corner = smooth(clamp01((over - 0.5) / 0.4)) + smooth(clamp01((0.12 - over) / 0.12)) * 0.9;
     const aside = smooth(clamp01((Math.abs(x - this.middle(z)) - 0.75) / 0.8));
-    return Math.min(0.98, 0.02 + snow * (0.75 * Math.min(1, corner) + aside));
+    return Math.min(0.98, 0.02 + snow * (0.95 * Math.min(1, corner) + aside));
   }
 
   /** Half width and height of the vault. */
@@ -453,7 +453,8 @@ export class CaveShape {
     const reach = Math.max(1, layers * 1.6 - 1.4);
     const low = smooth(clamp01((1.5 * reach - y + this.lift(z)) / reach));
     const still = this.stillness(x, y, z);
-    let back = (1 - 0.8 * still) * (
+    // Masses beside a shelf of ice keep more of their cups.
+    let back = (1 - (this.controls.shelf > 0 ? 0.25 : 0.8) * still) * (
       (0.32 - broad) * scallopDepth * 2.2 +
       (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
       (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
@@ -464,7 +465,7 @@ export class CaveShape {
       const hard = hash(at, 7, seed) - 0.45;
       const edge = Math.min(part, 1 - part) * 2;
       // Under snow the beds end here and there, or it would lie on them in straight shelves.
-      const lens = this.controls.snow > 0 ? smooth(clamp01((fieldNoise(z * 0.5, at * 0.8, x * 0.4, seed + 19) - 0.45) * 5)) : 1;
+      const lens = this.controls.snow > 0 ? smooth(clamp01((fieldNoise(z * 0.5, at * 0.8, x * 0.4, seed + 19) - 0.6) * 7)) : 1;
       back -= low * lens * (1 - 0.8 * still) * Math.min(1.35, layers) * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
     }
     return back;
