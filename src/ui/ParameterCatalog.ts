@@ -4,6 +4,7 @@ import { applyAmbience, applyLook, startingPoint } from '../app/PresetDraft';
 import { hasSceneSize, type ProjectState } from '../app/ProjectState';
 import { AMBIENCE_CONFIG, PRESET_AMBIENCE } from '../config/ambienceConfig';
 import { isFacetedRockId } from '../config/facetedRockConfig';
+import { CRYSTAL_CONFIG } from '../config/crystalConfig';
 import { DRESSING_CONFIG, GROUND_GROWTH } from '../config/dressingConfig';
 import { CAVE_KEYS, isCaveId, isFormationId } from '../config/formationConfig';
 import { isFracturedRockId } from '../config/fracturedRockConfig';
@@ -553,20 +554,32 @@ const FIGURE_CONTROL: ToggleControl = {
 
 const CAVE_SHAPE = new Set(['formation.height', 'formation.detail', ...CAVE_KEYS.map((key) => `formation.${key}`)]);
 
+const CRYSTAL_LOOK = new Set(['cave.glow', 'cave.flaws', 'cave.motes']);
+
+const crystalChoice = (key: 'crystal' | 'second', label: string): ChoiceControl =>
+  choice('select', `cave.${key}`, label, labelled(CRYSTAL_CONFIG.species), 'light', (state) => state.cave[key], (draft, value) => { draft.cave[key] = value; }, false);
+
 const CAVE_GROUPS: readonly ControlGroup[] = [
   {
     id: 'formation',
     tab: 'shape',
-    label: 'Ice cave',
-    note: 'A tunnel melted through a glacier, grown from one seed.',
+    label: 'Cave',
+    note: 'A tunnel through ice or rock, grown from one seed. Crystals grow in both.',
     controls: [stoneControl('seed'), ...sectionControls('formation').filter(({ id }) => CAVE_SHAPE.has(id))]
   },
   {
     id: 'cave',
     tab: 'surface',
-    label: 'Clear ice',
-    note: 'What is frozen in, how light dies away in it, and the lamp and mist inside.',
-    controls: sectionControls('cave')
+    label: 'Walls and air',
+    note: 'What is frozen in the ice, how light dies away in it, and the lamp and mist inside.',
+    controls: sectionControls('cave').filter(({ id }) => !CRYSTAL_LOOK.has(id))
+  },
+  {
+    id: 'crystals',
+    tab: 'surface',
+    label: 'Crystals',
+    note: 'What grows in the cave. Their light falls on rock, water and mist; how many there are is under Shape.',
+    controls: [crystalChoice('crystal', 'First crystal'), crystalChoice('second', 'Second crystal'), ...sectionControls('cave').filter(({ id }) => CRYSTAL_LOOK.has(id))]
   }
 ];
 

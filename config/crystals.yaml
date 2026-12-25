@@ -1,0 +1,48 @@
+# Crystals: how they are shaped, how light passes through them, and the light they give off.
+
+# Shapes as shares of the length of a crystal.
+#   slim: length over width; taper: how much the sides close in towards the tip; tip: rise of the tip faces in degrees
+#   flat: thickness over width; uneven: how much the sides differ in size; forms: number of different crystals
+habits:
+  point: { forms: 7, sides: 6, slim: [2.6, 5.2], taper: 0.035, tip: 40, flat: 1, uneven: 0.3 }
+  column: { forms: 5, sides: 6, slim: [2.4, 4.6], taper: 0.01, tip: 84, flat: 1, uneven: 0.2 }
+  blade: { forms: 6, sides: 6, slim: [4.5, 8], taper: 0.02, tip: 52, flat: 0.5, uneven: 0.35 }
+  cube: { forms: 5, sides: 4, slim: [0.95, 1.1], taper: 0, tip: 90, flat: 1, uneven: 0.06 }
+
+# Colours are linear light.
+#   absorb: what a metre swallows of red, green and blue; zone: share of the colour kept for the upper half
+#   milk: cloudiness at the root; veils: fine flaws inside; body: colour of the cloudy parts; bend: refractive index
+#   glow: light given off at strength 1; ember: share of that glow in the walls of the crystal itself
+species:
+  amethyst: { label: Amethyst, habit: point, absorb: [3.2, 9.5, 1.5], zone: 0.85, milk: 0.55, veils: 0.6, body: [0.78, 0.66, 0.9], bend: 1.55, glow: [0.42, 0.13, 0.95], ember: 0.16 }
+  quartz: { label: Rock crystal, habit: point, absorb: [0.3, 0.16, 0.14], zone: 0, milk: 0.6, veils: 0.9, body: [0.86, 0.92, 0.95], bend: 1.55, glow: [0.62, 0.8, 1], ember: 0.05 }
+  rose: { label: Rose quartz, habit: point, absorb: [0.35, 3, 2], zone: 0, milk: 0.9, veils: 0.7, body: [0.98, 0.66, 0.7], bend: 1.55, glow: [1, 0.3, 0.42], ember: 0.12 }
+  citrine: { label: Citrine, habit: point, absorb: [0.4, 2.4, 11], zone: 0.45, milk: 0.4, veils: 0.6, body: [0.95, 0.78, 0.45], bend: 1.55, glow: [1, 0.5, 0.09], ember: 0.16 }
+  smoky: { label: Smoky quartz, habit: point, absorb: [2.6, 3.7, 5.2], zone: 0.3, milk: 0.35, veils: 0.7, body: [0.5, 0.43, 0.36], bend: 1.55, glow: [0.9, 0.5, 0.22], ember: 0.05 }
+  selenite: { label: Selenite, habit: blade, absorb: [0.75, 0.42, 0.5], zone: 0, milk: 1.1, veils: 1.5, body: [0.88, 0.93, 0.9], bend: 1.52, glow: [0.8, 0.95, 0.9], ember: 0.05 }
+  emerald: { label: Emerald, habit: column, absorb: [9, 0.9, 5], zone: 0, milk: 0.35, veils: 1.2, body: [0.4, 0.85, 0.6], bend: 1.58, glow: [0.06, 0.9, 0.38], ember: 0.16 }
+  ruby: { label: Ruby, habit: column, absorb: [0.7, 13, 9], zone: 0, milk: 0.3, veils: 0.9, body: [0.9, 0.3, 0.36], bend: 1.76, glow: [1, 0.05, 0.1], ember: 0.2 }
+  fluorite: { label: Fluorite, habit: cube, absorb: [3.4, 0.8, 1.5], zone: 0.6, milk: 0.3, veils: 0.5, body: [0.6, 0.86, 0.8], bend: 1.43, glow: [0.15, 0.85, 0.7], ember: 0.14 }
+  azure: { label: Azure glow, habit: point, absorb: [7.5, 1.5, 0.3], zone: 0, milk: 0.45, veils: 1.1, body: [0.2, 0.7, 1], bend: 1.5, glow: [0.012, 0.4, 1], ember: 0.34 }
+  dusk: { label: Dusk glow, habit: point, absorb: [0.9, 6.5, 0.7], zone: 0, milk: 0.45, veils: 1, body: [0.85, 0.5, 1], bend: 1.5, glow: [0.72, 0.06, 0.95], ember: 0.34 }
+
+# Growth in a cave; lengths in metres, counts at amount 1.
+growth:
+  # A cluster: one great crystal, others that lean away from it, and small ones round their feet.
+  clusters: 12
+  length: [0.7, 1.75]
+  leading: 1.7
+  others: [8, 17]
+  lean: [0.22, 1.05]
+  skirt: 34
+  # Share of its length that a crystal stands in the rock.
+  sunk: 0.16
+  # Patches of small crystals that crust the wall: how many, their radius, and crystals to a square metre.
+  patches: 17
+  patch: [0.5, 1.5]
+  crowd: 300
+  coatLength: [0.05, 0.3]
+  # Beams that reach from wall to wall.
+  beam: { girth: [0.8, 1.3], sunk: 1.3, reach: 11 }
+# Light from the crystals on a coarse grid: metres that one source stands for, how far it reaches, brightest value kept.
+light: { bin: 0.9, reach: 13, span: 8, strength: 0.24 }

@@ -50,11 +50,20 @@ skies:
     roof: [0.09, 0.22, 0.36]
     mouth: [0.07, 0.11, 0.18]
     stars: 1
+  deep:
+    label: Deep underground
+    sun: [0, 0, 0]
+    zenith: [0.001, 0.0015, 0.003]
+    horizon: [0.002, 0.003, 0.006]
+    glow: [0, 0, 0]
+    roof: [0.07, 0.085, 0.12]
+    mouth: [0.01, 0.014, 0.024]
+    stars: 0
 
 # Layers looked at inside the ice, and the size of the mirrored picture on the stream as a share of
 # the canvas; 0 mirrors the coarse light of the cave instead. Ground: metres between its points. Stones:
-# how finely pebbles and larger stones are divided. Low stays under 250,000 drawn triangles.
+# how finely pebbles and larger stones are divided. Crystals: metres of the shortest one drawn. Low stays under 250,000 drawn triangles.
 quality:
-  low: { steps: 3, mirror: 0, ground: 0.34, stones: [2, 4] }
-  medium: { steps: 5, mirror: 0.4, ground: 0.2, stones: [4, 7] }
-  high: { steps: 6, mirror: 0.5, ground: 0.14, stones: [5, 9] }
+  low: { steps: 3, mirror: 0, ground: 0.34, stones: [2, 4], crystals: 0.16 }
+  medium: { steps: 5, mirror: 0.4, ground: 0.2, stones: [4, 7], crystals: 0.08 }
+  high: { steps: 6, mirror: 0.5, ground: 0.14, stones: [5, 9], crystals: 0 }

@@ -14,6 +14,7 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
+import { CRYSTAL_CONFIG } from '../config/crystalConfig';
 import { CAVE_CONFIG, CAVE_LOOK, type CaveLook } from '../config/caveConfig';
 import { CAVE_KEYS, FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
@@ -572,6 +573,12 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.cave, raw.cave, 'cave');
   if (isRecord(raw.cave) && typeof raw.cave.sky === 'string' && raw.cave.sky in CAVE_CONFIG.skies) {
     base.cave.sky = raw.cave.sky;
+  }
+  for (const key of ['crystal', 'second'] as const) {
+    const chosen = isRecord(raw.cave) ? raw.cave[key] : undefined;
+    if (typeof chosen === 'string' && chosen in CRYSTAL_CONFIG.species) {
+      base.cave[key] = chosen;
+    }
   }
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');

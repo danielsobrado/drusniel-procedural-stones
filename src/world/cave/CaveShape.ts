@@ -39,6 +39,14 @@ export interface CaveControls {
   /** Scallops, ledges and ridges of uneven size instead of even cups, 0 to 1. */
   readonly sculpt: number;
   readonly shelf: number;
+  /** 1 for walls of broken rock instead of ice. */
+  readonly rock: number;
+  readonly crystals: number;
+  readonly crystalSize: number;
+  readonly crystalRoof: number;
+  readonly crystalMix: number;
+  readonly coat: number;
+  readonly beams: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -262,7 +270,9 @@ export class CaveShape {
 
   /** Half width and height of the vault. */
   public section(z: number): readonly [number, number] {
-    const { length, width, height, mouth, sculpt } = this.controls;
+    const { length, width, height, mouth: wanted, sculpt } = this.controls;
+    // A cave without a mouth ends in a wall, as wide as the rest.
+    const mouth = wanted > 0 ? wanted : width * 0.8;
     const t = (z + this.half) / length;
     let at = 0;
     while (at < PROFILE.length - 2 && t > PROFILE[at + 1][0]) {
@@ -365,7 +375,8 @@ export class CaveShape {
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
     }
     // The tunnel is choked at its back.
-    return -smoothMin(-air, this.half - 0.6 - z, 0.8);
+    const shut = -smoothMin(-air, this.half - 0.6 - z, 0.8);
+    return this.controls.mouth > 0 ? shut : -smoothMin(-shut, z + this.half - 1.4, 0.8);
   }
 
   /** Place on the wall: along the flow, and round the vault from the floor on the right. */
@@ -448,7 +459,24 @@ export class CaveShape {
     return across * scallopDepth * ((0.36 - cups(u / (scallopSize * 1.2), v / (scallopSize * 1.5), this.seed + 41)) * 1.7 + (0.36 - cups(u / (scallopSize * 0.55), v / (scallopSize * 0.8), this.seed + 42)) * 0.6);
   }
 
+  /** Broken rock: slanting beds with overhanging lips, blocks parted by joints, and a rough face. */
+  private rubbly(x: number, y: number, z: number): number {
+    const { seed, controls: { scallopDepth } } = this;
+    const warp = (fieldNoise(x * 0.22, y * 0.22, z * 0.22, seed + 111) - 0.5) * 2.4;
+    const bed = (y + x * 0.22 + z * 0.13 + warp) / 0.72;
+    const at = Math.floor(bed);
+    const lip = bed - at;
+    const joint = Math.floor(z * 0.62 + x * 0.3 + warp * 0.6 + hash(at, 4, seed) * 3);
+    const beds = (hash(at, joint, seed + 7) - 0.5) * 0.85 + (lip - 0.5) * 0.5;
+    const crag = Math.abs(fieldNoise(x * 0.8, y * 0.8, z * 0.8, seed + 112) - 0.5) * 2.4 - 0.4;
+    const grain = (fieldNoise(x * 2.7, y * 2.7, z * 2.7, seed + 113) - 0.5) * 0.45 + (fieldNoise(x * 6.1, y * 6.1, z * 6.1, seed + 114) - 0.5) * 0.18;
+    return (beds + crag + grain) * scallopDepth * 1.5 * (1 - 0.4 * this.stillness(x, y, z));
+  }
+
   private walls(x: number, y: number, z: number): number {
+    if (this.controls.rock > 0) {
+      return this.rubbly(x, y, z);
+    }
     if (this.controls.sculpt > 0) {
       return this.carving(x, y, z);
     }

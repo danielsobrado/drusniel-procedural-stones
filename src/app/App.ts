@@ -612,10 +612,10 @@ export class App {
     };
   }
 
-  /** Ice brings its own shader, so nothing of the usual surface is laid under it. */
+  /** A cave brings its own shader: ice needs nothing under it, and rock only its texture. */
   private caveAppearance(state: ProjectState): StoneAppearance {
     return {
-      stages: [], textureKey: state.textureKey, style: 'realistic', bands: LOOKS_CONFIG.toon.bands, debugView: state.surface.debugView,
+      stages: state.formation.caveRock > 0 ? state.stages.filter(({ kind }) => kind === 'texture') : [], textureKey: state.textureKey, style: 'realistic', bands: LOOKS_CONFIG.toon.bands, debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope, rich: false, material: null, floor: this.renderer.floor.stoneUniforms
     };
   }

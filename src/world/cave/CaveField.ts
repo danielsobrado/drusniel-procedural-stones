@@ -12,9 +12,9 @@ export class CaveField implements SolidField<number> {
   public readonly slack: number;
 
   public constructor(public readonly cave: CaveShape) {
-    const { width, height, bend, scallopDepth, ribs } = cave.controls;
+    const { width, height, bend, scallopDepth, ribs, rock } = cave.controls;
     const across = width / 2 + bend * 1.4 + LINING;
-    this.slack = scallopDepth * 2.2 + ribs + 0.3;
+    this.slack = scallopDepth * (rock > 0 ? 3.4 : 2.2) + ribs + 0.3;
     this.bounds = { min: [-across, -0.7, -cave.half - 1], max: [across, height + LINING + 0.6, cave.half + LINING] };
   }
 

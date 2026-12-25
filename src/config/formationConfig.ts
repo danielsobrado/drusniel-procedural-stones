@@ -23,7 +23,8 @@ export const FORMATION_IDS = [
   'stepped-blocks',
   'snowy-knolls',
   'ice-blocks',
-  'ice-cave'
+  'ice-cave',
+  'crystal-cave'
 ] as const;
 
 export type FormationId = (typeof FORMATION_IDS)[number];
@@ -133,6 +134,17 @@ export interface FormationControls {
   readonly caveSculpt: number;
   /** Width of a shelf of ice that lies along the walls at the water, in metres. */
   readonly caveShelf: number;
+  /** 1 makes walls of broken rock instead of ice. */
+  readonly caveRock: number;
+  /** Clusters of crystals, their size, the share that hangs from the roof, and the share of the second species. */
+  readonly caveCrystals: number;
+  readonly caveCrystalSize: number;
+  readonly caveCrystalRoof: number;
+  readonly caveCrystalMix: number;
+  /** Small crystals that coat patches of the wall. */
+  readonly caveCoat: number;
+  /** Great crystals that lie across the cave from wall to wall. */
+  readonly caveBeams: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -456,7 +468,8 @@ const { layouts, mantles, pillow, tidy, kinds: massed } = massings as unknown as
 const SOLID = {
   caveLength: 0, caveWidth: 0, caveBend: 0, caveChambers: 0, caveMouth: 0, caveSkylight: 0, caveScallops: 0, caveScallopDepth: 0, caveRibs: 0,
   caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0,
-  caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveSculpt: 0, caveShelf: 0
+  caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveSculpt: 0, caveShelf: 0,
+  caveRock: 0, caveCrystals: 0, caveCrystalSize: 1, caveCrystalRoof: 0, caveCrystalMix: 0, caveCoat: 0, caveBeams: 0
 } as const;
 
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
