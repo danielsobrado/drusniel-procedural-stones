@@ -6,8 +6,8 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 ## Where things stand
 
 `main` holds V0.10 and is deployed: procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
-50 materials and own ones, ice caves, Gaussian splats. `w/icecave` carries the next round of the caves, answering the critics; merge it if it
-is ahead of `main`.
+50 materials and own ones, ice caves, Gaussian splats. `w/icecave` carries further rounds of the caves. Its commit
+68b1a8a lost against critics who had preferred the look on `main`: merge the branch only after a newer round has won (icecave/critics-2.md).
 
 ## Open, largest first
 
@@ -45,6 +45,7 @@ is ahead of `main`.
 ## Lessons
 
 - Merge often. Branches that each pass can fail together: run the full suite after every merge and before every push.
+- Judge every round blind, also what won before: one round looked better to its builder and to the orchestrator and lost all nine verdicts.
 - Look at merged pictures and at video frames. Petal-shaped pieces and a black hole were seen only there.
 - Builders commit every 10 to 15 minutes. Usage limits and restarts stopped them often and cost no committed work.
 - Two builders at a time last about as long as the five-hour limit; three or more hit it early. Three critics cost very little.

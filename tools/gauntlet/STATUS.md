@@ -97,7 +97,9 @@ Three critics, one round. Scores are ours vs reference.
 | `snowy-ice-hall` | snowy ice hall, supplied by the owner | 6.5-5, 6.5-5, 6.5-5.5 | **Won, 3 of 3** |
 | `blue-tunnel` | ice cave at sunset, supplied by the owner | 6-7.5, 6.5-7.5, 6.5-8 | Behind, 0 of 3 |
 
-Faults named by all three: evenly sized puffy lumps, hair-like scratches laid over the ice, no warm light on the ice near the sun,
+A second look (`w/icecave`, commit 68b1a8a) lost 0 of 3 on all three presets and was not merged; see icecave/critics-2.md.
+
+Faults named by all three in round 1: evenly sized puffy lumps, hair-like scratches laid over the ice, no warm light on the ice near the sun,
 poor joins where walls meet water or ground.
 
 ## Rocks from detail pieces, not judged yet
