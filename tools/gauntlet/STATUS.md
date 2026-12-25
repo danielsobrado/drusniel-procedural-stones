@@ -170,6 +170,12 @@ Villagers were looked at up close in two hamlets; two of them can stand in the s
 - Lit windows cast no light. `createRock` leaves window glow and people to the host.
 - Medium and low quality were not measured.
 
+## Winter camp (V0.17) against the owner's game picture
+
+Three critics a round, 0 of 3 each time. Ours first: 6-8, 5-8, 5.5-8 (one great dome), then 4.5-7.5, 4-8, 5-8
+(`hero-cliff` spires), then 5.5-7.5, 5-7, 5-7.5 (tall `granite-tor`, as shipped). Largest gap: the masses are rounded
+loaves. They need stepped shoulders, deep gullies, one bedding direction through all of them, and talus at the foot.
+
 ## Open engineering work
 
 - Never tried on a real phone or a real GPU. Measure frame time there first.

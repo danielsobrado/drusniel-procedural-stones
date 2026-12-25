@@ -1,14 +1,14 @@
 # Rock packs: rocks built ahead of time, which a game loads without building anything.
 
 # Part of every key, so raise it whenever a pack comes out different for the same recipe.
-version: 1
+version: 2
 
 # What a pack is baked with unless told otherwise. `simplify` is how far the nearest level may move when
 # triangles are dropped, in metres; `rays` are spent on the occlusion of each level.
 defaults: { simplify: 0.01, rays: 220000, walkable: true, maxSlope: 40 }
 
 # Numbers are kept as shares of these spans. Moss runs below 0 and above 1, where it marks layers of snow and moss.
-spans: { growth: [-1, 2], moss: [-4, 2], bedding: [-1, 1] }
+spans: { growth: [-1, 2], moss: [-6, 2], bedding: [-1, 1] }
 
 # Many copies of a pack: how much of the way to a level's distance a copy has to come back before the finer one is
 # shown again, and how far past the edge of the view copies stay drawn for their shadows, in sizes of the rock.

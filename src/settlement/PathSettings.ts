@@ -30,6 +30,8 @@ export interface PathNumbers {
   readonly snowed: number;
   /** How far the snow on roofs has broken up and slid, with icicles below it. */
   readonly thaw: number;
+  /** How far sun and frost have turned the timber silver. */
+  readonly aged: number;
 }
 
 export interface PathSettings extends PathNumbers {

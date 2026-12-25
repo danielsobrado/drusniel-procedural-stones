@@ -2,6 +2,7 @@ import {
   FORMATION_CONFIG,
   MANTLES,
   SNOW_PILLOW,
+  SNOW_TIDY,
   isCaveId,
   torLayoutOf,
   type FormationControls,
@@ -157,6 +158,22 @@ function withoutSplinters(net: FacetNet): FacetNet {
     sizes[rootOf(indices[face])] += 1;
   }
   return withFaces(net, (face) => sizes[rootOf(indices[face])] * 3 > indices.length * SPLINTER);
+}
+
+/** Drop the parts of a layer that cover less level ground than an area. */
+function withoutScraps(net: FacetNet, area: number): FacetNet {
+  if (area <= 0) {
+    return net;
+  }
+  const { positions, indices } = net;
+  const rootOf = partsOf(net);
+  const covered = new Float32Array(positions.length / 3);
+  for (let face = 0; face < indices.length; face += 3) {
+    const [a, b, c] = [indices[face] * 3, indices[face + 1] * 3, indices[face + 2] * 3];
+    const double = (positions[b + 2] - positions[a + 2]) * (positions[c] - positions[a]) - (positions[b] - positions[a]) * (positions[c + 2] - positions[a + 2]);
+    covered[rootOf(indices[face])] += Math.max(0, double) / 2;
+  }
+  return withFaces(net, (face) => covered[rootOf(indices[face])] >= area);
 }
 
 /** Keep the triangles that pass a test on their first index. */
@@ -400,9 +417,10 @@ function meshMantle<Part>(kind: MantleKind, body: RockBody<Part>, seed: number, 
   const rock: NearbyRock = {
     distance: (x, y, z) => Math.min(field.surface(x, y, z, field.parts), around(x, y, z))
   };
-  let cell = (plain * coarse) / Math.max(MINIMUM_DETAIL, controls.detail);
+  const tidy = kind === 'snow' ? controls.snowTidy : 0;
+  let cell = (plain * coarse) / Math.max(MINIMUM_DETAIL, controls.detail, SNOW_TIDY.detail * tidy);
   for (;;) {
-    const mesh = splitCreases(withoutHidden(meshField(mantle, cell, floor), 0, rock, MANTLE_COVER), MANTLE_SMOOTH);
+    const mesh = splitCreases(withoutScraps(withoutHidden(meshField(mantle, cell, floor), 0, rock, MANTLE_COVER), SNOW_TIDY.scrap * tidy), MANTLE_SMOOTH);
     if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
       return { ...mesh, grid: { cell, floor } };
     }

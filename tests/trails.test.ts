@@ -240,13 +240,13 @@ describe('trails', () => {
 describe('a home in the thaw', () => {
   const site = { x: 0, y: 0, z: 0, yaw: 0, radius: 3.3, trail: 0, point: 0 } as Parameters<typeof planHome>[0];
   const roofOf = (thaw: number): { readonly triangles: number; readonly snowy: number } => {
-    const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, 0.9, thaw), 1);
+    const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, { snowed: 0.9, thaw }), 1);
     return { triangles: indices.length / 3, snowy: snowy.reduce((sum, share) => sum + share, 0) };
   };
 
   it('is left as it was without one', () => {
     expect(roofOf(0)).toEqual(((): ReturnType<typeof roofOf> => {
-      const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, 0.9), 1);
+      const { indices, snowy } = meshHome(planHome(site, 0, 'snow', 3, { snowed: 0.9 }), 1);
       return { triangles: indices.length / 3, snowy: snowy.reduce((sum, share) => sum + share, 0) };
     })());
   });

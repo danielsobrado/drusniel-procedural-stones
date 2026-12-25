@@ -43,6 +43,10 @@
     "bridge": 0.9,
     "round": 0.8
   },
+  "tidy": {
+    "detail": 0.6,
+    "scrap": 1.6
+  },
   "layouts": {
     "cleft-crag": {
       "size": [
