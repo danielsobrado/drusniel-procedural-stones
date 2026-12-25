@@ -201,6 +201,49 @@
         "grain": 0.04
       }
     },
+    "cave-deep": {
+      "label": "Deep underground",
+      "backdrop": "north-night",
+      "environment": "cold",
+      "sky": "sky",
+      "caveSky": "deep",
+      "light": {
+        "azimuth": 172,
+        "elevation": 9,
+        "exposure": 1.5
+      },
+      "post": {
+        "bloom": 0.55,
+        "bloomThreshold": 0.62,
+        "bloomSpread": 0.7,
+        "contrast": 1.2,
+        "saturation": 1.08,
+        "vignette": 0.45,
+        "grain": 0.04
+      }
+    },
+    "cave-delve": {
+      "label": "Lamplit delve",
+      "backdrop": "north-night",
+      "environment": "cold",
+      "sky": "sky",
+      "caveSky": "deep",
+      "lamp": 2.4,
+      "light": {
+        "azimuth": 172,
+        "elevation": 9,
+        "exposure": 1.5
+      },
+      "post": {
+        "bloom": 0.6,
+        "bloomThreshold": 0.7,
+        "bloomSpread": 0.8,
+        "contrast": 1.08,
+        "saturation": 1.05,
+        "vignette": 0.45,
+        "grain": 0.04
+      }
+    },
     "northern-day": {
       "label": "Northern day",
       "backdrop": "north-day",

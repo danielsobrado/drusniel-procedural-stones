@@ -8,6 +8,14 @@ const CAVE = {
   source: { kind: 'procedural' }
 } as const satisfies Partial<StonePreset>;
 
+const DELVE = {
+  ...CAVE,
+  archetype: 'crystal-cave',
+  paletteKey: 'basalt',
+  textureKey: 'caveRock',
+  stages: { texture: { enabled: true, params: { strength: 0.9, tint: 0.2, normalStrength: 1.3, size: 2.4, detail: 0.8 } } }
+} as const satisfies Partial<StonePreset>;
+
 /** Tunnels melted through a glacier, seen from within. */
 export const CAVE_PRESETS: readonly StonePreset[] = [
   {
@@ -82,5 +90,53 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     formation: { height: 5, caveLength: 26, caveWidth: 9.5, caveMouth: 6.2, caveBend: 0.7, caveChambers: 1, caveBulges: 3, caveScallops: 0.75, caveScallopDepth: 0.24, caveRibs: 0.1, caveLayers: 0.4, caveIcicles: 0.6, caveRoof: 5.5, caveStream: 2, caveStones: 0.15, caveBlocks: 0.4, caveTeeth: 9, caveShelf: 1.5, cavePillars: 0 },
     cave: { dirt: 0.1, frost: 0.4, fibres: 1.6, depth: 0.9 },
     view: { azimuth: -1.8, elevation: -0.4, distance: 7, target: [-0.08, 1.45, -0.2], fov: 56 }
+  },
+  {
+    ...DELVE,
+    id: 'azure-lake',
+    name: 'Azure crystal lake',
+    description: 'Great blue crystals glow over a black lake deep under the rock, with their light in mist and water.',
+    tags: ['formation', 'crystal', 'cave', 'underground', 'water', 'glow', 'scene', 'world'],
+    ambience: 'cave-deep',
+    seed: 131,
+    formation: { height: 7, caveWidth: 14, caveStream: 1.7, cavePillars: 2, caveCrystals: 1.5, caveCrystalSize: 2.6, caveCrystalRoof: 0.45, caveCrystalMix: 0.14, caveCoat: 0.35, caveStones: 0.6 },
+    cave: { crystal: 'azure', second: 'amethyst', glow: 1.1, mist: 0.006, ripples: 0.5, motes: 1 },
+    view: { azimuth: 0, elevation: -1, distance: 8.4, target: [0, 2.4, 1], fov: 58 }
+  },
+  {
+    ...DELVE,
+    id: 'amethyst-hollow',
+    name: 'Amethyst hollow',
+    description: 'A lamp stands in a hollow whose walls are crusted with violet points.',
+    tags: ['formation', 'crystal', 'cave', 'underground', 'mine', 'scene', 'world'],
+    ambience: 'cave-delve',
+    seed: 5,
+    formation: { height: 4.6, caveWidth: 10, caveStream: 0.7, caveCrystals: 1.4, caveCrystalSize: 0.9, caveCrystalRoof: 0.35, caveCoat: 1.4, caveCrystalMix: 0.2 },
+    cave: { crystal: 'amethyst', second: 'quartz', glow: 0.7, mist: 0.01, motes: 0.4 },
+    view: { azimuth: 0, elevation: 0, distance: 6, target: [0, 1.6, 0], fov: 55 }
+  },
+  {
+    ...DELVE,
+    id: 'giant-beams',
+    name: 'Hall of giant beams',
+    description: 'Pale beams of selenite as thick as trees lie across a hot, still hall.',
+    tags: ['formation', 'crystal', 'cave', 'underground', 'scene', 'world'],
+    ambience: 'cave-delve',
+    seed: 19,
+    formation: { height: 7.5, caveWidth: 14, caveStream: 0, caveCrystals: 1.6, caveCrystalSize: 1.3, caveCrystalRoof: 0.35, caveCoat: 0.8, caveBeams: 13, caveTeeth: 2 },
+    cave: { crystal: 'selenite', second: 'citrine', glow: 0.55, mist: 0.008, motes: 0.2 },
+    view: { azimuth: 0, elevation: 0, distance: 7, target: [-0.4, 2, -2], fov: 55 }
+  },
+  {
+    ...DELVE,
+    id: 'dusk-warren',
+    name: 'Dusk warren',
+    description: 'Magenta and teal crystals are the only light in a low black passage.',
+    tags: ['formation', 'crystal', 'cave', 'underground', 'water', 'glow', 'scene', 'world'],
+    ambience: 'cave-deep',
+    seed: 29,
+    formation: { height: 5.2, caveWidth: 11, caveBend: 1.6, caveStream: 0.8, cavePillars: 3, caveCrystals: 1.5, caveCrystalSize: 1.1, caveCrystalRoof: 0.4, caveCrystalMix: 0.45, caveCoat: 0.5, caveSpires: 5, caveTeeth: 8 },
+    cave: { crystal: 'dusk', second: 'azure', glow: 1.2, mist: 0.01, motes: 1 },
+    view: { azimuth: 0, elevation: 0, distance: 6, target: [0, 1.6, 0], fov: 55 }
   }
 ];

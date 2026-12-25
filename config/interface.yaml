@@ -183,6 +183,13 @@ labels:
     caveFrozen: Frozen stream
     caveSculpt: Carved walls
     caveShelf: Ice shelf (m)
+    caveRock: Rock walls
+    caveCrystals: Crystal clusters
+    caveCrystalSize: Crystal size
+    caveCrystalRoof: Crystals on the roof
+    caveCrystalMix: Share of the second crystal
+    caveCoat: Crystal coat on walls
+    caveBeams: Giant beams
     moss: Moss on tops
     detail: Mesh detail
   cave:
@@ -197,6 +204,10 @@ labels:
     depth: Colour with depth
     lamp: Lamp
     mist: Mist
+    ripples: Ripples on the water
+    glow: Glow of the crystals
+    flaws: Flaws in the crystals
+    motes: Drifting motes
   pieces:
     seed: Arrangement
     cover: Rock face cover

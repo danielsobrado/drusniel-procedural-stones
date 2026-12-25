@@ -6,6 +6,7 @@ import { meshField, type SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
 import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
+import { bakeCrystalLight, crustOn, growCrystals, type Crystal, type CrystalLight } from './CaveCrystals';
 import { CaveField } from './CaveField';
 import { CaveFloor } from './CaveFloor';
 import { bakeCaveLight, type CaveLight } from './CaveLight';
@@ -16,6 +17,8 @@ export interface CaveScene {
   readonly controls: CaveControls;
   readonly seed: number;
   readonly light: CaveLight;
+  /** Absent in a cave without crystals. */
+  readonly crystals?: { readonly all: readonly Crystal[]; readonly light: CrystalLight };
 }
 
 const CELL = 0.13;
@@ -53,7 +56,14 @@ export function caveControls(controls: FormationControls): CaveControls {
     snow: controls.caveSnow,
     frozen: controls.caveFrozen,
     sculpt: controls.caveSculpt,
-    shelf: controls.caveShelf
+    shelf: controls.caveShelf,
+    rock: controls.caveRock,
+    crystals: controls.caveCrystals,
+    crystalSize: Math.max(0.3, controls.caveCrystalSize),
+    crystalRoof: controls.caveCrystalRoof,
+    crystalMix: controls.caveCrystalMix,
+    coat: controls.caveCoat,
+    beams: controls.caveBeams
   };
 }
 
@@ -188,6 +198,12 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const ground = new CaveFloor(cave);
   const spires = raiseSpires(cave, (x, z) => ground.height(x, z));
   const blocks = fallenBlocks(cave);
+  const light = bakeCaveLight(cave, LIGHT_PITCH);
+  const all = growCrystals(cave, (x, z) => ground.height(x, z));
+  if (own.rock > 0) {
+    // Walls of rock carry their crust where those of ice tell how far they stand out.
+    crustOn(lining.mesh.positions, all).forEach((crust, vertex) => { lining.mesh.ice![vertex * 2] = crust; });
+  }
   const standZ = -cave.half * 0.25;
   const [streamAt, wide] = new CaveFloor(cave).stream(standZ);
   const standX = streamAt - wide - 0.9;
@@ -195,14 +211,14 @@ export function generateCave(seed: number, controls: FormationControls): Formati
     pieces: [
       { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
-      ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), 0.75) }] : []),
-      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), 0.15), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
+      ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), own.rock > 0 ? 0 : 0.75) }] : []),
+      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), own.rock > 0 ? 0 : 0.15), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
     radius: cave.half,
     height: own.height,
-    cave: { controls: own, seed, light: bakeCaveLight(cave, LIGHT_PITCH) }
+    cave: { controls: own, seed, light, ...(all.length > 0 && { crystals: { all, light: bakeCrystalLight(all, light) } }) }
   };
 }
 

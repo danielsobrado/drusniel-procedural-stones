@@ -9,6 +9,7 @@ const CONFIGURATIONS = [
   { source: 'config/rock-textures.yaml', output: 'src/config/rock-textures.generated.json' },
   { source: 'config/faceted-rocks.yaml', output: 'src/config/faceted-rocks.generated.json' },
   { source: 'config/formations.yaml', output: 'src/config/formations.generated.json' },
+  { source: 'config/crystals.yaml', output: 'src/config/crystals.generated.json' },
   { source: 'config/massings.yaml', output: 'src/config/massings.generated.json' },
   { source: 'config/looks.yaml', output: 'src/config/looks.generated.json' },
   { source: 'config/dressing.yaml', output: 'src/config/dressing.generated.json' },

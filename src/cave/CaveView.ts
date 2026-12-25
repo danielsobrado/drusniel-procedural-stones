@@ -6,7 +6,8 @@ import { LIGHT_SPAN, type CaveLight } from '../world/cave/CaveLight';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
-import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, SNOW_LIGHT } from './caveShader';
+import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, ROCK_LIGHT, SNOW_LIGHT } from './caveShader';
+import { CrystalView } from './CrystalView';
 import { createIceStructure, createIceWisps, createRippleMap } from './iceTextures';
 
 type Colour = readonly [number, number, number];
@@ -50,6 +51,8 @@ varying vec4 vTone;
 ${CAVE_LIGHT}
 `;
 
+const WALL_SKIN = 'uniform vec4 uIceSkin;\n';
+
 const SKY_FRAGMENT = `${FRAGMENT_HEAD}
 void main() {
   gl_FragColor = vec4(caveSky(normalize(vWorld - cameraPosition)), 1.0);
@@ -57,7 +60,7 @@ void main() {
 }
 `;
 
-const FLOOR_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
+const FLOOR_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${WALL_SKIN}${ROCK_LIGHT}${SNOW_LIGHT}
 uniform float uClip;
 uniform float uCaveSnow;
 void main() {
@@ -91,7 +94,7 @@ void main() {
 }
 `;
 
-const STONE_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
+const STONE_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${WALL_SKIN}${ROCK_LIGHT}${SNOW_LIGHT}
 uniform float uClip;
 uniform float uCaveSnow;
 float stoneNoise(vec3 p) {
@@ -120,6 +123,7 @@ uniform sampler2D uIceStructure;
 uniform sampler2D uIceWisps;
 uniform float uCaveFrozen;
 uniform float uCaveChop;
+uniform float uCaveRipples;
 uniform sampler2D uMirror;
 uniform mat4 uMirrorView;
 uniform float uMirrored;
@@ -138,7 +142,7 @@ void main() {
   vec2 c = texture2D(uIceRipple, p * vec2(1.7, 2.6) + vec2(0.1, t * 0.11)).xy - 0.5;
   float rough = 0.55 + 0.9 * caveNoise(p * vec2(0.8, 0.45) + 4.0);
   vec2 wave = (a * vec2(0.12, 0.34) + b * vec2(0.08, 0.2) + c * vec2(0.05, 0.12)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
-  wave *= (1.0 - 0.93 * uCaveFrozen) * (1.0 + 1.5 * uCaveChop);
+  wave *= uCaveRipples * (1.0 - 0.93 * uCaveFrozen) * (1.0 + 1.5 * uCaveChop);
   vec3 n = normalize(vec3(wave.x, 1.0, wave.y));
   float bounce = 0.02 + 0.98 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
 
@@ -291,6 +295,8 @@ export class CaveView {
   private wisps: THREE.DataTexture | undefined;
   private readonly burst = buildBurst();
   private readonly lantern = buildLantern();
+  private readonly crystals: CrystalView;
+  private gems: THREE.Data3DTexture | undefined;
   private volume: THREE.Data3DTexture | undefined;
   private light: CaveLight | undefined;
   private holes: { readonly middle: THREE.Vector3; readonly reach: THREE.Vector3 }[] = [];
@@ -323,10 +329,16 @@ export class CaveView {
       uCaveFrozen: { value: 0 },
       uCaveSculpt: { value: 0 },
       uCaveChop: { value: 0 },
+      uCaveRipples: { value: 1 },
+      uCaveRock: { value: 0 },
+      uCaveGems: { value: null },
+      uGemLight: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+      uGemLit: { value: 0 },
       uCaveBoulder: { value: new THREE.Vector4(0, -99, 0, 1) },
       uClip: { value: -100 }
     };
     this.group.name = CAVE_NAME;
+    this.crystals = new CrystalView(this.uniforms);
   }
 
   /** The cave on stage; none leaves the stage as it was. */
@@ -360,6 +372,8 @@ export class CaveView {
     uniforms.uIceStructure.value = this.structure;
     uniforms.uIceRipple.value = this.ripple;
     uniforms.uIceWisps.value = this.wisps;
+    uniforms.uCaveRock.value = controls.rock;
+    this.lightCrystals(scene, quality.crystals);
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveSculpt.value = controls.sculpt;
@@ -381,6 +395,28 @@ export class CaveView {
       this.group.add(this.water);
     }
     this.setMirror();
+  }
+
+  /** Crystals and the light they throw; an empty picture stands in where there are none. */
+  private lightCrystals({ crystals, light }: CaveScene, least: number): void {
+    const { uniforms } = this;
+    this.gems = crystals === undefined
+      ? new THREE.Data3DTexture(new Uint8Array(2), 1, 1, 1)
+      : new THREE.Data3DTexture(crystals.light.slice() as Uint8Array<ArrayBuffer>, ...light.count);
+    this.gems.format = THREE.RGFormat;
+    this.gems.minFilter = THREE.LinearFilter;
+    this.gems.magFilter = THREE.LinearFilter;
+    this.gems.unpackAlignment = 1;
+    this.gems.needsUpdate = true;
+    uniforms.uCaveGems.value = this.gems;
+    uniforms.uGemLit.value = crystals === undefined ? 0 : 1;
+    this.crystals.show(crystals?.all.filter(({ length }) => length >= least) ?? [], light);
+    this.group.add(this.crystals.group);
+  }
+
+  /** The crystals as plain geometry in the space of the scene, without the smallest ones. */
+  public crystalSolid(least = 0): THREE.BufferGeometry | undefined {
+    return this.crystals.solid(least);
   }
 
   /** Ground, stones and water as plain geometry in the space of the scene, for collision and export. */
@@ -411,6 +447,11 @@ export class CaveView {
       x += 0.1;
     }
     return new THREE.Vector3(x, floor!.height(x, z), z);
+  }
+
+  /** Light of the crystals on the same grid; undefined without any. */
+  public get crystalLight(): Uint8Array | undefined {
+    return this.uniforms.uGemLit.value > 0 ? (this.gems!.image.data as unknown as Uint8Array) : undefined;
   }
 
   /** The coarse light of the whole cave. */
@@ -559,6 +600,8 @@ export class CaveView {
     uniforms.uCaveAir.value.set(look.mist, sky.stars);
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
     uniforms.uIceSkin.value.set(look.dirt, look.frost, look.wet, look.size);
+    uniforms.uCaveRipples.value = look.ripples;
+    this.crystals.setLook(look);
     uniforms.uCaveAbsorb.value.set(...ABSORB).multiplyScalar(look.depth);
   }
 
@@ -590,7 +633,7 @@ export class CaveView {
         .replace('#include <common>', '#include <common>\nattribute vec2 ice;\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;')
         .replace('#include <project_vertex>', 'vIceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvIceFacing = mat3(modelMatrix) * objectNormal;\nvIce = ice;\n#include <project_vertex>');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}${ROCK_LIGHT}`)
         .replace('#include <opaque_fragment>', `${ICE_OUTPUT}#include <opaque_fragment>`);
     };
     material.customProgramCacheKey = () => `${key}:ice-1`;
@@ -606,6 +649,8 @@ export class CaveView {
     this.group.clear();
     this.owned.forEach((one) => one.dispose());
     this.volume?.dispose();
+    this.gems?.dispose();
+    this.crystals.clear();
     this.owned = [];
     this.cave = undefined;
     this.floor = undefined;
@@ -751,6 +796,7 @@ export class CaveView {
     const flaring = this.burst.visible;
     this.burst.visible = false;
     water.visible = false;
+    this.crystals.mirroring = true;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -761,6 +807,7 @@ export class CaveView {
     renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = shadows;
     water.visible = true;
+    this.crystals.mirroring = false;
     this.burst.visible = flaring;
     uClip.value = -100;
     uIceSteps.value = steps;

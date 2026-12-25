@@ -125,6 +125,8 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 }
 
 /** Material inputs that change the ground's shape rather than its look. */
+/** Metres from which a crystal stands in the way of a walker. */
+const SOLID_CRYSTAL = 0.6;
 const FLOOR_SHAPE_KEYS = new Set([
   'key',
   'relief',
@@ -612,10 +614,10 @@ export class App {
     };
   }
 
-  /** Ice brings its own shader, so nothing of the usual surface is laid under it. */
+  /** A cave brings its own shader: ice needs nothing under it, and rock only its texture. */
   private caveAppearance(state: ProjectState): StoneAppearance {
     return {
-      stages: [], textureKey: state.textureKey, style: 'realistic', bands: LOOKS_CONFIG.toon.bands, debugView: state.surface.debugView,
+      stages: state.formation.caveRock > 0 ? state.stages.filter(({ kind }) => kind === 'texture') : [], textureKey: state.textureKey, style: 'realistic', bands: LOOKS_CONFIG.toon.bands, debugView: state.surface.debugView,
       maxSlope: state.walk.maxSlope, rich: false, material: null, floor: this.renderer.floor.stoneUniforms
     };
   }
@@ -936,9 +938,10 @@ export class App {
   private caveCourse(meshes: readonly THREE.Mesh[], radius: number): WalkableCourse {
     const { cave } = this.renderer;
     const [ground, stones] = cave.solids(0.3, [3, 4], 0.12);
+    const crystals = cave.crystalSolid(SOLID_CRYSTAL);
     const { x, y, z } = cave.entrance;
     return {
-      ...buildSceneCollision(meshes, radius, [ground, ...(stones ? [stones] : [])]),
+      ...buildSceneCollision(meshes, radius, [ground, ...(stones ? [stones] : []), ...(crystals ? [crystals] : [])]),
       spawn: new THREE.Vector3(x, y + 0.3, z),
       view: new THREE.Vector3(0.5, 1.7, 3.4)
     };

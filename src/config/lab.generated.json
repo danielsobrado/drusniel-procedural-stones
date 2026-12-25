@@ -1196,6 +1196,48 @@
       "step": 0.05,
       "default": 0
     },
+    "caveRock": {
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0
+    },
+    "caveCrystals": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveCrystalSize": {
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveCrystalRoof": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveCrystalMix": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "caveCoat": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveBeams": {
+      "min": 0,
+      "max": 16,
+      "step": 1,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,
@@ -2113,6 +2155,30 @@
       "max": 0.06,
       "step": 0.001,
       "default": 0.004
+    },
+    "ripples": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
+    },
+    "glow": {
+      "min": 0,
+      "max": 4,
+      "step": 0.05,
+      "default": 1
+    },
+    "flaws": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 1
+    },
+    "motes": {
+      "min": 0,
+      "max": 2,
+      "step": 0.01,
+      "default": 0
     }
   },
   "paths": {

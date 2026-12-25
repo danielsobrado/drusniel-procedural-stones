@@ -176,6 +176,14 @@ Three critics a round, 0 of 3 each time. Ours first: 6-8, 5-8, 5.5-8 (one great 
 (`hero-cliff` spires), then 5.5-7.5, 5-7, 5-7.5 (tall `granite-tor`, as shipped). Largest gap: the masses are rounded
 loaves. They need stepped shoulders, deep gullies, one bedding direction through all of them, and talus at the foot.
 
+## Crystal caves (V0.18) against the owner's painted blue cave
+
+`azure-lake`, three critics a round, 0 of 3 both times. Ours first: 4-8, 4-8, 4-8, then 4-8, 4-8, 5-8. Praised: the
+water and its broken reflections, pillars that flare at the waterline, light that feels like a real place. Largest gaps:
+the ceiling and the unlit half sink into navy without planes; the glowing crystals look milky, with little range from
+dark core to bright edge; clusters need a crusted socket. The other three scenes were not judged. Never tried on a
+real graphics card or phone, where following light through crystals costs the most.
+
 ## Open engineering work
 
 - Never tried on a real phone or a real GPU. Measure frame time there first.

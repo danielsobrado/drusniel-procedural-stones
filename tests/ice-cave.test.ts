@@ -40,8 +40,8 @@ describe('ice caves', () => {
     }
   });
 
-  it('is open from the viewer to the mouth in every preset', () => {
-    for (const { seed, formation } of CAVE_PRESETS) {
+  it('is open from the viewer to the mouth in every preset that has one', () => {
+    for (const { seed, formation } of CAVE_PRESETS.filter(({ archetype }) => archetype === 'ice-cave')) {
       const own = new CaveShape(caveControls({ ...defaults, ...formation }), seed);
       const floor = new CaveFloor(own);
       for (let z = own.half * 0.5; z > -own.half; z -= 0.25) {

@@ -14,6 +14,7 @@ import {
   ROCK_TEXTURE_CONFIG,
   type RockTextureKey
 } from '../config/rockTextureConfig';
+import { CRYSTAL_CONFIG } from '../config/crystalConfig';
 import { CAVE_CONFIG, CAVE_LOOK, type CaveLook } from '../config/caveConfig';
 import { CAVE_KEYS, FORMATION_CONFIG, isCaveId, isFormationId, type FormationControls } from '../config/formationConfig';
 import { normalizeStages } from '../library/StoneAssetRecipe';
@@ -437,6 +438,11 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Controls that came after the first saved damage: at their usual value they leave a key as it was. */
+const LATER_KEYS = [
+  'snowTidy', 'caveRock', 'caveCrystals', 'caveCrystalSize', 'caveCrystalRoof', 'caveCrystalMix', 'caveCoat', 'caveBeams'
+] as const satisfies readonly (keyof FormationControls)[];
+
 /** Tells formations apart that a damage would fit differently. */
 export function minedKey({ archetype, seed, formation, paths, scene, source, floor }: ProjectState): string {
   const { lights, villagers, snowed, thaw, aged, ...rest } = paths;
@@ -444,6 +450,8 @@ export function minedKey({ archetype, seed, formation, paths, scene, source, flo
   const laid = { ...rest, ...(snowed > 0 && { snowed }), ...(thaw > 0 && { thaw }) };
   const { detail, ...shape } = formation;
   void detail;
+  const usual = isFormationId(archetype) ? FORMATION_CONFIG.kinds[archetype].defaults : undefined;
+  LATER_KEYS.filter((key) => usual === undefined || shape[key] === usual[key]).forEach((key) => Reflect.deleteProperty(shape, key));
   if (!isCaveId(archetype)) {
     // Keys of formations that were mined before there were caves stay valid.
     CAVE_KEYS.forEach((key) => Reflect.deleteProperty(shape, key));
@@ -572,6 +580,12 @@ export function normalizeProject(raw: unknown): ProjectState {
   normalizeRanges(base.cave, raw.cave, 'cave');
   if (isRecord(raw.cave) && typeof raw.cave.sky === 'string' && raw.cave.sky in CAVE_CONFIG.skies) {
     base.cave.sky = raw.cave.sky;
+  }
+  for (const key of ['crystal', 'second'] as const) {
+    const chosen = isRecord(raw.cave) ? raw.cave[key] : undefined;
+    if (typeof chosen === 'string' && chosen in CRYSTAL_CONFIG.species) {
+      base.cave[key] = chosen;
+    }
   }
   normalizeRanges(base.brush, raw.brush, 'sculpt');
   normalizeRanges(base.walk, raw.walk, 'walk');

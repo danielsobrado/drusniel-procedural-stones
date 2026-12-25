@@ -640,6 +640,33 @@ view.advance(seconds);
 - The Lab exports ice, ground, stones and water at every level, one `name-colonly` mesh to walk on, and on request
   the light of the cave baked into the vertex colours with an unlit material.
 
+## Crystal caves
+
+The formation `crystal-cave` is the same hollow in rock: `caveRock: 1` swaps the ice for broken beds, and `caveMouth: 0`
+closes its far end. Crystals grow in caves of ice as well.
+
+| Control | What it does |
+|---|---|
+| `caveCrystals`, `caveCrystalSize` | clusters on the banks and walls, and their size |
+| `caveCrystalRoof` | share that hangs from the roof |
+| `caveCrystalMix` | share of the second species |
+| `caveCoat` | small crystals that crust the walls like a geode |
+| `caveBeams` | great crystals that lie across the hall |
+
+`setLook` names the two species (`crystal`, `second`), their `glow`, their inner `flaws` and the drifting `motes`.
+Species: `amethyst`, `quartz`, `rose`, `citrine`, `smoky`, `selenite`, `emerald`, `ruby`, `fluorite`, `azure`, `dusk`;
+`config/crystals.yaml` holds how each is shaped, how it swallows light and what it gives off.
+Presets: `azure-lake`, `amethyst-hollow`, `giant-beams`, `dusk-warren`.
+
+```ts
+const cave = generateRockScene(createRockRecipe('azure-lake'));
+view.show(cave.cave);
+view.setLook({ ...CAVE_LOOK, sky: 'deep', crystal: 'azure', second: 'amethyst', glow: 1.25, motes: 1 }, 0, 0);
+```
+
+A ray is followed through every crystal in the shader, so they need no transparency sorting and no picture of the
+scene behind them. What a crystal shows of its surroundings is the coarse light of the cave, not other crystals.
+
 ## Workers
 
 ```ts

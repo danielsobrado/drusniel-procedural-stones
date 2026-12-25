@@ -1,4 +1,5 @@
 import data from './caves.generated.json';
+import { USUAL_CRYSTAL } from './crystalConfig';
 import { LAB_CONFIG } from './labConfig';
 
 type Colour = readonly [number, number, number];
@@ -23,6 +24,8 @@ export interface CaveQuality {
   readonly ground: number;
   /** Divisions of pebbles and of larger stones. */
   readonly stones: readonly [number, number];
+  /** Length of the shortest crystal that is drawn. */
+  readonly crystals: number;
 }
 
 interface CaveConfig {
@@ -50,10 +53,20 @@ export interface CaveLook {
   readonly depth: number;
   readonly lamp: number;
   readonly mist: number;
+  readonly ripples: number;
+  /** The two species of crystal, by their keys in config/crystals.yaml. */
+  readonly crystal: string;
+  readonly second: string;
+  /** Light that crystals give off, and their inner flaws. */
+  readonly glow: number;
+  readonly flaws: number;
+  readonly motes: number;
 }
 
 /** Clear ice as the Lab first shows it. */
 export const CAVE_LOOK: CaveLook = {
-  ...(Object.fromEntries(Object.entries(LAB_CONFIG.cave).map(([key, range]) => [key, range.default])) as unknown as Omit<CaveLook, 'sky'>),
-  sky: USUAL_CAVE_SKY
+  ...(Object.fromEntries(Object.entries(LAB_CONFIG.cave).map(([key, range]) => [key, range.default])) as unknown as Omit<CaveLook, 'sky' | 'crystal' | 'second'>),
+  sky: USUAL_CAVE_SKY,
+  crystal: USUAL_CRYSTAL,
+  second: 'quartz'
 };
