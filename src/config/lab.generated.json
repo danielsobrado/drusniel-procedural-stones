@@ -1152,6 +1152,12 @@
       "step": 0.01,
       "default": 0
     },
+    "caveFlutes": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

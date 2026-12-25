@@ -36,6 +36,8 @@ export interface CaveControls {
   readonly steps: number;
   readonly snow: number;
   readonly frozen: number;
+  /** Long flutes round the vault instead of cups, 0 to 1. */
+  readonly flutes: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -333,7 +335,7 @@ export class CaveShape {
 
   /** How far the wall is melted back, in metres; negative where it stands proud. */
   public relief(x: number, y: number, z: number): number {
-    const { scallopSize, scallopDepth, ribs, layers } = this.controls;
+    const { scallopSize, scallopDepth, ribs, layers, flutes } = this.controls;
     const [s, a] = this.wall(x, y, z);
     const { seed } = this;
     // The broadest hollows sweep across the vault at an angle.
@@ -348,13 +350,18 @@ export class CaveShape {
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
     const rib = Math.max(0, hoop - 0.05) * 5;
     const swept = smooth(clamp01((patch - 0.35) * 3));
+    // Flutes run on side by side for metres and share sharp ridges; between their fields the ice lies calm.
+    const field = smooth(clamp01((fieldNoise(s * 0.2 + 3, a * 0.16, 6.5, seed + 14) - 0.36) * 4.5));
+    const flute = flutes === 0 ? 0 : hoops((s - a * 0.12 + (fieldNoise(s * 0.3, a * 0.34, 8.5, seed + 15) - 0.5) * 2.2) / 0.78, seed + 16);
+    const cupped = 1 - flutes * (0.72 + 0.28 * field);
     // Strong beds reach high up the walls.
     const reach = Math.max(1, layers * 1.6 - 1.4);
     const low = smooth(clamp01((1.5 * reach - y + this.lift(z)) / reach));
     const still = this.stillness(x, y, z);
     let back = (1 - 0.8 * still) * (
       (0.32 - broad) * scallopDepth * 2.2 +
-      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
+      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) * cupped +
+      (0.12 - Math.min(0.6, flute)) * flutes * (0.1 + 0.5 * field) * 0.62 +
       (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
     if (layers > 0 && low > 0) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;

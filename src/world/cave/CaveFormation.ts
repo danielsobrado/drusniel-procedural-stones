@@ -51,7 +51,8 @@ export function caveControls(controls: FormationControls): CaveControls {
     teeth: controls.caveTeeth,
     steps: controls.caveSteps,
     snow: controls.caveSnow,
-    frozen: controls.caveFrozen
+    frozen: controls.caveFrozen,
+    flutes: controls.caveFlutes
   };
 }
 

@@ -311,6 +311,8 @@ export class CaveView {
       uIceSteps: { value: 6 },
       uCaveSnow: { value: 0 },
       uCaveFrozen: { value: 0 },
+      uCaveFlutes: { value: 0 },
+      uCaveLine: { value: new THREE.Vector2(0, 1) },
       uClip: { value: -100 }
     };
     this.group.name = CAVE_NAME;
@@ -349,6 +351,8 @@ export class CaveView {
     uniforms.uIceWisps.value = this.wisps;
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
+    uniforms.uCaveFlutes.value = controls.flutes;
+    uniforms.uCaveLine.value.set(controls.bend, half);
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);
@@ -726,7 +730,8 @@ export class CaveView {
     const target = renderer.getRenderTarget();
     const { uClip, uIceSteps } = this.uniforms;
     const steps = uIceSteps.value;
-    uClip.value = 0;
+    // Ice goes on a little below the water, so no gap shows along its edge.
+    uClip.value = -0.12;
     uIceSteps.value = Math.min(steps, 3);
     const flaring = this.burst.visible;
     this.burst.visible = false;

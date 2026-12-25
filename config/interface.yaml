@@ -164,6 +164,7 @@ labels:
     caveSteps: Steps of ice
     caveSnow: Snow blown in
     caveFrozen: Frozen stream
+    caveFlutes: Flutes round the vault
     moss: Moss on tops
     detail: Mesh detail
   cave:

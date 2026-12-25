@@ -17,7 +17,8 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     description: 'A scalloped vault of clear blue ice over a shallow stream, with the low sun in its mouth.',
     tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
     ambience: 'cave-golden',
-    seed: 7
+    seed: 7,
+    formation: { caveFlutes: 1 }
   },
   {
     ...CAVE,
