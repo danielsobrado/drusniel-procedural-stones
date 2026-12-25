@@ -355,8 +355,8 @@ export class CaveShape {
     const run = smooth(clamp01((fieldNoise(s * 0.3 + 3, a * 0.42, 6.5, seed + 14) - (x < this.middle(z) ? 0.3 : 0.42)) * 3.6));
     const ledge = (0.5 - Math.min(1.6, least)) * run * ribs * 1.7;
     const broad = cups((s + a * 0.35) / 2.9, (a - s * 0.45) / 3.5, seed + 1);
-    const small = cups((s + a * 0.2) / (scallopSize * 0.62), a / (scallopSize * 0.75), seed + 2);
-    const large = cups((s - a * 0.15) / (scallopSize * 1.5), (a + s * 0.25) / (scallopSize * 1.9), seed + 12);
+    const small = cups((s + a * 0.3) / (scallopSize * 0.5), (a - s * 0.2) / (scallopSize * 1.05), seed + 2);
+    const large = cups((s - a * 0.2) / (scallopSize * 1.25), (a + s * 0.3) / (scallopSize * 2.7), seed + 12);
     const size = smooth(clamp01((fieldNoise(s * 0.36 + 7, a * 0.36, 4.5, seed + 13) - 0.42) * 5));
     const lively = 0.25 + 0.95 * smooth(clamp01((fieldNoise(s * 0.24 + 1, a * 0.26, 2.5, seed + 21) - 0.33) * 3.5));
     const scallop = ((0.3 - small) * 0.8 * (1 - size) + (0.42 - large) * 1.9 * size) * scallopDepth * lively;
