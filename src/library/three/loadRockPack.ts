@@ -23,6 +23,9 @@ export interface RockPack {
   dispose(): void;
 }
 
+/** What tells a shader that a body bears no ore. */
+const NO_VEIN = [0, 0, 0, 1] as const;
+
 /** One value for all vertices and copies. */
 function constant(values: readonly number[]): THREE.InstancedBufferAttribute {
   return new THREE.InstancedBufferAttribute(Float32Array.from(values), values.length, false, 2 ** 30);
@@ -51,7 +54,7 @@ function toPart({ attributes, indices, size, matrix, tint }: PackedMesh): PackPa
   }
   geometry.boundingBox = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3().fromArray(size));
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
-  geometry.userData = { mossTint: new THREE.Color(...moss), lichenTint: new THREE.Color(...lichen), origin: new THREE.Vector4(...origin, step) };
+  geometry.userData = { mossTint: new THREE.Color(...moss), lichenTint: new THREE.Color(...lichen), origin: new THREE.Vector4(...origin, step), vein: new THREE.Vector4(...(vein ?? NO_VEIN)) };
   return { geometry, matrix: place };
 }
 

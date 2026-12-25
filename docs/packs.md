@@ -64,7 +64,18 @@ import { createRockNodeMaterial } from '@drusniel/procedural-stone/webgpu';
 const material = createRockNodeMaterial(pack.info.recipe, { textures });
 ```
 
-It has scan, stains, moss, lichen, wetness and snow. Ore, ice, veins, paint, drawn joints and the blend into the ground are only in the WebGL material.
+It is built from the same layers as the WebGL material: scan, stains, joints, moss, lichen, wetness, dust, snow, ice, veins, ore and paint. Patterns of
+materials, images of your own, drawn cracks and the toon and clay looks are only in the WebGL one.
+
+One rock can blend into the ground it stands on, under either renderer:
+
+```ts
+import { createGroundContact } from '@drusniel/procedural-stone/three';
+const origin = new THREE.Vector3(x, heightAt(x, z), z);
+const contact = createGroundContact(pack.collision, pack.info.radius, groundMap, pack.info.recipe.ground, (dx, dz) => heightAt(x + dx, z + dz) - origin.y, origin);
+const material = createRockNodeMaterial(pack.info.recipe, { textures, ground: contact.uniforms });
+```
+
 A host with a material of its own finds the attributes `color` (alpha is occlusion), `stoneSurface` (weathering, wetness, lichen, wear),
 `stoneCover` (moss, bedding) and `stoneGrowth`; `spans` in `config/pack.yaml` says how shares become numbers.
 

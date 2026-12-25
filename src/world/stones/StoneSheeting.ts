@@ -36,6 +36,9 @@ const SAG_LIMIT = 60;
 /** Rounded edge above a joint, in thicknesses; wide enough for a mesh to follow without steps. */
 const EDGE = 0.42;
 
+/** The numbers of the formula, for shading languages other than GLSL. */
+export const SHEET_FIELD = { broad: BROAD, stray: STRAY, presence: PRESENCE, lip: LIP, sagLimit: SAG_LIMIT, edge: EDGE } as const;
+
 function smoothstep(from: number, to: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);

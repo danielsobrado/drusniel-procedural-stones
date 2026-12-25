@@ -14,7 +14,8 @@ export interface PackConfig {
     readonly wetRoughness: number;
     readonly moss: Span;
     readonly snow: number;
-    readonly occlusion: number;
+    readonly dryShine: number;
+    readonly leastSky: number;
   };
   readonly cache: string;
 }

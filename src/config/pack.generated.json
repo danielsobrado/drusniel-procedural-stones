@@ -33,7 +33,8 @@
       0.12
     ],
     "snow": 0.12,
-    "occlusion": 0.9
+    "dryShine": 0.25,
+    "leastSky": 0.2
   },
   "cache": "procedural-stone-packs"
 }

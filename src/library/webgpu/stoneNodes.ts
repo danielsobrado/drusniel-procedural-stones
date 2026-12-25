@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { Fn, abs, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, mix, pow, sign, smoothstep, texture, vec2, vec3 } from 'three/tsl';
+import { Fn, abs, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, normalize, pow, sign, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { DRESSING_CONFIG } from '../../config/dressingConfig';
 import type { StoneCarpet } from '../../world/stones/StonePatinaShader';
 import type { StoneMossGrowth } from '../../world/stones/StoneMossField';
@@ -9,24 +9,66 @@ import type { StoneSurfaceTexture } from '../../world/stones/StoneTextureShader'
 type Float = Node<'float'>;
 type Vec3 = Node<'vec3'>;
 
-const hash = /*@__PURE__*/ Fn(([place]: [Vec3]) => {
+export const stoneHashNode = /*@__PURE__*/ Fn(([place]: [Vec3]) => {
   const p = fract(place.mul(0.1031)).toVar();
   p.addAssign(dot(p, p.zyx.add(31.32)));
   return fract(p.x.add(p.y).mul(p.z));
-});
+}).setLayout({ name: 'stoneHash', type: 'float', inputs: [{ name: 'place', type: 'vec3' }] });
 
 /** The same noise as `stoneNoise`, so moss and stains lie where the other shader has them. */
 export const stoneNoiseNode = /*@__PURE__*/ Fn(([place]: [Vec3]) => {
   const cell = floor(place).toVar();
   const f = fract(place).toVar();
   const u = f.mul(f).mul(float(3).sub(f.mul(2))).toVar();
-  const at = (x: number, y: number, z: number): Float => hash(cell.add(vec3(x, y, z)));
+  const at = (x: number, y: number, z: number): Float => stoneHashNode(cell.add(vec3(x, y, z)));
   return mix(
     mix(mix(at(0, 0, 0), at(1, 0, 0), u.x), mix(at(0, 1, 0), at(1, 1, 0), u.x), u.y),
     mix(mix(at(0, 0, 1), at(1, 0, 1), u.x), mix(at(0, 1, 1), at(1, 1, 1), u.x), u.y),
     u.z
   );
-});
+}).setLayout({ name: 'stoneNoise', type: 'float', inputs: [{ name: 'place', type: 'vec3' }] });
+
+/** Three rolls from 0 to 1 for a point. */
+export const stoneRollsNode = /*@__PURE__*/ Fn(([place]: [Vec3]) => {
+  const p = fract(place.mul(vec3(0.1031, 0.103, 0.0973))).toVar();
+  p.addAssign(dot(p, p.yxz.add(33.33)));
+  return fract(p.xxy.add(p.yxx).mul(p.zyx));
+}).setLayout({ name: 'stoneRolls', type: 'vec3', inputs: [{ name: 'place', type: 'vec3' }] });
+
+const CORNERS = Array.from({ length: 8 }, (_, corner) => [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1] as const);
+
+/** Discs cut from spheres scattered in space: distance over radius, and a roll for the colour. */
+export const rosettes = /*@__PURE__*/ Fn(([point, density, lobes]: [Vec3, Float, Float]) => {
+  const base = floor(point.sub(0.5)).toVar();
+  const best = vec3(9, 0, 0).toVar();
+  for (const corner of CORNERS) {
+    const cell = base.add(vec3(...corner)).toVar();
+    const roll = stoneRollsNode(cell.add(17)).toVar();
+    const radius = mix(float(0.16), float(0.5), roll.z.mul(roll.z)).toVar();
+    const reach = length(point.sub(cell.add(0.5).add(roll.yzx.sub(0.5).mul(0.95)))).div(radius).add(lobes).toVar();
+    const nearer = roll.x.lessThanEqual(density).and(reach.lessThan(best.x));
+    best.assign(nearer.select(vec3(reach, fract(roll.y.mul(7.31).add(roll.z.mul(3.7))), radius), best));
+  }
+  return best;
+}).setLayout({ name: 'stoneRosettes', type: 'vec3', inputs: [{ name: 'point', type: 'vec3' }, { name: 'density', type: 'float' }, { name: 'lobes', type: 'float' }] });
+
+/** Grains packed in space: distance to the seam with the next one, and three rolls of the grain. */
+export const oreCells = /*@__PURE__*/ Fn(([point]: [Vec3]) => {
+  const base = floor(point.sub(0.5)).toVar();
+  const near = float(9).toVar();
+  const next = float(9).toVar();
+  const rolls = vec3(0).toVar();
+  for (const corner of CORNERS) {
+    const cell = base.add(vec3(...corner)).toVar();
+    const roll = stoneRollsNode(cell.add(13)).toVar();
+    const away = length(point.sub(cell).sub(0.2).sub(roll.mul(0.6))).toVar();
+    const nearer = away.lessThan(near).toVar();
+    next.assign(nearer.select(near, min(next, away)));
+    rolls.assign(nearer.select(roll.zxy, rolls));
+    near.assign(min(near, away));
+  }
+  return vec4(next.sub(near), rolls);
+}).setLayout({ name: 'oreCells', type: 'vec4', inputs: [{ name: 'point', type: 'vec3' }] });
 
 /** How far inside a patch of moss a place is; the edge is at 0. */
 export function mossSignalNode(point: Vec3, up: Float, occlusion: Float, growth: StoneMossGrowth): Float {
@@ -103,13 +145,22 @@ export function scanNodes(point: Vec3, normal: Vec3, surface: StoneSurfaceTextur
   };
 }
 
-/** Turn a lean from the space of a body into another one, however the body or its copy is placed. */
-export function turnTilt(tilt: Vec3, from: Vec3, to: Vec3): Vec3 {
+/** Turn a direction from one space into another in which the same surface is seen, however the body or its copy is placed. */
+export function turnBetween(direction: Vec3, from: Vec3, to: Vec3): Vec3 {
   const [a, b] = [dFdx(from).toVar(), dFdy(from).toVar()];
   const [across, down] = [dFdx(to).toVar(), dFdy(to).toVar()];
-  const n = cross(a, b).toVar();
-  const [r1, r2] = [cross(b, n).toVar(), cross(n, a).toVar()];
-  const area = dot(a, r1).toVar();
-  const safe = sign(area).mul(max(abs(area), 1e-20));
-  return across.mul(dot(tilt, r1)).add(down.mul(dot(tilt, r2))).div(safe).mul(length(a).div(max(length(across), 1e-9)));
+  const [n, up] = [cross(a, b).toVar(), cross(across, down).toVar()];
+  const area = max(dot(n, n), 1e-20);
+  const lying = across.mul(dot(direction, cross(b, n))).add(down.mul(dot(direction, cross(n, a)))).div(area).mul(length(a).div(max(length(across), 1e-9)));
+  return lying.add(up.mul(dot(direction, n)).div(max(length(up).mul(length(n)), 1e-20)));
+}
+
+/** Lean a normal along the slope of a height, both as the camera sees them. */
+export function leanByHeight(normal: Vec3, height: Float, place: Vec3): Vec3 {
+  const [across, down] = [dFdx(place).toVar(), dFdy(place).toVar()];
+  const r1 = cross(down, normal).toVar();
+  const area = dot(across, r1).toVar();
+  const slope = r1.mul(dFdx(height)).add(cross(normal, across).mul(dFdy(height))).mul(sign(area)).toVar();
+  const limit = max(abs(area).mul(1.6), 1e-9);
+  return normalize(normal.mul(abs(area)).sub(slope.mul(min(1, limit.div(max(length(slope), 1e-9))))));
 }
