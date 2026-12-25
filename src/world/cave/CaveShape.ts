@@ -117,11 +117,11 @@ const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz:
 
 /** Side rooms, by share of the length, side, how far out, height and radii. */
 const ROOMS = [
-  [0.5, 1, 1.62, 0.28, 1.9, 1.6, 1.9], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+  [0.455, 1, 1.85, 0.3, 1.9, 1.7, 1.7], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
-  [0.61, 1, 0.76, 0.06, 1.3, 1.15, 1.25], [0.36, 1, 1.12, 0.35, 1.05, 2.4, 1], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+  [0.575, 1, 0.68, 0.04, 1.25, 1.05, 1.2], [0.36, 1, 1.12, 0.35, 1.05, 2.4, 1], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
 ] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
@@ -173,7 +173,7 @@ export class CaveShape {
     this.rooms = ROOMS.slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
     this.doors = this.rooms.map(({ x, y, z, rx }) => {
       const wallAt = this.middle(z) + Math.sign(x - this.middle(z)) * this.section(z)[0];
-      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.3 * height, rz: 1.15 };
+      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.27 * height, rz: 1 };
     });
     this.masses = MASSES.slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
     this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
@@ -284,7 +284,9 @@ export class CaveShape {
       air = smoothMin(air, Math.max(pipe, tall * 0.55 - y), 1.1);
     }
     for (const mass of this.masses) {
-      air = -smoothMin(-air, bulbDistance(mass, x, y, z), 0.7);
+      // Broad hollows and a lean keep a mass from being round.
+      const worn = this.controls.flutes * ((fieldNoise(x * 0.75, y * 0.6, z * 0.75, this.seed + 97) - 0.5) * 1.3 + (fieldNoise(x * 1.7, y * 1.3, z * 1.7, this.seed + 98) - 0.5) * 0.35);
+      air = -smoothMin(-air, bulbDistance(mass, x, y, z) + worn, 0.7);
     }
     for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
       const share = (y - foot) / (tip - foot);

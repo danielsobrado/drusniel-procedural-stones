@@ -101,7 +101,7 @@ export class CaveFloor {
       const z = -half * 0.95 + random.range(0, 1) * length * 0.75;
       const [wide] = this.cave.section(z);
       const side = random.range(0, 1) < 0.5 ? -1 : 1;
-      add(this.cave.middle(z) + side * wide * random.range(0.62, 0.9), z, 0.14 + random.range(0, 1) ** 2 * 0.42, 0.3, 1);
+      add(this.cave.middle(z) + side * wide * random.range(0.62, 0.9), z, 0.14 + random.range(0, 1) ** 2 * 0.42, 0.12, 1);
     }
     return all;
   }

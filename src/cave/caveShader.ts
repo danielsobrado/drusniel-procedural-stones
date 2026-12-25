@@ -389,6 +389,8 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float thin = clamp(fwidth(flute.w) * 1.2, 0.02, 0.3);
   float finer = clamp(fwidth(strand.w) * 1.2, 0.03, 0.4);
   float crest = (0.55 * pow(smoothstep(0.75 + thin, 0.0, flute.w), 2.0) * step(0.0, flute.y) + 0.35 * smoothstep(0.07 + thin, 0.0, flute.w) + 0.45 * pow(smoothstep(0.7 + finer, 0.0, strand.w), 2.0) * step(0.0, strand.y) * strand.z * close) * fluted * smoothstep(0.25, 0.7, caveNoise(home.zy * 2.3 + home.x));
+  // Under open sky the ice is flooded with daylight.
+  light += uCaveFlutes * uCaveRoof * vec3(0.35, 0.95, 1.05) * smoothstep(0.02, 0.3, here.w) * (0.35 + 0.65 * smoothstep(-0.6, 0.8, proud)) * 0.7;
   // Old dense ice lets little through: whole stretches lie in the dark.
   float dense_ = uCaveFlutes * smoothstep(0.56, 0.78, caveNoise(vec2(home.z * 0.21 + 2.0, home.y * 0.3 + home.x * 0.17)) * 0.8 + broad * 0.3) * (1.0 - max(fresh, 0.0));
   light *= mix(vec3(1.0), vec3(0.22, 0.36, 0.5), dense_);
@@ -462,7 +464,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float warm = low * (exp(-inward / 1.3) * 0.5 + exp(-inward / 5.5) * (0.22 + 0.75 * smoothstep(-0.25, 0.7, proud)) * smoothstep(5.0, 1.0, p.y) + exp(-inward / 9.0) * edgewise * (0.12 + 1.7 * smoothstep(0.1, 0.7, proud)) * smoothstep(4.2, 0.8, p.y) + 0.75 * crest * exp(-inward / 16.0) * smoothstep(3.4, 0.9, p.y) * smoothstep(0.35, 0.6, caveNoise(home.zy * 0.6)) * smoothstep(4.2, 0.8, p.y)) * (1.0 - 0.6 * dirt);
   warm = clamp(warm, 0.0, 0.9);
   // Gold takes the place of the blue; laid over it, it would turn mauve.
-  light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.22), min(warm * 1.4, 1.0)) + uCaveGlow * vec3(0.3, 0.36, 0.25) * warm * (0.35 + 1.1 * edgewise + 0.7 * smoothstep(-0.1, 0.8, proud));
+  light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.22), min(warm * 1.4, 1.0)) + uCaveGlow * vec3(0.36, 0.33, 0.25) * warm * (0.35 + 1.1 * edgewise + 0.7 * smoothstep(-0.1, 0.8, proud));
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
