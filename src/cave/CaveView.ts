@@ -315,6 +315,7 @@ export class CaveView {
       uCaveSnow: { value: 0 },
       uCaveFrozen: { value: 0 },
       uCaveSculpt: { value: 0 },
+      uCaveBoulder: { value: new THREE.Vector4(0, -99, 0, 1) },
       uClip: { value: -100 }
     };
     this.group.name = CAVE_NAME;
@@ -354,6 +355,7 @@ export class CaveView {
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveSculpt.value = controls.sculpt;
+    uniforms.uCaveBoulder.value.set(...cave.boulder);
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
     const [stream, wide] = this.floor.stream(lampZ);

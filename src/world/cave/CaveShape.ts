@@ -201,6 +201,12 @@ export class CaveShape {
     this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
   }
 
+  /** Middle and mean radius of the mass that stands freest. */
+  public get boulder(): readonly [number, number, number, number] {
+    const [mass] = this.masses;
+    return mass === undefined ? [0, -99, 0, 1] : [mass.x, mass.y, mass.z, (mass.rx + mass.ry + mass.rz) / 3];
+  }
+
   /** Line that the tunnel follows. */
   public middle(z: number): number {
     const t = z / this.half;
@@ -290,7 +296,16 @@ export class CaveShape {
     for (const mass of this.masses) {
       // Broad hollows and planes keep a carved mass from being round.
       const worn = this.controls.sculpt === 0 ? 0 : (fieldNoise(x * 0.75, y * 0.6, z * 0.75, this.seed + 97) - 0.5) * 1.3 + (fieldNoise(x * 1.7, y * 1.3, z * 1.7, this.seed + 98) - 0.5) * 0.35;
-      air = -smoothMin(-air, bulbDistance(mass, x, y, z) + worn, 0.7);
+      let body = bulbDistance(mass, x, y, z) + worn;
+      // Slabs have broken off a carved mass and left tilted faces.
+      for (let cut = 0; this.controls.sculpt > 0 && cut < 5; cut += 1) {
+        const turn = hash(cut, 61, this.seed) * Math.PI * 2;
+        const up = 0.15 + 0.6 * hash(cut, 62, this.seed);
+        const ring = Math.sqrt(1 - up * up);
+        const far = Math.min(mass.rx, mass.ry, mass.rz) * (0.62 + 0.3 * hash(cut, 63, this.seed));
+        body = Math.max(body, (x - mass.x) * Math.cos(turn) * ring + (y - mass.y) * up + (z - mass.z) * Math.sin(turn) * ring - far);
+      }
+      air = -smoothMin(-air, body, this.controls.sculpt > 0 ? 0.35 : 0.7);
     }
     for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
       const share = (y - foot) / (tip - foot);

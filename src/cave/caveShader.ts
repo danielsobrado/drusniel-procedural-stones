@@ -204,6 +204,8 @@ uniform vec4 uIceInside;
 /** Dirt near the floor, frost at the mouth, strength of the wet film, size of what is inside. */
 uniform vec4 uIceSkin;
 uniform float uIceSteps;
+/** The mass that stands freest: middle and radius. */
+uniform vec4 uCaveBoulder;
 /** Where a point first stood; mining puts its own reading in its place. */
 vec3 vIceHome(vec3 p) { return p; }
 uniform float uCaveSnow;
@@ -382,7 +384,12 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float thinness = smoothstep(-0.2, 0.8, relief) * (1.0 - milky);
     light += uCaveRoof * caveThrough(max(here.y * 0.55, 0.4)) * vec3(0.25, 0.75, 0.95) * thinness * 0.42;
     light *= mix(vec3(1.0), vec3(0.34, 0.5, 0.62), dark * 0.85);
-    light *= mix(0.4, 1.0, smoothstep(0.0, 0.55, p.y));
+    // A free mass has a dense core: dark where one looks through its middle, pale only along its thin edges.
+    float mass = 1.0 - smoothstep(uCaveBoulder.w * 1.15, uCaveBoulder.w * 1.6, length(p - uCaveBoulder.xyz));
+    float through = smoothstep(0.25, 0.95, dot(face, -view));
+    light *= mix(vec3(1.0), mix(vec3(0.75, 0.95, 1.0), vec3(0.16, 0.38, 0.55), through), mass);
+    // The foot of a wall lies in shadow, and water has licked a dark wet line along it.
+    light *= mix(0.4, 1.0, smoothstep(0.0, 0.55, p.y)) * (1.0 - 0.45 * smoothstep(0.16, 0.04, p.y));
   }
   light += hairline * (carved ? 1.25 - 0.9 * milky : 0.7) + wisp;
   // Broken faces are clean and clear, and bent like glass, with fine steps running out from the blow.
@@ -454,7 +461,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float edgewise = smoothstep(0.1, 0.9, dot(n, toMouth));
     float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 9.0) * edgewise * 1.5 * smoothstep(3.8, 0.4, p.y)) * (1.0 - 0.6 * dirt);
     warm = clamp(warm, 0.0, 0.9);
-    light = light * mix(vec3(1.0), vec3(0.9, 0.72, 0.42), min(warm * 1.3, 1.0)) + uCaveGlow.r * vec3(0.42, 0.25, 0.1) * warm * (0.2 + 1.3 * edgewise);
+    light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.72, 0.42), min(warm * 1.5, 0.92)) + uCaveGlow.r * vec3(0.44, 0.23, 0.07) * warm * (0.2 + 1.3 * edgewise);
   }
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {
