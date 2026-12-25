@@ -116,4 +116,5 @@ clumps: { size: [0.018, 0.085], scatter: 0.42, facets: 1 }
 #   kicks: puffs from feet at once; puffs: clouds to a step; kickLife: seconds a puff lasts.
 powder: { most: { high: 620, low: 170 }, size: [0.3, 1.7], glow: 1, kicks: 60, puffs: 6, kickLife: 1.1 }
 # How a walker wades: share of the depth it sinks by, and the depth from which feet drag a furrow, in metres.
-wade: { sink: 0.75, furrow: 0.12, share: 0.6, width: 0.065 }
+# The furrow grows by stretches of this length, and a foot sinks in over `settle` seconds, in so many stages.
+wade: { sink: 0.75, furrow: 0.12, share: 0.6, width: 0.065, stretch: 0.06, settle: 0.16, stages: 5 }

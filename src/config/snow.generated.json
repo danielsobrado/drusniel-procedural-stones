@@ -457,6 +457,9 @@
     "sink": 0.75,
     "furrow": 0.12,
     "share": 0.6,
-    "width": 0.065
+    "width": 0.065,
+    "stretch": 0.06,
+    "settle": 0.16,
+    "stages": 5
   }
 }

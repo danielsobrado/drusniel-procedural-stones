@@ -182,7 +182,7 @@ interface Slab {
 }
 
 /** One slab with ragged sides and a rounded top. */
-function slabOfSnow(build: HomeBuilder, lie: (u: number, v: number) => Vector, { from, to, top, foot, depth, gap, phase }: Slab): void {
+function slabOfSnow(build: HomeBuilder, lie: Slope, { from, to, top, foot, depth, gap, phase }: Slab): void {
   const ragged = (along: number, often: number): number => Math.sin(along * often + phase) * 0.6 + Math.sin(along * often * 2.7 + phase * 2) * 0.4;
   const wide = to - from - gap * 2;
   build.sheet((u, v) => {
@@ -195,10 +195,26 @@ function slabOfSnow(build: HomeBuilder, lie: (u: number, v: number) => Vector, {
   }, Math.max(5, Math.round(wide * 30)), Math.max(5, Math.round((foot - top) * 13)), 0.05 + depth * 0.4, 'snow');
 }
 
+/** A slope of a roof: places for shares of its length and of its fall. */
+type Slope = (u: number, v: number) => Vector;
+
+/** One unbroken cover that lies thickest along the ridge. */
+function lyingSnow({ build, random, snowed }: Frame, lie: Slope): void {
+  const edge = random.range(0.72, 0.86);
+  const wave = random.range(0, 6);
+  build.sheet((u, v) => {
+    const reach = v * (Math.min(1.04, edge + snowed * 0.3) + Math.sin(u * 7 + wave) * 0.07 + Math.sin(u * 17 + wave) * 0.03);
+    const rim = Math.min(1, v === 0 ? 1 : (1 - v) * 6, u * 9 + 0.12, (1 - u) * 9 + 0.12);
+    const [x, y, z] = lie(0.02 + u * 0.96, reach);
+    const lumps = 1 + snowed * (0.16 * Math.sin(u * 6.3 + wave) + 0.1 * Math.sin(v * 7 + u * 13 + wave));
+    return [x, y + 0.035 + (0.17 + snowed * 0.3) * lumps * Math.sqrt(Math.max(0, rim)) * (0.8 + 0.2 * Math.sin(u * 11 + v * 5)), z];
+  }, snowed > 0 ? 24 : 14, snowed > 0 ? 12 : 7, 0.1 + snowed * 0.12, 'snow');
+}
+
 /** Snow that has cracked into slabs and slid, with laths showing between them, icicles at the hem and heaps below. */
-function thawedRoof({ build, random: shared, wide, deep, snowed, thaw }: Frame, lie: (u: number, v: number) => Vector, side: number): void {
+function thawedRoof({ build, random: shared, wide, deep, snowed, thaw }: Frame, lie: Slope, side: number, laths = 0): void {
   const random = shared.fork(`thaw:${side}`);
-  const { slabs, laths, icicles, heaps } = SETTLEMENT_CONFIG.homes.thaw;
+  const { slabs, icicles, heaps } = SETTLEMENT_CONFIG.homes.thaw;
   for (let lath = 1; lath <= laths; lath += 1) {
     const v = lath / (laths + 1);
     const lifted = (u: number): Vector => {
@@ -255,7 +271,7 @@ function thawedRoof({ build, random: shared, wide, deep, snowed, thaw }: Frame, 
 
 /** A stone hut under hides, with snow lying on them. */
 function snowHut(frame: Frame): void {
-  const { build, random, wide, deep, walls, openings, snowed, thaw } = frame;
+  const { build, random, wide, deep, walls, openings, thaw } = frame;
   const { styles, masonry } = SETTLEMENT_CONFIG.homes;
   const { pitch, eaves, batter } = styles.snow;
   const [x1, z1] = [wide / 2, deep / 2];
@@ -284,20 +300,10 @@ function snowHut(frame: Frame): void {
   for (const side of [1, -1]) {
     build.sheet(slope(side, 0), 14, 6, 0.05, 'hide');
     if (thaw > 0) {
-      thawedRoof(frame, slope(side, 0), side);
-      continue;
+      thawedRoof(frame, slope(side, 0), side, SETTLEMENT_CONFIG.homes.thaw.laths);
+    } else {
+      lyingSnow(frame, slope(side, 0));
     }
-    // Snow slides off towards the eaves and lies thickest along the ridge.
-    const edge = random.range(0.72, 0.86);
-    const wave = random.range(0, 6);
-    const lie = slope(side, 0);
-    build.sheet((u, v) => {
-      const reach = v * (Math.min(1.04, edge + snowed * 0.3) + Math.sin(u * 7 + wave) * 0.07 + Math.sin(u * 17 + wave) * 0.03);
-      const rim = Math.min(1, v === 0 ? 1 : (1 - v) * 6, u * 9 + 0.12, (1 - u) * 9 + 0.12);
-      const [x, y, z] = lie(0.02 + u * 0.96, reach);
-      const lumps = 1 + snowed * (0.16 * Math.sin(u * 6.3 + wave) + 0.1 * Math.sin(v * 7 + u * 13 + wave));
-      return [x, y + 0.035 + (0.17 + snowed * 0.3) * lumps * Math.sqrt(Math.max(0, rim)) * (0.8 + 0.2 * Math.sin(u * 11 + v * 5)), z];
-    }, snowed > 0 ? 24 : 14, snowed > 0 ? 12 : 7, 0.1 + snowed * 0.12, 'snow');
   }
   // Rafters cross above the ridge at both ends.
   for (const end of [-1, 1]) {
@@ -379,7 +385,7 @@ function mudHouse(frame: Frame): void {
 
 /** A log house on a stone foot, under a steep roof of shingles. */
 function logHouse(frame: Frame): void {
-  const { build, random, wide, deep, walls, openings } = frame;
+  const { build, random, wide, deep, walls, openings, snowed, thaw } = frame;
   const { styles, masonry } = SETTLEMENT_CONFIG.homes;
   const { pitch, eaves } = styles.valley;
   const [x1, z1] = [wide / 2, deep / 2];
@@ -462,6 +468,19 @@ function logHouse(frame: Frame): void {
     }
   }
   build.log([-over - 0.05, walls + rise + 0.2, 0], [over + 0.05, walls + rise + 0.2, 0], 0.09, 'log', 1, 6);
+  if (snowed > 0) {
+    for (const side of [1, -1]) {
+      const lie: Slope = (u, v) => {
+        const down = v * drop;
+        return [-over + u * over * 2, walls + rise + 0.2 - down * pitch, side * down];
+      };
+      if (thaw > 0) {
+        thawedRoof(frame, lie, side);
+      } else {
+        lyingSnow(frame, lie);
+      }
+    }
+  }
   for (const end of [-1, 1]) {
     for (const side of [-1, 1]) {
       const lean: Vector = [0, (-pitch / length) * ((drop * length) / 2 + 0.05), (side / length) * ((drop * length) / 2 + 0.05)];

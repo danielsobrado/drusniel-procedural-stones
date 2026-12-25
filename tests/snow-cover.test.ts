@@ -217,7 +217,7 @@ describe('whoever walks over drifts', () => {
 describe('footsteps', () => {
   it('come left and right in turn, and only on the snow', () => {
     const steps: Step[] = [];
-    const footsteps = new Footsteps(() => 0, (step) => steps.push(step));
+    const footsteps = new Footsteps(() => 0, { tread: (step, first) => void (first && steps.push(step)), drag: () => undefined });
     for (let z = 0; z < 5; z += 0.05) {
       footsteps.follow({ feet: new Vector3(0, 0, z), velocity: { x: 0, z: 1.6 }, grounded: true });
     }
@@ -228,6 +228,52 @@ describe('footsteps', () => {
       footsteps.follow({ feet: new Vector3(0, 1.4, z), velocity: { x: 0, z: 1.6 }, grounded: true });
     }
     expect(steps.length).toBe(walked);
+  });
+});
+
+describe('a walk through deep snow', () => {
+  const wade = (seconds?: number): { readonly field: TrackField; readonly jumps: number[]; readonly behind: number[] } => {
+    const deep = field();
+    const settings = normalizeSnow({ trackDepth: 0.3 });
+    const jumps: number[] = [];
+    const behind: number[] = [];
+    let changed = 0;
+    const footsteps = new Footsteps(() => 0, {
+      tread: (step) => {
+        const before = deep.heightAt(step.x, step.z);
+        if (step.from !== undefined) {
+          dragFoot(deep, { ...step, from: step.from, swing: [0, 1] }, settings);
+        }
+        printStep(deep, SNOW_CONFIG.tracks.boots, step, cutOf(settings, step.share));
+        changed = Math.max(changed, before - deep.heightAt(step.x, step.z));
+      },
+      drag: (stretch) => {
+        behind.push(Math.hypot(stretch.x - stretch.from.x, stretch.z - stretch.from.z));
+        dragFoot(deep, stretch, settings);
+      }
+    });
+    for (let z = 0; z < 4; z += 0.025) {
+      changed = 0;
+      footsteps.follow({ feet: new Vector3(0, 0, z), velocity: { x: 0, z: 1.5 }, grounded: true }, seconds);
+      jumps.push(changed);
+    }
+    return { field: deep, jumps: jumps.slice(1), behind };
+  };
+
+  it('grows with the feet instead of appearing step by step', () => {
+    const [whole, grown] = [wade(), wade(1 / 60)];
+    expect(Math.max(...grown.jumps)).toBeLessThan(Math.max(...whole.jumps) * 0.6);
+    expect(grown.behind.length).toBeGreaterThan(30);
+    expect(Math.max(...grown.behind)).toBeLessThan(0.2);
+  });
+
+  it('ends as deep as when made at once', () => {
+    const [whole, grown] = [wade(), wade(1 / 60)];
+    for (const x of [-0.1, 0.1]) {
+      for (let z = 0.5; z < 3; z += 0.1) {
+        expect(Math.abs(grown.field.heightAt(x, z) - whole.field.heightAt(x, z))).toBeLessThan(0.12);
+      }
+    }
   });
 });
 
@@ -257,9 +303,9 @@ describe('wading', () => {
   const step: Step = { x: 0, z: 0.6, heading: 0, from: { x: 0, z: -0.6 } };
 
   it('drags a furrow through deep snow only', () => {
-    expect(dragFoot(field(), step, normalizeSnow({ trackDepth: 0.08 }))).toBeUndefined();
+    expect(dragFoot(field(), { ...step, from: step.from!, swing: [0, 1] }, normalizeSnow({ trackDepth: 0.08 }))).toBeUndefined();
     const deep = field();
-    expect(dragFoot(deep, step, normalizeSnow({ trackDepth: 0.3 }))).toBeDefined();
+    expect(dragFoot(deep, { ...step, from: step.from!, swing: [0, 1] }, normalizeSnow({ trackDepth: 0.3 }))).toBeDefined();
     expect(deep.heightAt(0, 0)).toBeLessThan(-0.03);
   });
 
