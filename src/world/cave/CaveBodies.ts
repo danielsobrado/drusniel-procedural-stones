@@ -153,24 +153,30 @@ function icicle(x: number, y: number, z: number, length: number, radius: number,
 
 /** A spire that drips have built up from the ground, wide at the foot and ringed in uneven bulges. */
 export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => number): PlainMesh[] {
-  const sides = 26;
+  const sides = 30;
   return cave.spires.map(({ x, z, foot, tip, radius }, index) => {
     const from = Math.min(foot, ground(x, z) - 0.25);
     const tall = tip - from;
-    const rings = Math.round(tall / 0.07);
+    const rings = Math.round(tall / 0.05);
     const positions: number[] = [];
     const indices: number[] = [];
     const seed = cave.seed + 60 + index;
     for (let ring = 0; ring <= rings; ring += 1) {
       const share = ring / rings;
       const y = from + share * tall;
-      const bulge = 1 + (fieldNoise(index * 5.3, y * 3.4, 1.5, seed) - 0.5) * 0.5 + (fieldNoise(index * 3.1, y * 11, 4.5, seed) - 0.5) * 0.16;
-      const wide = radius * ((1 - share) ** 0.85 * bulge + 2.1 * Math.exp(-share * tall * 3.4)) + 0.008;
+      // Drip has frozen on drip: lumps of uneven length and girth, parted by rings, under a blunt head.
+      const lump = y / 0.27 + fieldNoise(index * 5.3, y * 1.6, 1.5, seed) * 1.6;
+      const part = lump - Math.floor(lump);
+      const girth = (at: number): number => 0.78 + 0.44 * fieldNoise(at * 3.7, index * 5.3, 9.5, seed);
+      const own = girth(Math.floor(lump)) + (girth(Math.floor(lump) + 1) - girth(Math.floor(lump))) * part * part * (3 - 2 * part);
+      const bulge = own * (0.86 + 0.2 * Math.sin(Math.PI * part) ** 0.6) + 0.035 * Math.sin(y * 62 + fieldNoise(index, y * 5, 2.5, seed) * 5);
+      const head = Math.sqrt(Math.max(0, 1 - Math.max(0, (share - 0.94) / 0.06) ** 2));
+      const wide = radius * ((1 - 0.68 * share ** 0.8) * bulge + 1.15 * Math.exp(-share * tall * 2.4)) * head + 0.004;
       const [leanX, leanZ] = [(fieldNoise(index, y * 0.8, 7.5, seed) - 0.5) * 0.3 * share, (fieldNoise(index, y * 0.8, 2.5, seed) - 0.5) * 0.3 * share];
       for (let side = 0; side < sides; side += 1) {
         const turn = (side / sides) * Math.PI * 2;
         const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-        const rough = 1 + (fieldNoise(cos * 1.8 + index * 9, y * 1.7, sin * 1.8, seed + 1) - 0.5) * 0.55 + (fieldNoise(cos * 5 + index, y * 6, sin * 5, seed + 2) - 0.5) * 0.14;
+        const rough = 1 + (fieldNoise(cos * 1.5 + index * 9, y * 1.9, sin * 1.5, seed + 1) - 0.5) * 0.5 + (fieldNoise(cos * 3 + index, y * 5, sin * 3, seed + 2) - 0.5) * 0.2;
         positions.push(x + leanX + cos * wide * rough, y, z + leanZ + sin * wide * rough);
         if (ring < rings) {
           const [a, b] = [ring * sides + side, ring * sides + ((side + 1) % sides)];

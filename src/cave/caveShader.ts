@@ -382,7 +382,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     light = mix(light, (light * 0.35 + vec3(0.5, 1.0, 1.2) * pale * 0.68) * 1.05, milky * 0.6);
     // In clear ice the light gathers behind thin places and fills them with a deep glow.
     float thinness = smoothstep(-0.2, 0.8, relief) * (1.0 - milky);
-    light += uCaveRoof * caveThrough(max(here.y * 0.55, 0.4)) * vec3(0.25, 0.75, 0.95) * thinness * 0.42;
+    light += uCaveRoof * caveThrough(max(here.y * 0.55, 0.4)) * vec3(0.25, 0.75, 0.95) * thinness * 0.3;
     light *= mix(vec3(1.0), vec3(0.34, 0.5, 0.62), dark * 0.85);
     // A free mass has a dense core: dark where one looks through its middle, pale only along its thin edges.
     float mass = 1.0 - smoothstep(uCaveBoulder.w * 1.15, uCaveBoulder.w * 1.6, length(p - uCaveBoulder.xyz));
@@ -415,7 +415,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   light = mix(light, frost, rime * 0.55);
 
   // Beds of grit near the floor, dark and dull.
-  float bed = (p.y + (broad - 0.5) * 0.7) / 0.19;
+  float bed = (p.y + (broad - 0.5) * 0.7 + (carved ? (caveNoise(home.zx * 0.8) - 0.5) * 0.7 + (caveNoise(home.zy * 4.0 + home.x * 3.0) - 0.5) * 0.12 : 0.0)) / 0.19;
   float layer = caveHash(vec2(floor(bed), 3.0));
   float edge = smoothstep(0.0, 0.2, fract(bed)) * smoothstep(1.0, 0.75, fract(bed));
   float height = 1.0 - smoothstep(0.5, 2.1, p.y + (speck - 0.5) * 0.4);
@@ -425,7 +425,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   vec3 grit = vec3(0.05, 0.046, 0.043) * (0.6 + 0.8 * speck) * (caveFall(p, n, here) + uCaveSunColor * sun * turned);
   if (carved) {
     float grain = smoothstep(0.62, 0.78, caveNoise(vec2(home.z, home.y) * 31.0) * 0.6 + caveNoise(vec2(home.x + home.z * 0.4, home.y) * 74.0) * 0.4);
-    dirt *= smoothstep(0.42, 0.62, caveNoise(vec2(home.z * 0.5 + home.x * 0.3, floor(bed) * 0.7)));
+    dirt *= smoothstep(0.38, 0.6, caveNoise(vec2(home.z * 0.7 + home.x * 0.5, floor(bed) * 0.7))) * (0.3 + 0.7 * smoothstep(0.3, 0.65, caveNoise(vec2(home.z + home.x, home.y * 2.5) * 7.0)));
     dirt = max(dirt, grain * uIceSkin.x * 0.8 * smoothstep(1.15, 0.1, p.y + broad * 0.5) * (1.0 - fresh));
   }
   light = mix(light, grit, dirt);
@@ -466,7 +466,9 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
-    float snow = fresh < -0.5 ? 1.0 : smoothstep(0.62, 0.74, lies) * smoothstep(0.0, 0.25, uCaveSnow);
+    float snow = smoothstep(0.62, 0.74, lies) * smoothstep(0.0, 0.25, uCaveSnow);
+    // Where the mesh says how much snow lies, as on steps, that counts.
+    if (fresh < -0.01) snow = fresh < -0.99 ? 1.0 : smoothstep(0.42, 0.62, -fresh + (broad - 0.5) * 0.35 + (speck - 0.5) * 0.12);
     light = mix(light, snowLight(p, normalize(face + slope * 0.25), eye), snow);
   }
   return caveMist(light, eye, p);

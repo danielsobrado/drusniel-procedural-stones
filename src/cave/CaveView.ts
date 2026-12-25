@@ -119,6 +119,7 @@ const WATER_FRAGMENT = `${FRAGMENT_HEAD}${GROUND_LIGHT}${SNOW_LIGHT}
 uniform sampler2D uIceStructure;
 uniform sampler2D uIceWisps;
 uniform float uCaveFrozen;
+uniform float uCaveChop;
 uniform sampler2D uMirror;
 uniform mat4 uMirrorView;
 uniform float uMirrored;
@@ -137,7 +138,7 @@ void main() {
   vec2 c = texture2D(uIceRipple, p * vec2(1.7, 2.6) + vec2(0.1, t * 0.11)).xy - 0.5;
   float rough = 0.55 + 0.9 * caveNoise(p * vec2(0.8, 0.45) + 4.0);
   vec2 wave = (a * vec2(0.12, 0.34) + b * vec2(0.08, 0.2) + c * vec2(0.05, 0.12)) * rough * smoothstep(0.0, 0.05, deep) / (1.0 + far * 0.05);
-  wave *= 1.0 - 0.93 * uCaveFrozen;
+  wave *= (1.0 - 0.93 * uCaveFrozen) * (1.0 + 1.5 * uCaveChop);
   vec3 n = normalize(vec3(wave.x, 1.0, wave.y));
   float bounce = 0.02 + 0.98 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
 
@@ -184,13 +185,19 @@ void main() {
     mirror *= mix(0.38, 1.0, smoothstep(0.7, 1.6, dot(mirror, vec3(0.3333))));
   }
   mirror = min(mirror, vec3(6.0));
+  // On open water a white opening breaks up into ripples, each with a dark side.
+  float bright = smoothstep(0.7, 1.6, dot(mirror, vec3(0.3333)));
+  mirror *= mix(1.0, clamp(0.42 + (a.y * 0.9 + b.y * 1.3 + c.y * 1.5) * 1.5, 0.1, 1.0), uCaveChop * bright);
   color = mix(color, mirror, clamp(bounce * 1.25 + 0.05, 0.0, 0.96));
   // The sun leaves a long broken path on the waves.
   vec2 aside = vec2(dot(back.xz, vec2(uCaveSun.z, -uCaveSun.x)) * 9.0, (back.y - uCaveSun.y) * 2.2);
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
   if (uCaveFrozen > 0.0) {
-    float dusting = smoothstep(0.66, 0.74, caveNoise(p * vec2(0.6, 0.9) + 3.0) * 0.58 + caveNoise(p * 3.7) * 0.24 + caveNoise(p * 17.0) * 0.18 + 0.2 * smoothstep(0.12, 0.0, deep));
+    // Wind has drawn the snow out into thin tongues that come from the banks.
+    vec2 swept = vec2(p.x * 0.55 + p.y * 0.25, p.y * 1.5 - p.x * 0.3) + (vec2(caveNoise(p * 0.8), caveNoise(p * 0.8 + 9.0)) - 0.5) * 1.4;
+    float lying = caveNoise(swept) * 0.5 + caveNoise(swept * 3.1) * 0.25 + caveNoise(p * 11.0) * 0.1 + caveNoise(p * 60.0) * 0.08 + 0.42 * smoothstep(0.17, 0.0, deep);
+    float dusting = 0.35 * smoothstep(0.54, 0.76, lying) + 0.65 * smoothstep(0.66, 0.78, lying);
     color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
   }
   color += uCaveSunColor * sun * path_ * (0.1 + 2.6 * glint) * (0.4 + bounce) * (1.0 - 0.8 * uCaveFrozen);
@@ -315,6 +322,7 @@ export class CaveView {
       uCaveSnow: { value: 0 },
       uCaveFrozen: { value: 0 },
       uCaveSculpt: { value: 0 },
+      uCaveChop: { value: 0 },
       uCaveBoulder: { value: new THREE.Vector4(0, -99, 0, 1) },
       uClip: { value: -100 }
     };
@@ -355,6 +363,7 @@ export class CaveView {
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
     uniforms.uCaveSculpt.value = controls.sculpt;
+    uniforms.uCaveChop.value = controls.shelf > 0 ? 1 : 0;
     uniforms.uCaveBoulder.value.set(...cave.boulder);
     uniforms.uCaveMouthAt.value = cave.middle(-half);
     const lampZ = half * 0.12;
@@ -737,7 +746,7 @@ export class CaveView {
     const { uClip, uIceSteps } = this.uniforms;
     const steps = uIceSteps.value;
     // Carved ice goes on a little below the water, so no gap shows along its edge.
-    uClip.value = this.uniforms.uCaveSculpt.value > 0 ? -0.12 : 0;
+    uClip.value = this.uniforms.uCaveSculpt.value + this.uniforms.uCaveChop.value > 0 ? -0.12 : 0;
     uIceSteps.value = Math.min(steps, 3);
     const flaring = this.burst.visible;
     this.burst.visible = false;

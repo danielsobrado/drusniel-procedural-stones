@@ -52,7 +52,8 @@ export function caveControls(controls: FormationControls): CaveControls {
     steps: controls.caveSteps,
     snow: controls.caveSnow,
     frozen: controls.caveFrozen,
-    sculpt: controls.caveSculpt
+    sculpt: controls.caveSculpt,
+    shelf: controls.caveShelf
   };
 }
 
@@ -125,7 +126,9 @@ function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMesh
   const mesh = splitCreases({ positions, ...kept }, SMOOTH);
   const ice = new Float32Array((mesh.positions.length / 3) * 2);
   for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
-    ice[vertex * 2] = proudness(cave, mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]);
+    const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
+    ice[vertex * 2] = proudness(cave, x, y, z);
+    ice[vertex * 2 + 1] = -cave.snowOnSteps(x, y, z);
   }
   return { mesh: dressIce(mesh, ice), cell };
 }

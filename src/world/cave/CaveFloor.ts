@@ -44,8 +44,14 @@ export class CaveFloor {
     const drift = snow * smooth(clamp01((away + 0.2) / 1.6)) * (0.1 + 0.34 * fieldNoise(x * 0.42, 6, z * 0.42, seed + 203) + 0.13 * fieldNoise(x * 1.15, 6, z * 0.8, seed + 206));
     // The ground stays under the steps.
     const lift = this.cave.lift(z);
-    const under = lift === 0 ? 0 : 0.62 * (1 - smooth(clamp01((Math.abs(x - this.cave.middle(z)) - 1.05) / 0.5))) * smooth(clamp01((z - this.cave.stairs + 0.52 * steps + 0.6) / 0.8));
-    return lift - under + bank + bed + drift + rough * (0.6 + 0.4 * clamp01(away + 0.5)) * (1 - 0.7 * snow);
+    const under = lift === 0 ? 0 : 0.62 * (1 - smooth(clamp01((Math.abs(x - this.cave.middle(z)) - 1.15) / 0.8))) * smooth(clamp01((z - this.cave.stairs + 0.72 * steps + 0.6) / 0.8));
+    // Snow has banked up round the spires.
+    let banked = 0;
+    for (const spire of snow > 0 ? this.cave.spires : []) {
+      const near = Math.hypot(x - spire.x, (z - spire.z) * 0.8) / (spire.radius * 2.4 + 0.25);
+      banked = Math.max(banked, near > 2.4 ? 0 : Math.exp(-near * near) * (0.16 + spire.radius * 0.75) * snow);
+    }
+    return lift - under + bank + bed + drift + banked + rough * (0.6 + 0.4 * clamp01(away + 0.5)) * (1 - 0.7 * snow);
   }
 
   /** How much light the ground gets beside walls and blocks, 0 to 1. */
@@ -113,6 +119,7 @@ export class CaveFloor {
       const side = random.range(0, 1) < 0.5 ? -1 : 1;
       add(this.cave.middle(z) + side * wide * random.range(0.62, 0.9), z, 0.14 + random.range(0, 1) ** 2 * 0.42, sculpt > 0 ? 0.08 : 0.3, 1);
     }
-    return all;
+    // Bare pebbles would float on the snow like chips.
+    return this.cave.controls.snow > 0.5 ? all.filter(({ ice }) => ice > 0) : all;
   }
 }
