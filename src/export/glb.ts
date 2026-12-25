@@ -22,6 +22,19 @@ export interface GltfAccessor {
 export interface GltfPrimitive {
   attributes: Record<string, number>;
   indices?: number;
+  material?: number;
+}
+
+export interface GltfTextureInfo {
+  index: number;
+  extensions?: Record<string, unknown>;
+}
+
+export interface GltfMaterial {
+  pbrMetallicRoughness?: { baseColorTexture?: GltfTextureInfo; metallicRoughnessTexture?: GltfTextureInfo };
+  normalTexture?: GltfTextureInfo;
+  occlusionTexture?: GltfTextureInfo;
+  emissiveTexture?: GltfTextureInfo;
 }
 
 export interface GltfNode {
@@ -40,6 +53,8 @@ export interface Gltf {
   accessors?: GltfAccessor[];
   meshes?: { name?: string; primitives: GltfPrimitive[] }[];
   nodes?: GltfNode[];
+  materials?: GltfMaterial[];
+  textures?: { source?: number; extensions?: Record<string, unknown> }[];
   images?: { bufferView?: number; mimeType?: string }[];
   extensionsUsed?: string[];
   extensionsRequired?: string[];

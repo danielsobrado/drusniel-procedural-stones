@@ -28,6 +28,16 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.14 leaner models
+
+- **A seventh of the size:** a canyon with three levels and textures takes 1.7 MB instead of 12 MB with the Web choice, and looks the same up close.
+- **Textures:** JPEG, WebP, PNG or GPU textures (KTX2), which stay packed on the graphics card and take about a quarter of its memory.
+- **Simplify by centimetres:** triangles go as long as the shape moves by no more than 1, 2 or 4 cm; farther levels may move more.
+- **Distances that are measured:** the dialog says from how many metres each level looks like the nearest one, and the file carries them as `lodDistances`.
+- **Tighter vertices:** 20 bytes each instead of 44, less when compressed. [How to load the levels in three.js](docs/export.md).
+
+![V0.14: the canyon exported plain and with the Web choice, and the dialog with sizes and distances](docs/images/v0-14-showcase.jpg)
+
 ## V0.13 carving, and models for games
 
 - **Carve a formation:** the pencil opens Crack, Opening, Ledge and Plateau for every cliff, tor and column field. Tap the rock, then drag the dot to move it and the ring to size it. *Suggest* finds places by itself: clefts, a way through where the rock is thin, or ledges that climb the rock in jumps.

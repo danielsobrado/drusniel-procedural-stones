@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.13 and is deployed: carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.14 and is deployed: carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -48,7 +48,8 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 - `config/carving.yaml`; `src/world/stones/carve/`: `CarveField` (distance to what is taken out), `RockWork` (carvings and trails as one step in `FormationMesh`),
   `suggestCarves` (places found by rays). `src/app/CarveSession.ts` and `src/engine/CarveController.ts` are the tool. Carvings live in `formation.carves`.
 - `config/export.yaml` holds engine targets, choices and their texts. `src/export/ModelExport.ts` builds, `optimiseGlb.ts` rewrites the GLB with meshopt,
-  `measureGlb.ts` reads the sizes. What was measured is the file that is saved.
+  `measureGlb.ts` reads the sizes. What was measured is the file that is saved. `levelError.ts` works out distances, `gpuTextures.ts` packs KTX2 in a worker.
+- Normal maps need UASTC: ETC1S blurred the relief of the rock. Lossless PNG normal maps were half of every file before.
 
 ## Owner's standing decisions
 

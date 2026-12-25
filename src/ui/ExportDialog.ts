@@ -14,8 +14,6 @@ export interface ExportChoice extends ExportPicks {
 export interface ExportRow {
   readonly label: string;
   readonly triangles: number;
-  /** Metres from which the level is shown. */
-  readonly from: number;
   /** As heavy as the level before, so there is no use in it. */
   readonly spare: boolean;
 }
@@ -24,7 +22,7 @@ const CHOICES = Object.entries(EXPORT_CONFIG.choices) as [ChoiceName, (typeof EX
 const SWITCHES = Object.entries(EXPORT_CONFIG.switches) as [SwitchName, (typeof EXPORT_CONFIG.switches)[SwitchName]][];
 const TARGETS = Object.entries(EXPORT_CONFIG.targets);
 /** Choices that mean nothing for a cave, which has neither pictures nor hulls. */
-const NOT_IN_CAVES: ReadonlySet<string> = new Set(['textures', 'walkable', 'ground']);
+const NOT_IN_CAVES: ReadonlySet<string> = new Set(['textures', 'pictures', 'walkable', 'ground']);
 const [KILO, MEGA] = [1e3, 1e6];
 
 /** Bytes in words, with as many digits as tell. */
@@ -106,12 +104,12 @@ export class ExportDialog {
       part.hidden = cave && NOT_IN_CAVES.has(part.dataset.choice!);
     }
     this.levels.innerHTML = rows
-      .map(({ label, triangles, from, spare }, index) => {
-        const detail = spare ? 'no lighter than the one before' : index === 0 ? 'nearest' : `from ${Math.round(from)} m`;
+      .map(({ label, triangles, spare }, index) => {
+        const detail = spare ? 'no lighter than the one before' : '';
         return `
         <label class="export-level">
           <input type="checkbox" value="${index}" ${spare ? 'disabled' : 'checked'}>
-          <span>${escapeHtml(label)}<small>${detail}</small></span>
+          <span>${escapeHtml(label)}<small data-from="${index}">${detail}</small></span>
           <output data-level="${index}">${countText(triangles)} triangles</output>
         </label>`;
       })
@@ -121,7 +119,7 @@ export class ExportDialog {
   }
 
   /** Tell the sizes of the model that the present choice makes, or that they are being worked out. */
-  public measure(sizes: readonly ModelSize[] | null): void {
+  public measure(sizes: readonly ModelSize[] | null, distances: readonly number[] = []): void {
     if (sizes === null) {
       this.tell('Measuring…');
       return;
@@ -135,6 +133,7 @@ export class ExportDialog {
       const found = sizes.map((size) => size.levels.get(levels.length === 1 ? 0 : place)).find((size) => size !== undefined) ?? NOTHING;
       bytes += found.bytes;
       memory += found.memory;
+      this.levels.querySelector(`[data-from="${level}"]`)!.textContent = place === 0 ? 'nearest' : `good from ${distances[place]} m`;
       const cell = this.levels.querySelector(`[data-level="${level}"]`);
       if (cell !== null) {
         cell.innerHTML = `${countText(found.triangles)} triangles<small>${countText(found.vertices)} vertices, ${sizeText(found.bytes)}</small>`;
@@ -212,6 +211,7 @@ export class ExportDialog {
     };
     say('target', EXPORT_CONFIG.targets[this.target].note);
     CHOICES.forEach(([name, { options }]) => say(name, options[this.picks[name]].note));
+    (this.dialog.querySelector('[data-choice="pictures"]') as HTMLElement).classList.toggle('is-idle', this.picks.textures === 'none');
     const button = this.dialog.querySelector('[data-export]') as HTMLButtonElement;
     const working = this.dialog.getAttribute('aria-busy') === 'true';
     button.disabled = working || levels.length === 0;

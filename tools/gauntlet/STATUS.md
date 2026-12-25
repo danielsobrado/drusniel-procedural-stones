@@ -116,6 +116,11 @@ Named by most critics, largest first: roof snow is one smooth sheet and needs br
 and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
 ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
+## V0.14, not judged
+
+Exported files were reloaded in three.js and compared with the plain one: canyon and crystal, near and at the measured distance. Not tried: other engines, a real
+phone, Safari, which gets JPEG where WebP was asked for. Texture memory of KTX2 is worked out at one byte a texel; some cards need half of that.
+
 ## V0.13, not judged
 
 Checked: every formation kind carves clean; a walker climbs a suggested way in a test; exported files reload in three.js and look the same plain, quantised and

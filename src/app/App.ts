@@ -2069,12 +2069,11 @@ export class App {
   private async openExport(state: ProjectState): Promise<void> {
     this.exportDialog.open(state.levels.length);
     try {
-      const { levels, size } = await this.levels.build(state);
+      const { levels } = await this.levels.build(state);
       this.exportDialog.show(
-        levels.map(({ triangles, reach }, index) => ({
+        levels.map(({ triangles }, index) => ({
           label: `Level ${index + 1}`,
           triangles,
-          from: reach * size,
           spare: index > 0 && triangles >= levels[index - 1].triangles
         })),
         this.renderer.cave.shown
@@ -2093,9 +2092,9 @@ export class App {
     this.measuring = window.setTimeout(() => {
       const wanted = this.modelFor(choice);
       wanted.then(
-        ({ sizes }) => {
+        ({ sizes, distances }) => {
           if (this.model?.made === wanted && this.exportDialog.isOpen) {
-            this.exportDialog.measure(sizes);
+            this.exportDialog.measure(sizes, distances);
           }
         },
         (error: unknown) => {
@@ -2112,10 +2111,10 @@ export class App {
     const key = JSON.stringify([this.sceneKey(state, false), state.surface, state.floor, state.stages, state.walk.maxSlope, choice]);
     if (this.model?.key !== key) {
       const { cave, floor } = this.renderer;
-      const made = this.levels.build(state).then(({ levels }) =>
+      const made = this.levels.build(state).then(({ levels, size }) =>
         buildModel(
           {
-            levels, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
+            levels, size, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
             cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach), ...this.exportSkin(state)
           },
           choice

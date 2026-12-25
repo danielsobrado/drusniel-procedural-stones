@@ -6,7 +6,9 @@ export default defineConfig({
     dedupe: ['three']
   },
   optimizeDeps: {
-    include: ['three', '@dimforge/rapier3d-compat', '@sparkjsdev/spark', 'meshoptimizer']
+    include: ['three', '@dimforge/rapier3d-compat', '@sparkjsdev/spark', 'meshoptimizer'],
+    // Finds its WebAssembly beside its own file.
+    exclude: ['ktx2-encoder']
   },
   test: {
     include: ['tests/**/*.test.ts'],

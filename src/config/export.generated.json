@@ -6,21 +6,23 @@
       "picks": {
         "layout": "together",
         "optimise": "compressed",
+        "simplify": "0.01",
         "textures": "1024",
+        "pictures": "webp",
         "collision": "none",
-        "keep": "1",
         "walkable": false
       }
     },
     "unity": {
       "label": "Unity",
-      "note": "Import with the glTFast package. Put the levels, one file each, into an LOD Group. For Compressed also add com.unity.meshopt.decompress.",
+      "note": "Import with the glTFast package. Add an LOD Group to the root and give it the objects _LOD0, _LOD1 and so on. Compressed needs com.unity.meshopt.decompress, and GPU textures need KTX for Unity.",
       "picks": {
-        "layout": "apart",
+        "layout": "together",
         "optimise": "quantised",
+        "simplify": "0.01",
         "textures": "1024",
+        "pictures": "jpeg",
         "collision": "light",
-        "keep": "1",
         "walkable": true
       }
     },
@@ -30,9 +32,10 @@
       "picks": {
         "layout": "apart",
         "optimise": "none",
+        "simplify": "0",
         "textures": "1024",
+        "pictures": "jpeg",
         "collision": "hulls",
-        "keep": "1",
         "walkable": false
       }
     },
@@ -42,9 +45,10 @@
       "picks": {
         "layout": "apart",
         "optimise": "none",
+        "simplify": "0.01",
         "textures": "1024",
+        "pictures": "jpeg",
         "collision": "light",
-        "keep": "1",
         "walkable": true
       }
     }
@@ -80,24 +84,24 @@
         }
       }
     },
-    "keep": {
+    "simplify": {
       "label": "Simplify",
       "options": {
-        "1": {
+        "0": {
           "label": "As built",
           "note": ""
         },
-        "0.75": {
-          "label": "75 %",
-          "note": "Drops triangles where the shape changes least, in every level."
+        "0.01": {
+          "label": "1 cm",
+          "note": "Drops triangles as long as the nearest level moves by no more than this. Farther levels may move more, as they are seen from afar."
         },
-        "0.5": {
-          "label": "50 %",
-          "note": "Drops triangles where the shape changes least, in every level."
+        "0.02": {
+          "label": "2 cm",
+          "note": "Drops triangles as long as the nearest level moves by no more than this. Farther levels may move more, as they are seen from afar."
         },
-        "0.25": {
-          "label": "25 %",
-          "note": "Drops triangles where the shape changes least, in every level. Edges get softer."
+        "0.04": {
+          "label": "4 cm",
+          "note": "Drops triangles as long as the nearest level moves by no more than this. Small edges get softer."
         }
       }
     },
@@ -106,19 +110,40 @@
       "options": {
         "512": {
           "label": "512",
-          "note": "Colour as JPEG and the rest as PNG."
+          "note": ""
         },
         "1024": {
           "label": "1024",
-          "note": "Colour as JPEG and the rest as PNG."
+          "note": ""
         },
         "full": {
           "label": "Full size",
-          "note": "Lossless PNG."
+          "note": ""
         },
         "none": {
           "label": "None",
           "note": "Vertex colours only."
+        }
+      }
+    },
+    "pictures": {
+      "label": "Texture format",
+      "options": {
+        "jpeg": {
+          "label": "JPEG",
+          "note": "Opens everywhere."
+        },
+        "webp": {
+          "label": "WebP",
+          "note": "Smaller than JPEG at the same look. Needs EXT_texture_webp, which glTFast for Unity does not read. A browser that cannot write it gets JPEG."
+        },
+        "gpu": {
+          "label": "GPU (KTX2)",
+          "note": "Stays packed on the graphics card, so textures take about a quarter of the memory, but the file is larger than with WebP. Needs KHR_texture_basisu, in three.js the KTX2Loader. Takes some seconds to make."
+        },
+        "png": {
+          "label": "PNG",
+          "note": "Lossless, and by far the largest."
         }
       }
     },
@@ -158,11 +183,27 @@
     "triangles": 4000,
     "error": 0.35
   },
-  "uvBits": 14,
+  "grid": 0.002,
+  "uv": {
+    "step": 0.0008,
+    "bits": 14
+  },
   "weights": {
-    "normal": 0.6,
-    "color": 0.35,
-    "uv": 0.4
+    "normal": 0.15,
+    "color": 0.1
+  },
+  "farther": 25,
+  "seen": {
+    "pixels": 2,
+    "lines": 1080,
+    "view": 50,
+    "share": 0.95,
+    "samples": 3000
+  },
+  "ktx": {
+    "quality": 200,
+    "effort": 1,
+    "fine": 1
   },
   "walkable": {
     "headroom": 1.8,

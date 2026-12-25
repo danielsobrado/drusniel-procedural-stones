@@ -177,6 +177,16 @@
       "licence": "MIT"
     },
     {
+      "label": "ktx2-encoder",
+      "by": "Hu Song",
+      "licence": "MIT"
+    },
+    {
+      "label": "Basis Universal, Copyright 2016-2026 Binomial LLC",
+      "by": "Binomial LLC",
+      "licence": "Apache-2.0"
+    },
+    {
       "label": "Rapier physics",
       "by": "Dimforge",
       "licence": "Apache-2.0"

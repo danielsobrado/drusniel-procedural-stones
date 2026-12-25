@@ -460,6 +460,7 @@
 .export-total { display: grid; gap: 2px; min-height: 58px; margin: 10px 2px; align-content: start; font-variant-numeric: tabular-nums; }
 .export-total strong { font-size: var(--text-title); }
 .export-total small { color: var(--ink-soft); font-size: var(--text-small); line-height: 1.35; }
+.export-more .is-idle { opacity: 0.45; }
 .export-more { margin-bottom: 14px; border-top: 1px solid var(--line); }
 .export-more summary { min-height: max(44px, var(--target)); padding: 12px 2px; cursor: pointer; font-weight: 600; }
 .export-dialog [data-export]:disabled { opacity: 0.5; }
