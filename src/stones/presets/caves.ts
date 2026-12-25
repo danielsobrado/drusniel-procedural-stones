@@ -66,7 +66,7 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     ambience: 'cave-overcast',
     seed: 31,
     light: { exposure: 1.45 },
-    formation: { height: 5.4, caveLength: 27, caveWidth: 13.5, caveMouth: 5.5, caveBend: 0.5, caveChambers: 1, caveBulges: 1, caveScallops: 1.2, caveScallopDepth: 0.2, caveRibs: 0.1, caveLayers: 2.6, caveIcicles: 0.8, caveRoof: 4.4, caveStream: 1.3, caveStones: 0.25, caveBlocks: 0.7, caveSpires: 7, caveSteps: 5, caveSnow: 0.85, caveFrozen: 1 },
+    formation: { height: 5.4, caveLength: 27, caveWidth: 13.5, caveMouth: 5.5, caveBend: 0.5, caveChambers: 1, caveBulges: 1, caveScallops: 1.2, caveScallopDepth: 0.2, caveRibs: 0.1, caveLayers: 1, caveIcicles: 0.8, caveRoof: 4.4, caveStream: 1.3, caveStones: 0.25, caveBlocks: 0.7, caveSpires: 7, caveSteps: 5, caveSnow: 0.85, caveFrozen: 1 },
     cave: { dirt: 0.15, frost: 0.5 },
     view: { azimuth: -7.3, elevation: 1.8, distance: 7, target: [-0.21, 1.88, -0.04], fov: 56 }
   },

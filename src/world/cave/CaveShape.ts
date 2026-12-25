@@ -256,7 +256,7 @@ export class CaveShape {
       return 0;
     }
     const corner = smooth(clamp01((over - 0.5) / 0.4)) + smooth(clamp01((0.12 - over) / 0.12)) * 0.9;
-    const aside = smooth(clamp01((Math.abs(x - this.middle(z)) - 0.75) / 0.8));
+    const aside = smooth(clamp01((Math.abs(x - this.middle(z)) - 0.45 - 0.9 * hash(Math.floor(run), x < this.middle(z) ? 71 : 72, this.seed) - (fieldNoise(x * 2.5, y * 2, z * 2.5, this.seed + 104) - 0.5) * 0.5) / 0.7));
     return Math.min(0.98, 0.02 + snow * (0.95 * Math.min(1, corner) + aside));
   }
 
@@ -431,6 +431,24 @@ export class CaveShape {
 
   /** How far the wall is melted back, in metres; negative where it stands proud. */
   public relief(x: number, y: number, z: number): number {
+    return this.walls(x, y, z) + this.ends(x, y, z);
+  }
+
+  /** Scallops on walls that stand across the tunnel, where those along it run out into flat patches. */
+  private ends(x: number, y: number, z: number): number {
+    const { sculpt, shelf, scallopSize, scallopDepth } = this.controls;
+    if (sculpt === 0 && shelf === 0) {
+      return 0;
+    }
+    const across = smooth(clamp01((Math.abs(this.hollow(x, y, z + 0.25) - this.hollow(x, y, z - 0.25)) / 0.5 - 0.45) * 2.6));
+    if (across === 0) {
+      return 0;
+    }
+    const [u, v] = [x + fieldNoise(x, y * 0.7, 3, this.seed + 105) * 0.8, y + x * 0.35];
+    return across * scallopDepth * ((0.36 - cups(u / (scallopSize * 1.2), v / (scallopSize * 1.5), this.seed + 41)) * 1.7 + (0.36 - cups(u / (scallopSize * 0.55), v / (scallopSize * 0.8), this.seed + 42)) * 0.6);
+  }
+
+  private walls(x: number, y: number, z: number): number {
     if (this.controls.sculpt > 0) {
       return this.carving(x, y, z);
     }
