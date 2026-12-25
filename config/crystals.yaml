@@ -38,11 +38,13 @@ growth:
   # Share of its length that a crystal stands in the rock.
   sunk: 0.16
   # Patches of small crystals that crust the wall: how many, their radius, and crystals to a square metre.
-  patches: 17
-  patch: [0.5, 1.5]
-  crowd: 300
+  patches: 15
+  patch: [0.6, 2.1]
+  crowd: 210
   coatLength: [0.05, 0.3]
+  # Rock under small crystals turns to crystal itself: how far from them, which count as small, and how many make it whole.
+  crust: { reach: 0.4, small: 0.45, full: 2.2 }
   # Beams that reach from wall to wall.
-  beam: { girth: [0.8, 1.3], sunk: 1.3, reach: 11 }
+  beam: { girth: [0.45, 0.85], sunk: 1.3, reach: 11 }
 # Light from the crystals on a coarse grid: metres that one source stands for, how far it reaches, brightest value kept.
 light: { bin: 0.9, reach: 13, span: 8, strength: 0.24 }

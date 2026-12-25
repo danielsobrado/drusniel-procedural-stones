@@ -125,6 +125,8 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 }
 
 /** Material inputs that change the ground's shape rather than its look. */
+/** Metres from which a crystal stands in the way of a walker. */
+const SOLID_CRYSTAL = 0.6;
 const FLOOR_SHAPE_KEYS = new Set([
   'key',
   'relief',
@@ -936,9 +938,10 @@ export class App {
   private caveCourse(meshes: readonly THREE.Mesh[], radius: number): WalkableCourse {
     const { cave } = this.renderer;
     const [ground, stones] = cave.solids(0.3, [3, 4], 0.12);
+    const crystals = cave.crystalSolid(SOLID_CRYSTAL);
     const { x, y, z } = cave.entrance;
     return {
-      ...buildSceneCollision(meshes, radius, [ground, ...(stones ? [stones] : [])]),
+      ...buildSceneCollision(meshes, radius, [ground, ...(stones ? [stones] : []), ...(crystals ? [crystals] : [])]),
       spawn: new THREE.Vector3(x, y + 0.3, z),
       view: new THREE.Vector3(0.5, 1.7, 3.4)
     };

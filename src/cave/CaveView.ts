@@ -449,6 +449,11 @@ export class CaveView {
     return new THREE.Vector3(x, floor!.height(x, z), z);
   }
 
+  /** Light of the crystals on the same grid; undefined without any. */
+  public get crystalLight(): Uint8Array | undefined {
+    return this.uniforms.uGemLit.value > 0 ? (this.gems!.image.data as unknown as Uint8Array) : undefined;
+  }
+
   /** The coarse light of the whole cave. */
   public get lightData(): CaveLight {
     return this.light!;
@@ -791,6 +796,7 @@ export class CaveView {
     const flaring = this.burst.visible;
     this.burst.visible = false;
     water.visible = false;
+    this.crystals.mirroring = true;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -801,6 +807,7 @@ export class CaveView {
     renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = shadows;
     water.visible = true;
+    this.crystals.mirroring = false;
     this.burst.visible = flaring;
     uClip.value = -100;
     uIceSteps.value = steps;

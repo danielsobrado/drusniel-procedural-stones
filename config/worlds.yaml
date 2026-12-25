@@ -13,6 +13,9 @@ worlds:
   - label: Ice caves
     description: Tunnels melted through a glacier, lit through the ice.
     presets: [blue-tunnel, crystal-skylight, dirty-ice-gallery, pillared-ice-hall, snowy-ice-hall, flooded-ice-tunnel]
+  - label: Crystal caves
+    description: Deep halls of rock lit by amethyst, selenite and glowing crystals.
+    presets: [azure-lake, amethyst-hollow, giant-beams, dusk-warren]
   - label: Hamlets
     description: Trails to climb and homes beside them, with people about.
     presets: [canyon-hamlet, mountain-hamlet, valley-hamlet]

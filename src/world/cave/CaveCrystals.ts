@@ -54,6 +54,11 @@ class CaveProbe {
     ]);
   }
 
+  /** Whether there is a metre of rock behind a point, enough for a great crystal to root in. */
+  public deep(place: Point, out: Point): boolean {
+    return this.room(add(place, out, -1)) < -0.45;
+  }
+
   /** Where a ray leaves the hollow; undefined when it meets nothing. */
   public strike(from: Point, way: Point, reach: number): Point | undefined {
     let far = 0;
@@ -124,6 +129,9 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     }
     const kind = species(root, random);
     const out = probe.outward(root, 0.35);
+    if (!probe.deep(root, out)) {
+      continue;
+    }
     // They stand up from the ground and hang from the roof rather than stick out straight.
     const axis = unit([out[0] * 0.7, out[1] * 0.7 + (hangs ? -1.3 : 1.35), out[2] * 0.7 + random.signed(0.3)]);
     const main = random.range(...growth.length) * crystalSize * (index % 3 === 0 ? growth.leading : 1);
@@ -161,7 +169,12 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     for (let small = 0; small < growth.crowd * wide * wide; small += 1) {
       const [turn, share] = [random.range(0, Math.PI * 2), Math.sqrt(random.next())];
       const place = probe.surface(z + Math.cos(turn) * share * wide, angle + (Math.sin(turn) * share * wide * 2) / (half + tall));
-      if (place === undefined || Math.hypot(place[0] - heart[0], place[1] - heart[1], place[2] - heart[2]) > wide * 1.7) {
+      if (place === undefined || Math.hypot(place[0] - heart[0], place[1] - heart[1], place[2] - heart[2]) >= wide * 1.7) {
+        continue;
+      }
+      // A patch runs out in tongues rather than in a round edge.
+      const tongue = fieldNoise(place[0] * 1.3, place[1] * 1.3, place[2] * 1.3, cave.seed + 305) * 0.75 + fieldNoise(place[0] * 3.7, place[1] * 3.7, place[2] * 3.7, cave.seed + 306) * 0.35;
+      if (share > 0.15 + tongue * 1.15) {
         continue;
       }
       // The largest stand in the middle of a patch, which runs out in small points.
@@ -196,6 +209,28 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     }
   }
   return found;
+}
+
+/** How far the wall at each of many points is crusted with small crystals: 0 to 1, below 0 for the second species. */
+export function crustOn(positions: ArrayLike<number>, crystals: readonly Crystal[]): Float32Array {
+  const { reach, small, full } = CRYSTAL_CONFIG.growth.crust;
+  const cells = new Map<string, Crystal[]>();
+  const cellOf = (value: number): number => Math.floor(value / reach);
+  for (const crystal of crystals.filter(({ length }) => length < small)) {
+    const key = crystal.at.map(cellOf).join(':');
+    cells.set(key, [...(cells.get(key) ?? []), crystal]);
+  }
+  return Float32Array.from({ length: positions.length / 3 }, (_, vertex) => {
+    const [x, y, z] = [positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2]];
+    const sums = [0, 0];
+    for (let near = 0; near < 27; near += 1) {
+      const key = `${cellOf(x) + (near % 3) - 1}:${cellOf(y) + (Math.floor(near / 3) % 3) - 1}:${cellOf(z) + Math.floor(near / 9) - 1}`;
+      for (const { at, species } of cells.get(key) ?? []) {
+        sums[species] += Math.max(0, 1 - Math.hypot(at[0] - x, at[1] - y, at[2] - z) / reach);
+      }
+    }
+    return sums[1] > sums[0] ? -Math.min(1, sums[1] / full) : Math.min(1, sums[0] / full);
+  });
 }
 
 interface Lamp {

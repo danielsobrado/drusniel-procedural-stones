@@ -2860,6 +2860,7 @@
         "caveRoof": 4.6,
         "caveStream": 1,
         "caveStones": 1,
+        "caveCrystalSize": 1,
         "detail": 1
       },
       "view": {
@@ -2920,6 +2921,7 @@
         "caveStones": 1,
         "caveRock": 1,
         "caveCrystals": 1,
+        "caveCrystalSize": 1,
         "caveCrystalRoof": 0.3,
         "caveCoat": 0.4,
         "detail": 0.8

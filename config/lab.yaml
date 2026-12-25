@@ -240,7 +240,7 @@ formation:
   caveShelf: { min: 0, max: 3, step: 0.05, default: 0 }
   caveRock: { min: 0, max: 1, step: 1, default: 0 }
   caveCrystals: { min: 0, max: 3, step: 0.05, default: 0 }
-  caveCrystalSize: { min: 0.3, max: 3, step: 0.05, default: 1 }
+  caveCrystalSize: { min: 0, max: 3, step: 0.05, default: 0 }
   caveCrystalRoof: { min: 0, max: 1, step: 0.01, default: 0 }
   caveCrystalMix: { min: 0, max: 1, step: 0.01, default: 0 }
   caveCoat: { min: 0, max: 2, step: 0.05, default: 0 }

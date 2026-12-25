@@ -332,20 +332,25 @@
     ],
     "skirt": 34,
     "sunk": 0.16,
-    "patches": 17,
+    "patches": 15,
     "patch": [
-      0.5,
-      1.5
+      0.6,
+      2.1
     ],
-    "crowd": 300,
+    "crowd": 210,
     "coatLength": [
       0.05,
       0.3
     ],
+    "crust": {
+      "reach": 0.4,
+      "small": 0.45,
+      "full": 2.2
+    },
     "beam": {
       "girth": [
-        0.8,
-        1.3
+        0.45,
+        0.85
       ],
       "sunk": 1.3,
       "reach": 11

@@ -229,9 +229,20 @@ vec3 rockLight(vec3 p, vec3 n, vec3 eye, vec3 albedo, float wet) {
 }
 
 /** Walls of rock: damp in patches, stained by seepage, with grains that glint. */
-vec3 caveRockLight(vec3 p, vec3 n, vec3 eye, vec3 own) {
+vec3 caveRockLight(vec3 p, vec3 n, vec3 eye, vec3 own, float crust) {
+  float ragged = caveNoise(p.zy * 9.0 + p.x * 5.0) * 0.6 + caveNoise(p.xy * 23.0 + p.z * 11.0) * 0.4;
+  float grown = smoothstep(0.3, 0.75, abs(crust) + (ragged - 0.5) * 0.7);
+  if (grown > 0.01) {
+    // A crust of points too small to stand out: little facets, each turned its own way.
+    vec3 cell = floor(p * 34.0 + ragged * 2.0);
+    vec3 turned = vec3(caveHash(cell.xy + cell.z * 3.1), caveHash(cell.yz + cell.x * 5.7), caveHash(cell.zx + cell.y * 7.9)) - 0.5;
+    n = normalize(n + turned * 1.5 * grown / (1.0 + length(p - eye) * 0.12));
+    vec3 tint = crust < 0.0 ? uGemLight[1] : uGemLight[0];
+    tint /= max(max(tint.r, tint.g), max(tint.b, 1e-3));
+    own = mix(own, mix(vec3(0.5), tint, 0.55) * (0.35 + 0.75 * caveHash(cell.xz + cell.y)), grown * 0.85);
+  }
   float far = length(p - eye);
-  float damp = smoothstep(0.42, 0.66, caveNoise(p.zy * vec2(0.9, 0.35) + p.x * 0.5) * 0.7 + caveNoise(p.zy * vec2(4.0, 0.9) + p.x) * 0.3);
+  float damp = grown + (1.0 - grown) * smoothstep(0.42, 0.66, caveNoise(p.zy * vec2(0.9, 0.35) + p.x * 0.5) * 0.7 + caveNoise(p.zy * vec2(4.0, 0.9) + p.x) * 0.3);
   float foot = smoothstep(0.55, 0.05, p.y);
   float seep = smoothstep(0.55, 0.8, caveNoise(vec2(p.z * 2.2 + p.x * 1.7, p.y * 0.3)) * 0.7 + caveNoise(vec2(p.z * 7.0 + p.x * 5.0, p.y * 0.7)) * 0.3);
   vec3 albedo = own * mix(vec3(1.0), vec3(1.15, 0.92, 0.72), seep * 0.6) * (1.0 - 0.45 * max(damp, foot));
@@ -570,7 +581,7 @@ if (vIceWorld.y < uClip) discard;
     }
   #endif
   if (uCaveRock > 0.5) {
-    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), cameraPosition, diffuseColor.rgb);
+    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), cameraPosition, diffuseColor.rgb, vIce.x);
   } else outgoingLight = iceLight(vIceWorld, vIceHome(vIceWorld), normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0), cameraPosition, vIce.x, vIce.y, iceCrack);
 }
 `;

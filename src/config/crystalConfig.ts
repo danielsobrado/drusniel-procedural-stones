@@ -43,6 +43,7 @@ interface CrystalConfig {
     readonly patch: Span;
     readonly crowd: number;
     readonly coatLength: Span;
+    readonly crust: { readonly reach: number; readonly small: number; readonly full: number };
     readonly beam: { readonly girth: Span; readonly sunk: number; readonly reach: number };
   };
   readonly light: { readonly bin: number; readonly reach: number; readonly span: number; readonly strength: number };

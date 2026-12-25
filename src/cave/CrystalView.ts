@@ -7,6 +7,8 @@ import { CRYSTAL_FRAGMENT, CRYSTAL_VERTEX, MOTE_FRAGMENT, MOTE_VERTEX } from './
 
 const UP = new THREE.Vector3(0, 1, 0);
 const MOTES = 420;
+/** Shortest crystal that still water shows. */
+const MIRRORED = 0.3;
 /** Stands for a face that a form does not have. */
 const NO_FACE = new THREE.Vector4(0, 0, 0, 9);
 
@@ -70,6 +72,13 @@ export class CrystalView {
     }
   }
 
+  /** Draw for a mirror: small crystals are left out, as nobody would miss them there. */
+  public set mirroring(on: boolean) {
+    for (const mesh of this.meshes()) {
+      mesh.count = on ? mesh.userData.mirrored : mesh.instanceMatrix.count;
+    }
+  }
+
   /** Every crystal of at least a length as plain triangles; undefined without any. */
   public solid(least = 0): THREE.BufferGeometry | undefined {
     const positions: number[] = [];
@@ -124,7 +133,8 @@ export class CrystalView {
     this.habits.forEach((name, species) => {
       const forms = crystalForms(CRYSTAL_CONFIG.habits[name]);
       forms.forEach((form, index) => {
-        const own = this.crystals.filter((one) => one.species === species && Math.min(forms.length - 1, Math.floor(one.own * forms.length)) === index);
+        const own = this.crystals.filter((one) => one.species === species && Math.min(forms.length - 1, Math.floor(one.own * forms.length)) === index)
+          .sort((a, b) => b.length - a.length);
         if (own.length === 0) {
           return;
         }
@@ -138,6 +148,7 @@ export class CrystalView {
         own.forEach((one, at) => mesh.setMatrixAt(at, crystalMatrix(one)));
         mesh.name = `cave-crystals-${name}`;
         mesh.frustumCulled = false;
+        mesh.userData.mirrored = own.filter(({ length }) => length >= MIRRORED).length;
         this.owned.push(geometry, material, mesh);
         this.group.add(mesh);
       });

@@ -438,6 +438,11 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
   }
 }
 
+/** Controls that came after the first saved damage: at their usual value they leave a key as it was. */
+const LATER_KEYS = [
+  'snowTidy', 'caveRock', 'caveCrystals', 'caveCrystalSize', 'caveCrystalRoof', 'caveCrystalMix', 'caveCoat', 'caveBeams'
+] as const satisfies readonly (keyof FormationControls)[];
+
 /** Tells formations apart that a damage would fit differently. */
 export function minedKey({ archetype, seed, formation, paths, scene, source, floor }: ProjectState): string {
   const { lights, villagers, snowed, thaw, aged, ...rest } = paths;
@@ -445,6 +450,8 @@ export function minedKey({ archetype, seed, formation, paths, scene, source, flo
   const laid = { ...rest, ...(snowed > 0 && { snowed }), ...(thaw > 0 && { thaw }) };
   const { detail, ...shape } = formation;
   void detail;
+  const usual = isFormationId(archetype) ? FORMATION_CONFIG.kinds[archetype].defaults : undefined;
+  LATER_KEYS.filter((key) => usual === undefined || shape[key] === usual[key]).forEach((key) => Reflect.deleteProperty(shape, key));
   if (!isCaveId(archetype)) {
     // Keys of formations that were mined before there were caves stay valid.
     CAVE_KEYS.forEach((key) => Reflect.deleteProperty(shape, key));
