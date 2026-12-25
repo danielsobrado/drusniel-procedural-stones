@@ -78,24 +78,23 @@ vec4 snowTurned(vec3 place) {
 
 /** Slope of pillows and grain at a place, each gone before it is finer than the picture. */
 vec3 snowSlope(vec3 place, float pixel) {
-  vec3 slope = vec3(0.0);
-  if (uSnowRelief.z > 0.0) {
-    slope += (snowTurned(place * 0.55 + 3.0).yzw * 0.6 + snowTurned(place.zxy * 1.45 + 9.0).zwy * 0.4) * uSnowRelief.z * 0.22;
-  }
+  vec4 broad = snowTurned(place * 0.55 + 3.0);
+  vec3 slope = (broad.yzw * 0.6 + snowTurned(place.zxy * 1.45 + 9.0).zwy * 0.4) * uSnowRelief.z * 0.22;
   float often = uSnowRelief.y * 0.34;
-  float strength = uSnowRelief.x * 0.42;
+  // Wind leaves some stretches smoother than others.
+  float strength = uSnowRelief.x * 0.36 * mix(0.35, 1.25, smoothstep(0.25, 0.75, broad.x));
+  vec3 lumps = vec3(0.0);
   for (float layer = 0.0; layer < 3.0; layer += 1.0) {
     float shown = 1.0 - smoothstep(0.2, 0.6, pixel * often);
     if (layer >= uSnowRelief.w || shown <= 0.0) {
       break;
     }
-    vec4 lump = snowTurned(place * often + layer * 17.0);
-    // Rounded lumps with narrow gaps between them.
-    slope += lump.yzw * strength * shown * mix(1.5, 0.5, smoothstep(0.3, 0.7, lump.x));
+    lumps += snowTurned(place * often + layer * 17.0).yzw * strength * shown;
     often *= 2.9;
     strength *= 0.8;
   }
-  return slope;
+  // Loose snow slides before it gets steep, which keeps a low sun from picking out single dents.
+  return slope + lumps / (1.0 + 2.4 * length(lumps));
 }
 
 vec3 snowColor(vec3 place) {
