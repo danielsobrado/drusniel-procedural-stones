@@ -143,12 +143,10 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       const turn = other * 2.4 + random.signed(0.5);
       const aside = add(add([0, 0, 0], one, Math.cos(turn)), two, Math.sin(turn));
       const lean = growth.lean[0] + (growth.lean[1] - growth.lean[0]) * rank * random.range(0.7, 1.15);
-      const place = seat(add(root, aside, main * (0.06 + 0.15 * rank)), out);
-      const long = main * (0.82 - 0.6 * rank) * random.range(0.7, 1.15);
-      if (place !== undefined) {
-        const way = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
-        grow(add(place, way, -long * growth.sunk), way, long * (1 + growth.sunk), random.range(0.8, 1.3), kind, random);
-      }
+      const span = main * (0.86 - 0.6 * rank) * random.range(0.75, 1.15);
+      const way = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
+      // All of a cluster fan out from one root.
+      grow(add(add(root, aside, main * (0.05 + 0.1 * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3), kind, random);
     }
     skirt(root, out, main, kind, random);
   }
@@ -284,7 +282,7 @@ export function bakeCrystalLight(crystals: readonly Crystal[], { min, size, coun
             const share = step / far;
             clear = Math.min(clear, 1 + room(px + dx * share, py + dy * share, pz + dz * share) * 3);
           }
-          sum[species] += (Math.max(0, clear) * weight * light.strength * (1 - far / light.reach)) / (0.35 + far * far);
+          sum[species] += (Math.max(0, clear) * weight * light.strength * (1 - far / light.reach) ** 2) / (0.3 + far * far);
         }
         lit[here] = sum[0];
         lit[here + 1] = sum[1];

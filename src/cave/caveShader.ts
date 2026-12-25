@@ -581,7 +581,7 @@ if (vIceWorld.y < uClip) discard;
     }
   #endif
   if (uCaveRock > 0.5) {
-    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), cameraPosition, diffuseColor.rgb, vIce.x);
+    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), cameraPosition, diffuseColor.rgb, vIce.y > 0.5 ? 0.0 : vIce.x);
   } else outgoingLight = iceLight(vIceWorld, vIceHome(vIceWorld), normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0), cameraPosition, vIce.x, vIce.y, iceCrack);
 }
 `;

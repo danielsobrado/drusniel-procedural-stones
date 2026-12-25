@@ -28,6 +28,16 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.18 crystal caves
+
+- **Crystals** stand in fans on the banks, hang from the roof, crust the walls like a geode and lie across a hall as giant beams. Light is followed through each one from face to face, so colour deepens where it is thick.
+- **They light the cave:** rock, water, mist and drifting motes take the colour of the crystals beside them.
+- **Eleven species**, two to a cave: amethyst, rock crystal, rose quartz, citrine, smoky quartz, selenite, emerald, ruby, fluorite, and two that glow. `config/crystals.yaml` holds them all.
+- **Four scenes:** *Azure crystal lake*, *Amethyst hollow*, *Hall of giant beams* and *Dusk warren*. The new *Crystal cave* has walls of broken rock; ice caves can grow crystals too.
+- Models of a cave are exported with their crystals and the light they throw.
+
+![V0.18: azure lake, amethyst hollow, giant beams and dusk warren](docs/images/v0-18-showcase.jpg)
+
 ## V0.17 a winter camp, and snow that keeps its edges
 
 - **Winter camp:** a new preset. Log cabins stand under tall bedded cliffs with snow on their ledges, and a churned track leads in.
