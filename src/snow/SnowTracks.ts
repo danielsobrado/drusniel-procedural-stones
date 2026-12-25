@@ -53,6 +53,8 @@ export class SnowTracks {
   private quality: TrackQuality | null = null;
   /** Place of each tile among those that have fine ground, by the name of the tile. */
   private readonly slots = new Map<number, number>();
+  /** Whether the graphics card has yet to get the map as a whole; until then no part of it may be sent alone. */
+  private unsent = true;
   /** Tiles near this spot have fine ground first. */
   private readonly focus = new THREE.Vector2();
   /** Tiles that were marked since the ground was last brought up to date. */
@@ -151,6 +153,7 @@ export class SnowTracks {
     const map = this.uniforms.uTrackMap.value as THREE.DataTexture;
     (map.image.data as Uint16Array).fill(0);
     map.clearUpdateRanges();
+    this.unsent = true;
     this.slots.clear();
     this.show(Array.from({ length: field.tiles ** 2 }, (_, tile) => tile).filter((tile) => field.isMarked(tile)));
   }
@@ -218,6 +221,10 @@ export class SnowTracks {
     map.magFilter = THREE.LinearFilter;
     map.generateMipmaps = true;
     map.needsUpdate = true;
+    map.onUpdate = () => {
+      this.unsent = false;
+    };
+    this.unsent = true;
     const mask = new THREE.DataTexture(new Uint8Array(field.tiles ** 2), field.tiles, field.tiles, THREE.RedFormat);
     mask.unpackAlignment = 1;
     mask.needsUpdate = true;
@@ -253,7 +260,6 @@ export class SnowTracks {
       return;
     }
     const map = this.uniforms.uTrackMap.value as THREE.DataTexture;
-    const fresh = this.slots.size === 0;
     const data = map.image.data as Uint16Array;
     const shaped = new Set<number>();
     for (const tile of [...tiles].sort((a, b) => this.farness(field.keyOf(a)) - this.farness(field.keyOf(b)))) {
@@ -264,7 +270,7 @@ export class SnowTracks {
           data[index * CHANNELS] = THREE.DataUtils.toHalfFloat(field.heights[index]);
           data[index * CHANNELS + 1] = THREE.DataUtils.toHalfFloat(field.press[index]);
         }
-        if (!fresh) {
+        if (!this.unsent) {
           map.addUpdateRange((row * field.texels + fromX) * RANGE_STRIDE, (toX - fromX) * RANGE_STRIDE);
         }
       }
