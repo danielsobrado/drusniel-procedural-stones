@@ -116,6 +116,12 @@ Named by most critics, largest first: roof snow is one smooth sheet and needs br
 and needs gloss, ruts and a soft edge; huts and rocks crush to black in the shade; light has no strong lit and shaded halves; the snow edge on the left
 ledge of the road scene is a thin polygon sheet; prints look small from afar; foregrounds are empty; caps are evenly thick, like foam.
 
+## V0.13, not judged
+
+Checked: every formation kind carves clean; a walker climbs a suggested way in a test; exported files reload in three.js and look the same plain, quantised and
+compressed. Not tried: import into Unity, Unreal or Godot, and fingers on a real phone. Slim spires offer only short ways up. File per level repeats the textures.
+Carving a hamlet lays its trails again, so homes may move. Walls inside openings are dark and streaky in places.
+
 ## V0.12, not judged
 
 Checked by tests and on a phone-sized screen without a graphics card: walking 47 m over drifts, pulling with a mouse, the menu, mining in seven presets.

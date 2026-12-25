@@ -213,11 +213,19 @@ export interface ExportSkin {
   dispose(): void;
 }
 
-/** The material's own images, or vertex colours, over the scan when the stones show one. */
-export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?: ExportTextures): ExportSkin {
+/** Tell the exporter to write a picture as JPEG, which is a fraction of the size. */
+export function storeAsPhoto(map: THREE.Texture | null, photo: boolean): void {
+  if (map !== null && photo) {
+    map.userData.mimeType = 'image/jpeg';
+  }
+}
+
+/** The material's own images, or vertex colours, over the scan when the stones show one. A `photo` has its colours stored as JPEG. */
+export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?: ExportTextures, photo = false): ExportSkin {
   const plain = { vertexColors: true, roughness: ROUGHNESS, metalness: 0 };
   if (own !== undefined) {
     const { material, maps } = ownMaterial(own, plain);
+    storeAsPhoto(material.map, photo);
     return {
       material,
       geometry: ({ geometry, scale }) => projectGeometry(geometry, scale.x, own.size),
@@ -242,6 +250,7 @@ export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?:
     };
   }
   const map = bakeDetailMap(surface);
+  storeAsPhoto(map, photo);
   const material = new THREE.MeshStandardMaterial({
     ...plain,
     map,

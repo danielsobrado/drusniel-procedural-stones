@@ -107,6 +107,20 @@ const safe = normalizeRockRecipe(JSON.parse(text));
 - Light, sky, camera, the walking course and stone fields are not part of a recipe.
 - A sculpted rock keeps its edits at every level of detail, because they fit one mesh only.
 
+### Carvings
+
+```ts
+const cliff = createRockRecipe('canyon-wall', {
+  formation: { carves: [{ kind: 'opening', at: [0, 0, 4], yaw: 180, width: 2.6, height: 3, depth: 8, turn: 0 }] }
+});
+```
+
+- `kind` is `crack`, `opening`, `ledge` or `plateau`. `at` is where it meets the rock, in metres of the scene at size 1: the middle of a
+  crack, or of the floor of the others. `yaw` points into the rock, in degrees about the vertical axis from +z; `turn` leans a crack.
+- They are taken out of the solid before it is meshed, so all levels, collision and mining agree. Trails are laid over the carved rock and may
+  take another way than before.
+- Formations only: caves, collections and single rocks ignore them. A recipe holds up to 24.
+
 ### Scene size and levels of detail
 
 ```ts

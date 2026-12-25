@@ -56,8 +56,8 @@ export class SculptHandles {
     this.held = index;
   }
 
-  /** The dots of the masses, the last of which is the centre of gravity, and the reach in metres. */
-  public show(places: readonly THREE.Vector3[], reach: number | null): void {
+  /** Dots at these places, with the last one large if it stands for the `whole`, and the reach in metres. */
+  public show(places: readonly THREE.Vector3[], reach: number | null, whole = true): void {
     while (this.dots.length < places.length) {
       const sprite = this.createDot();
       this.dots.push(sprite);
@@ -66,9 +66,9 @@ export class SculptHandles {
     this.dots.forEach((sprite, index) => {
       sprite.visible = index < places.length;
       if (sprite.visible) {
-        const whole = index === places.length - 1;
-        sprite.userData.pixels = whole ? gravity : dot;
-        (sprite.material as THREE.SpriteMaterial).color.set(index === this.held ? colors.held : whole ? colors.gravity : colors.lump);
+        const large = whole && index === places.length - 1;
+        sprite.userData.pixels = large ? gravity : dot;
+        (sprite.material as THREE.SpriteMaterial).color.set(index === this.held ? colors.held : large ? colors.gravity : colors.lump);
         sprite.position.copy(index === this.held ? this.centre : places[index]);
       }
     });

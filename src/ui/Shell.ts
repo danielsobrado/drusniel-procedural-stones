@@ -42,7 +42,7 @@ const MODES: readonly { id: StageMode; label: string; title: string }[] = [
 ];
 
 const TOOLS: readonly Command[] = [
-  { id: 'sculpt', label: 'Sculpt', icon: 'sculpt', title: 'Sculpt by hand (E)' },
+  { id: 'sculpt', label: 'Sculpt', icon: 'sculpt', title: 'Shape the rock by hand (E)' },
   { id: 'reroll', label: 'Next seed', icon: 'dice', title: 'Next seed (R)' },
   { id: 'camera', label: 'Camera', icon: 'camera', title: 'Views and turntable' },
   { id: 'compare', label: 'Compare', icon: 'compare', title: 'Compare two versions' }
@@ -295,6 +295,11 @@ export class Shell {
     this.shell.classList.toggle('is-sculpting', active);
   }
 
+  /** Carving lays its own bar where the brushes are. */
+  public setCarving(active: boolean): void {
+    this.shell.classList.toggle('is-carving', active);
+  }
+
   /** Show that the next scene is being built; brief waits stay unseen. */
   public setBusy(busy: boolean): void {
     this.shell.classList.toggle('is-busy', busy);
@@ -413,7 +418,7 @@ export class Shell {
     const sheet = open === 'none' ? undefined : size(`.${open}-sheet`);
     const top = size('.topbar').height;
     if (this.shell.classList.contains('is-sculpting')) {
-      return { top, right: 0, bottom: size('.sculpt-bar').height, left: 0 };
+      return { top, right: 0, bottom: size(this.shell.classList.contains('is-carving') ? '.carve-bar' : '.sculpt-bar').height, left: 0 };
     }
     return this.low.matches
       ? { top, right: sheet?.width ?? 0, bottom: 0, left: tabs.width }

@@ -413,6 +413,30 @@ export class FloorSystem {
     return solid.setAttribute('position', position).setIndex(this.mesh.geometry.getIndex());
   }
 
+  /** The ground as drawn within a distance, with its colour picture as other programs read it. */
+  public exportMesh(reach: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+    const source = this.mesh.geometry;
+    const [position, normal, index] = [source.getAttribute('position'), source.getAttribute('normal'), source.getIndex()!];
+    const places = new Map<number, number>();
+    const indices: number[] = [];
+    for (let face = 0; face < index.count; face += 3) {
+      const corners = [0, 1, 2].map((corner) => index.getX(face + corner));
+      if (corners.every((at) => Math.hypot(position.getX(at), position.getZ(at)) < reach)) {
+        indices.push(...corners.map((at) => places.get(at) ?? (places.set(at, places.size), places.size - 1)));
+      }
+    }
+    const kept = [...places.keys()];
+    const three = (from: typeof position): THREE.Float32BufferAttribute => new THREE.Float32BufferAttribute(kept.flatMap((at) => [from.getX(at), from.getY(at), from.getZ(at)]), 3);
+    const { uFloorTile: { value: tile }, uFloorColor: { value: picture }, uFloorBrightness: { value: brightness } } = this.uniforms;
+    const geometry = new THREE.BufferGeometry()
+      .setAttribute('position', three(position))
+      .setAttribute('normal', three(normal))
+      .setAttribute('uv', new THREE.Float32BufferAttribute(kept.flatMap((at) => [position.getX(at) / tile, position.getZ(at) / tile]), 2))
+      .setIndex(indices);
+    const map = (picture as THREE.Texture).clone();
+    return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, color: new THREE.Color().setScalar(Math.min(1, brightness)), roughness: 1, metalness: 0 }));
+  }
+
   /** Whether loose snow is running over the ground. */
   public get streaming(): boolean {
     return this.snowy && this.mesh.visible && SNOW_UNIFORMS.uSnowBody.value.w > 0;
