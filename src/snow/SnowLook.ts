@@ -7,7 +7,7 @@ const DEGREE = Math.PI / 180;
 const WIND_WRAP = 512;
 const WIND_SPEED = 2.4;
 /** Colour of light that has travelled through snow: how much of the hue it takes. */
-const GLOW_DEPTH = 0.82;
+const GLOW_DEPTH = 0.62;
 
 /** Shared by reference with every material that carries snow. */
 export const SNOW_UNIFORMS = {

@@ -14,6 +14,8 @@ weather:
   kinds:
     square: { label: Square flakes, count: 3200, size: [0.05, 0.17], stretch: 1, opacity: 0.96, fall: 0.75, drift: 1, spin: 0.12, color: "#ffffff" }
     soft: { label: Soft flakes, count: 5200, size: [0.05, 0.14], stretch: 1, opacity: 0.85, fall: 0.8, drift: 1, spin: 0, color: "#f6f9ff" }
+    fine: { label: Fine powder, count: 9000, size: [0.012, 0.04], stretch: 1, opacity: 0.8, fall: 0.5, drift: 1.3, spin: 0, color: "#ffffff" }
+    blizzard: { label: Blizzard, count: 9000, size: [0.018, 0.06], stretch: 6, opacity: 0.5, fall: 1.5, drift: 8, spin: 0, color: "#f2f6fb" }
     dust: { label: Blowing dust, count: 2600, size: [0.05, 0.16], stretch: 7, opacity: 0.12, fall: 0.06, drift: 5, spin: 0 }
 
 post:
@@ -91,6 +93,30 @@ ambiences:
     light: { azimuth: 226, elevation: 24, sun: 1.6, ambient: 2, sky: 1.2, exposure: 0.44, air: 0.38, airStart: 0.9, airGround: 0.45, airGlow: 1, veil: 0.22, veilStart: 1, veilGround: 0.4, rim: 1, sunGlow: 0.75, stars: 0.8, aurora: 0.6, auroraHue: 178 }
     weather: { kind: square, amount: 0.6, size: 0.55, speed: 0.5, wind: 0.4, sway: 0.6 }
     post: { bloom: 0.9, bloomThreshold: 0.8, bloomSpread: 0.7, blur: 0.2, focusRange: 0.55, contrast: 1.05, saturation: 1.08, temperature: -0.5, shadowTint: 1, shadowHue: 202, highlightTint: 0.15, highlightHue: 330, vignette: 0.4, aberration: 0.45, grain: 0.08 }
+  winter-sun:
+    label: Winter sun
+    backdrop: winter-clear
+    environment: winter
+    sky: sky
+    light: { azimuth: 292, elevation: 17, sun: 2.8, ambient: 1.6, sky: 0.12, exposure: 0.74, air: 0.3, airStart: 1, airGround: 0.45, airGlow: 0.9, veil: 0.12, veilStart: 1.2, veilGround: 0.4, rim: 0.5, sunGlow: 0.5 }
+    weather: { kind: fine, amount: 0.25, size: 0.8, speed: 0.3, wind: 0.6, sway: 0.7 }
+    post: { bloom: 0.25, bloomThreshold: 0.9, bloomSpread: 0.6, contrast: 1.06, saturation: 1.05, shadowTint: 0.25, shadowHue: 214, vignette: 0.2 }
+  mountain-shade:
+    label: Mountain shade
+    backdrop: mountain-shade
+    environment: cold
+    sky: sky
+    light: { azimuth: 318, elevation: 26, sun: 1.2, ambient: 1.3, sky: 0.8, exposure: 0.8, air: 0.4, airStart: 0.9, airGround: 0.45, airGlow: 0.6, veil: 0.25, veilStart: 1, veilGround: 0.4, rim: 0.3 }
+    weather: { kind: soft, amount: 0.12, size: 0.5, speed: 0.6, wind: 0.3, sway: 0.6 }
+    post: { bloom: 0.25, bloomThreshold: 0.8, contrast: 1.16, saturation: 0.85, temperature: -0.05, shadowTint: 0.25, shadowHue: 214, vignette: 0.35, grain: 0.05 }
+  white-storm:
+    label: White storm
+    backdrop: white-storm
+    environment: overcast
+    sky: sky
+    light: { azimuth: 300, elevation: 24, sun: 1.7, ambient: 0.7, sky: 0.45, exposure: 0.72, air: 0.5, airStart: 0.7, airGround: 0.35, airGlow: 0.6, veil: 0.4, veilStart: 0.8, veilGround: 0.35 }
+    weather: { kind: blizzard, amount: 0.9, size: 1, speed: 1, wind: 1.3, sway: 0.6 }
+    post: { bloom: 0.3, bloomThreshold: 0.8, bloomSpread: 0.75, contrast: 1.26, saturation: 1, temperature: -0.08, shadowTint: 0.3, shadowHue: 212, vignette: 0.35, grain: 0.06 }
   frost-dusk:
     label: Frost dusk
     backdrop: frost-dusk

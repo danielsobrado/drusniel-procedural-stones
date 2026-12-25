@@ -1084,7 +1084,7 @@ export class App {
     const composed = preset?.archetype === state.archetype ? preset.view : undefined;
     const view = composed === undefined ? usual : viewAtSize(composed, size / (preset?.scene?.size ?? 1));
     this.stageRadius = bounds.radius;
-    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
+    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}:${composed === undefined ? '' : state.presetId}`;
     if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.reframe = false;
       this.framedKey = frameKey;

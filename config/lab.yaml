@@ -308,7 +308,7 @@ snow:
   tone: { min: 0.4, max: 1, step: 0.01, default: 0.86 }
   fluff: { min: 0, max: 1, step: 0.01, default: 0.8 }
   glow: { min: 0, max: 1.5, step: 0.01, default: 0.6 }
-  glowHue: { min: 180, max: 250, step: 1, default: 207 }
+  glowHue: { min: 180, max: 250, step: 1, default: 214 }
   grain: { min: 0, max: 1.5, step: 0.01, default: 0.5 }
   grainSize: { min: 0.02, max: 0.5, step: 0.01, default: 0.1 }
   swell: { min: 0, max: 1.5, step: 0.01, default: 0.4 }

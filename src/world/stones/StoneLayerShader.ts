@@ -569,7 +569,14 @@ export const STONE_COVER_COLOR = `
   }
   #endif
   // Feet keep trodden ground clear.
-  snowCap *= 1.0 - 0.94 * step(vStoneMantle, -2.5);
+  float snowTrodden = step(vStoneMantle, -2.5);
+  #ifdef STONE_SNOW_LIGHT
+    // Or, where snow packs down, press it firm.
+    snowCap = mix(snowCap, 0.62 + 0.3 * smoothstep(0.3, 0.7, stoneNoise3(vStoneWorldPosition * 1.7)), snowTrodden);
+    snowPress = snowTrodden;
+  #else
+    snowCap *= 1.0 - 0.94 * snowTrodden;
+  #endif
   float snowLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
   float snowSkirtTop = max(
     0.001,
@@ -610,7 +617,7 @@ if (snowShare > 0.0) {
   snowPit = 0.6 * (1.0 - clamp(stoneOpen, 0.0, 1.0));
   vec3 snowUpright = normalize(vStoneWorldNormal);
   vec3 snowLumps = snowSlope(vStoneWorldPosition, max(length(dFdx(vStoneWorldPosition)), length(dFdy(vStoneWorldPosition))));
-  stoneSnowTilt = -(snowLumps - snowUpright * dot(snowLumps, snowUpright)) * snowShare;
+  stoneSnowTilt = -(snowLumps - snowUpright * dot(snowLumps, snowUpright)) * snowShare * 0.6;
   stoneRoughness = mix(stoneRoughness, mix(0.86, 0.36, uSnowBody.z), snowShare);
 }
 #endif

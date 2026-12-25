@@ -65,9 +65,9 @@ export function buildClumps(edges: readonly Edge[], count: number, seed: number,
     const start = positions.length / 3;
     const turn = random.next() * Math.PI * 2;
     const flat = 0.6 + random.next() * 0.3;
-    const long = 0.8 + random.next() * 0.5;
+    const long = 0.75 + random.next() * 0.8;
     for (const direction of points) {
-      const bump = 0.72 + 0.56 * valueNoise3(direction.x * 1.6 + made, direction.y * 1.6, direction.z * 1.6, SEED);
+      const bump = 0.5 + 0.95 * valueNoise3(direction.x * 2.1 + made * 3.7, direction.y * 2.1, direction.z * 2.1, SEED);
       point.copy(direction).multiplyScalar(bump * radius);
       point.set(point.x * long, point.y * flat, point.z / long);
       const [sin, cos] = [Math.sin(turn), Math.cos(turn)];

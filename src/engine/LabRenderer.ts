@@ -177,6 +177,14 @@ const ENVIRONMENTS: Record<
     sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
     hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.4
   },
+  winter: {
+    background: '#a9c3dc',
+    hemisphereSky: '#4f8df0',
+    hemisphereGround: '#7da3dc',
+    sun: '#fff0dd',
+    sunIntensity: WORLD_DEFAULT_SUN_INTENSITY,
+    hemisphereIntensity: WORLD_DEFAULT_HEMISPHERE_INTENSITY * 2.4
+  },
   studio: {
     background: '#14181f',
     hemisphereSky: '#8f9bb0',

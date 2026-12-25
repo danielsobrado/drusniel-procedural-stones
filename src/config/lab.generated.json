@@ -1584,7 +1584,7 @@
       "min": 180,
       "max": 250,
       "step": 1,
-      "default": 207
+      "default": 214
     },
     "grain": {
       "min": 0,

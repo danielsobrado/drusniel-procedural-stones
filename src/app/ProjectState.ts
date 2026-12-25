@@ -39,7 +39,7 @@ import {
 
 export type LabMode = 'single' | 'cluster' | 'field' | 'walk';
 
-export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost';
+export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost' | 'winter';
 
 export interface ClusterSettings {
   seed: number;
@@ -519,6 +519,7 @@ export function normalizeProject(raw: unknown): ProjectState {
     environment === 'cold' ||
     environment === 'golden' ||
     environment === 'frost' ||
+    environment === 'winter' ||
     environment === 'gallery'
   ) {
     base.environment = environment;

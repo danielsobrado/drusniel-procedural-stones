@@ -69,7 +69,7 @@
         "tone": 0.84,
         "fluff": 0.7,
         "glow": 1.2,
-        "glowHue": 198,
+        "glowHue": 204,
         "grain": 0.45,
         "grainSize": 0.1,
         "swell": 0.5,
@@ -93,14 +93,14 @@
       0.9
     ],
     "slush": [
-      0.2,
-      0.235,
-      0.27
+      0.3,
+      0.35,
+      0.41
     ],
     "soil": [
-      0.045,
-      0.045,
-      0.048
+      0.07,
+      0.072,
+      0.08
     ]
   },
   "tracks": {
@@ -354,23 +354,23 @@
     "quality": {
       "high": {
         "texels": 2048,
-        "cells": 14,
-        "tiles": 190,
-        "clumps": 420,
+        "cells": 13,
+        "tiles": 120,
+        "clumps": 300,
         "octaves": 3
       },
       "medium": {
         "texels": 1024,
-        "cells": 10,
-        "tiles": 150,
-        "clumps": 180,
+        "cells": 9,
+        "tiles": 90,
+        "clumps": 140,
         "octaves": 2
       },
       "low": {
         "texels": 1024,
         "cells": 6,
-        "tiles": 110,
-        "clumps": 60,
+        "tiles": 60,
+        "clumps": 50,
         "octaves": 1
       }
     }

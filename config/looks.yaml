@@ -159,6 +159,21 @@ backdrops:
     color: "#2b5b8a"
     gradient: { horizon: "#5a9ab8", middle: "#246f98", top: "#12456c", cloud: "#4c8fbc", cover: 0.42 }
     air: { sunward: "#cc92b4", away: "#2f7498", land: "#1b3a5a", ground: "#7f9cc0", cap: "#7ea6cb", skyline: peaks }
+  winter-clear:
+    label: Clear winter sky
+    color: "#a9c3dc"
+    gradient: { horizon: "#d3dfe9", middle: "#7ea6cf", top: "#2f639f", cloud: "#f3f5f7", cover: 0.28 }
+    air: { sunward: "#ffe3c0", away: "#93b4d6", land: "#3f5877", ground: "#cfdcec", cap: "#e6eef7", skyline: peaks }
+  mountain-shade:
+    label: Shaded valley
+    color: "#7f98bd"
+    gradient: { horizon: "#c3cede", middle: "#8aa2c6", top: "#4d6a9b", cloud: "#dfe5ee", cover: 0.5 }
+    air: { sunward: "#d9d6d2", away: "#6d88b3", land: "#26364f", ground: "#8fa6c8", cap: "#c9d6e8", skyline: peaks }
+  white-storm:
+    label: White storm
+    color: "#b9c4cf"
+    gradient: { horizon: "#c3ccd5", middle: "#b2bdc9", top: "#98a5b4", cloud: "#d3dae1", cover: 0.8 }
+    air: { sunward: "#d6dbe0", away: "#aeb9c5", land: "#7d8b9b", ground: "#c9d2dc", cap: "#c0cad5", skyline: peaks }
   frost-dusk:
     label: Frost dusk
     color: "#6f9dbb"

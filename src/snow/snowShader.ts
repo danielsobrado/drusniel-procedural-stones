@@ -68,20 +68,28 @@ vec4 snowNoise(vec3 p) {
   );
 }
 
+/** Turns every layer of noise another way, so that no grid shows through. */
+const mat3 SNOW_TURN = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);
+
+vec4 snowTurned(vec3 place) {
+  vec4 noise = snowNoise(SNOW_TURN * place);
+  return vec4(noise.x, noise.yzw * SNOW_TURN);
+}
+
 /** Slope of pillows and grain at a place, each gone before it is finer than the picture. */
 vec3 snowSlope(vec3 place, float pixel) {
   vec3 slope = vec3(0.0);
   if (uSnowRelief.z > 0.0) {
-    slope += (snowNoise(place * 0.55 + 3.0).yzw * 0.6 + snowNoise(place * 1.45 + 9.0).yzw * 0.4) * uSnowRelief.z * 0.22;
+    slope += (snowTurned(place * 0.55 + 3.0).yzw * 0.6 + snowTurned(place.zxy * 1.45 + 9.0).zwy * 0.4) * uSnowRelief.z * 0.22;
   }
   float often = uSnowRelief.y * 0.34;
-  float strength = uSnowRelief.x * 0.2;
+  float strength = uSnowRelief.x * 0.42;
   for (float layer = 0.0; layer < 3.0; layer += 1.0) {
-    float shown = 1.0 - smoothstep(0.16, 0.5, pixel * often);
+    float shown = 1.0 - smoothstep(0.2, 0.6, pixel * often);
     if (layer >= uSnowRelief.w || shown <= 0.0) {
       break;
     }
-    vec4 lump = snowNoise(place * often + layer * 17.0);
+    vec4 lump = snowTurned(place * often + layer * 17.0);
     // Rounded lumps with narrow gaps between them.
     slope += lump.yzw * strength * shown * mix(1.5, 0.5, smoothstep(0.3, 0.7, lump.x));
     often *= 2.9;
@@ -119,7 +127,7 @@ vec3 snowDiffuse(float light, float view, float between, float rough, vec3 albed
  * Cells grow with distance, so a glint stays about a pixel wide.
  */
 float snowGlints(vec3 place, vec3 halfway, vec3 normal, float pixel) {
-  float level = log2(max(pixel * 7.0 / uSnowSparkle.y, 0.006));
+  float level = log2(max(pixel * 5.0 / uSnowSparkle.y, 0.005));
   float lower = floor(level);
   float share = level - lower;
   float found = 0.0;
@@ -131,8 +139,8 @@ float snowGlints(vec3 place, vec3 halfway, vec3 normal, float pixel) {
     vec3 from = fract(spot) - (0.25 + 0.5 * roll);
     from -= normal * dot(from, normal);
     vec3 facet = normalize(normal * 0.9 + (snowHash3(id + 71.0) - 0.5) * 2.2);
-    float turned = smoothstep(0.985, 0.999, dot(facet, halfway));
-    float radius = 0.1 + 0.12 * roll.z;
+    float turned = smoothstep(0.965, 0.995, dot(facet, halfway));
+    float radius = 0.09 + 0.09 * roll.z * roll.z;
     found += (1.0 - smoothstep(radius * 0.3, radius, length(from))) * turned * (step < 0.5 ? 1.0 - share : share);
   }
   return found;
@@ -177,7 +185,7 @@ void snowDirect(
     vec3 normalInWorld = inverseTransformDirection(geometryNormal, viewMatrix);
     float pixel = max(length(dFdx(snowPlace)), length(dFdy(snowPlace)));
     float glint = snowGlints(snowPlace, halfway, normalInWorld, min(pixel, 0.4));
-    reflectedLight.directSpecular += sun * glint * open * smoothstep(0.0, 0.25, lit) * uSnowSparkle.x * snowShare * loose * 1.6;
+    reflectedLight.directSpecular += sun * glint * open * smoothstep(0.0, 0.25, lit) * uSnowSparkle.x * snowShare * loose * 2.4;
   }
 }
 #undef RE_Direct

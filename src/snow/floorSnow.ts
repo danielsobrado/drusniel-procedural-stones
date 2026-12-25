@@ -25,13 +25,16 @@ vec2 trackAt(vec2 place) {
   return texture2D(uTrackMap, place / (2.0 * uTrackArea.x) + 0.5).rg;
 }
 
-/** Leaves the coarse ground open where fine ground takes its place. */
+bool isFineGround(vec2 place) {
+  return texelFetch(uTrackTiles, ivec2(floor((place / (2.0 * uTrackArea.x) + 0.5) * uTrackArea.z)), 0).r > 0.5;
+}
+
+/** Leaves the coarse ground open where fine ground takes its place, but for a seam under its edge. */
 void openTracks(vec2 place) {
-  if (uTrackArea.x > 0.0 && uTrackPart < 0.5 && max(abs(place.x), abs(place.y)) < uTrackArea.x) {
-    ivec2 tile = ivec2(floor((place + uTrackArea.x) / (2.0 * uTrackArea.x) * uTrackArea.z));
-    if (texelFetch(uTrackTiles, tile, 0).r > 0.5) {
-      discard;
-    }
+  const vec2 SEAM = vec2(0.025, -0.025);
+  if (uTrackArea.x > 0.0 && uTrackPart < 0.5 && max(abs(place.x), abs(place.y)) < uTrackArea.x - SEAM.x &&
+    isFineGround(place + SEAM.xx) && isFineGround(place + SEAM.xy) && isFineGround(place + SEAM.yx) && isFineGround(place + SEAM.yy)) {
+    discard;
   }
 }
 
@@ -52,8 +55,8 @@ vec3 snowRidges(vec2 place, float pixel) {
     }
     vec4 wave = snowNoise(vec3(bent * often, 30.0 + float(layer) * 9.0));
     // A blunt edge to windward and a long tail: the ridge is steep on one side only.
-    float edge = smoothstep(0.36, 0.62, wave.x);
-    float turn = 6.0 * edge * (1.0 - edge) / 0.26;
+    float edge = smoothstep(0.22, 0.74, wave.x);
+    float turn = 6.0 * sqrt(edge * (1.0 - edge)) * edge * 1.2;
     slope += wave.yz * often * turn * strength * shown * 0.25;
     height += (edge - 0.5) * strength * shown;
     often *= 2.6;
@@ -123,9 +126,9 @@ if (snowShare > 0.0) {
     wet = smoothstep(0.0, 0.16, mark.y * 0.9 - 1.0 + uTrackSlush * 0.75 + (soaked - 0.5) * 0.9) * step(0.001, uTrackSlush);
     snowPit *= 1.0 - wet;
   }
-  vec3 snowTilt = vec3(0.0);
+  vec3 grain = snowSlope(vFloorPosition, snowPixel);
+  vec3 snowTilt = -grain;
   if (uTrackPart < TRACK_CLUMPS) {
-    vec3 grain = snowSlope(vFloorPosition, snowPixel);
     snowTilt = -vec3(grain.x, 0.0, grain.z) * (1.0 - 0.45 * snowPress);
     if (uSnowCarve.x > 0.0) {
       vec3 ridges = snowRidges(place, snowPixel);
