@@ -52,7 +52,7 @@ export function caveControls(controls: FormationControls): CaveControls {
     steps: controls.caveSteps,
     snow: controls.caveSnow,
     frozen: controls.caveFrozen,
-    flutes: controls.caveFlutes
+    sculpt: controls.caveSculpt
   };
 }
 
@@ -97,16 +97,6 @@ function dressIce({ positions, normals, indices }: Pick<StoneMeshData, 'position
       fractureAzimuth: 0, contactOffsetX: 0, contactOffsetZ: 0, fingerprint: fingerprintMesh(positions, tones)
     }
   };
-}
-
-/** Let snow lie against the foot of a body. */
-function drifted(mesh: StoneMeshData, above: (x: number, y: number, z: number) => number, snow: number): StoneMeshData {
-  const { positions, ice } = mesh;
-  for (let vertex = 0; snow > 0 && vertex < positions.length / 3; vertex += 1) {
-    const height = above(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2]);
-    ice![vertex * 2 + 1] = -Math.min(1, Math.max(0, 1.1 - height / (0.42 * snow)));
-  }
-  return mesh;
 }
 
 function plain({ positions, normals, indices }: PlainMesh, proud: number): StoneMeshData {
@@ -191,7 +181,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
       { part: 'block', place: 0, grid: { cell: lining.cell, floor: FLOOR }, mesh: lining.mesh },
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
       ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), 0.75) }] : []),
-      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), 0.15), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
+      ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(spires), 0.15) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },

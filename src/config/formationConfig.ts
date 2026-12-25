@@ -124,8 +124,8 @@ export interface FormationControls {
   /** Snow blown in on ground and ledges, and how far the stream is frozen. */
   readonly caveSnow: number;
   readonly caveFrozen: number;
-  /** 0 covers the walls in cups, 1 draws them in long flutes round the vault with calm stretches between. */
-  readonly caveFlutes: number;
+  /** 0 covers the walls in even cups; 1 carves scallops, ledges and long ridges of uneven size, lit from the openings. */
+  readonly caveSculpt: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -448,7 +448,7 @@ const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
 const SOLID = {
   caveLength: 0, caveWidth: 0, caveBend: 0, caveChambers: 0, caveMouth: 0, caveSkylight: 0, caveScallops: 0, caveScallopDepth: 0, caveRibs: 0,
   caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0,
-  caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveFlutes: 0
+  caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveSculpt: 0
 } as const;
 
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];

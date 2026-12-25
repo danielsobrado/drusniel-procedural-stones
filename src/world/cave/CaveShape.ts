@@ -36,8 +36,8 @@ export interface CaveControls {
   readonly steps: number;
   readonly snow: number;
   readonly frozen: number;
-  /** Long flutes round the vault instead of cups, 0 to 1. */
-  readonly flutes: number;
+  /** Scallops, ledges and ridges of uneven size instead of even cups, 0 to 1. */
+  readonly sculpt: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -117,12 +117,15 @@ const bulbDistance = ({ x, y, z, rx, ry, rz }: Bulb, px: number, py: number, pz:
 
 /** Side rooms, by share of the length, side, how far out, height and radii. */
 const ROOMS = [
-  [0.455, 1, 1.85, 0.3, 1.9, 1.7, 1.7], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
+  [0.475, 1, 1.75, 0.26, 1.9, 1.5, 1.8], [0.72, -1, 1.12, 0.3, 1.7, 1.5, 2.1], [0.25, -1, 1.2, 0.3, 1.3, 1.2, 1.7], [0.86, 1, 1.2, 0.3, 1.6, 1.5, 1.8]
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
-  [0.575, 1, 0.68, 0.04, 1.25, 1.05, 1.2], [0.36, 1, 1.12, 0.35, 1.05, 2.4, 1], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.4, 1, 0.92, 0.35, 0.6, 2.6, 0.62], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
 ] as const;
+/** The first room and the first two masses of a carved cave stand elsewhere. */
+const CARVED_ROOM = [0.455, 1, 1.85, 0.3, 1.9, 1.7, 1.7] as const;
+const CARVED_MASSES = [[0.575, 1, 0.68, 0.04, 1.25, 1.05, 1.2], [0.36, 1, 1.12, 0.35, 1.05, 2.4, 1]] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
 /** Spires on the ground and teeth from the vault: share of the length, across, height and foot radius. */
@@ -161,7 +164,8 @@ export class CaveShape {
   public readonly shaft: { readonly x: number; readonly z: number; readonly radius: number };
 
   public constructor(public readonly controls: CaveControls, public readonly seed: number) {
-    const { length, width, height, chambers, bulges, pillars, skylight } = controls;
+    const { length, width, height, chambers, bulges, pillars, skylight, sculpt } = controls;
+    const carved = sculpt > 0;
     this.half = length / 2;
     this.stairs = -this.half + length * 0.47;
     const jitter = (index: number, salt: number): number => hash(index, salt, seed) - 0.5;
@@ -170,12 +174,12 @@ export class CaveShape {
       const [half, tall] = this.section(z);
       return { x: this.middle(z) + side * half * out, y: tall * up, z, rx: (rx * width) / 10, ry: (ry * height) / 4.6, rz: (rz * length) / 26 };
     };
-    this.rooms = ROOMS.slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
+    this.rooms = (carved ? [CARVED_ROOM, ...ROOMS.slice(1)] : ROOMS).slice(0, Math.round(chambers)).map((room, index) => bulb(room, index, 5));
     this.doors = this.rooms.map(({ x, y, z, rx }) => {
       const wallAt = this.middle(z) + Math.sign(x - this.middle(z)) * this.section(z)[0];
-      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.27 * height, rz: 1 };
+      return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.3 * height, rz: 1.15 };
     });
-    this.masses = MASSES.slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
+    this.masses = (carved ? [...CARVED_MASSES, ...MASSES.slice(2)] : MASSES).slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
     this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
       const z = -this.half + t * length + jitter(index, 21);
       const [half, tall] = this.section(z);
@@ -187,7 +191,7 @@ export class CaveShape {
       const lift = this.lift(at);
       const roofAt = lift + tall * Math.sqrt(Math.max(0.1, 1 - across * across));
       return {
-        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.8) * (1 + jitter(index, 43) * 0.4),
+        x: this.middle(at) + across * half, z: at, radius: (hanging ? radius : radius * 0.62) * (1 + jitter(index, 43) * 0.4),
         foot: hanging ? roofAt + 0.3 : lift - 0.25, tip: hanging ? roofAt - tall * tall_ : lift + tall * tall_ * (1 + jitter(index, 44) * 0.3)
       };
     };
@@ -195,12 +199,6 @@ export class CaveShape {
     this.cones = [...TEETH.slice(0, Math.round(controls.teeth)).map(cone(true))];
     const z = -this.half + 0.5 * length;
     this.shaft = { x: this.middle(z) + 0.4, z, radius: skylight / 2 };
-  }
-
-  /** The side room that lies open to the sky: its middle and radius. */
-  public get daylit(): readonly [number, number, number, number] {
-    const [room] = this.rooms;
-    return room === undefined ? [0, -99, 0, 1] : [room.x, room.y, room.z, room.rx];
   }
 
   /** Line that the tunnel follows. */
@@ -224,12 +222,12 @@ export class CaveShape {
     }
     const at = Math.floor(run);
     const top = Math.min(steps, Math.max(0, at + smooth(clamp01((run - at) / 0.16)))) * STEP_RISE + 0.03;
-    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z) - (hash(at, 5, this.seed) - 0.5) * 0.5) - 1.25 - hash(at, 6, this.seed) * 0.5 - (fieldNoise(x * 1.6, y * 2, z * 1.6, this.seed + 96) - 0.5) * 0.7, run - steps - 0.4);
+    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z)) - 1.35 - (fieldNoise(x, y, z * 2, this.seed + 96) - 0.5) * 0.3, run - steps - 0.4);
   }
 
   /** Half width and height of the vault. */
   public section(z: number): readonly [number, number] {
-    const { length, width, height, mouth } = this.controls;
+    const { length, width, height, mouth, sculpt } = this.controls;
     const t = (z + this.half) / length;
     let at = 0;
     while (at < PROFILE.length - 2 && t > PROFILE[at + 1][0]) {
@@ -241,7 +239,7 @@ export class CaveShape {
     const open = 1 + ((mouth / (width * 0.6)) - 1) * (1 - smooth(clamp01((t - 0.05) / 0.3)));
     return [
       ((from[1] + (to[1] - from[1]) * share) * width * open) / 2,
-      (from[2] + (to[2] - from[2]) * share) * height * (0.35 + 0.65 * Math.min(1, open) - 0.3 * Math.max(0, open - 1))
+      (from[2] + (to[2] - from[2]) * share) * height * (sculpt > 0 ? 0.35 + 0.65 * Math.min(1, open) - 0.3 * Math.max(0, open - 1) : 0.35 + 0.65 * open)
     ];
   }
 
@@ -290,8 +288,8 @@ export class CaveShape {
       air = smoothMin(air, Math.max(pipe, tall * 0.55 - y), 1.1);
     }
     for (const mass of this.masses) {
-      // Broad hollows and a lean keep a mass from being round.
-      const worn = this.controls.flutes * ((fieldNoise(x * 0.75, y * 0.6, z * 0.75, this.seed + 97) - 0.5) * 1.3 + (fieldNoise(x * 1.7, y * 1.3, z * 1.7, this.seed + 98) - 0.5) * 0.35);
+      // Broad hollows and planes keep a carved mass from being round.
+      const worn = this.controls.sculpt === 0 ? 0 : (fieldNoise(x * 0.75, y * 0.6, z * 0.75, this.seed + 97) - 0.5) * 1.3 + (fieldNoise(x * 1.7, y * 1.3, z * 1.7, this.seed + 98) - 0.5) * 0.35;
       air = -smoothMin(-air, bulbDistance(mass, x, y, z) + worn, 0.7);
     }
     for (const { x: px, z: pz, foot, tip, radius } of this.cones) {
@@ -343,7 +341,7 @@ export class CaveShape {
 
   /** How far the wall is melted back, in metres; negative where it stands proud. */
   public relief(x: number, y: number, z: number): number {
-    const { scallopSize, scallopDepth, ribs, layers, flutes } = this.controls;
+    const { scallopSize, scallopDepth, ribs, layers } = this.controls;
     const [s, a] = this.wall(x, y, z);
     const { seed } = this;
     // The broadest hollows sweep across the vault at an angle.
@@ -358,18 +356,13 @@ export class CaveShape {
     const hoop = hoops((s - a * 0.24 + Math.sin(a * 0.5 + seed) * 0.7) / 3.4, seed + 4);
     const rib = Math.max(0, hoop - 0.05) * 5;
     const swept = smooth(clamp01((patch - 0.35) * 3));
-    // Flutes run on side by side for metres and share sharp ridges; between their fields the ice lies calm.
-    const field = smooth(clamp01((fieldNoise(s * 0.2 + 3, a * 0.16, 6.5, seed + 14) - (x < this.middle(z) ? 0.3 : 0.48)) * 4.5));
-    const flute = flutes === 0 ? 0 : hoops((s - a * 0.12 + (fieldNoise(s * 0.3, a * 0.34, 8.5, seed + 15) - 0.5) * 2.4 + (fieldNoise(s * 0.9, a * 0.8, 3.5, seed + 17) - 0.5) * 0.5) / 0.92, seed + 16) * (0.35 + 1.1 * fieldNoise(s * 0.55, a * 0.6, 5.5, seed + 18));
-    const cupped = 1 - flutes * (0.72 + 0.28 * field);
     // Strong beds reach high up the walls.
     const reach = Math.max(1, layers * 1.6 - 1.4);
     const low = smooth(clamp01((1.5 * reach - y + this.lift(z)) / reach));
     const still = this.stillness(x, y, z);
     let back = (1 - 0.8 * still) * (
       (0.32 - broad) * scallopDepth * 2.2 +
-      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) * cupped +
-      (0.12 - Math.min(0.6, flute)) * flutes * (0.1 + 0.5 * field) * 0.62 +
+      (0.36 - cup) * scallopDepth * (1.5 - 0.4 * swept) +
       (0.25 - Math.min(1.4, rib * rib)) * ribs * swept * (1 - low * 0.6));
     if (layers > 0 && low > 0) {
       const bed = (y + (fieldNoise(x * 0.3, y * 0.4, z * 0.3, seed + 6) - 0.5) * 0.5) / 0.19;
@@ -377,13 +370,9 @@ export class CaveShape {
       const part = bed - at;
       const hard = hash(at, 7, seed) - 0.45;
       const edge = Math.min(part, 1 - part) * 2;
-      // Beds thin out and end; only strong ones run on unbroken.
-      const lens = Math.min(1, smooth(clamp01((fieldNoise(z * 0.45, at * 0.7, x * 0.3, seed + 19) - 0.42) * 5)) + clamp01(layers - 1));
-      back -= low * (1 - 0.8 * still) * Math.min(1.35, layers) * lens * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
+      back -= low * (1 - 0.8 * still) * Math.min(1.35, layers) * (hard * 0.3 * Math.min(1, edge * 2.5) - 0.02);
     }
-    // Meltwater eats a notch along the foot of the walls.
-    const foot = clamp01(1 - Math.abs(y - this.lift(z) - 0.16) / 0.34);
-    return back + flutes * smooth(foot) * (1 - still) * (0.12 + 0.3 * fieldNoise(z * 0.7, 1.5, x * 0.4, seed + 20));
+    return back;
   }
 
   /** Signed distance to the ice, relief included. */
