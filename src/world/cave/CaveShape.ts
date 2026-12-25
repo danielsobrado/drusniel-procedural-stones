@@ -121,7 +121,7 @@ const ROOMS = [
 ] as const;
 /** Bulging masses, by share of the length, side, how far out, height and radii. */
 const MASSES = [
-  [0.645, 1, 0.74, 0.1, 1.35, 1.5, 1.5], [0.4, 1, 1.06, 0.35, 1.05, 2.6, 1.15], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
+  [0.645, 1, 0.68, 0.1, 1.35, 1.5, 1.5], [0.4, 1, 1.06, 0.35, 1.05, 2.6, 1.15], [0.5, -1, 1.12, 0.2, 1.3, 1, 2.2], [0.8, -1, 1.05, 0.3, 1.2, 1.4, 1.5]
 ] as const;
 const COLUMNS = [[0.52, -0.32, 0.42], [0.42, 0.28, 0.5], [0.62, 0.42, 0.36], [0.33, -0.2, 0.34], [0.72, -0.5, 0.45], [0.27, 0.3, 0.3]] as const;
 
@@ -235,7 +235,7 @@ export class CaveShape {
     const open = 1 + ((mouth / (width * 0.6)) - 1) * (1 - smooth(clamp01((t - 0.05) / 0.3)));
     return [
       ((from[1] + (to[1] - from[1]) * share) * width * open) / 2,
-      (from[2] + (to[2] - from[2]) * share) * height * (0.35 + 0.65 * open)
+      (from[2] + (to[2] - from[2]) * share) * height * (0.35 + 0.65 * Math.min(1, open) - 0.3 * Math.max(0, open - 1))
     ];
   }
 
@@ -351,7 +351,7 @@ export class CaveShape {
     const rib = Math.max(0, hoop - 0.05) * 5;
     const swept = smooth(clamp01((patch - 0.35) * 3));
     // Flutes run on side by side for metres and share sharp ridges; between their fields the ice lies calm.
-    const field = smooth(clamp01((fieldNoise(s * 0.2 + 3, a * 0.16, 6.5, seed + 14) - 0.44) * 4.5));
+    const field = smooth(clamp01((fieldNoise(s * 0.2 + 3, a * 0.16, 6.5, seed + 14) - (x < this.middle(z) ? 0.3 : 0.48)) * 4.5));
     const flute = flutes === 0 ? 0 : hoops((s - a * 0.12 + (fieldNoise(s * 0.3, a * 0.34, 8.5, seed + 15) - 0.5) * 2.4 + (fieldNoise(s * 0.9, a * 0.8, 3.5, seed + 17) - 0.5) * 0.5) / 0.92, seed + 16) * (0.35 + 1.1 * fieldNoise(s * 0.55, a * 0.6, 5.5, seed + 18));
     const cupped = 1 - flutes * (0.72 + 0.28 * field);
     // Strong beds reach high up the walls.

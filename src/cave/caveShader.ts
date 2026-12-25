@@ -94,7 +94,7 @@ vec3 caveGlow(vec3 p, vec4 at) {
   vec3 light = uCaveRoof * caveThrough(at.y);
   light += (uCaveMouth * at.z * 1.4 + uCaveRoof * at.w * 1.6) * caveThrough(1.3);
   float low = clamp((uCaveGlow.r - uCaveGlow.b) * 0.7, 0.0, 1.0);
-  light = mix(light, uCaveGlow * vec3(0.4, 0.38, 0.45), low * 0.7 * exp(-max(p.z - uCaveOpen.x, 0.0) / 2.2));
+  light = mix(light, uCaveGlow * vec3(0.34, 0.24, 0.2), low * 0.7 * exp(-max(p.z - uCaveOpen.x, 0.0) / 2.2));
   return light + caveLampAt(p) * vec3(0.2, 0.3, 0.34) * 0.5;
 }
 
@@ -259,7 +259,8 @@ vec3 iceFlutes(vec3 p) {
     float off = u - (at + step_ + 0.1 + 0.8 * caveHash(vec2(at + step_, 4.0)));
     if (off * off < best.x) best = vec2(off * off, off);
   }
-  float field = smoothstep(0.46, 0.68, caveNoise(vec2(along * 0.33 + 5.0, p.y * 0.3 + p.x * 0.22)));
+  float side = smoothstep(1.0, -1.5, p.x - middle);
+  float field = smoothstep(0.5 - side * 0.25, 0.7 - side * 0.2, caveNoise(vec2(along * 0.33 + 5.0, p.y * 0.3 + p.x * 0.22)));
   // Ridges swell and die out along their run.
   field *= smoothstep(0.3, 0.75, caveNoise(vec2(at * 0.8, p.y * 0.8 + p.x * 0.6)));
   return vec3(min(best.x * 2.4, 1.0), clamp(best.y, -0.8, 0.8), field);
@@ -293,7 +294,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float fluted = uCaveFlutes * flute.z * (1.0 - max(broken, 0.0)) * (1.0 - smoothstep(9.0, 20.0, far) * 0.6);
   proud = mix(proud, proud * 0.62, uCaveFlutes) + (flute.x - 0.3) * 0.7 * fluted;
   proud = clamp(proud + (cups.b - 0.42) * 0.6 * cupped * (1.0 - fresh), -1.0, 1.0);
-  vec3 slope = iceSlope(iceBend(home) + 0.6, iceScale(4.4, 4.4)) * cupped + iceSlope(home, iceScale(2.6, 2.6)) * 0.45 + iceSlope(home + 0.37, iceScale(0.83, 0.83)) * 0.28 * close;
+  vec3 slope = iceSlope(iceBend(home) + 0.6, iceScale(4.4, 4.4)) * cupped + iceSlope(home, iceScale(2.6, 2.6)) * mix(0.45, 0.2, uCaveFlutes) + iceSlope(home + 0.37, iceScale(0.83, 0.83)) * mix(0.28, 0.1, uCaveFlutes) * close;
   float speck = iceMap(uIceRipple, home, iceScale(0.83, 0.83)).a;
   float broad = iceMap(uIceStructure, iceBend(home), iceScale(4.7, 4.7)).a;
   slope += vec3(0.25 * sign(home.x), -0.2, 1.0) * -flute.y * 0.32 * fluted;
@@ -377,6 +378,9 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float shine = dot(light, vec3(0.25, 0.5, 0.25));
   light = mix(light, vec3(shine) * vec3(0.82, 1.03, 1.07), smoothstep(0.5, 2.2, shine) * 0.62);
   light += hairline * 0.7 + wisp;
+  // The sharp ridge between two flutes is thin and carries light.
+  float crest = smoothstep(0.55, 1.0, flute.x) * fluted;
+  light += crest * (uCaveRoof * caveThrough(max(here.y * 0.5, 0.3)) * vec3(0.7, 0.85, 0.95) * 0.75 + uCaveMouth * here.z * 0.5);
   // Broken faces are clean and clear, and bent like glass, with fine steps running out from the blow.
   if (fresh > 0.5) {
     float ledge = sin(length(home - floor(home * 1.6) / 1.6 - 0.3) * 95.0 + broad * 14.0);
@@ -404,6 +408,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float layer = caveHash(vec2(floor(bed), 3.0));
   float edge = smoothstep(0.0, 0.2, fract(bed)) * smoothstep(1.0, 0.75, fract(bed));
   float lens = min(1.0, smoothstep(0.42, 0.62, caveNoise(vec2(home.z * 0.5 + home.x * 0.3, floor(bed) * 0.7))) + clamp(uIceSkin.x - 1.0, 0.0, 1.0) * 2.0);
+  lens *= mix(1.0, 0.35 + 0.65 * smoothstep(0.35, 0.6, caveNoise(vec2(home.z + home.x, home.y * 2.0) * 9.0)), uCaveFlutes);
   float height = 1.0 - smoothstep(0.5, 2.1, p.y + (speck - 0.5) * 0.4);
   float dirt = uIceSkin.x * height * smoothstep(0.3, 0.55, layer + (1.0 - p.y) * 0.22) * edge * lens;
   dirt *= 0.7 + 0.5 * smoothstep(0.3, 0.6, iceMap(uIceStructure, home, iceScale(3.2, 0.6)).a);
@@ -442,8 +447,8 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float low = clamp((uCaveGlow.r - uCaveGlow.b) * 0.7, 0.0, 1.0) * (1.0 - max(fresh, 0.0));
   float inward = max(p.z - uCaveOpen.x, 0.0);
   float edgewise = pow(max(dot(n, toMouth), 0.0), 1.2);
-  float warm = low * (exp(-inward / 1.7) * 0.7 + exp(-inward / 9.0) * edgewise * (0.25 + 1.9 * smoothstep(0.0, 0.7, proud)) * smoothstep(4.2, 0.8, p.y)) * (1.0 - 0.6 * dirt);
-  light = mix(light, uCaveGlow * vec3(0.62, 0.56, 0.6) * (0.4 + 0.9 * edgewise + 0.5 * exp(-inward / 2.0)), clamp(warm, 0.0, 0.88));
+  float warm = low * (exp(-inward / 1.3) * 0.55 + exp(-inward / 9.0) * edgewise * (0.12 + 1.7 * smoothstep(0.1, 0.7, proud) + 1.6 * crest) * smoothstep(4.2, 0.8, p.y)) * (1.0 - 0.6 * dirt);
+  light = mix(light, uCaveGlow * vec3(0.5, 0.4, 0.3) * (0.12 + 0.9 * edgewise + 0.3 * exp(-inward / 2.0) + 0.5 * smoothstep(0.0, 0.8, proud)), clamp(warm, 0.0, 0.88));
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
