@@ -6,12 +6,12 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 ## Where things stand
 
 `main` holds V0.10 and is deployed: procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
-50 materials and own ones, ice caves, Gaussian splats. `w/icecave` carries further rounds of the caves. Its commit
-68b1a8a lost against critics who had preferred the look on `main`: merge the branch only after a newer round has won (icecave/critics-2.md).
+50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
 
-1. Blue tunnel against the owner's picture: lost 0 of 3. The faults are listed in STATUS.md and icecave/critics-1.md.
+1. The ice caves beat their references, but nobody takes them for photographs (realism 5 to 6.5 of 10). Fix icecave/critics-3.md, then
+   judge against sharp photographs of glacier caves.
 2. Nothing has ever been measured on a real phone or graphics card. The owner should get a short checklist to read out frame times.
 3. Nobody has listened to the mining sounds; they were only measured.
 4. Copper outcrop: chunks broken from a cliff once looked like crumpled paper. Break shapes have changed since; look again.

@@ -89,18 +89,15 @@ sink the base and run moss into the soil; smaller, varied ferns.
 
 ## Ice caves (V0.10)
 
-Three critics, one round. Scores are ours vs reference.
+Scores are ours vs reference, from three critics a round who did not know which was ours. References were supplied by the owner.
 
-| Preset | Reference | Round 1 | State |
-|---|---|---|---|
-| `flooded-ice-tunnel` | blue tunnel with water, supplied by the owner | 6.5-5, 6.5-5.5, 7-5 | **Won, 3 of 3** |
-| `snowy-ice-hall` | snowy ice hall, supplied by the owner | 6.5-5, 6.5-5, 6.5-5.5 | **Won, 3 of 3** |
-| `blue-tunnel` | ice cave at sunset, supplied by the owner | 6-7.5, 6.5-7.5, 6.5-8 | Behind, 0 of 3 |
+| Preset | Round 1 | Round 2 | Round 3 | State |
+|---|---|---|---|---|
+| `blue-tunnel` | 6-7.5, 6.5-7.5, 6.5-8 | 5.5-7, 6-7.5, 6-7.5 | 7.5-5.5, 7.5-7, 7.5-6.5 | **Won, 3 of 3** |
+| `flooded-ice-tunnel` | 6.5-5, 6.5-5.5, 7-5 | 4.5-6.5, 5.5-6.5, 5.5-6 | 6.5-4.5, 6.5-5, 7-5 | **Won, 3 of 3** |
+| `snowy-ice-hall` | 6.5-5, 6.5-5, 6.5-5.5 | 4.5-6.5, 5-6.5, 5-7 | 6-5.5, 6-5.5, 6.5-5 | **Won, 3 of 3** |
 
-A second look (`w/icecave`, commit 68b1a8a) lost 0 of 3 on all three presets and was not merged; see icecave/critics-2.md.
-
-Faults named by all three in round 1: evenly sized puffy lumps, hair-like scratches laid over the ice, no warm light on the ice near the sun,
-poor joins where walls meet water or ground.
+Round 2 was never merged. None was taken for a photograph. Open points: icecave/critics-3.md.
 
 ## Rocks from detail pieces, not judged yet
 
