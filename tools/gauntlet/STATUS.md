@@ -184,10 +184,18 @@ the ceiling and the unlit half sink into navy without planes; the glowing crysta
 dark core to bright edge; clusters need a crusted socket. The other three scenes were not judged. Never tried on a
 real graphics card or phone, where following light through crystals costs the most.
 
+## Crystal caves again (V0.20)
+
+`azure-lake` against the same painting, 0 of 3: 4.5-8, 5-7.5, 5-8. Praised again: the water, and pillars that widen at the waterline.
+All three name the same gaps: ceiling and pillars are near-black tubes that need ribs, ledges and rim light from the crystals behind them;
+clusters hang in the wall without a crusted rocky base; blue patches on the back wall read as decals; the middle pillar covers the main cluster.
+Next: ribbed flowstone pillars, light from crystals on edges that face away from the eye, a socket of rock and small points round every root,
+and a camera or layout with one whole cluster in the open. The falling sand, still thin like water up close, was not judged.
+
 ## Open engineering work
 
-- Rock packs were measured on two real cards (`docs/webgpu-performance.md`); Lab scenes and phones never were.
-  Section 11 there says what to run next, with `tools/performance/lab.py`; results come to `docs/performance/round-2/`.
+- Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.
+  Round 2 timed eight Lab scenes (`docs/performance/round-2/`). Its fixes are untimed; section 12 there asks for round 3.
 - Cost at high quality: hero 532k triangles and 36 calls, tor 450k, moss 386k.
   Give the far view a cheaper level.
 - Editor: picture pickers for ground, sky and palette; performance screen legible on

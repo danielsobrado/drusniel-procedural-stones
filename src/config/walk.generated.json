@@ -12,6 +12,23 @@
     "killDepth": -6,
     "wade": 0.5
   },
+  "view": {
+    "clearance": 0.16,
+    "release": 3,
+    "turns": [
+      0,
+      30,
+      -30,
+      60,
+      -60,
+      95,
+      -95,
+      130,
+      -130,
+      180
+    ],
+    "hide": 0.75
+  },
   "pilot": {
     "arriveDistance": 0.45,
     "probeDistance": 0.42,

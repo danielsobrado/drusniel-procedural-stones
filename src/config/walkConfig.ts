@@ -11,6 +11,7 @@ export interface CourseSection {
 
 interface WalkConfig {
   readonly walker: typeof data.walker;
+  readonly view: typeof data.view;
   readonly pilot: typeof data.pilot;
   readonly course: {
     readonly start: { readonly radius: number; readonly top: number };

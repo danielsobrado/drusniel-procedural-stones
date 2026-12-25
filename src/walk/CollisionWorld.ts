@@ -99,6 +99,17 @@ export class CollisionWorld {
     return this.bvh.raycastFirst(this.ray, THREE.DoubleSide)?.distance ?? Infinity;
   }
 
+  /** How far a view of some width reaches along a direction of length 1, at most `far`. */
+  public sight(from: THREE.Vector3, way: THREE.Vector3, far: number, wide: number): number {
+    const aside = new THREE.Vector3(way.z, 0, -way.x).normalize().multiplyScalar(wide);
+    const up = new THREE.Vector3().crossVectors(way, aside);
+    this.ray.direction.copy(way);
+    return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].reduce((least, [across, high]) => {
+      this.ray.origin.copy(from).addScaledVector(aside, across).addScaledVector(up, high);
+      return Math.min(least, (this.bvh.raycastFirst(this.ray, THREE.DoubleSide)?.distance ?? Infinity) - wide);
+    }, far);
+  }
+
   /** Metres of room above a place. */
   public rise(x: number, y: number, z: number): number {
     this.ray.origin.set(x, y, z);

@@ -64,6 +64,8 @@ export class WalkMode {
   private sunk = 0;
   private sinking = 0;
   private disposed = false;
+  /** Metres between the eye and the walker as drawn. */
+  private reach = Infinity;
 
   public constructor(
     private readonly course: WalkableCourse,
@@ -87,6 +89,7 @@ export class WalkMode {
     );
     this.controls.target.copy(this.body.feet).setY(this.body.feet.y + EYE_HEIGHT);
     this.followed.copy(this.body.feet);
+    this.turnToRoom();
   }
 
   /** Return the walker to the start under the player's control. */
@@ -278,6 +281,36 @@ export class WalkMode {
     }
     this.mixer?.update(delta);
   }
+
+  /** Start where nothing stands between the camera and the walker, or as little as can be. */
+  private turnToRoom(): void {
+    const { target } = this.controls;
+    const usual = this.camera.position.clone().sub(target);
+    const far = usual.length();
+    const { turns, clearance } = WALK_CONFIG.view;
+    const tried = turns.map((degrees) => {
+      const offset = usual.clone().applyAxisAngle(this.camera.up, THREE.MathUtils.degToRad(degrees));
+      return { offset, room: this.world.sight(target, offset.clone().normalize(), far, clearance) };
+    });
+    const best = tried.find(({ room }) => room >= far * 0.95) ?? tried.reduce((most, one) => (one.room > most.room ? one : most));
+    this.camera.position.copy(target).add(best.offset);
+  }
+
+  /** Bring an eye in front of whatever hides the walker from it: at once on the way in, gently on the way back. */
+  public readonly keepInSight = (eye: THREE.Vector3, elapsed: number): void => {
+    const { target } = this.controls;
+    const way = eye.clone().sub(target);
+    const far = way.length();
+    if (far < 1e-4) {
+      return;
+    }
+    way.divideScalar(far);
+    const { clearance, release, hide } = WALK_CONFIG.view;
+    const room = Math.max(clearance, this.world.sight(target, way, far, clearance));
+    this.reach = room < this.reach ? room : this.reach + (room - this.reach) * Math.min(1, release * elapsed);
+    eye.copy(target).addScaledVector(way, this.reach);
+    this.figure.visible = this.reach > hide;
+  };
 
   private follow(): void {
     const { feet } = this.body;

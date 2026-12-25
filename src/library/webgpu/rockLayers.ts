@@ -10,7 +10,7 @@ import type { StoneCarpet, StonePatina } from '../../world/stones/StonePatinaSha
 import type { StoneDust, StoneIce, StonePaint, StoneSnow, StoneVeins } from '../../world/stones/StoneLayerShader';
 import type { StoneSurfaceTexture } from '../../world/stones/StoneTextureShader';
 import type { Float, RockFace, RockSite, Vec3 } from './rockFace';
-import { mossColorNode, mossSignalNode, rosettes, scanNodes, stoneNoiseNode as noise } from './stoneNodes';
+import { mossColorNode, mossSignalNode, rosettes, scanNodes, stoneNoiseNode as noise, whereShown } from './stoneNodes';
 
 const SNOW = [0.82, 0.87, 0.92] as const;
 const { nodes: SETTINGS } = PACK_CONFIG;
@@ -187,12 +187,17 @@ export function layGrowth(face: RockFace, site: RockSite, carpet: StoneCarpet): 
     const crust = smoothstep(0.5, 0.62, noise(p.mul(0.6).add(9)).mul(0.55).add(noise(p.mul(3.1).add(4)).mul(0.45)).add((carpet.lichen - 0.5) * 0.12));
     face.color = mix(face.color, dark, crust.mul(light).mul(carpet.lichen * 0.7)).toVar();
     const colony = smoothstep(0.62 - carpet.lichen * 0.5, 0.85 - carpet.lichen * 0.4, noise(p.mul(0.23).add(71)));
-    const lobes = noise(p.mul(4)).sub(0.5).mul(1.1).add(noise(p.mul(11)).sub(0.5).mul(0.6));
+    const soft = pixel.div(carpet.rosetteSize).mul(2.5).add(0.08).toVar();
+    const lobes = noise(p.mul(4)).sub(0.5).mul(1.1).add(noise(p.mul(11)).sub(0.5).mul(0.6)).toVar();
     const disc = rosettes(p, colony.mul(0.3 + carpet.lichen), lobes).toVar();
-    const soft = pixel.div(carpet.rosetteSize).mul(2.5).add(0.08);
-    const mask = smoothstep(soft.oneMinus(), soft.add(1), disc.x).oneMinus().mul(light).toVar();
-    const folds = smoothstep(0.04, 0.34, abs(noise(p.mul(11).add(lobes.mul(2))).sub(0.5)).mul(2));
-    face.color = mix(face.color, disc.y.lessThan(0.62).select(pale, grey).mul(mix(float(0.55), float(1.08), folds)), mask.mul(0.94)).toVar();
+    const folded = smoothstep(0.04, 0.34, abs(noise(p.mul(11).add(lobes.mul(2))).sub(0.5)).mul(2)).toVar();
+    // Nothing grows between the colonies, which is most of a rock. The size of a pixel is known before the branch.
+    const [tone, { x: mask, y: folds }] = whereShown(colony.mul(light).mul(step(0, soft)), [
+      disc.y.lessThan(0.62).select(pale, grey).mul(mix(float(0.55), float(1.08), folded)),
+      vec3(smoothstep(soft.oneMinus(), soft.add(1), disc.x).oneMinus().mul(light), folded, 0),
+      vec3(0)
+    ]);
+    face.color = mix(face.color, tone, mask.mul(0.94)).toVar();
     face.height = face.height.add(mask.mul(folds.mul(0.65).add(0.35)).mul(carpet.rosetteSize * 0.035));
   }
   if (carpet.cover > 0) {
@@ -206,7 +211,7 @@ export function layGrowth(face: RockFace, site: RockSite, carpet: StoneCarpet): 
     const mask = smoothstep(...SETTINGS.moss, signal).mul(smoothstep(0, 0.05, moss)).toVar();
     const halo = smoothstep(-0.55, 0.02, signal).mul(mask.oneMinus()).mul(smoothstep(0, 0.001, moss));
     face.color = mix(face.color, mix(face.color.mul(vec3(0.55, 0.52, 0.36)), colorOf(carpet.mossColors.deep), 0.35), halo.mul(0.85)).toVar();
-    face.color = mix(face.color, mossColorNode(point, up, face.open, pile, carpet), mask).toVar();
+    face.color = mix(face.color, whereShown(mask.mul(step(0, pixel)), [mossColorNode(point, pixel, up, face.open, pile, carpet), vec3(0), vec3(0)])[0], mask).toVar();
     face.roughness = mix(face.roughness, float(1), mask);
     face.tilt = face.tilt.mul(mask.mul(0.85).oneMinus());
     face.height = mix(face.height, mask.mul(noise(point.div(DRESSING_CONFIG.moss.cushionSize).add(3)).mul(0.9).add(0.35)).mul(carpet.thickness), mask);

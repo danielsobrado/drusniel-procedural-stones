@@ -30,8 +30,6 @@ uniform vec3 uCaveLampColor;
 /** Mist, stars. */
 uniform vec2 uCaveAir;
 uniform float uCaveTime;
-/** 1 where the walls are rock. */
-uniform float uCaveRock;
 /** Light of the crystals of both species, and what colour each gives off; none without crystals. */
 uniform sampler3D uCaveGems;
 uniform vec3 uGemLight[2];
@@ -51,14 +49,14 @@ float caveNoise(vec2 p) {
 
 /** Distance to the ice (positive in air), ice above in metres, openness to the mouth and to the sky. */
 vec4 caveAt(vec3 p) {
-  vec4 raw = texture(uCave, (p - uCaveMin) / uCaveSize);
+  vec4 raw = textureLod(uCave, (p - uCaveMin) / uCaveSize, 0.0);
   return vec4((raw.r - 0.5) * 4.0, raw.g * 9.0, raw.b * raw.b, raw.a * raw.a);
 }
 
 /** Light that crystals throw on a point. */
 vec3 caveGems(vec3 p) {
   if (uGemLit < 0.5) return vec3(0.0);
-  vec2 lit = texture(uCaveGems, (p - uCaveMin) / uCaveSize).rg;
+  vec2 lit = textureLod(uCaveGems, (p - uCaveMin) / uCaveSize, 0.0).rg;
   lit *= lit * ${CRYSTAL_CONFIG.light.span.toFixed(1)};
   // Outside the cave lies the dark.
   return (uGemLight[0] * lit.x + uGemLight[1] * lit.y) * smoothstep(uCaveOpen.x - 1.0, uCaveOpen.x + 1.5, p.z);
@@ -69,10 +67,13 @@ vec3 caveGemWay(vec3 p) {
   const vec2 off = vec2(0.42, 0.0);
   vec3 q = (p - uCaveMin) / uCaveSize;
   vec3 step_ = off.x / uCaveSize;
-  #define GEM_AT(d) dot(texture(uCaveGems, q + (d) * step_).rg, vec2(1.0))
+  #define GEM_AT(d) dot(textureLod(uCaveGems, q + (d) * step_, 0.0).rg, vec2(1.0))
   return normalize(vec3(GEM_AT(vec3(1, 0, 0)) - GEM_AT(vec3(-1, 0, 0)), GEM_AT(vec3(0, 1, 0)) - GEM_AT(vec3(0, -1, 0)), GEM_AT(vec3(0, 0, 1)) - GEM_AT(vec3(0, 0, -1))) + vec3(0.0, 1e-4, 0.0));
 }
 
+#ifdef CAVE_SHUT
+vec3 caveSky(vec3 d) { return vec3(0.0); }
+#else
 vec3 caveSky(vec3 d) {
   vec2 across = normalize(d.xz + 1e-5);
   float bearing = dot(across, normalize(uCaveSun.xz));
@@ -105,6 +106,7 @@ vec3 caveSky(vec3 d) {
   }
   return sky;
 }
+#endif
 
 /** Colour of daylight after so many metres of ice. */
 vec3 caveThrough(float metres) {
@@ -118,15 +120,19 @@ vec3 caveLampAt(vec3 p) {
 
 /** Light that a wall gives off, without its detail. */
 vec3 caveGlow(vec3 p, vec4 at) {
-  if (uCaveRock > 0.5) {
+  #ifdef CAVE_ROCK
     return vec3(0.13, 0.12, 0.115) * (uCaveRoof * 0.6 + caveGems(p) + caveLampAt(p) + uCaveMouth * at.z * 2.0 + uCaveRoof * at.w * 3.0);
-  }
+  #else
   vec3 light = uCaveRoof * caveThrough(at.y);
   light += (uCaveMouth * at.z * 1.4 + uCaveRoof * at.w * 1.6) * caveThrough(1.3);
   return light + caveLampAt(p) * vec3(0.2, 0.3, 0.34) * 0.5 + caveGems(p) * 0.3;
+  #endif
 }
 
 /** 1 where the sun shines in through the mouth or a hole. */
+#ifdef CAVE_SHUT
+float caveSunlit(vec3 p, float jitter) { return 0.0; }
+#else
 float caveSunlit(vec3 p, float jitter) {
   if (p.z < uCaveOpen.x - 0.5) {
     return 1.0;
@@ -154,6 +160,7 @@ float caveSunlit(vec3 p, float jitter) {
   }
   return smoothstep(0.0, 1.0, clear);
 }
+#endif
 
 /** What a mirror at a point would show: sky through the openings, or the far wall. */
 vec3 caveMirror(vec3 p, vec3 d) {
@@ -192,9 +199,9 @@ vec3 caveFall(vec3 p, vec3 n, vec4 at) {
   if (uGemLit > 0.5) {
     // The eye gets used to one strong colour, so stone keeps some of its own.
     vec3 gems = caveGems(p + n * 0.1);
-    gems = mix(gems, vec3(max(gems.r, max(gems.g, gems.b))) * vec3(0.62, 0.55, 0.48), 0.45);
+    gems = mix(gems, vec3(max(gems.r, max(gems.g, gems.b))) * vec3(0.56, 0.6, 0.56), 0.6);
     float turned = dot(n, caveGemWay(p + n * 0.25));
-    light += gems * (0.07 + 1.15 * pow(max(turned * 0.85 + 0.15, 0.0), 1.4));
+    light += gems * (0.1 + 0.06 * n.y + 1.15 * pow(max(turned * 0.85 + 0.15, 0.0), 1.4));
   }
   return light + caveLampAt(p) * max(dot(n, normalize(to)), 0.0);
 }
@@ -226,26 +233,47 @@ vec3 rockLight(vec3 p, vec3 n, vec3 eye, vec3 albedo, float wet) {
   vec3 back = reflect(view, n);
   back.y = abs(back.y);
   float bounce = 0.03 + 0.97 * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
-  vec3 mirror = min(caveMirror(p + vec3(0.0, 0.12, 0.0) + n * 0.1, back), vec3(4.0));
-  light += mirror * bounce * wet * 0.55;
+  // Seen from the front the film of water mirrors next to nothing, and following the ray costs the most.
+  float shown = max(bounce * wet * 0.55 - 0.012, 0.0);
+  if (shown > 0.0) light += min(caveMirror(p + vec3(0.0, 0.12, 0.0) + n * 0.1, back), vec3(4.0)) * shown;
   light += uCaveSunColor * sun * wet * (pow(max(dot(back, uCaveSun), 0.0), 70.0) * 0.5 + pow(max(dot(back, uCaveSun), 0.0), 9.0) * 0.045);
   return caveMist(light, eye, p);
 }
 
+/** The point of a crust that a place belongs to, and how far inside its own space the place lies. */
+vec4 crustPoint(vec3 q) {
+  vec3 cell = floor(q - 0.5);
+  vec2 best = vec2(9.0);
+  vec3 found = cell;
+  for (int index = 0; index < 8; index += 1) {
+    vec3 at = cell + vec3(index & 1, (index >> 1) & 1, index >> 2);
+    vec3 off = q - at - 0.15 - 0.7 * vec3(caveHash(at.xy + at.z * 7.1), caveHash(at.yz + at.x * 3.7), caveHash(at.zx + at.y * 5.3));
+    float away = dot(off, off);
+    if (away < best.x) {
+      best = vec2(away, best.x);
+      found = at;
+    } else {
+      best.y = min(best.y, away);
+    }
+  }
+  return vec4(found, best.y - best.x);
+}
+
 /** Walls of rock: damp in patches, stained by seepage, with grains that glint. */
-vec3 caveRockLight(vec3 p, vec3 n, vec3 eye, vec3 own, float crust) {
+vec3 caveRockLight(vec3 p, vec3 n, vec3 face, vec3 eye, vec3 own, float crust) {
+  float far = length(p - eye);
   float ragged = caveNoise(p.zy * 9.0 + p.x * 5.0) * 0.6 + caveNoise(p.xy * 23.0 + p.z * 11.0) * 0.4;
   float grown = smoothstep(0.3, 0.75, abs(crust) + (ragged - 0.5) * 0.7);
   if (grown > 0.01) {
-    // A crust of points too small to stand out: little facets, each turned its own way.
-    vec3 cell = floor(p * 34.0 + ragged * 2.0);
-    vec3 turned = vec3(caveHash(cell.xy + cell.z * 3.1), caveHash(cell.yz + cell.x * 5.7), caveHash(cell.zx + cell.y * 7.9)) - 0.5;
-    n = normalize(n + turned * 1.5 * grown / (1.0 + length(p - eye) * 0.12));
+    // A crust of points too small to stand out: little facets of all shapes, each turned its own way.
+    vec4 point = crustPoint(p * 24.0);
+    vec3 turned = vec3(caveHash(point.xy + point.z * 3.1), caveHash(point.yz + point.x * 5.7), caveHash(point.zx + point.y * 7.9)) - 0.5;
+    n = normalize(n + turned * 1.5 * grown / (1.0 + far * 0.12));
     vec3 tint = crust < 0.0 ? uGemLight[1] : uGemLight[0];
     tint /= max(max(tint.r, tint.g), max(tint.b, 1e-3));
-    own = mix(own, mix(vec3(0.5), tint, 0.55) * (0.35 + 0.75 * caveHash(cell.xz + cell.y)), grown * 0.85);
+    vec3 facet = mix(vec3(0.5), tint, 0.55) * (0.3 + 0.8 * caveHash(point.xz + point.y)) * mix(0.65, 1.0, smoothstep(0.0, 0.25, point.w));
+    own = mix(own, facet, grown * 0.85);
   }
-  float far = length(p - eye);
   float damp = grown + (1.0 - grown) * smoothstep(0.42, 0.66, caveNoise(p.zy * vec2(0.9, 0.35) + p.x * 0.5) * 0.7 + caveNoise(p.zy * vec2(4.0, 0.9) + p.x) * 0.3);
   float foot = smoothstep(0.55, 0.05, p.y);
   float seep = smoothstep(0.55, 0.8, caveNoise(vec2(p.z * 2.2 + p.x * 1.7, p.y * 0.3)) * 0.7 + caveNoise(vec2(p.z * 7.0 + p.x * 5.0, p.y * 0.7)) * 0.3);
@@ -254,7 +282,12 @@ vec3 caveRockLight(vec3 p, vec3 n, vec3 eye, vec3 own, float crust) {
   vec3 grain = floor(p * 170.0);
   float glint = step(0.996, caveHash(grain.xy + grain.z * 7.3)) * smoothstep(9.0, 1.0, far);
   vec3 view = normalize(p - eye);
-  light += caveGems(p + n * 0.2) * glint * pow(max(dot(reflect(view, n), caveGemWay(p + n * 0.3)), 0.0), 2.0) * 1.6;
+  if (uGemLit > 0.5) {
+    // Wet planes that throw the light of crystals back show how the rock is broken.
+    vec3 way = caveGemWay(p + face * 0.3);
+    vec3 slick = normalize(mix(face, n, 0.45));
+    light += caveGems(p + face * 0.2) * (glint * pow(max(dot(reflect(view, n), way), 0.0), 2.0) * 1.6 + pow(max(dot(reflect(view, slick), way), 0.0), 12.0) * (0.03 + 0.12 * damp));
+  }
   return light;
 }
 `;
@@ -291,6 +324,7 @@ uniform vec4 uCaveBoulder;
 vec3 vIceHome(vec3 p) { return p; }
 uniform float uCaveSnow;
 
+#ifndef CAVE_ROCK
 /** Shares of the views from the side, from above and along the cave, and how far a pixel steps. */
 vec3 iceShare;
 vec3 iceAcross;
@@ -557,6 +591,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   }
   return caveMist(light, eye, p);
 }
+#endif
 `;
 
 /** Last step of a lit material: the ice instead of its own light. */
@@ -584,9 +619,12 @@ if (vIceWorld.y < uClip) discard;
       }
     }
   #endif
-  if (uCaveRock > 0.5) {
-    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), cameraPosition, diffuseColor.rgb, vIce.y > 0.5 ? 0.0 : vIce.x);
-  } else outgoingLight = iceLight(vIceWorld, vIceHome(vIceWorld), normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0), cameraPosition, vIce.x, vIce.y, iceCrack);
+  vec3 iceFace = normalize(vIceFacing) * (gl_FrontFacing ? 1.0 : -1.0);
+  #ifdef CAVE_ROCK
+    outgoingLight = caveRockLight(vIceWorld, inverseTransformDirection(normal, viewMatrix), iceFace, cameraPosition, diffuseColor.rgb, vIce.y > 0.5 ? 0.0 : vIce.x);
+  #else
+    outgoingLight = iceLight(vIceWorld, vIceHome(vIceWorld), iceFace, cameraPosition, vIce.x, vIce.y, iceCrack);
+  #endif
 }
 `;
 
@@ -615,10 +653,11 @@ vec3 gravelAt(vec2 p) {
   float dome = max(0.0, 1.0 - best.x * best.x);
   return vec3(pow(dome, 0.42) * (0.55 + 0.45 * name), name, best.x);
 }
-float gravelHeight(vec2 p, out float name) {
+/** Height of the gravel; grit too fine to be told apart that far away is left out. */
+float gravelHeight(vec2 p, float far, out float name) {
   vec3 a = gravelAt(p / 0.1);
   vec3 b = gravelAt(p / 0.042 + 13.0);
-  vec3 c = gravelAt(p / 0.019 + 5.0);
+  vec3 c = far < 8.0 ? gravelAt(p / 0.019 + 5.0) : vec3(0.5);
   // On carved floors coarse gravel lies in patches, with sand and grit between them.
   float sorted = uCaveSculpt > 0.0 ? caveNoise(p * 0.75 + 3.0) * 0.7 + caveNoise(p * 2.6) * 0.3 : 0.0;
   float big = a.x * step(uCaveSculpt > 0.0 ? 1.06 - sorted * 0.62 : 0.76, a.y) * 0.036;

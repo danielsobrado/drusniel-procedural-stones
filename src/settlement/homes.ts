@@ -2,6 +2,7 @@ import { SETTLEMENT_CONFIG, type HomeStyle } from '../config/settlementConfig';
 import { StoneRandom } from '../world/stones/StoneRandom';
 import type { HomeSite } from '../world/stones/trails/TrailPlan';
 import { HomeBuilder, roundBox, type Distance, type HomeMesh, type Vector } from './HomeBuilder';
+import { raise } from '../world/raise';
 
 /** A pane that glows in the evening, in the scene's own space. */
 export interface HomeLight {
@@ -272,7 +273,7 @@ function thawedRoof(frame: Frame, lie: Slope, side: number, laths = 0): void {
     build.sheet((u, v) => {
       const [a, b] = [u * 2 - 1, v * 2 - 1];
       const mound = Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
-      return [at + a * reach, -0.12 + high * mound ** 0.6 * (1 + 0.3 * Math.sin(a * 7 + phase) * Math.cos(b * 6 + phase)), foot + b * 0.5];
+      return [at + a * reach, -0.12 + high * raise(mound, 0.6) * (1 + 0.3 * Math.sin(a * 7 + phase) * Math.cos(b * 6 + phase)), foot + b * 0.5];
     }, 10, 8, 0.1, 'snow');
   }
 }

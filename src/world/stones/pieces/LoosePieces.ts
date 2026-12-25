@@ -5,6 +5,7 @@ import type { PreparedBody } from './Cladding';
 import type { LaidPiece } from './LaidBuilder';
 import { finestNormals, type PieceShape } from './PieceShape';
 import type { Point } from './PieceTypes';
+import { raise } from '../../raise';
 
 const RADIANS = Math.PI / 180;
 const SAMPLED_FOOT = 0.6;
@@ -49,7 +50,7 @@ export function standPiece(shape: PieceShape, { at, scale, yaw, tilt: [tiltX, ti
 
 /** Uneven scale that keeps a piece recognisable. */
 export function unevenScale(random: StoneRandom, scale: number, stretch: number): Point {
-  const vary = (): number => scale * stretch ** random.signed(0.5);
+  const vary = (): number => scale * raise(stretch, random.signed(0.5));
   return [vary(), vary(), vary()];
 }
 
@@ -80,7 +81,7 @@ export function layBoulders(
       const { point, normal } = from[stream.integer(0, from.length - 1)];
       const shape = pickFrom(stream, shapes, last);
       last = shape;
-      const wanted = boulder.size[0] + (boulder.size[1] - boulder.size[0]) * stream.next() ** 1.7;
+      const wanted = boulder.size[0] + (boulder.size[1] - boulder.size[0]) * raise(stream.next(), 1.7);
       const longest = Math.min(wanted, height * boulder.most) * size * grow;
       const ground = group === 0 ? 0 : point[1];
       const out = group === 0 ? longest * 0.25 : 0;

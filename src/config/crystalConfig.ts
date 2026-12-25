@@ -26,6 +26,7 @@ export interface CrystalSpecies {
   readonly bend: number;
   readonly glow: Colour;
   readonly ember: number;
+  readonly crown?: Colour;
 }
 
 interface CrystalConfig {

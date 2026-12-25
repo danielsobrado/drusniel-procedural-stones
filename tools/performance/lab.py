@@ -3,17 +3,17 @@
 
   pip install playwright pyyaml
   npm run dev -- --port 5210 --strictPort
-  python tools/performance/lab.py LABEL                      every scene, view and quality in cases.yaml
-  python tools/performance/lab.py LABEL --scenes azure-lake --views laptop --qualities high
+  python tools/performance/lab.py LABEL --round 3            every scene, view and quality in cases.yaml
+  python tools/performance/lab.py LABEL --round 3 --scenes azure-lake --views laptop --qualities high
 
-LABEL names the machine and card, such as rtx5050 or iris-xe. Results go to docs/performance/round-2/LABEL.
+LABEL names the machine and card, such as rtx5050 or iris-xe. Results go to docs/performance/round-N/LABEL.
 Every scene gets a browser of its own, so that no shader is ready from the scene before."""
 import argparse, base64, json, pathlib, statistics, subprocess, sys, time
 import yaml
 from playwright.sync_api import Error, sync_playwright
 
 HERE = pathlib.Path(__file__).parent
-OUT = HERE.parent.parent / 'docs' / 'performance' / 'round-2'
+OUT = HERE.parent.parent / 'docs' / 'performance'
 SOFTWARE = ('swiftshader', 'llvmpipe', 'basic render')
 
 OPEN = """async (key) => {
@@ -148,6 +148,7 @@ def main():
     cases = yaml.safe_load((HERE / 'cases.yaml').read_text(encoding='utf-8'))
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('label')
+    parser.add_argument('--round', type=int, required=True, help='number of the round, which names the folder of the results')
     parser.add_argument('--port', default='5210')
     parser.add_argument('--scenes', nargs='*', default=list(cases['scenes']))
     parser.add_argument('--walks', nargs='*', default=cases['walks'])
@@ -158,7 +159,7 @@ def main():
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--software', action='store_true', help='go on without a graphics card, to try the script; the times mean nothing')
     given = parser.parse_args()
-    folder = OUT / given.label
+    folder = OUT / f'round-{given.round}' / given.label
     folder.mkdir(parents=True, exist_ok=True)
     commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, cwd=HERE).stdout.strip()
     results = {'label': given.label, 'commit': commit, 'when': time.strftime('%Y-%m-%d'), 'card': '', 'browser': '', 'scenes': {}, 'walks': [], 'errors': []}

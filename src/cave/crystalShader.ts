@@ -45,6 +45,8 @@ uniform vec3 uGemBody[2];
 /** Share of the colour kept for the upper half, cloudiness at the root, flaws, refractive index. */
 uniform vec4 uGemInside[2];
 uniform float uGemEmber[2];
+/** What the glow turns to towards the tip. */
+uniform vec3 uGemCrown[2];
 uniform float uGemClear;
 
 vec3 gemLocal(vec3 d) { return vec3(dot(vRowX, d), dot(vRowY, d), dot(vRowZ, d)); }
@@ -164,12 +166,17 @@ void main() {
     float veil = (gemVeil(middle, own) * 0.55 + gemVeil(mix(at, end, 0.72), own) * 0.45) * inside.z * uGemClear;
     float ghost = smoothstep(0.035, 0.0, abs(fract((length(middle.xz) * 3.0 + middle.y) * 3.2 + own) - 0.5)) * step(0.35, own) * 0.35;
     float dense = (root * inside.y * 5.0 * uGemClear + veil * 3.2 + ghost * inside.z) * (0.6 + 0.7 / max(size, 0.25));
-    float fog = 1.0 - exp(-dense * span);
+    float fog = 1.0 - exp(-dense * span * 0.6);
     float crack = gemCrack(at, end, own) * inside.z * uGemClear;
     vec3 tint = exp(-absorb * span * mix(1.0, 0.12 + 1.5 * smoothstep(0.12, 0.7, height), inside.x));
     // Light the crystal gives off itself: deep and dark at the root, bright in its heart towards the tip.
-    float heart = smoothstep(0.02, 0.6, height) * (0.55 + 0.6 * smoothstep(0.17, 0.0, length(middle.xz)));
-    vec3 ember = glow * uGemEmber[kind] * (0.16 + 1.5 * heart + 1.1 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * (turn < 0.5 ? faced : 1.0);
+    float heart = smoothstep(0.08, 0.85, height) * (0.5 + 0.7 * smoothstep(0.17, 0.0, length(middle.xz)));
+    // Each wall seen from within has a brightness of its own, so the inside breaks up into planes.
+    float walled = 0.25 + 1.6 * pow(caveHash(wall.xz * 7.3 + wall.y * 3.1 + own), 1.6);
+    // Clouds of growth keep it from being even.
+    float cloud = caveNoise(vec2(middle.y * 5.0 + own * 13.0, (middle.x + middle.z) * 9.0)) * 0.6 + caveNoise(vec2(middle.y * 13.0, (middle.x - middle.z) * 21.0 + own * 5.0)) * 0.4;
+    vec3 lit = mix(glow, uGemCrown[kind], smoothstep(0.2, 0.9, height));
+    vec3 ember = lit * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
     vec3 scattered = body * faced * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
     left *= tint * (1.0 - fog);
@@ -194,11 +201,13 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + glow * uGemEmber[kind] * 0.8);
+  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind], vLocal.y) * uGemEmber[kind] * 1.3);
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);
-  color += caveLampAt(vWorld) * (pow(max(dot(back, lamp), 0.0), 380.0) * 9.0 + pow(max(dot(back, lamp), 0.0), 40.0) * 0.3);
+  // A face is never so even that all of it glares at once.
+  float even = smoothstep(0.4, 0.8, caveNoise(vWorld.xy * 31.0 + vWorld.z * 17.0) * 0.5 + chip + 0.2 * edge);
+  color += gemSoft(caveLampAt(vWorld)) * (pow(max(dot(back, lamp), 0.0), 380.0) * 1.8 * even + pow(max(dot(back, lamp), 0.0), 40.0) * 0.3);
   vec3 from = caveGemWay(vWorld + vFacing * 0.3);
   color += gemSoft(caveGems(vWorld + vFacing * 0.3)) * pow(max(dot(back, from), 0.0), 60.0) * 0.5;
   gl_FragColor = vec4(caveMist(color, cameraPosition, vWorld), 1.0);

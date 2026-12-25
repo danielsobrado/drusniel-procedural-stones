@@ -12,6 +12,7 @@ import { layBoulders, layLoose, standPiece } from './LoosePieces';
 import type { PieceShelf } from './PieceShelf';
 import type { PieceShape } from './PieceShape';
 import { intrudes, type LaidMesh, type ReservedSpace } from './PieceTypes';
+import { raise } from '../../raise';
 
 /** How the pieces of one rock are laid. */
 export interface PieceLaying {
@@ -102,8 +103,8 @@ export function buildPieceFormation(
     trails === undefined ? kept : (x, y, z) => Math.min(trails.reserved(x, y, z), kept?.(x, y, z) ?? Infinity);
   const { budget, distantShare, densest, far } = PIECE_CONFIG.laying;
   /** What a coarser level may spend, and how much larger the cells of its core and mantles are. */
-  const spent = detail ** far.thrift;
-  const growth = Math.min(far.mostGrowth, Math.max(1, spent ** -0.5));
+  const spent = raise(detail, far.thrift);
+  const growth = Math.min(far.mostGrowth, Math.max(1, raise(spent, -0.5)));
   const near = bodies.filter(({ body }) => !body.distant);
   const height = Math.max(1, ...near.map((body) => body.height));
   const weights = bodies.map(({ area, body }) => area * (body.distant ? distantShare : 1));
@@ -151,7 +152,7 @@ export function buildPieceFormation(
     const mantles = (rocks: readonly FormationPiece[]): FormationPiece[] =>
       (['moss', 'snow'] as const).flatMap((kind) => {
         const layer = drape(
-          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, growth ** MANTLE_GROWTH * (body.distant ? DISTANT_CELL : 1)
+          kind, rocks.map(({ mesh }) => mesh), (x, y, z) => around(x, y, z) < 0, controls, seed + place, raise(growth, MANTLE_GROWTH) * (body.distant ? DISTANT_CELL : 1)
         );
         return layer === undefined ? [] : [{ part: 'block' as const, place, mesh: dressMantle(kind, layer, { index, seed, height }) }];
       });

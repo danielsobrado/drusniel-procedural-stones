@@ -30,6 +30,7 @@ import {
 import type { WorkingStoneFace } from "./StoneMeshTopology";
 import { hashStoneCell, hashStoneLabel } from "./StoneRandom";
 import type { StoneRecipe } from "./StoneRecipe";
+import { raise } from '../raise';
 
 const STONE_MINERAL_ZONE_SEED_XOR = 0x5a6f6e65;
 const STONE_MINERAL_ZONE_DETAIL_SEED_XOR = 0x5265676e;
@@ -364,18 +365,15 @@ export function resolveCornerEdgeShading(
   const point = face.points[corner];
   const materialX = point.x + materialOffsetX;
   const materialZ = point.z + materialOffsetZ;
-  const alongJitter = Math.pow(
-    hashStoneCell(
+  const alongJitter = raise(hashStoneCell(
       Math.round(materialX * 37 + point.y * 91),
       Math.round(materialZ * 53 - point.y * 17),
       recipe.seed,
-    ) / 4294967296,
-    1.6,
-  );
+    ) / 4294967296, 1.6);
   const crownBias = 0.35 + 0.65 * clamp01(face.normalY * 0.5 + 0.62);
   return {
     wear: clamp01(
-      Math.pow(ridge, 0.75) * alongJitter * crownBias * recipe.edgeWear,
+      raise(ridge, 0.75) * alongJitter * crownBias * recipe.edgeWear,
     ),
     crease,
   };

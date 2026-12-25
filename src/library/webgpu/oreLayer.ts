@@ -7,7 +7,7 @@ import { ACROSS, EDGE, FAR, PINCH, type VeinShape } from '../../mining/VeinField
 import type { StoneOre } from '../../world/stones/StoneOreShader';
 import { lumaOf } from './rockLayers';
 import type { Float, RockFace, RockSite, Vec3 } from './rockFace';
-import { oreCells, stoneHashNode as hash, stoneNoiseNode as noise, stoneRollsNode } from './stoneNodes';
+import { oreCells, stoneHashNode as hash, stoneNoiseNode as noise, stoneRollsNode, whereShown } from './stoneNodes';
 
 interface OreFace {
   color: Vec3;
@@ -184,23 +184,29 @@ export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { l
     const bare = noise(point.mul(1.7).add(3)).mul(0.55).add(noise(point.mul(6.3).add(7)).mul(0.3)).add(ragged.mul(0.15));
     share = max(coat > 0.001 ? smoothstep(0.98 - coat, 1.08 - coat, bare.add(0.06)) : float(0), solid).mul(bears).toVar();
   }
-  const ore = oreFace(place, local, look);
-  const surface = clear > 0 ? inside(place, local, ore.color, look) : ore.color;
   const reach = Math.min(1, cover * tarnish);
-  const sheltered = face.open.oneMinus().mul(0.5).add(float(0.5).sub(face.relief).mul(0.35));
-  const dull = noise(point.mul(5.7).add(61)).mul(0.45).add(noise(point.mul(19).add(5)).mul(0.3)).add(ragged.mul(0.25)).add(sheltered);
-  const tarnished = (reach > 0.001 ? smoothstep(0.86 - 0.8 * reach, 1.04 - 0.8 * reach, dull.add(0.12)) : float(0)).toVar();
-  const blotch = smoothstep(0.25, 0.75, noise(point.mul(3.3).add(37)).mul(0.6).add(noise(point.mul(12).add(11)).mul(0.4)));
-  const weathered = rusty.mul(mix(float(0.55), float(1.3), ragged)).mul(mix(float(0.45), float(1.35), blotch));
-  // The grain of the skin's own scan ties ore and rock together.
-  const color = mix(surface, weathered, tarnished.mul(0.94)).mul(mix(float(1), face.relief.mul(0.76).add(0.62), 0.6 * (1 - clear * 0.7))).toVar();
+  const dressed = (): readonly [Vec3, Vec3, Vec3] => {
+    const ore = oreFace(place, local, look);
+    const surface = clear > 0 ? inside(place, local, ore.color, look) : ore.color;
+    const sheltered = face.open.oneMinus().mul(0.5).add(float(0.5).sub(face.relief).mul(0.35));
+    const dull = noise(point.mul(5.7).add(61)).mul(0.45).add(noise(point.mul(19).add(5)).mul(0.3)).add(ragged.mul(0.25)).add(sheltered);
+    const tarnished = (reach > 0.001 ? smoothstep(0.86 - 0.8 * reach, 1.04 - 0.8 * reach, dull.add(0.12)) : float(0)).toVar();
+    const blotch = smoothstep(0.25, 0.75, noise(point.mul(3.3).add(37)).mul(0.6).add(noise(point.mul(12).add(11)).mul(0.4)));
+    const weathered = rusty.mul(mix(float(0.55), float(1.3), ragged)).mul(mix(float(0.45), float(1.35), blotch));
+    // The grain of the skin's own scan ties ore and rock together.
+    const color = mix(surface, weathered, tarnished.mul(0.94)).mul(mix(float(1), face.relief.mul(0.76).add(0.62), 0.6 * (1 - clear * 0.7)));
+    return [color, ore.tilt, vec3(ore.height, ore.rough, tarnished)];
+  };
+  // Most of a rock that bears veins shows no ore. What takes derivatives is known before the branch.
+  const known = step(0, pixel.add(abs(place.eye.x)));
+  const [color, tilt, { x: height, y: rough, z: tarnished }] = host === undefined ? dressed() : whereShown(share.mul(known), dressed());
   const clean = tarnished.oneMinus().toVar();
   const polished = clean.mul(share).mul(look.habit === 'grains' ? 0.4 : 0.92).toVar();
   face.color = mix(face.color, color, share).toVar();
-  face.roughness = mix(face.roughness, mix(ore.rough.add(0.1), float(0.86), tarnished), share);
+  face.roughness = mix(face.roughness, mix(rough.add(0.1), float(0.86), tarnished), share);
   const kept = face.tilt.mul(polished.oneMinus()).toVar();
-  face.tilt = mix(kept, ore.tilt.mul(tarnished.mul(0.6).oneMinus()).add(kept.mul(0.35)), share);
-  face.height = face.height.mul(polished.oneMinus()).add(ore.height.add(0.004).add(ragged.mul(0.004).mul(polished.oneMinus())).mul(share));
+  face.tilt = mix(kept, tilt.mul(tarnished.mul(0.6).oneMinus()).add(kept.mul(0.35)), share);
+  face.height = face.height.mul(polished.oneMinus()).add(height.add(0.004).add(ragged.mul(0.004).mul(polished.oneMinus())).mul(share));
   face.metal = share.mul(clean).mul(metal);
   face.shine = max(face.shine, share.mul(tarnished.mul(0.85).oneMinus()));
   face.glow = face.glow.add(color.mul(share).mul(tarnished.mul(0.8).oneMinus()).mul(mix(float(0.3), float(1.1), lumaOf(color))).mul(glow));

@@ -3,6 +3,7 @@ import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelVie
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
 import { exportCave } from '../cave/CaveExport';
+import { isShut } from '../cave/CaveView';
 import { EXPORT_CONFIG } from '../config/exportConfig';
 import { buildModel, type Model } from '../export/ModelExport';
 import { buildPack } from '../export/packExport';
@@ -300,7 +301,7 @@ export class App {
       createMaterial: (material) => {
         const appearance = this.appearance(this.state.state);
         return appearance.cave
-          ? this.renderer.cave.freeze(createStoneMaterial(appearance, MATERIAL_IMAGES))
+          ? this.renderer.cave.freeze(createStoneMaterial(appearance, MATERIAL_IMAGES), appearance.cave)
           : createStoneMaterial({ ...appearance, material }, MATERIAL_IMAGES);
       },
       formation: () => {
@@ -593,9 +594,10 @@ export class App {
 
   private appearance(state: ProjectState): StoneAppearance {
     // A single block of its ice is shown as any other stone.
-    const cave = (state.mode === 'cluster' || (state.mode === 'walk' && state.arena.place === 'scene')) && isCaveId(state.archetype);
-    if (cave) {
-      return { ...this.caveAppearance(state), cave };
+    const inCave = (state.mode === 'cluster' || (state.mode === 'walk' && state.arena.place === 'scene')) && isCaveId(state.archetype);
+    if (inCave) {
+      const { caveRock, caveMouth, caveSkylight } = state.formation;
+      return { ...this.caveAppearance(state), cave: { rock: (caveRock ?? 0) > 0.5, shut: isShut({ mouth: caveMouth, skylight: caveSkylight }) } };
     }
     const hasCarvedCracks =
       state.mode !== 'field' && state.modelKey === null && isFacetedRockId(state.archetype);
@@ -691,7 +693,7 @@ export class App {
       return this.material;
     }
     const material = createStoneMaterial(appearance, MATERIAL_IMAGES);
-    return appearance.cave ? this.renderer.cave.freeze(material) : material;
+    return appearance.cave ? this.renderer.cave.freeze(material, appearance.cave) : material;
   }
 
   private adoptMaterial(material: StoneMaterial, state: ProjectState): void {
@@ -1318,7 +1320,8 @@ export class App {
       mode.update(elapsed);
       mode.sinkBy(footsteps.follow(mode.walker, elapsed) ? snowfield.give : 0);
     });
-    this.renderer.setFollowTarget(true);
+    this.renderer.setFollower(mode.keepInSight);
+    this.figure.show(this.renderer.stoneGroup, undefined);
     this.renderer.setShadowExtent(9);
     this.stageRadius = WALK_REACH / 4;
   }
@@ -1328,7 +1331,7 @@ export class App {
       return;
     }
     this.renderer.onUpdate(null);
-    this.renderer.setFollowTarget(false);
+    this.renderer.setFollower(null);
     this.walk.mode.dispose();
     this.walk.panel.dispose();
     this.walk = null;

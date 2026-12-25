@@ -19,7 +19,7 @@ const SURFACE_STAGES = new Set(['grain', 'texture', 'patina', 'moss-lichen', 'mi
 
 export interface StoneAppearance extends LayerContext {
   /** Clear ice seen from within, which has a shader of its own. */
-  readonly cave?: boolean;
+  readonly cave?: { readonly rock: boolean; readonly shut: boolean };
   readonly stages: readonly StoneStage[];
   readonly textureKey: RockTextureKey;
 }
@@ -44,7 +44,7 @@ export function stoneMaterialSignature({
   snowLight
 }: StoneAppearance): string {
   const surface = stages.filter(({ kind, enabled }) => enabled && SURFACE_STAGES.has(kind));
-  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material, ...(cave ? ['cave'] : []), ...(snowLight ? ['snow'] : [])]);
+  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material, ...(cave ? [cave] : []), ...(snowLight ? ['snow'] : [])]);
 }
 
 export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {

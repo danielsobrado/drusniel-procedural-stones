@@ -1,4 +1,5 @@
 import { fieldNoise } from '../stones/formation/FieldNoise';
+import { raise } from '../raise';
 
 /** Everything that shapes an ice cave. Lengths are in metres. */
 export interface CaveControls {
@@ -351,10 +352,10 @@ export class CaveShape {
       if (share < 1.2 && Math.abs(x - px) < 2.5 && Math.abs(z - pz) < 2.5) {
         const bumps = (fieldNoise(px * 3 + 1, y * 2.2, pz, this.seed + 92) - 0.5) * 0.3 + (fieldNoise(x * 1.7, y * 1.9, z * 1.7, this.seed + 93) - 0.5) * 0.22;
         const along = clamp01(share);
-        const wide = radius * ((1 - along) ** 0.72 * (1 + 1.5 * Math.exp(-along * 5)) + 0.05);
+        const wide = radius * (raise(1 - along, 0.72) * (1 + 1.5 * Math.exp(-along * 5)) + 0.05);
         // Water has run down it in flutes, deeper on one side.
         const turn = Math.atan2(z - pz, x - px) + (fieldNoise(px * 2, y * 0.8, pz, this.seed + 99) - 0.5) * 2;
-        const fluted = 0.2 * Math.abs(Math.sin(turn * 2.5 + px * 3)) ** 0.7 + 0.1 * Math.abs(Math.sin(turn * 5.5 + pz * 2));
+        const fluted = 0.2 * raise(Math.abs(Math.sin(turn * 2.5 + px * 3)), 0.7) + 0.1 * Math.abs(Math.sin(turn * 5.5 + pz * 2));
         const bent = (fieldNoise(px, y * 0.7, pz + 4, this.seed + 94) - 0.5) * 0.3 * share;
         const cone = Math.max(Math.hypot(x - px - bent, z - pz) - wide * (0.86 + bumps + fluted), (share - 1) * Math.abs(tip - foot));
         air = -smoothMin(-air, cone * 0.8, 0.28 + 0.5 * Math.max(0, 1 - along * 2.2));
@@ -372,7 +373,7 @@ export class CaveShape {
     for (const { x: px, z: pz, radius, middle, lean } of this.columns) {
       const away = (y - middle) / Math.max(middle, 0.5);
       // Pillars of rock have grown from drips: fluted, and spread out at foot and head.
-      const flutes = rock > 0 ? 0.13 * Math.abs(Math.sin(Math.atan2(z - pz, x - px) * 3.5 + fieldNoise(px, y * 0.5, pz, this.seed + 115) * 5)) + 0.5 * Math.abs(away) ** 5 : 0;
+      const flutes = rock > 0 ? 0.13 * Math.abs(Math.sin(Math.atan2(z - pz, x - px) * 3.5 + fieldNoise(px, y * 0.5, pz, this.seed + 115) * 5)) + 0.5 * raise(Math.abs(away), 5) : 0;
       const wide = radius * (0.72 + 0.6 * away * away + flutes);
       const bent = (fieldNoise(px + 5, y * 0.6, pz, this.seed + 91) - 0.5) * 0.5;
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);

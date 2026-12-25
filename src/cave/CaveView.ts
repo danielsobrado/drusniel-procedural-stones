@@ -4,7 +4,7 @@ import { CaveFloor, type CaveStone } from '../world/cave/CaveFloor';
 import { stoneBody } from '../world/cave/CaveBodies';
 import { LIGHT_SPAN, type CaveLight } from '../world/cave/CaveLight';
 import type { CaveScene } from '../world/cave/CaveFormation';
-import { CaveShape } from '../world/cave/CaveShape';
+import { CaveShape, type CaveControls } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
 import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, ROCK_LIGHT, SNOW_LIGHT } from './caveShader';
 import { CrystalView } from './CrystalView';
@@ -69,9 +69,9 @@ void main() {
   float other;
   float far = length(vWorld - cameraPosition);
   float step_ = 0.004 + far * 0.0025;
-  float h = gravelHeight(vWorld.xz, name);
-  float hx = gravelHeight(vWorld.xz + vec2(step_, 0.0), other);
-  float hz = gravelHeight(vWorld.xz + vec2(0.0, step_), other);
+  float h = gravelHeight(vWorld.xz, far, name);
+  float hx = gravelHeight(vWorld.xz + vec2(step_, 0.0), far, other);
+  float hz = gravelHeight(vWorld.xz + vec2(0.0, step_), far, other);
   float calm = 1.0 / (1.0 + far * 0.22);
   float grain = caveNoise(vWorld.xz * 160.0);
   vec3 rough = vec3(caveNoise(vWorld.xz * 90.0), 0.5, caveNoise(vWorld.zx * 97.0 + 5.0)) - 0.5;
@@ -149,7 +149,7 @@ void main() {
   vec3 bent = refract(view, n, 0.75);
   vec3 bed = vWorld + bent * deep / max(-bent.y, 0.2);
   float name;
-  float h = gravelHeight(bed.xz, name);
+  float h = gravelHeight(bed.xz, far, name);
   vec3 albedo = mix(vec3(0.03, 0.032, 0.034), vec3(0.1, 0.1, 0.095), name * name) * (0.4 + 0.6 * smoothstep(0.0, 0.022, h));
   vec4 at = caveAt(vWorld + vec3(0.0, 0.2, 0.0));
   float sun = caveSunlit(vWorld + vec3(0.0, 0.1, 0.0), caveHash(gl_FragCoord.xy));
@@ -210,6 +210,18 @@ void main() {
   ${OUT}
 }
 `;
+
+/** What the shaders of a cave are built for; whatever it lacks is left out of them. */
+export interface CaveKind {
+  /** Walls of rock instead of ice. */
+  readonly rock: boolean;
+  /** Without a way for daylight to get in. */
+  readonly shut: boolean;
+}
+
+export const isShut = ({ mouth, skylight }: Pick<CaveControls, 'mouth' | 'skylight'>): boolean => mouth <= 0 && skylight <= 0;
+
+const caveDefines = ({ rock, shut }: CaveKind): Record<string, string> => ({ ...(rock && { CAVE_ROCK: '' }), ...(shut && { CAVE_SHUT: '' }) });
 
 function stoneForm(form: number, parts: number, rugged: boolean): THREE.BufferGeometry {
   const { positions, normals, indices } = stoneBody(form, false, parts, false, rugged);
@@ -306,6 +318,7 @@ export class CaveView {
   private readonly mirrorTarget = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 });
   private readonly mirrorCamera = new THREE.PerspectiveCamera();
   private mirrorShare = 0;
+  private defines: Record<string, string> = {};
   private owned: { dispose(): void }[] = [];
 
   public constructor() {
@@ -330,7 +343,6 @@ export class CaveView {
       uCaveSculpt: { value: 0 },
       uCaveChop: { value: 0 },
       uCaveRipples: { value: 1 },
-      uCaveRock: { value: 0 },
       uCaveGems: { value: null },
       uGemLight: { value: [new THREE.Vector3(), new THREE.Vector3()] },
       uGemLit: { value: 0 },
@@ -372,7 +384,7 @@ export class CaveView {
     uniforms.uIceStructure.value = this.structure;
     uniforms.uIceRipple.value = this.ripple;
     uniforms.uIceWisps.value = this.wisps;
-    uniforms.uCaveRock.value = controls.rock;
+    this.defines = caveDefines({ rock: controls.rock > 0.5, shut: isShut(controls) });
     this.lightCrystals(scene, quality.crystals);
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
@@ -410,6 +422,7 @@ export class CaveView {
     this.gems.needsUpdate = true;
     uniforms.uCaveGems.value = this.gems;
     uniforms.uGemLit.value = crystals === undefined ? 0 : 1;
+    this.crystals.defines = this.defines;
     this.crystals.show(crystals?.all.filter(({ length }) => length >= least) ?? [], light);
     this.group.add(this.crystals.group);
   }
@@ -622,8 +635,9 @@ export class CaveView {
     this.uniforms.uCaveTime.value += seconds;
   }
 
-  /** Make a lit material show clear ice. Meshes may carry `ice`: how far a point stands proud, and how fresh its face is. */
-  public freeze<T extends THREE.Material>(material: T): T {
+  /** Make a lit material show the walls of a cave. Meshes may carry `ice`: how far a point stands proud, and how fresh its face is. */
+  public freeze<T extends THREE.Material>(material: T, kind: CaveKind): T {
+    const defines = Object.keys(caveDefines(kind));
     const compile = material.onBeforeCompile;
     const key = material.customProgramCacheKey();
     material.onBeforeCompile = (shader, renderer) => {
@@ -633,10 +647,10 @@ export class CaveView {
         .replace('#include <common>', '#include <common>\nattribute vec2 ice;\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;')
         .replace('#include <project_vertex>', 'vIceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvIceFacing = mat3(modelMatrix) * objectNormal;\nvIce = ice;\n#include <project_vertex>');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}${ROCK_LIGHT}`)
+        .replace('#include <common>', `#include <common>\n${defines.map((name) => `#define ${name}\n`).join('')}varying vec3 vIceWorld;\nvarying vec3 vIceFacing;\nvarying vec2 vIce;\nuniform float uClip;${CAVE_LIGHT}${SNOW_LIGHT}${ICE_COMMON}${ROCK_LIGHT}`)
         .replace('#include <opaque_fragment>', `${ICE_OUTPUT}#include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => `${key}:ice-1`;
+    material.customProgramCacheKey = () => `${key}:cave:${defines.join()}`;
     return material;
   }
 
@@ -658,7 +672,7 @@ export class CaveView {
   }
 
   private shader(fragmentShader: string, more: Record<string, THREE.IUniform> = {}): THREE.ShaderMaterial {
-    const material = new THREE.ShaderMaterial({ vertexShader: WORLD_VERTEX, fragmentShader, uniforms: { ...this.uniforms, ...more } });
+    const material = new THREE.ShaderMaterial({ defines: this.defines, vertexShader: WORLD_VERTEX, fragmentShader, uniforms: { ...this.uniforms, ...more } });
     this.owned.push(material);
     return material;
   }

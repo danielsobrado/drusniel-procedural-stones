@@ -8,6 +8,7 @@ import type { StoneSheeting } from '../StoneSheeting';
 import { StoneRandom } from '../StoneRandom';
 import type { FormationStand } from './FormationLayout';
 import { TorField, type TorMass, type TorPlane, type TorRelief } from './TorField';
+import { raise } from '../../raise';
 
 const RADIANS = Math.PI / 180;
 const SEED_LIMIT = 0x7fffffff;
@@ -84,14 +85,14 @@ function scatterRubble(
     const stream = random.fork(`rubble:${index}`);
     const fall = falls[stream.integer(0, falls.length - 1)];
     const angle = (fall + stream.signed(1) * stream.next() * rubble.scatter) * RADIANS;
-    const outwards = stream.next() ** 2.4 * rubble.spread;
+    const outwards = raise(stream.next(), 2.4) * rubble.spread;
     // Walk in from outside to the foot of the rock, then step back out.
     let distance = rubble.start * wide;
     while (distance > 0.5 && covered(Math.sin(angle) * distance, Math.cos(angle) * distance) > 0.1) {
       distance -= 0.25;
     }
     distance += outwards;
-    const size = rubble.size[0] + (rubble.size[1] - rubble.size[0]) * stream.next() ** 3;
+    const size = rubble.size[0] + (rubble.size[1] - rubble.size[0]) * raise(stream.next(), 3);
     const flat = stream.chance(rubble.slabs);
     const height = size * (flat ? stream.range(0.28, 0.42) : stream.range(0.6, 0.95));
     const planes = Array.from({ length: 5 }, (): TorPlane => {

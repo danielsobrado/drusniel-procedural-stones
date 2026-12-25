@@ -1,5 +1,6 @@
 import type { StoneRandom } from '../StoneRandom';
 import type { PlanCell, PlanSide } from './PlanCells';
+import { raise } from '../../raise';
 
 type Point = readonly [number, number];
 
@@ -77,7 +78,7 @@ export function jointPlan(options: JointPlanOptions, random: StoneRandom): PlanC
   const cells: PlanCell[] = [];
   const visit = (polygon: readonly Point[], label: string, depth: number): void => {
     const stream = random.fork(label);
-    const wanted = area[0] * (area[1] / area[0]) ** stream.next();
+    const wanted = area[0] * raise(area[1] / area[0], stream.next());
     const along = spanOf(polygon, Math.cos(strike), Math.sin(strike));
     const across = spanOf(polygon, -Math.sin(strike), Math.cos(strike));
     const [length, width] = [along[1] - along[0], across[1] - across[0]];

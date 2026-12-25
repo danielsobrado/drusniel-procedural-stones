@@ -1,6 +1,7 @@
 import { SETTLEMENT_CONFIG, type TrailSurface } from '../../../config/settlementConfig';
 import { sampleBlocks, type BlockSample } from '../formation/BlockRelief';
 import { fieldNoise } from '../formation/FieldNoise';
+import { smoothstep } from '../StoneVertexShading';
 import type { FacetNet, SolidField } from '../formation/DualContour';
 import type { Bounds } from '../formation/FormationField';
 import type { TrailPlan, TrailPoint } from './TrailPlan';
@@ -206,7 +207,8 @@ export class BankField implements SolidField<number> {
     // Level ground needs no rock under it.
     const sunk = UNDER_BED + Math.max(0, 0.45 - height) * 2;
     const lumps = (fieldNoise(x / 0.6, y / 0.6, z / 0.6, this.seed + 31) - 0.5) * 0.12;
-    return (y - height + sunk + inset * side * fill * 0.7 + lumps) / Math.hypot(1, fill * side);
+    const tucked = side > 0 ? TUCKED * (1 - smoothstep(edge, ...HANDOVER)) * side : 0;
+    return (y - height + sunk + tucked + inset * side * fill * 0.7 + lumps) / Math.hypot(1, fill * side);
   }
 }
 
@@ -241,6 +243,11 @@ export interface BedPaint {
 const JITTER = 0.32;
 const BED_PERIOD = 0.8;
 
+/** Edge of the bed over which the bank comes out from under it, in metres; past it the bed dives away, so that the two cross once. */
+const HANDOVER = [0.3, 0.6] as const;
+const TUCKED = 0.3;
+const DIVE = 2.6;
+
 /** Triangles of the trodden ground; its rim dives into the rock and the floor around it. */
 export function meshBed(bed: TrailBed, wear: number, seed: number, detail: number): FacetNet {
   const { mesh, relief } = SETTLEMENT_CONFIG.trail;
@@ -268,7 +275,7 @@ export function meshBed(bed: TrailBed, wear: number, seed: number, detail: numbe
       positions.push(
         x,
         // The bed stays level where the rock beside it climbs.
-        Math.min(height, level) + 0.03 + lump * 2 * relief.bed * (1 + wear) - trodden * relief.rut * wear - Math.max(0, edge + 0.1 - ragged) * 0.8,
+        Math.min(height, level) + 0.03 + lump * 2 * relief.bed * (1 + wear) - trodden * relief.rut * wear - Math.max(0, edge + 0.1 - ragged) * 0.8 - Math.max(0, edge - HANDOVER[0] - ragged) * DIVE,
         z
       );
     }

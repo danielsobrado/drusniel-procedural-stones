@@ -3,6 +3,7 @@ import { sampleBlocks, type BlockSample } from './BlockRelief';
 import type { SolidField } from './DualContour';
 import type { Bounds } from './FormationField';
 import { fieldNoise } from './FieldNoise';
+import { raise } from '../../raise';
 
 /** A flat break through a mass: outward normal and distance from its centre, in metres. */
 export interface TorPlane {
@@ -174,16 +175,16 @@ export class TorField implements SolidField<Placed> {
     const ax = Math.abs(local[0]) / radii[0];
     const ay = Math.abs(local[1]) / radii[1];
     const az = Math.abs(local[2]) / radii[2];
-    const level = (ax ** squareness + ay ** squareness + az ** squareness) ** (1 / squareness);
+    const level = raise(raise(ax, squareness) + raise(ay, squareness) + raise(az, squareness), 1 / squareness);
     let distance: number;
     if (level < HEART) {
       distance = -Math.min(...radii);
     } else {
       const power = squareness - 1;
       const slope = Math.hypot(
-        (ax / level) ** power / radii[0],
-        (ay / level) ** power / radii[1],
-        (az / level) ** power / radii[2]
+        raise(ax / level, power) / radii[0],
+        raise(ay / level, power) / radii[1],
+        raise(az / level, power) / radii[2]
       );
       distance = (level - 1) / slope;
     }
@@ -198,9 +199,9 @@ export class TorField implements SolidField<Placed> {
     const ay = Math.abs(local[1]) / ry;
     const az = Math.abs(local[2]) / rz;
     const power = squareness - 1;
-    const [wx, wy, wz] = [ax ** power, ay ** power, az ** power];
+    const [wx, wy, wz] = [raise(ax, power), raise(ay, power), raise(az, power)];
     const sum = wx * ax + wy * ay + wz * az;
-    const level = sum ** (1 / squareness);
+    const level = raise(sum, 1 / squareness);
     if (level < HEART) {
       return this.breakOff(part, -Math.min(rx, ry, rz), local);
     }

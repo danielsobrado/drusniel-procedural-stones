@@ -5,6 +5,7 @@ import { columnWalls, dot, minus, planBreaks, planSnap, rockGrain, unit, type Br
 import type { Point, RockDamage, RockShard, Solid, Strike } from './MiningTypes';
 import { Rubble, type Break, type Lump, type Vector } from './Rubble';
 import { finishShard } from './ShardMesh';
+import { raise } from '../world/raise';
 
 export interface BreakOptions {
   readonly strike?: Strike;
@@ -79,7 +80,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
   const random = StoneRandom.fromSeed(solid.seed).fork('pieces');
   const [fewest, most] = material.pieces;
   // Bodies that only lean on each other come apart by themselves.
-  const pieces = Math.round(random.range(fewest, most) * volume ** breaking.growth) + lumps.length - 1;
+  const pieces = Math.round(random.range(fewest, most) * raise(volume, breaking.growth)) + lumps.length - 1;
   const wanted = Math.max(2, lumps.length, Math.min(breaking.most, pieces));
   const size = Math.cbrt(volume);
   const top: Vector = [lumps[0].center[0], rubble.extent(lumps[0], [0, 1, 0])[1], lumps[0].center[2]];
@@ -104,7 +105,7 @@ function crack(solid: Solid, blow: { readonly point: Point; readonly direction: 
     if (Math.abs(below + above - lump.volume) > lump.volume * 0.004 || Math.min(below, above) < lump.volume * least) {
       return undefined;
     }
-    if (sturdy > 0 && [...parting.below, ...parting.above].some(({ volume: own, area }) => own / area ** 1.5 < sturdy)) {
+    if (sturdy > 0 && [...parting.below, ...parting.above].some(({ volume: own, area }) => own / raise(area, 1.5) < sturdy)) {
       return undefined;
     }
     breaks.set(surface.tag, surface);

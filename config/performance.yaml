@@ -26,6 +26,8 @@ governor:
   step: 0.84
   smallest: 0.5
   retryMs: 4000
+# While nothing on stage moves of itself, the shadow map is drawn once in so many frames.
+shadowEvery: 3
 # A stage where nothing changes is redrawn at this pace, after a short delay.
 idle:
   afterMs: 700

@@ -93,9 +93,12 @@ void main() {
     float at = across * vWide + vSeed;
     float ropes = fallNoise(vec2(at * 11.0, vLeft * 1.7));
     float grains = fallNoise(vec2(at * 46.0, vLeft * 11.0)) * 0.6 + fallNoise(vec2(at * 120.0, vLeft * 27.0)) * 0.4;
-    float body = 1.0 - across * across;
-    shown = smoothstep(0.38, 0.8, ropes * 0.6 + grains * 0.4 + body * 0.32) * smoothstep(0.0, 0.5, body);
-    shown *= mix(1.0, 0.6, vPlace.y) * smoothstep(0.0, 0.03, vPlace.y) * smoothstep(1.0, 0.86, vPlace.y) * 0.95;
+    // Its sides wander and fray, and every thread leaves the lip at a height of its own.
+    float sway = (fallNoise(vec2(vSeed, vLeft * 1.3)) - 0.5) * 0.5 + (fallNoise(vec2(at * 3.0, vLeft * 6.0)) - 0.5) * 0.5;
+    float body = clamp(1.0 - pow(abs(across + sway * 0.5) * 1.25, 1.6), 0.0, 1.0);
+    shown = smoothstep(0.42, 0.95, ropes * 0.55 + grains * 0.45 + body * 0.3) * smoothstep(0.0, 0.7, body) * smoothstep(1.0, 0.7, abs(across));
+    float lipped = 0.02 + 0.2 * fallNoise(vec2(at * 7.0, 3.0));
+    shown *= mix(1.0, 0.45, vPlace.y) * smoothstep(0.0, lipped, vPlace.y) * smoothstep(1.0, 0.7, vPlace.y) * 0.95;
     bright = 0.45 + 0.55 * grains;
   } else {
     vec2 spot = vec2(across * 1.6, vPlace.y * 1.4 - uTime * 0.22) + vSeed;

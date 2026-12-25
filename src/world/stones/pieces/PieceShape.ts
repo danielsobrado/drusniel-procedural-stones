@@ -1,6 +1,7 @@
 import { PIECE_CONFIG, type PieceRole } from '../../../config/pieceConfig';
 import { computeCurvature, computeSmoothNormals, creaseSignal, ridgeSignal } from '../MeshSignals';
 import type { PieceGeometry } from './PieceGeometry';
+import { raise } from '../../raise';
 
 /** Normals that look back further than this belong to the hidden rear of a piece. */
 const REAR = -0.15;
@@ -51,7 +52,7 @@ export interface PieceFront {
 
 function linearOf(byte: number): number {
   const value = byte / 255;
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  return value <= 0.04045 ? value / 12.92 : raise((value + 0.055) / 1.055, 2.4);
 }
 
 function colorsOf({ colors, positions }: PieceGeometry): Pick<PieceShape, 'colors' | 'mean'> {

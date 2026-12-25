@@ -29,6 +29,8 @@ function geometryOf({ positions, normals }: CrystalForm): THREE.BufferGeometry {
 /** The crystals of a cave as instances of a few forms, with the motes in their light. */
 export class CrystalView {
   public readonly group = new THREE.Group();
+  /** What the shaders of the cave are built for. */
+  public defines: Record<string, string> = {};
   private crystals: readonly Crystal[] = [];
   private habits: readonly [string, string] = ['', ''];
   private owned: { dispose(): void }[] = [];
@@ -37,6 +39,7 @@ export class CrystalView {
     uGemBody: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uGemInside: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uGemEmber: { value: [0, 0] },
+    uGemCrown: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uGemClear: { value: 1 },
     uMotes: { value: 0 }
   };
@@ -56,11 +59,12 @@ export class CrystalView {
 
   public setLook({ crystal, second, glow, flaws, motes }: Pick<CaveLook, 'crystal' | 'second' | 'glow' | 'flaws' | 'motes'>): void {
     const pair = [speciesOf(crystal), speciesOf(second)];
-    pair.forEach(({ absorb, body, zone, milk, veils, bend, ember, glow: colour }, index) => {
+    pair.forEach(({ absorb, body, zone, milk, veils, bend, ember, glow: colour, crown = colour }, index) => {
       this.look.uGemAbsorb.value[index].set(...absorb);
       this.look.uGemBody.value[index].set(...body);
       this.look.uGemInside.value[index].set(zone, milk, veils, bend);
       this.look.uGemEmber.value[index] = ember;
+      this.look.uGemCrown.value[index].set(...crown).multiplyScalar(glow);
       this.light.uGemLight.value[index].set(...colour).multiplyScalar(glow);
     });
     this.look.uGemClear.value = flaws;
@@ -142,7 +146,7 @@ export class CrystalView {
         geometry.setAttribute('crystal', new THREE.InstancedBufferAttribute(Float32Array.from(own.flatMap((one) => [species, (one.own * forms.length) % 1, one.length])), 3));
         const faces = Array.from({ length: MOST_FACES }, (_, face) => (form.planes[face] === undefined ? NO_FACE : new THREE.Vector4(...form.planes[face])));
         const material = new THREE.ShaderMaterial({
-          vertexShader: CRYSTAL_VERTEX, fragmentShader: CRYSTAL_FRAGMENT, uniforms: { ...this.light, ...this.look, uFaces: { value: faces } }
+          defines: this.defines, vertexShader: CRYSTAL_VERTEX, fragmentShader: CRYSTAL_FRAGMENT, uniforms: { ...this.light, ...this.look, uFaces: { value: faces } }
         });
         const mesh = new THREE.InstancedMesh(geometry, material, own.length);
         own.forEach((one, at) => mesh.setMatrixAt(at, crystalMatrix(one)));
@@ -163,7 +167,7 @@ export class CrystalView {
       .setAttribute('position', new THREE.BufferAttribute(places, 3))
       .setAttribute('own', new THREE.BufferAttribute(Float32Array.from({ length: MOTES }, (_, index) => share(index + 1, 0.6180339)), 1));
     const material = new THREE.ShaderMaterial({
-      vertexShader: MOTE_VERTEX, fragmentShader: MOTE_FRAGMENT, uniforms: { ...this.light, ...this.look },
+      defines: this.defines, vertexShader: MOTE_VERTEX, fragmentShader: MOTE_FRAGMENT, uniforms: { ...this.light, ...this.look },
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
     });
     this.owned.push(geometry, material);

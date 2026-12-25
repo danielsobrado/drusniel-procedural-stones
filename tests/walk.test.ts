@@ -44,6 +44,16 @@ function simulate(body: WalkerBody, seconds: number, input = idle): void {
   }
 }
 
+describe('the view behind a walker', () => {
+  it('ends in front of what stands in the way', () => {
+    const world = boxWorld([1, 4, 1, 0, 0, 3]);
+    const way = new THREE.Vector3(0, 0, 1);
+    expect(world.sight(new THREE.Vector3(0, 0, 0), way, 5, 0.2)).toBeCloseTo(2.3, 5);
+    expect(world.sight(new THREE.Vector3(0.6, 0, 0), way, 5, 0.2)).toBeCloseTo(2.3, 5);
+    expect(world.sight(new THREE.Vector3(2, 0, 0), way, 5, 0.2)).toBe(5);
+  });
+});
+
 describe('walker', () => {
   it('falls and rests on the floor', () => {
     const body = new WalkerBody(boxWorld([20, 1, 20, 0, -0.5, 0]), settings);

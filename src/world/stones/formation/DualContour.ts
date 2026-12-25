@@ -1,4 +1,5 @@
 import type { Bounds } from './FormationField';
+import { raise } from '../../raise';
 
 const BLOCK = 4;
 /** Blocks are skipped in steps of this many cells, judged by the lattice point between them. */
@@ -207,14 +208,14 @@ export function meshField<Part>(field: SolidField<Part>, cell: number, floor: nu
         if (field.proud !== undefined && Math.abs(sample(x + STEP, y + STEP, z + STEP)) > reach - slack) {
           continue;
         }
-        for (let step = 0; step < (BLOCK / STEP) ** 3; step += 1) {
+        for (let step = 0; step < raise(BLOCK / STEP, 3); step += 1) {
           const fromX = x + (step & 1) * STEP;
           const fromY = y + ((step >> 1) & 1) * STEP;
           const fromZ = z + (step >> 2) * STEP;
           if (Math.abs(sample(fromX + 1, fromY + 1, fromZ + 1)) > cell * CROSSED_WITHIN) {
             continue;
           }
-          for (let index = 0; index < STEP ** 3; index += 1) {
+          for (let index = 0; index < raise(STEP, 3); index += 1) {
             meet(fromX + (index & 1), fromY + ((index >> 1) & 1), fromZ + (index >> 2));
           }
         }

@@ -3,6 +3,7 @@ import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
 import { LIGHT_SPAN, type CaveLight } from './CaveLight';
 import type { CaveShape } from './CaveShape';
+import { raise } from '../raise';
 
 type Point = readonly [number, number, number];
 
@@ -176,7 +177,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
         continue;
       }
       // The largest stand in the middle of a patch, which runs out in small points.
-      const long = (least + (most - least) * random.next() ** 2.2) * (1.25 - 0.95 * share ** 1.5) * Math.sqrt(crystalSize);
+      const long = (least + (most - least) * raise(random.next(), 2.2)) * (1.25 - 0.95 * raise(share, 1.5)) * Math.sqrt(crystalSize);
       const tilt: Point = [random.signed(0.5), random.signed(0.5), random.signed(0.5)];
       const along = unit(add(probe.outward(place), tilt));
       found.push({ at: add(place, along, -long * 0.2), along, length: long * 1.2, girth: random.range(1.1, 1.8), spin: random.range(0, Math.PI * 2), own: random.next(), species: kind });

@@ -15,6 +15,7 @@ import { planCells, type PlanCell, type PlanSide } from './PlanCells';
 import { ShaftIndex } from './ShaftIndex';
 import { fractureRelief, windBodies, windRelief, windWaist } from './WindLayout';
 import type { WindHole, WindRelief } from './WindRelief';
+import { raise } from '../../raise';
 
 const TWO_PI = Math.PI * 2;
 const SEED_LIMIT = 0x7fffffff;
@@ -233,7 +234,7 @@ class FormationPlanner {
       const stream = this.random.fork(`plateau:${index}`);
       const angle = index * 2.4 + stream.signed(0.5);
       const reach = Math.sqrt(index / prism.plateaus) * radius * 1.05;
-      const level = Math.max(0.05, 1 - prism.fall * (index / (prism.plateaus - 1)) ** 0.8 + stream.signed(0.1));
+      const level = Math.max(0.05, 1 - prism.fall * raise(index / (prism.plateaus - 1), 0.8) + stream.signed(0.1));
       return {
         x: Math.cos(angle) * reach * 1.2,
         z: Math.sin(angle) * reach - radius * 0.35,
@@ -291,7 +292,7 @@ class FormationPlanner {
       const crown = high === top;
       // Joints come close together in places and stay away in others.
       const jointed = this.controls.cracks > 0 && this.controls.detail >= JOINTED_DETAIL;
-      const length = jointed ? lerp(prism.drum, random.next() ** 1.8) / (0.4 + this.controls.cracks) : FAR_BELOW;
+      const length = jointed ? lerp(prism.drum, raise(random.next(), 1.8)) / (0.4 + this.controls.cracks) : FAR_BELOW;
       const low = Math.max(high - length, PRISM_FOOT);
       const lower: Vector3 = normalize([random.signed(prism.jointTilt), 1, random.signed(prism.jointTilt)]);
       const middle = (high + low) / 2;
@@ -413,7 +414,7 @@ class FormationPlanner {
       const stream = random.fork(`stack:${index}`);
       const share = count === 1 ? peak : index / (count - 1);
       const fall = Math.abs(share - peak) / Math.max(peak, 1 - peak);
-      const level = 1 - heightVariation * (0.72 * fall ** 1.4 + 0.42 * stream.next());
+      const level = 1 - heightVariation * (0.72 * raise(fall, 1.4) + 0.42 * stream.next());
       const width = columnWidth * (0.72 + 0.28 * level) * stream.range(0.84, 1.16);
       const tower = {
         x: (index - (count - 1) / 2) * step + stream.signed(step * 0.12),
@@ -575,7 +576,7 @@ class FormationPlanner {
     for (let index = 0; index < Math.round(shoulders); index += 1) {
       const random = this.random.fork(`shoulder:${index}`);
       const side = index % 2;
-      const scale = shoulder.step ** Math.floor(index / 2);
+      const scale = raise(shoulder.step, Math.floor(index / 2));
       const width = height * shoulder.width * scale * random.range(0.85, 1.1);
       const depth = height * shoulder.depth * scale * random.range(0.9, 1.1);
       const top = height * shoulder.height * scale * random.range(0.85, 1.05);
@@ -597,7 +598,7 @@ class FormationPlanner {
       const shafts = cells.map((cell) => {
         // The wall breaks down towards its far end and to the front.
         const inwards = Math.min(1, Math.abs(cell.x - outer) / width);
-        const level = 0.5 + 0.5 * inwards ** 0.7 + cell.random.signed(0.16);
+        const level = 0.5 + 0.5 * raise(inwards, 0.7) + cell.random.signed(0.16);
         const shaft = this.bedShaft(cell, Math.max(0.4, top * level), this.root, {
           tilt: 0.2 * (1.3 - this.controls.walkability),
           edgeRound: shoulder.round * cell.random.range(0.4, 1),
@@ -755,7 +756,7 @@ class FormationPlanner {
       if (drop < scree.minimumDrop || random.next() > 0.12 + drop / scree.fullDrop) {
         continue;
       }
-      const size = lerp(scree.size, random.next() ** scree.bias) * Math.min(1, 0.45 + drop * 0.25);
+      const size = lerp(scree.size, raise(random.next(), scree.bias)) * Math.min(1, 0.45 + drop * 0.25);
       // A block sunk into a wall would show only its edges.
       if (index.distance(x, ground + size * 0.5, z) < Math.min(size * 0.45, 0.4)) {
         continue;

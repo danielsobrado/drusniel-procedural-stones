@@ -1,4 +1,5 @@
 import { bodyDistance, dot, type CutPlane, type Vector3 } from './ConvexCut';
+import { raise } from '../../raise';
 
 /** One rounded part of a rock, described by the planes that carve it. */
 export interface Mass {
@@ -79,7 +80,7 @@ export function createRockBody({ planes, centre, bevel, curvature }: Mass): Rock
     planes.map(({ normal: b }, other) =>
       self === other
         ? 1
-        : Math.max(1, Math.max(SHALLOW_LIMIT, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])) ** -SHALLOW_TIGHTEN)
+        : Math.max(1, raise(Math.max(SHALLOW_LIMIT, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])), -SHALLOW_TIGHTEN))
     )
   ));
   const heights = new Float64Array(count);

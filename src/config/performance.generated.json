@@ -55,6 +55,7 @@
     "smallest": 0.5,
     "retryMs": 4000
   },
+  "shadowEvery": 3,
   "idle": {
     "afterMs": 700,
     "frameMs": 250

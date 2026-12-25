@@ -14,6 +14,7 @@ import { normalize } from '../faceted/ConvexCut';
 import { BankField, carved, meshBed, paintBed, TrailBed } from './TrailBed';
 import { planTrails, type TrailPlan, type TrailPoint } from './TrailPlan';
 import type { TrailRock } from './TrailTerrain';
+import { raise } from '../../raise';
 
 /** One body of a formation; no trail climbs far scenery. */
 export type TrailBody = Pick<CoreBody, 'distant' | 'bounds' | 'distance'>;
@@ -176,7 +177,7 @@ export class TrailWork {
           if (!stream.chance(perMetre * sample * 0.5)) {
             continue;
           }
-          const reach = size[0] + (size[1] - size[0]) * stream.next() ** 2.4;
+          const reach = size[0] + (size[1] - size[0]) * raise(stream.next(), 2.4);
           const away = point.half + stream.range(-0.15, 0.12) + reach * 0.4;
           const [x, z] = [point.x + Math.sin(along + (side * Math.PI) / 2) * away, point.z + Math.cos(along + (side * Math.PI) / 2) * away];
           const { edge, height } = this.bed.at(x, z);

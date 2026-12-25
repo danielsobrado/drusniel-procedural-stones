@@ -7,6 +7,7 @@ import { StoneRandom } from '../StoneRandom';
 import { add, cutBody, shifted, dot, normalize, pointKey, scale, subtract, type CutPlane, type HalfSpace, type Vector3 } from './ConvexCut';
 import type { CrackControls } from './CrackField';
 import type { Mass } from './RockBody';
+import { raise } from '../../raise';
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const TWO_PI = Math.PI * 2;
@@ -139,7 +140,7 @@ function unitPlanes(
     const share = (index + 0.5) / count;
     // Few planes point down: rocks rest on broad bases.
     const elevation =
-      clamp(share ** 1.5 * 1.3 - 0.42 + stream.signed(0.22 * spread), -0.5, 0.86) * (1 - frame.upright);
+      clamp(raise(share, 1.5) * 1.3 - 0.42 + stream.signed(0.22 * spread), -0.5, 0.86) * (1 - frame.upright);
     const azimuth = turn + index * GOLDEN_ANGLE + stream.signed(0.7 * spread);
     const horizontal = Math.sqrt(1 - elevation * elevation);
     return {

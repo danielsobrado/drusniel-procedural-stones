@@ -2,6 +2,7 @@ import { solveCorner, type SolidField } from '../../world/stones/formation/DualC
 import type { MeshGrid } from '../../world/stones/formation/FormationMesh';
 import type { StoneMeshData } from '../../world/stones/StoneGeometry';
 import type { Point } from '../MiningTypes';
+import { raise } from '../../world/raise';
 
 /** A region to take out of a solid: negative inside, and nothing outside its box. */
 export interface Cutter {
@@ -469,7 +470,7 @@ export class LatticeSolid {
               }
             }
           }
-          for (let index = 0; index < BLOCK ** 3; index += 1) {
+          for (let index = 0; index < raise(BLOCK, 3); index += 1) {
             const at: Point = [start[0] + (index & 3), start[1] + ((index >> 2) & 3), start[2] + (index >> 4)];
             if (at.every((value, axis) => value >= low[axis] && value <= high[axis])) {
               meet(at, false);

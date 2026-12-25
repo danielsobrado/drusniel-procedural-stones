@@ -2,6 +2,7 @@ import { MATERIAL_CONFIG } from '../config/materialConfig';
 import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import { breakSolid } from './breakSolid';
 import type { Point, RockDamage, RockShard, Solid, Strike, StrikeResult } from './MiningTypes';
+import { raise } from '../world/raise';
 
 /** Share of a blow that a face struck at a flat angle still takes. */
 const GRAZE = 0.35;
@@ -36,7 +37,7 @@ export function meshVolume(mesh: StoneMeshData): number {
 export function workToBreak(solid: Pick<Solid, 'mesh' | 'material'>): number {
   const { breaking, materials } = MATERIAL_CONFIG;
   // Work goes into new surface, which grows more slowly than volume.
-  return breaking.work * materials[solid.material].hardness * meshVolume(solid.mesh) ** (2 / 3);
+  return breaking.work * materials[solid.material].hardness * raise(meshVolume(solid.mesh), 2 / 3);
 }
 
 /** How far cracks have spread, from 0 to the number of stages. */

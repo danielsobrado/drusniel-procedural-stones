@@ -3,6 +3,7 @@ import type {
   StoneArchetypeId,
   StoneSilhouetteVariant,
 } from "./StoneRecipe";
+import { raise } from '../raise';
 
 export interface StoneProfileRing {
   readonly height: number;
@@ -205,7 +206,7 @@ function directionalLobe(
   sharpness: number,
 ): number {
   const cosine = Math.max(0, Math.cos(angle - direction));
-  const raw = sharpness === 1 ? cosine : Math.pow(cosine, sharpness);
+  const raw = sharpness === 1 ? cosine : raise(cosine, sharpness);
   return raw * raw * (3 - 2 * raw);
 }
 

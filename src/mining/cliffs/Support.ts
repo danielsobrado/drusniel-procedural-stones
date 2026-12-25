@@ -2,6 +2,7 @@ import { CLIFF_CONFIG } from '../../config/cliffConfig';
 import { fieldNoise } from '../../world/stones/formation/FieldNoise';
 import type { Point } from '../MiningTypes';
 import type { Cutter } from './LatticeSolid';
+import { raise } from '../../world/raise';
 
 /** A part of a formation that nothing holds up any more; plain JSON. */
 export interface Fall {
@@ -108,7 +109,7 @@ export class Support {
       }
       const [x, y, z] = this.centre(index);
       let [left, had] = [0, 0];
-      for (let sample = 0; sample < SAMPLES ** 3; sample += 1) {
+      for (let sample = 0; sample < raise(SAMPLES, 3); sample += 1) {
         const [dx, dy, dz] = [sample & 1, (sample >> 1) & 1, sample >> 2].map((side) => (side - 0.5) * 0.55 * this.cell);
         const was = this.whole(x + dx, y + dy, z + dz) < 0;
         had += was ? 1 : 0;
@@ -214,7 +215,7 @@ export class Support {
       return sum as unknown as Point;
     };
     const [weight, foot] = [middle(borne), middle(cells)];
-    const force = borne.length * cell ** 3 * density * GRAVITY;
+    const force = borne.length * raise(cell, 3) * density * GRAVITY;
     // Weight beside its foot bends the section about a level axis.
     const way = axis === 1 ? [weight[0] - foot[0], 0, weight[2] - foot[2]] : [0, 1, 0];
     const arm = axis === 1 ? Math.hypot(way[0], way[2]) : Math.abs(weight[axis] - foot[axis]);
@@ -436,6 +437,6 @@ export class Support {
 
   /** Rock that is left, in cubic metres. */
   public volumeLeft(): number {
-    return this.solid.reduce((sum, value) => sum + value, 0) * this.cell ** 3;
+    return this.solid.reduce((sum, value) => sum + value, 0) * raise(this.cell, 3);
   }
 }

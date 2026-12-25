@@ -1,6 +1,7 @@
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
 import type { CaveShape } from './CaveShape';
+import { raise } from '../raise';
 
 /** Triangles with smooth normals. */
 export interface PlainMesh {
@@ -127,7 +128,7 @@ function icicle(x: number, y: number, z: number, length: number, radius: number,
   const [bendX, bendZ] = [(fieldNoise(x * 9, 1, z * 9, seed) - 0.5) * 0.12, (fieldNoise(x * 9, 5, z * 9, seed) - 0.5) * 0.12];
   for (let ring = 0; ring <= rings; ring += 1) {
     const share = ring / rings;
-    const wide = radius * (1 - share) ** 0.75 * (1 + root * Math.exp(-share * (root > 1 ? 7 : 14))) * (1 + 0.1 * Math.sin(share * length * 75) * (1 - share)) + 0.0025;
+    const wide = radius * raise(1 - share, 0.75) * (1 + root * Math.exp(-share * (root > 1 ? 7 : 14))) * (1 + 0.1 * Math.sin(share * length * 75) * (1 - share)) + 0.0025;
     for (let side = 0; side < SIDES; side += 1) {
       const turn = (side / SIDES) * Math.PI * 2;
       const rough = 1 + (fieldNoise(Math.cos(turn) * 2 + x * 7, share * length * 5, Math.sin(turn) * 2 + z * 7, seed) - 0.5) * 0.4;
@@ -169,9 +170,9 @@ export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => n
       const part = lump - Math.floor(lump);
       const girth = (at: number): number => 0.78 + 0.44 * fieldNoise(at * 3.7, index * 5.3, 9.5, seed);
       const own = girth(Math.floor(lump)) + (girth(Math.floor(lump) + 1) - girth(Math.floor(lump))) * part * part * (3 - 2 * part);
-      const bulge = own * (0.86 + 0.2 * Math.sin(Math.PI * part) ** 0.6) + 0.035 * Math.sin(y * 62 + fieldNoise(index, y * 5, 2.5, seed) * 5);
+      const bulge = own * (0.86 + 0.2 * raise(Math.sin(Math.PI * part), 0.6)) + 0.035 * Math.sin(y * 62 + fieldNoise(index, y * 5, 2.5, seed) * 5);
       const head = Math.sqrt(Math.max(0, 1 - Math.max(0, (share - 0.96) / 0.04) ** 2));
-      const wide = radius * ((1 - 0.8 * share ** 0.85) * bulge + 1.15 * Math.exp(-share * tall * 2.4)) * head + 0.004;
+      const wide = radius * ((1 - 0.8 * raise(share, 0.85)) * bulge + 1.15 * Math.exp(-share * tall * 2.4)) * head + 0.004;
       const [leanX, leanZ] = [(fieldNoise(index, y * 0.8, 7.5, seed) - 0.5) * 0.3 * share, (fieldNoise(index, y * 0.8, 2.5, seed) - 0.5) * 0.3 * share];
       for (let side = 0; side < sides; side += 1) {
         const turn = (side / sides) * Math.PI * 2;
@@ -228,12 +229,12 @@ export function hangIcicles(cave: CaveShape): PlainMesh[] {
   for (let index = 0; index < 46 * icicles; index += 1) {
     const z = -cave.half + 0.45 + random.range(0, 1) ** 2 * 1.3;
     const [half] = cave.section(z);
-    hang(cave.middle(z) + random.signed(half * 0.95), z, 0.1 + random.range(0, 1) ** 2.4 * 1);
+    hang(cave.middle(z) + random.signed(half * 0.95), z, 0.1 + raise(random.range(0, 1), 2.4) * 1);
   }
   for (let index = 0; index < 22 * icicles; index += 1) {
     const z = -cave.half + length * (0.39 + random.range(0, 1) * 0.06);
     const [half] = cave.section(z);
-    hang(cave.middle(z) + random.signed(half * 0.92), z, 0.06 + random.range(0, 1) ** 3 * 0.55);
+    hang(cave.middle(z) + random.signed(half * 0.92), z, 0.06 + raise(random.range(0, 1), 3) * 0.55);
   }
   const { shaft } = cave;
   for (let index = 0; shaft.radius > 0 && index < 30 * icicles; index += 1) {

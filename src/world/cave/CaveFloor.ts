@@ -1,6 +1,7 @@
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
 import type { CaveShape } from './CaveShape';
+import { raise } from '../raise';
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -93,18 +94,18 @@ export class CaveFloor {
     for (let index = 0; index < 15 * stones; index += 1) {
       const z = -half * 0.75 + random.range(0, 1) * length * 0.62;
       const [middle, wide] = this.stream(z);
-      add(middle - wide + random.signed(0.42), z, 0.13 + random.range(0, 1) ** 2.2 * 0.36, 0.12);
+      add(middle - wide + random.signed(0.42), z, 0.13 + raise(random.range(0, 1), 2.2) * 0.36, 0.12);
     }
     for (let index = 0; index < 26 * stones; index += 1) {
       const z = -half * 1.1 + random.range(0, 1) * length * 0.85;
       const [middle, wide] = this.stream(z);
-      add(middle + random.signed(wide * 1.05), z, 0.06 + random.range(0, 1) ** 2.6 * 0.22, 0.42);
+      add(middle + random.signed(wide * 1.05), z, 0.06 + raise(random.range(0, 1), 2.6) * 0.22, 0.42);
     }
     for (let index = 0; index < 320 * stones; index += 1) {
       const z = -half * 1.5 + random.range(0, 1) * length * 1.15;
       const [middle, wide] = this.stream(z);
       const side = random.range(0, 1) < 0.72 ? -1 : 1;
-      add(middle + side * (wide * 0.9 + random.range(0, 1) ** 1.6 * 3.4), z, 0.025 + random.range(0, 1) ** 3 * 0.14, 0.15);
+      add(middle + side * (wide * 0.9 + raise(random.range(0, 1), 1.6) * 3.4), z, 0.025 + raise(random.range(0, 1), 3) * 0.14, 0.15);
     }
     // Slabs of the broken cover lie on a frozen stream.
     for (let index = 0; index < 5 * frozen; index += 1) {

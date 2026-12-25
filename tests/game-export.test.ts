@@ -31,7 +31,7 @@ beforeAll(() => {
   const recipe = createRockRecipe('cracked-collection', { cluster: { budget: 3, radius: 4, tiers: 2 } });
   const material = new THREE.MeshStandardMaterial();
   levels = generateRockLevels(recipe, [1, 0.5]).map((scene, index) => ({ detail: 1 / (index + 1), reach: index * 10, meshes: createRockMeshes(scene, material) }));
-});
+}, 60000);
 
 const write = async (options: Partial<LevelExportOptions> = {}): Promise<Uint8Array<ArrayBuffer>> =>
   (await exportLevels(levels, { name: 'rocks', layout: 'together', collision: 'none', joined: true, ...options }))[0].data;

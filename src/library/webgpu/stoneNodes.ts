@@ -1,5 +1,5 @@
 import type { Node } from 'three/webgpu';
-import { Fn, abs, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, normalize, pow, sign, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, cross, dFdx, dFdy, dot, float, floor, fract, length, mat3, max, min, mix, normalize, pow, select, sign, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import { DRESSING_CONFIG } from '../../config/dressingConfig';
 import type { StoneCarpet } from '../../world/stones/StonePatinaShader';
 import type { StoneMossGrowth } from '../../world/stones/StoneMossField';
@@ -87,9 +87,8 @@ export function mossSignalNode(point: Vec3, up: Float, occlusion: Float, growth:
 }
 
 /** Colour of the pile: cushions with shaded gaps, or the fine nap of a layer that has its height in the mesh. */
-export function mossColorNode(point: Vec3, up: Float, open: Float, mantle: Float, { mossColors: { deep, mid, fresh }, patchSize, thickness }: StoneCarpet): Vec3 {
+export function mossColorNode(point: Vec3, pixel: Float, up: Float, open: Float, mantle: Float, { mossColors: { deep, mid, fresh }, patchSize, thickness }: StoneCarpet): Vec3 {
   const { cushionSize } = DRESSING_CONFIG.moss;
-  const pixel = length(fwidth(point)).toVar();
   const near = smoothstep(0.006, 0.03, pixel).oneMinus().toVar();
   const gaps = mantle.mul(-0.75).add(1).mul(smoothstep(0.02, 0.045, thickness)).toVar();
   const clump = smoothstep(0.3, 0.68, stoneNoiseNode(point.div(cushionSize).add(3)).mul(0.62).add(stoneNoiseNode(point.div(cushionSize * 0.37).add(11)).mul(0.38))).toVar();
@@ -153,6 +152,15 @@ export function turnBetween(direction: Vec3, from: Vec3, to: Vec3): Vec3 {
   const area = max(dot(n, n), 1e-20);
   const lying = across.mul(dot(direction, cross(b, n))).add(down.mul(dot(direction, cross(n, a)))).div(area).mul(length(a).div(max(length(across), 1e-9)));
   return lying.add(up.mul(dot(direction, n)).div(max(length(up).mul(length(n)), 1e-20)));
+}
+
+/**
+ * Three vectors that are worked out only where they show, and 0 elsewhere. Whatever takes derivatives, such as
+ * the size of a pixel, has to be a variable of the way there already, or it would end up inside the branch.
+ */
+export function whereShown(shown: Float, parts: readonly [Vec3, Vec3, Vec3]): readonly [Vec3, Vec3, Vec3] {
+  const kept = select(shown.greaterThan(0.001), mat3(...parts), mat3(vec3(0), vec3(0), vec3(0))).toVar() as unknown as { element(column: number): Vec3 };
+  return [kept.element(0), kept.element(1), kept.element(2)];
 }
 
 /** Lean a normal along the slope of a height, both as the camera sees them. */

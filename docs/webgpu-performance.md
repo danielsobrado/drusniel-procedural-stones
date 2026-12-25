@@ -398,3 +398,54 @@ Extra screenshots go to `docs/performance/round-2/pictures/`: JPEG, under 500 KB
 ### G. Hand-over
 
 Commit `docs/performance/round-2/` to `main` with a summary at the top of `notes.md`: the five slowest scenes on each card, the most expensive part of each, and every walk whose p95 is over 16.7 ms.
+
+---
+
+## 12. Round 3: Did It Help?
+
+Round 2 (`docs/performance/round-2/notes.md`) led to the changes below. None of them has been timed yet, since they were made on a computer without a graphics card.
+
+| Finding of round 2 | Cause | Change |
+|---|---|---|
+| Picture effects 14.7–16.1 ms at 1080p | The stencil of the antialiased frame was resolved with its depth; Chrome does that on the processor under Direct3D 11 | `resolveStencilBuffer: false` in `PostChain` |
+| Cave walls 12–15 ms, scenes open in about 50 s | One shader for ice and rock, volume reads with implicit gradients inside loops, a mirror ray for every pixel | Shader parts are left out by kind of cave; explicit level of detail; the ray only where it shows |
+| Ore 54–60 %, moss and lichen 40 % of a WebGPU pack | Worked out for every pixel | Skipped where there is none |
+| Sun shadow 9.8 ms on the Intel card | Map drawn every frame | Drawn every third frame while nothing moves; walks still draw it every frame |
+| Dark triangles in `thaw-road` | The bank under a trail pierced the trail | The two cross once |
+| `granite-tor` differs | `Math.pow` changed between V8 versions | `raise()`; Node 22 and 26 now agree on every formation |
+
+Pull, `npm ci`, start the dev server as in section 11, then:
+
+### A. Before and after (most important)
+
+```sh
+python tools/performance/lab.py rtx5050 --round 3 --arg=--force_high_performance_gpu --scenes red-basin ember-sands blue-tunnel azure-lake amethyst-hollow powder-ridge --views desktop --qualities high low
+```
+
+Put GPU time and *Opened s* beside round 2 in `docs/performance/round-3/notes.md`. Expected: `picture effects` under 2 ms in `red-basin`, `ember-sands` and `blue-tunnel`. If it still costs more, say so first; it was the main guess.
+
+### B. The Intel card
+
+```sh
+python tools/performance/lab.py intel --round 3 --arg=--force_low_power_gpu --scenes red-basin winter-camp azure-lake amethyst-hollow blue-tunnel powder-ridge --views laptop --qualities high low --walks powder-ridge red-basin azure-lake
+```
+
+The script draws the shadow map in every frame, so it shows the full cost of a shadow. For the saving, orbit `powder-ridge` by hand at 1280×720 and note the frame time on the Performance screen.
+
+### C. WebGPU packs
+
+`node tools/performance/webgpu-round2.mjs --rounds 6 --frames 60 --out docs/performance/round-3/webgpu-recheck`. Compare `crystal-hollow`, `ember-sands` and `moss-terrace` with section C2 of round 2.
+
+### D. Tests
+
+`npx vitest run tests/desert.test.ts tests/raise.test.ts` should pass on Node 26 under Windows.
+
+### E. Look at
+
+- `azure-lake`, `amethyst-hollow`, `dusk-warren`: does the crust beside the crystals or the wet shine on the rock flicker when the camera turns?
+- `red-basin`, a walk: do the sides and top of the falling sand look soft?
+- A shadow that lags or jumps while orbiting a scene with villagers, such as `valley-hamlet`.
+
+### F. Still open from round 2
+
+The other ten scenes, walks on the Intel card, and a real phone (section 11 E). The phone matters most of these.

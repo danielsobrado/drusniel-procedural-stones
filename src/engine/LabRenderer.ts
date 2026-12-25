@@ -256,10 +256,12 @@ export class LabRenderer {
   private steering = false;
   private awakeUntil = 0;
   private asleep = false;
+  /** Frames since the shadow map was drawn. */
+  private shadowAge = 0;
   private started = false;
   private retired: { readonly material: THREE.Material; frames: number }[] = [];
   private turntable = false;
-  private followTarget = false;
+  private follower: ((eye: THREE.Vector3, elapsed: number) => void) | null = null;
   private disposed = false;
   private statsListener: ((stats: RendererStats) => void) | null = null;
   private frameCount = 0;
@@ -1098,7 +1100,13 @@ export class LabRenderer {
     if (Math.abs(this.renderer.getPixelRatio() - ratio) > 1e-3) {
       this.renderer.setPixelRatio(ratio);
     }
+    // Shadows of rocks that stand still need no new map every frame.
+    const { shadowMap } = this.renderer;
+    const still = this.updateListener === null && !this.turntable && this.world === null && !this.asleep && this.sun.shadow.map !== null;
+    this.shadowAge = still ? (this.shadowAge + 1) % PERFORMANCE_CONFIG.shadowEvery : 0;
+    shadowMap.autoUpdate = this.shadowAge === 0;
     this.tick();
+    shadowMap.autoUpdate = true;
   };
 
   private readonly tick = (): void => {
@@ -1123,12 +1131,15 @@ export class LabRenderer {
     this.floor.tracks.refresh();
     this.controls.update();
     this.keepAboveGround();
-    let wanted: THREE.Vector3 | undefined;
+    // Behind a walker the camera only comes closer for the moment; it falls back again where there is room.
+    const wanted = this.follower === null ? undefined : this.camera.position.clone();
+    if (this.follower !== null) {
+      this.follower(this.camera.position, Math.min(elapsed, LONGEST_STEP) / 1000);
+      this.camera.lookAt(this.controls.target);
+    }
     if (this.cave.shown) {
       this.cave.advance(Math.min(elapsed, LONGEST_STEP) / 1000);
-      // Behind a walker the camera only comes closer for the moment; it falls back again where there is room.
-      const target = this.followTarget ? this.controls.target.clone() : this.controls.target;
-      wanted = this.followTarget ? this.camera.position.clone() : undefined;
+      const target = this.follower === null ? this.controls.target : this.controls.target.clone();
       this.cave.confine(this.camera.position, target);
       this.camera.lookAt(this.controls.target);
       this.cave.flare(this.camera);
@@ -1217,7 +1228,7 @@ export class LabRenderer {
 
   /** Keep the shadow map centred on what the camera looks at. */
   private followWithSun(): void {
-    if (this.world === null && !this.followTarget) {
+    if (this.world === null && this.follower === null) {
       return;
     }
     const offset = this.sun.position.clone().sub(this.sun.target.position);
@@ -1225,10 +1236,10 @@ export class LabRenderer {
     this.sun.position.copy(this.controls.target).add(offset);
   }
 
-  /** Follow a moving subject with the shadow map, or keep it on the stage centre. */
-  public setFollowTarget(active: boolean): void {
-    this.followTarget = active;
-    if (!active) {
+  /** Follow a moving subject with the shadow map and an eye that `keepInSight` moves, or keep to the stage centre. */
+  public setFollower(keepInSight: ((eye: THREE.Vector3, elapsed: number) => void) | null): void {
+    this.follower = keepInSight;
+    if (keepInSight === null) {
       this.sun.position.sub(this.sun.target.position);
       this.sun.target.position.set(0, 0, 0);
     }

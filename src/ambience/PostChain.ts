@@ -118,6 +118,8 @@ export class PostChain {
     this.frame = new THREE.WebGLRenderTarget(1, 1, {
       samples: SAMPLES,
       stencilBuffer: true,
+      // Only the scene itself needs it; Direct3D would copy it through the processor.
+      resolveStencilBuffer: false,
       depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type, undefined, undefined, undefined, undefined, undefined, undefined, THREE.DepthStencilFormat),
       colorSpace: THREE.SRGBColorSpace,
       internalFormat: 'RGBA8'

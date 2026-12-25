@@ -1,5 +1,6 @@
 import type { Bounds } from '../formation/FormationField';
 import type { Point } from './PieceTypes';
+import { raise } from '../../raise';
 
 type Distance = (x: number, y: number, z: number) => number;
 
@@ -77,7 +78,7 @@ function closed(distance: Distance, bounds: Bounds, pitch: number, bridge: numbe
   const steps = Math.max(1, Math.round(bridge / 2 / pitch));
   const span = 2 * steps + 1;
   const step = bridge / 2 / steps;
-  const offsets = Array.from({ length: span ** 3 }, (_, at): Point =>
+  const offsets = Array.from({ length: raise(span, 3) }, (_, at): Point =>
     [((at % span) - steps) * step, ((Math.floor(at / span) % span) - steps) * step, (Math.floor(at / span ** 2) - steps) * step]);
   return (x, y, z) => {
     const own = near(x, y, z);

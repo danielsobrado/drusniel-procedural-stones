@@ -20,6 +20,7 @@ import {
   type RockShape
 } from './FacetedRockShape';
 import { createRockBody, type Mass, type RockBody, type SurfaceSample } from './RockBody';
+import { raise } from '../../raise';
 
 const MAXIMUM_EMBED = 0.6;
 const FACE_TINT = 0.13;
@@ -298,7 +299,7 @@ export function generateFacetedRockMesh(
     );
     const density = Math.max(
       MINIMUM_DENSITY * Math.min(1, Math.sqrt(controls.detail)),
-      controls.detail * parts ** -PART_THRIFT
+      controls.detail * raise(parts, -PART_THRIFT)
     ) * (mass.density ?? 1);
     emitMass(shape, bodies, index, carving, density, vertices, triangles);
   });

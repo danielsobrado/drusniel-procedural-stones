@@ -14,6 +14,10 @@ walker:
   # Deepest water that is walked into, in metres.
   wade: 0.5
 
+# The view behind the walker: it keeps this clear of whatever stands in the way, and falls back at this rate per second.
+# A walk starts at the first of these turns, in degrees, from which the walker is seen; closer than `hide` the figure is left out.
+view: { clearance: 0.16, release: 3, turns: [0, 30, -30, 60, -60, 95, -95, 130, -130, 180], hide: 0.75 }
+
 pilot:
   arriveDistance: 0.45
   probeDistance: 0.42

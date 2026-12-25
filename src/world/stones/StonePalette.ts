@@ -13,6 +13,7 @@ import {
   STONE_WEATHERING_COLOR_STRENGTH,
 } from "./StoneGeometryTuning";
 import { applyStoneGeologyWeathering } from "./StoneGeology";
+import { raise } from '../raise';
 
 export interface StoneLinearColor {
   readonly r: number;
@@ -49,7 +50,7 @@ export interface StoneGrowthColors {
 function srgbChannelToLinear(channel: number): number {
   return channel <= 0.04045
     ? channel / 12.92
-    : Math.pow((channel + 0.055) / 1.055, 2.4);
+    : raise((channel + 0.055) / 1.055, 2.4);
 }
 
 export function linearFromHex(hex: string): StoneLinearColor {

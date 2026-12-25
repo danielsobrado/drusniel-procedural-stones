@@ -2,6 +2,7 @@ import { MATERIAL_CONFIG } from '../config/materialConfig';
 import { RUBBLE_CONFIG } from '../config/rubbleConfig';
 import type { Impact } from './BreakAnimator';
 import type { Point, RockShard, Strike } from './MiningTypes';
+import { raise } from '../world/raise';
 
 /** How a piece behaves once it is loose. */
 export interface Settling {
@@ -96,7 +97,7 @@ function part(shards: readonly RockShard[], { point, direction, facing }: Strike
     const between = b.center.map((value, axis) => value - a.center[axis]);
     const length = Math.hypot(...between) || 1;
     // Energy goes by the face they share, which is about as wide as the smaller of the two.
-    const energy = burst * Math.min(a.volume, b.volume) ** (2 / 3);
+    const energy = burst * raise(Math.min(a.volume, b.volume), 2 / 3);
     const push = Math.sqrt((2 * energy * a.mass * b.mass) / (a.mass + b.mass)) / length;
     between.forEach((value, axis) => {
       pushes[first][axis] -= value * push;

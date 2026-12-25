@@ -28,6 +28,18 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.20 measured on real graphics cards
+
+- **Effects without the stall:** on Windows, sun shafts and depth blur copied the whole picture through the processor each frame. They no longer do.
+- **Caves** leave out what they do not show: rock caves the ice, closed caves the sky, dry faces the mirror. WebGPU packs skip ore, lichen and moss where none grows.
+- **Crystals** run from a deep root to a bright tip, with planes and clouds inside. Wet rock shows how it is broken.
+- **The same rock everywhere:** shapes no longer depend on how a browser rounds powers.
+- **Walk:** the camera stays in front of rocks and crystals, and starts where you can see the walker.
+
+![V0.20: crystals with depth, a clear start for the walk, and a trail bank without dark corners](docs/images/v0-20-showcase.jpg)
+
+Measurements: [round 1](docs/webgpu-performance.md) and [round 2](docs/performance/round-2/notes.md).
+
 ## V0.19 sand that moves
 
 - **Footprints in sand** cave in: their walls slide until they lie at rest. Feet throw up dust and single grains.
