@@ -163,6 +163,7 @@
       "sill": 0.95
     },
     "thaw": {
+      "breaks": 0.3,
       "slabs": 4,
       "laths": 5,
       "icicles": {

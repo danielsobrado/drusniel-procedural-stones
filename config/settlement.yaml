@@ -50,8 +50,8 @@ homes:
     valley: { label: Timber, wide: 4.5, deep: 3.7, walls: 2.6, pitch: 1.15, eaves: 0.46, batter: 0 }
   door: { wide: 0.95, high: 1.95 }
   window: { wide: 0.62, high: 0.72, sill: 0.95 }
-  # Roof snow that breaks up: slabs and laths to a side, icicles with their greatest length and radius, and heaps that slid down.
-  thaw: { slabs: 4, laths: 5, icicles: { count: 60, length: 0.8, radius: 0.022 }, heaps: 2 }
+  # Roof snow that breaks up above a strength of thaw: slabs and laths to a side, icicles with their greatest length and radius, and heaps that slid down.
+  thaw: { breaks: 0.3, slabs: 4, laths: 5, icicles: { count: 60, length: 0.8, radius: 0.022 }, heaps: 2 }
   # Timber that has stood in the weather: its colour, and how much a board differs from the next.
   aged: { colour: [0.36, 0.335, 0.3], uneven: 0.35, of: [log, plank, grey, shingle, end] }
   # Mesh cells of walls, and how far their courses of stone or brick are broken and their faces wander.
