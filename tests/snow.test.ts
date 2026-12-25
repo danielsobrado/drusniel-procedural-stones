@@ -48,6 +48,21 @@ describe('snow scenes', () => {
         .reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
     expect(coverAt(0.4)).toBeLessThan(coverAt(0));
   });
+
+  it('drops small scraps of snow and leaves the rock as it was', () => {
+    const build = (snowTidy: number) => {
+      const { pieces } = generateFormation('hero-cliff', 5, {
+        ...FORMATION_CONFIG.kinds['hero-cliff'].defaults, moss: 0, cushion: 0, detail: 0.85, snowpack: 0.35, snowTidy
+      });
+      const lies = ({ mesh }: (typeof pieces)[number]): boolean => mesh.mosses[0] === MANTLE_MARK.snow;
+      const triangles = (some: typeof pieces): number => some.reduce((sum, { mesh }) => sum + mesh.metrics.triangleCount, 0);
+      return { snow: triangles(pieces.filter(lies)), rock: triangles(pieces.filter((piece) => !lies(piece))) };
+    };
+    const [torn, tidy] = [build(0), build(1)];
+    expect(tidy.snow).toBeGreaterThan(0);
+    expect(tidy.snow).toBeLessThan(torn.snow);
+    expect(tidy.rock).toBe(torn.rock);
+  });
 });
 
 describe('snowy ground', () => {

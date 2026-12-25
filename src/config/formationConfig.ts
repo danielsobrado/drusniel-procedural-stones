@@ -98,6 +98,8 @@ export interface FormationControls {
   readonly snowPillow: number;
   /** How much less steep rock must be before snow stays on it. */
   readonly snowSlip: number;
+  /** How far snow drops its loose scraps and keeps fine edges on coarse rock. */
+  readonly snowTidy: number;
   /** Tunnel in a glacier: length, width, and how far it swings sideways. */
   readonly caveLength: number;
   readonly caveWidth: number;
@@ -442,9 +444,10 @@ export interface FormationConfig {
 }
 
 const authored = data as unknown as FormationConfig;
-const { layouts, mantles, pillow, kinds: massed } = massings as unknown as {
+const { layouts, mantles, pillow, tidy, kinds: massed } = massings as unknown as {
   readonly mantles: Readonly<Record<MantleKind, MantleForm>>;
   readonly pillow: PillowForm;
+  readonly tidy: { readonly detail: number; readonly scrap: number };
   readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
   readonly kinds: Readonly<Record<string, FormationSpec>>;
 };
@@ -459,7 +462,7 @@ const SOLID = {
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
 
 /** Rock is bare and evenly broken unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, calm: 0, bedRound: 0, bedTint: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
@@ -472,6 +475,8 @@ export const FORMATION_CONFIG: FormationConfig = { ...authored, kinds };
 export const MANTLES: Readonly<Record<MantleKind, MantleForm>> = mantles;
 
 export const SNOW_PILLOW: PillowForm = pillow;
+
+export const SNOW_TIDY = tidy;
 
 /** Masses of a massive kind: the tor's layout with whatever the kind replaces. */
 export function torLayoutOf(id: FormationId): TorLayoutConfig {

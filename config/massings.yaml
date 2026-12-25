@@ -14,6 +14,8 @@ mantles:
   snow: { cell: 0.1, roll: 0.35, hold: [0.62, 1], fray: 0.5, patch: 0.9, lumps: 0.5, lump: 0.8, sink: 0.1, bridge: 0.1, lip: 0.03 }
 # Deep, settled snow; roll, bridge and round grow with its depth.
 pillow: { cell: 0.15, hold: [0.2, 0.7], fray: 0.06, lumps: 0.22, lump: 1.5, roll: 0.9, bridge: 0.9, round: 0.8 }
+# Snow at its tidiest: the least detail of its mesh, and the level area in square metres below which a scrap is dropped.
+tidy: { detail: 0.6, scrap: 1.6 }
 
 layouts:
   cleft-crag:

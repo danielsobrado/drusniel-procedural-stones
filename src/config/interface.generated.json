@@ -211,6 +211,7 @@
       "snowpack": "Snow depth (m)",
       "snowPillow": "Rounded snow",
       "snowSlip": "Bare steep sides",
+      "snowTidy": "Clean snow edges",
       "caveLength": "Length (m)",
       "caveWidth": "Width (m)",
       "caveBend": "Bend (m)",
