@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.17 a winter camp, and snow that keeps its edges
+
+- **Winter camp:** a new preset. Log cabins stand under tall bedded cliffs with snow on their ledges, and a churned track leads in.
+- **Clean snow edges** (*Shape*): snow stays finely meshed on coarse rock, and loose scraps on steep faces fall away. It works on every formation and is off elsewhere.
+- **Weathered timber** (*Trails*) silvers the wood of cabins. Roof snow now lies whole until the thaw is strong enough to break it, and walls under a roof stay free of snow.
+- **Rugged ranges:** a skyline with ribs and gullies, and a *Shaded gulch* ambience, for any scene.
+
+![V0.17: log cabins under snowy cliffs](docs/images/v0-17-showcase.jpg)
+
 ## V0.16 every layer on WebGPU, and a road in the thaw
 
 - **WebGPU:** the material for rock packs is built from the same layers as the WebGL one: ore, ice, veins, paint, joints, dust, crusts and lichen discs joined moss, stains and snow. One rock can also blend into the ground it stands on.
