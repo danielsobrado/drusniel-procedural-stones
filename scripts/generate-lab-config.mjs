@@ -18,6 +18,7 @@ const CONFIGURATIONS = [
   { source: 'config/mining.yaml', output: 'src/config/mining.generated.json' },
   { source: 'config/carving.yaml', output: 'src/config/carving.generated.json' },
   { source: 'config/export.yaml', output: 'src/config/export.generated.json' },
+  { source: 'config/pack.yaml', output: 'src/config/pack.generated.json' },
   { source: 'config/cliffs.yaml', output: 'src/config/cliffs.generated.json' },
   { source: 'config/library.yaml', output: 'src/config/library.generated.json' },
   { source: 'config/walk.yaml', output: 'src/config/walk.generated.json' },

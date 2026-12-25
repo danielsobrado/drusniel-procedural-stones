@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { LIBRARY_CONFIG } from '../../config/libraryConfig';
 import { computeGroundField, type GroundField } from '../../floor/GroundField';
 import type { RockGroundSettings } from '../RockRecipe';
-import type { GroundHeight, RockScene } from '../rockScene';
-import { createRockCollision } from '../collision';
+import type { GroundHeight } from '../rockScene';
+import type { RockCollision } from '../collision';
 
 const CHANNELS = 4;
 const IDENTITY = new THREE.Matrix4().elements;
@@ -24,17 +24,18 @@ function clearance({ extent, resolution, data }: GroundField, x: number, z: numb
     : data[(row * resolution + column) * CHANNELS + 3];
 }
 
-/** Bake the ground around a scene whose origin stands at a point of the world. */
+/** Bake the ground around a rock whose origin stands at a point of the world. */
 export function createGroundContact(
-  scene: RockScene,
+  { positions, indices }: RockCollision,
+  radius: number,
   map: THREE.Texture,
   settings: RockGroundSettings,
   heightAt: GroundHeight,
   origin: THREE.Vector3
 ): GroundContact {
   const { resolution, reach } = LIBRARY_CONFIG.contact;
-  const field = computeGroundField([{ ...createRockCollision(scene), matrix: IDENTITY }], {
-    extent: scene.radius * reach,
+  const field = computeGroundField([{ positions, indices, matrix: IDENTITY }], {
+    extent: radius * reach,
     resolution,
     relief: 0,
     berm: 0,

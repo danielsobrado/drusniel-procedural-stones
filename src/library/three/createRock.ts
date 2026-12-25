@@ -10,6 +10,7 @@ import { isPhysicalStyle } from '../../world/stones/StoneStyle';
 import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
 import { normalizeRockRecipe, type RockGroundSettings } from '../RockRecipe';
 import { settleRockScene, type GroundHeight, type RockScene } from '../rockScene';
+import { createRockCollision } from '../collision';
 import { createGroundContact, type GroundContact } from './groundContact';
 import { RockBuilder } from './RockBuilder';
 import { createRockMaterial, qualityTier, type RockMaterialOptions } from './rockMaterial';
@@ -23,7 +24,7 @@ export interface RockGround extends Partial<RockGroundSettings> {
   readonly map?: THREE.Texture;
 }
 
-export interface RockOptions extends Omit<RockMaterialOptions, 'ground'> {
+export interface RockOptions extends Omit<RockMaterialOptions, 'ground' | 'packed'> {
   /** Where the rock stands; its height follows the ground. */
   readonly position?: { readonly x: number; readonly z: number };
   readonly ground?: RockGround;
@@ -82,7 +83,7 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
 
   const settings = { ...normal.ground, ...ground };
   const contact: GroundContact | undefined =
-    ground.map && createGroundContact(near, ground.map, settings, heightAt, origin);
+    ground.map && createGroundContact(createRockCollision(near), near.radius, ground.map, settings, heightAt, origin);
   const material = createRockMaterial(normal, { textures, quality, ground: contact?.uniforms });
   const outline = normal.look === 'toon' ? createOutlineMaterial() : undefined;
 

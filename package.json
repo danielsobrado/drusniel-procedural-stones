@@ -5,13 +5,18 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": [
-    "./package-dist/worker.js"
+    "./package-dist/worker.js",
+    "./package-dist/pack-worker.js"
   ],
+  "bin": {
+    "stone-pack": "./bin/stone-pack.mjs"
+  },
   "main": "./package-dist/index.js",
   "module": "./package-dist/index.js",
   "types": "./package-dist/types/library/index.d.ts",
   "files": [
     "package-dist",
+    "bin",
     "docs/library.md",
     "README.md",
     "LICENSE"
@@ -25,6 +30,15 @@
       "types": "./package-dist/types/library/three/index.d.ts",
       "import": "./package-dist/three.js"
     },
+    "./webgpu": {
+      "types": "./package-dist/types/library/webgpu/index.d.ts",
+      "import": "./package-dist/webgpu.js"
+    },
+    "./pack": {
+      "types": "./package-dist/types/pack/index.d.ts",
+      "import": "./package-dist/pack.js"
+    },
+    "./pack-worker": "./package-dist/pack-worker.js",
     "./presets": {
       "types": "./package-dist/types/library/presets.d.ts",
       "import": "./package-dist/presets.js"

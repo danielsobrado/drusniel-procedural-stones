@@ -1,6 +1,8 @@
-import type { MeshoptEncoder as Encoder, MeshoptSimplifier as Simplifier } from 'meshoptimizer';
+import type { MeshoptEncoder as Encoder } from 'meshoptimizer';
 import { EXPORT_CONFIG } from '../config/exportConfig';
-import { FLOAT, packGlb, padded, parseGlb, readAccessor, WIDTHS, type Glb, type Gltf, type GltfAccessor, type GltfMaterial, type GltfNode, type GltfPrimitive, type GltfTextureInfo, type GltfView } from './glb';
+import { FLOAT, packGlb, parseGlb, readAccessor, WIDTHS, type Glb, type GltfMaterial, type GltfNode, type GltfPrimitive, type GltfTextureInfo } from './glb';
+import { COLLISION, isHidden, levelOf } from './nodeNames';
+import { COMPRESSION, GlbWriter, lighten, loadMeshTools, QUANTISATION, reorder, simplify, type MeshNumbers } from './meshTools';
 
 export type OptimiseMode = 'none' | 'quantised' | 'compressed';
 
@@ -12,151 +14,14 @@ export interface OptimiseOptions {
   readonly lightCollision: boolean;
 }
 
-interface Tools {
-  readonly encoder: typeof Encoder;
-  readonly simplifier: typeof Simplifier;
-}
-
-const QUANTISATION = 'KHR_mesh_quantization';
-const COMPRESSION = 'EXT_meshopt_compression';
 const TRANSFORM = 'KHR_texture_transform';
 const [WORD, BYTE_NORMAL, SMALL, LONG] = [5123, 5120, 5121, 5125];
-const [VERTICES, INDICES] = [34962, 34963];
 const MOST = 65535;
 
-/** A mesh with its numbers taken apart. */
-interface Mesh {
-  indices: Uint32Array;
-  count: number;
-  readonly attributes: Record<string, Float32Array>;
-}
-
-let loading: Promise<Tools> | null = null;
-
-/** The encoder is only fetched by those who export. */
-function loadTools(): Promise<Tools> {
-  loading ??= import('meshoptimizer').then(async ({ MeshoptEncoder: encoder, MeshoptSimplifier: simplifier }) => {
-    await Promise.all([encoder.ready, simplifier.ready]);
-    return { encoder, simplifier };
-  });
-  return loading;
-}
-
-const widthOf = (name: string): number => (name.startsWith('TEXCOORD') ? 2 : 3);
-
-function readMesh(glb: Glb, { attributes, indices }: GltfPrimitive): Mesh {
+function readMesh(glb: Glb, { attributes, indices }: GltfPrimitive): MeshNumbers {
   const named = Object.fromEntries(Object.entries(attributes).map(([name, accessor]) => [name, readAccessor(glb, accessor) as Float32Array]));
   const count = named.POSITION.length / 3;
   return { attributes: named, count, indices: indices === undefined ? Uint32Array.from({ length: count }, (_, at) => at) : (readAccessor(glb, indices) as Uint32Array) };
-}
-
-/** Drop triangles where that shows least. Where a texture changes sides, both keep the same edge. */
-function simplify(mesh: Mesh, tolerance: number, { simplifier }: Tools): void {
-  const { weights } = EXPORT_CONFIG;
-  const { POSITION, NORMAL, COLOR_0 } = mesh.attributes;
-  const parts = [[NORMAL, 3, weights.normal], [COLOR_0, 3, weights.color]] as const;
-  const used = parts.filter(([values]) => values !== undefined);
-  const stride = used.reduce((sum, [, width]) => sum + width, 0);
-  const packed = new Float32Array(mesh.count * stride);
-  let offset = 0;
-  for (const [values, width] of used) {
-    for (let vertex = 0; vertex < mesh.count; vertex += 1) {
-      for (let axis = 0; axis < width; axis += 1) {
-        packed[vertex * stride + offset + axis] = values[vertex * width + axis];
-      }
-    }
-    offset += width;
-  }
-  [mesh.indices] = simplifier.simplifyWithAttributes(mesh.indices, POSITION, 3, packed, stride, used.flatMap(([, width, weight]) => Array.from({ length: width }, () => weight)), null, 0, tolerance, ['ErrorAbsolute']);
-}
-
-/** A bare shape with no more triangles than collision needs. */
-function lighten(mesh: Mesh, { simplifier }: Tools): void {
-  const { triangles, error } = EXPORT_CONFIG.collision;
-  const positions = mesh.attributes.POSITION;
-  // Corners that were parted for their normals count as one.
-  const same = simplifier.generatePositionRemap(positions, 3);
-  const welded = mesh.indices.map((index) => same[index]);
-  const target = Math.min(welded.length, triangles * 3);
-  const [indices] = simplifier.simplify(welded, positions, 3, target, error / simplifier.getScale(positions, 3), ['Prune']);
-  mesh.indices = indices;
-}
-
-/** Order triangles and vertices the way graphics cards read them fastest, and leave out what no triangle uses. */
-function reorder(mesh: Mesh, { encoder }: Tools): void {
-  const indices = mesh.indices.slice();
-  const [places, count] = encoder.reorderMesh(indices, true, true);
-  for (const [name, values] of Object.entries(mesh.attributes)) {
-    const width = widthOf(name);
-    const moved = new Float32Array(count * width);
-    for (let vertex = 0; vertex < places.length; vertex += 1) {
-      const place = places[vertex];
-      if (place < count) {
-        for (let axis = 0; axis < width; axis += 1) {
-          moved[place * width + axis] = values[vertex * width + axis];
-        }
-      }
-    }
-    mesh.attributes[name] = moved;
-  }
-  mesh.indices = indices;
-  mesh.count = count;
-}
-
-/** Collects numbers into one buffer, with or without compression. */
-class Writer {
-  public readonly views: GltfView[] = [];
-  public readonly accessors: GltfAccessor[] = [];
-  private readonly parts: Uint8Array[] = [];
-  private length = 0;
-  /** Bytes that the views take once they are decoded. */
-  private decoded = 0;
-
-  public constructor(private readonly encoder: typeof Encoder | null) {}
-
-  private store(bytes: Uint8Array): number {
-    const start = this.length;
-    this.parts.push(bytes);
-    this.length += padded(bytes.length);
-    return start;
-  }
-
-  public plain(bytes: Uint8Array): number {
-    return this.views.push({ buffer: 0, byteOffset: this.store(bytes), byteLength: bytes.length }) - 1;
-  }
-
-  public add(values: ArrayBufferView, count: number, stride: number, accessor: Omit<GltfAccessor, 'bufferView' | 'count'>, filter?: string): number {
-    const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
-    const mode = accessor.type === 'SCALAR' ? 'TRIANGLES' : 'ATTRIBUTES';
-    const target = mode === 'TRIANGLES' ? INDICES : VERTICES;
-    const strided = mode === 'ATTRIBUTES' && { byteStride: stride };
-    if (this.encoder === null) {
-      this.views.push({ buffer: 0, byteOffset: this.store(bytes), byteLength: bytes.length, ...strided, target });
-    } else {
-      const packed = this.encoder.encodeGltfBuffer(bytes, count, stride, mode);
-      const extension = { buffer: 0, byteOffset: this.store(packed), byteLength: packed.length, byteStride: stride, count, mode, ...(filter && { filter }) };
-      this.views.push({ buffer: 1, byteOffset: this.decoded, byteLength: bytes.length, ...strided, target, extensions: { [COMPRESSION]: extension } });
-      this.decoded += padded(bytes.length);
-    }
-    return this.accessors.push({ bufferView: this.views.length - 1, count, ...accessor }) - 1;
-  }
-
-  public buffers(): Gltf['buffers'] {
-    return [
-      { byteLength: this.length },
-      ...(this.encoder === null ? [] : [{ byteLength: this.decoded, extensions: { [COMPRESSION]: { fallback: true } } }])
-    ];
-  }
-
-  public bin(): Uint8Array {
-    const bin = new Uint8Array(this.length);
-    let at = 0;
-    for (const part of this.parts) {
-      bin.set(part, at);
-      at += padded(part.length);
-    }
-    return bin;
-  }
 }
 
 /** Whole numbers for texture coordinates, one grid for all meshes of a material. */
@@ -166,7 +31,7 @@ interface UvGrid {
 }
 
 /** The grids of materials whose coordinates fit one finely enough, and whose textures are not turned already. */
-function uvGrids(meshes: readonly (readonly [number | undefined, Mesh])[], materials: readonly GltfMaterial[]): Map<number, UvGrid> {
+function uvGrids(meshes: readonly (readonly [number | undefined, MeshNumbers])[], materials: readonly GltfMaterial[]): Map<number, UvGrid> {
   const edges = new Map<number, [number, number, number, number]>();
   for (const [material, { attributes: { TEXCOORD_0 } }] of meshes) {
     if (material !== undefined && TEXCOORD_0 !== undefined) {
@@ -206,7 +71,7 @@ interface Grid {
   readonly step: number;
 }
 
-function writeMesh({ indices, count, attributes }: Mesh, writer: Writer, encoder: typeof Encoder | null, uvGrid: UvGrid | undefined, fine: number): { readonly primitive: Pick<GltfPrimitive, 'attributes' | 'indices'>; readonly grid: Grid } {
+function writeMesh({ indices, count, attributes }: MeshNumbers, writer: GlbWriter, encoder: typeof Encoder | null, uvGrid: UvGrid | undefined, fine: number): { readonly primitive: Pick<GltfPrimitive, 'attributes' | 'indices'>; readonly grid: Grid } {
   const { POSITION, NORMAL, COLOR_0, TEXCOORD_0, ...others } = attributes;
   const [least, most] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
   POSITION.forEach((value, at) => {
@@ -246,7 +111,7 @@ function writeMesh({ indices, count, attributes }: Mesh, writer: Writer, encoder
     written.TEXCOORD_0 = writer.add(packed ?? TEXCOORD_0, count, 8, { componentType: FLOAT, type: 'VEC2' }, packed && 'EXPONENTIAL');
   }
   for (const [name, values] of Object.entries(others)) {
-    const width = widthOf(name);
+    const width = values.length / count;
     written[name] = writer.add(values, count, width * 4, { componentType: FLOAT, type: width === 2 ? 'VEC2' : 'VEC3' });
   }
   const triangles = count > MOST ? indices : Uint16Array.from(indices);
@@ -277,21 +142,16 @@ function scaleOf({ matrix, scale }: GltfNode): number {
   return matrix === undefined ? (scale?.[0] ?? 1) : Math.hypot(matrix[0], matrix[1], matrix[2]);
 }
 
-/** The level that a name belongs to. */
-export function levelOf(name: string): number {
-  return Number(/_LOD(\d+)/.exec(name)?.[1] ?? 0);
-}
-
 /** Rewrite a model with smaller and better ordered meshes. Nodes, names and pictures stay. */
 export async function optimiseGlb(data: Uint8Array<ArrayBuffer>, { mode, tolerances, lightCollision }: OptimiseOptions): Promise<Uint8Array<ArrayBuffer>> {
   if (mode === 'none' && !lightCollision && tolerances.every((tolerance) => tolerance === 0)) {
     return data;
   }
-  const tools = await loadTools();
+  const tools = await loadMeshTools();
   const glb = parseGlb(data);
   const { json } = glb;
   const encoder = mode === 'compressed' ? tools.encoder : null;
-  const writer = new Writer(encoder);
+  const writer = new GlbWriter(encoder);
   for (const image of json.images ?? []) {
     if (image.bufferView !== undefined) {
       const { byteOffset = 0, byteLength } = json.bufferViews![image.bufferView];
@@ -334,10 +194,10 @@ export async function optimiseGlb(data: Uint8Array<ArrayBuffer>, { mode, toleran
   return packGlb({ json, bin: writer.bin() });
 }
 
-function writeFloats({ indices, count, attributes }: Mesh, writer: Writer): Pick<GltfPrimitive, 'attributes' | 'indices'> {
+function writeFloats({ indices, count, attributes }: MeshNumbers, writer: GlbWriter): Pick<GltfPrimitive, 'attributes' | 'indices'> {
   const written = Object.fromEntries(
     Object.entries(attributes).map(([name, values]) => {
-      const width = widthOf(name);
+      const width = values.length / count;
       const axes = [0, 1, 2].slice(0, width);
       const edge = (pick: (a: number, b: number) => number, from: number): number[] => values.reduce((found, value, at) => {
         found[at % width] = pick(found[at % width], value);
@@ -350,15 +210,4 @@ function writeFloats({ indices, count, attributes }: Mesh, writer: Writer): Pick
   );
   const triangles = count > MOST ? indices : Uint16Array.from(indices);
   return { attributes: written, indices: writer.add(triangles, triangles.length, triangles.BYTES_PER_ELEMENT, { componentType: count > MOST ? LONG : WORD, type: 'SCALAR' }) };
-}
-
-/** Ends the name of a mesh that things collide with, and starts that of a hull. */
-export const COLLISION = '-colonly';
-export const HULL = 'UCX_';
-/** Ends the name of the surface that can be walked on. */
-export const WALKABLE = '-navmesh';
-
-/** Whether a node is there for the engine, not for the eye. */
-export function isHidden(name: string): boolean {
-  return name.includes(COLLISION) || name.startsWith(HULL) || name.includes(WALKABLE);
 }

@@ -10,6 +10,10 @@ import { createStoneMaterialWith, withoutDrawnCracks } from '../../stones/StoneM
 import { resolveSheeting } from '../../stones/StoneLayerSettings';
 import { GRAIN_PATH, type StoneTextureSource } from '../../stones/TextureSource';
 import type { StoneMaterial } from '../../world/stones/StoneGrowthShader';
+import { readPacked } from '../../pack/packShader';
+import type { RockTextureKey } from '../../config/rockTextureConfig';
+import type { StoneStage } from '../../stones/StoneStages';
+import type { StoneSurfaceTexture } from '../../world/stones/StoneTextureShader';
 import { normalizeRockRecipe } from '../RockRecipe';
 import { createGeneratedSurface, type GeneratedSurface } from './generatedSurface';
 
@@ -22,6 +26,8 @@ export interface RockMaterialOptions {
   readonly quality?: RockQuality;
   /** Uniforms of the ground the rock blends into. */
   readonly ground?: Readonly<Record<string, THREE.IUniform>>;
+  /** For geometry from `loadRockPack`. */
+  readonly packed?: boolean;
 }
 
 let sharedSurface: GeneratedSurface | undefined;
@@ -36,17 +42,21 @@ export function qualityTier(quality: RockQuality = LIBRARY_CONFIG.quality): Qual
   return DRESSING_CONFIG.quality[quality];
 }
 
+/** The scan of a recipe, or a surface made in code when the host has none. */
+export function rockSurface(stages: readonly StoneStage[], textureKey: RockTextureKey, textures?: StoneTextureSource): StoneSurfaceTexture | undefined {
+  const texture = findStage(stages, 'texture');
+  const scan = textures && resolveSurfaceTexture(stages, textureKey, textures);
+  return scan ?? (texture?.enabled ? { ...generatedSurface(), contrast: 1, ...textureStrengths(texture) } : undefined);
+}
+
 /**
  * The material of a recipe's look with all its layers, for geometry from
  * `createRockGeometry`. It borrows its textures; dispose it separately.
  */
 export function createRockMaterial(recipe: unknown, options: RockMaterialOptions = {}): StoneMaterial {
   const { archetype, model, look, stages, textureKey, formation, material } = normalizeRockRecipe(recipe);
-  const { textures, quality, ground } = options;
-  const texture = findStage(stages, 'texture');
-  const scan = textures && resolveSurfaceTexture(stages, textureKey, textures);
-  const standIn = !scan && texture?.enabled ? generatedSurface() : undefined;
-  return createStoneMaterialWith(
+  const { textures, quality, ground, packed = false } = options;
+  const stone = createStoneMaterialWith(
     {
       stages: model === null && isFacetedRockId(archetype) ? withoutDrawnCracks(stages) : stages,
       textureKey,
@@ -61,8 +71,12 @@ export function createRockMaterial(recipe: unknown, options: RockMaterialOptions
     },
     {
       grain: textures?.texture(GRAIN_PATH) ?? generatedSurface().arm,
-      surface: scan ?? (texture && standIn && { ...standIn, contrast: 1, ...textureStrengths(texture) }),
+      surface: rockSurface(stages, textureKey, textures),
       own: textures
     }
   );
+  if (packed) {
+    readPacked(stone);
+  }
+  return stone;
 }

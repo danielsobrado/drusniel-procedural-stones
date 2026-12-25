@@ -12,7 +12,9 @@ const entrypoints = [
   resolve(declarationsRoot, 'mining/index.d.ts'),
   resolve(declarationsRoot, 'mining/physics/index.d.ts'),
   resolve(declarationsRoot, 'splats/index.d.ts'),
-  resolve(declarationsRoot, 'library/three/index.d.ts')
+  resolve(declarationsRoot, 'library/three/index.d.ts'),
+  resolve(declarationsRoot, 'library/webgpu/index.d.ts'),
+  resolve(declarationsRoot, 'pack/index.d.ts')
 ];
 const specifierPattern = /(?:from\s+|import\s*\()(['"])([^'"]+)\1/g;
 

@@ -1,0 +1,21 @@
+# Rock packs: rocks built ahead of time, which a game loads without building anything.
+
+# Part of every key, so raise it whenever a pack comes out different for the same recipe.
+version: 1
+
+# What a pack is baked with unless told otherwise. `simplify` is how far the nearest level may move when
+# triangles are dropped, in metres; `rays` are spent on the occlusion of each level.
+defaults: { simplify: 0.01, rays: 220000, walkable: true, maxSlope: 40 }
+
+# Numbers are kept as shares of these spans. Moss runs below 0 and above 1, where it marks layers of snow and moss.
+spans: { growth: [-1, 2], moss: [-4, 2], bedding: [-1, 1] }
+
+# Many copies of a pack: how much of the way to a level's distance a copy has to come back before the finer one is
+# shown again, and how far past the edge of the view copies stay drawn for their shadows, in sizes of the rock.
+field: { hold: 0.08, margin: 1 }
+
+# The node material for WebGPU. `moss` and `snow` are how wide their edges are.
+nodes: { roughness: 0.88, wetDarken: 0.58, wetRoughness: 0.16, moss: [-0.05, 0.12], snow: 0.12, occlusion: 0.9 }
+
+# Name of the browser cache that packs are kept in.
+cache: procedural-stone-packs

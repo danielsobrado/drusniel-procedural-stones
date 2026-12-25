@@ -1,5 +1,5 @@
 import { bytesOf, parseGlb, WIDTHS, type Gltf } from './glb';
-import { COLLISION, HULL, levelOf, WALKABLE } from './optimiseGlb';
+import { COLLISION, HULL, levelOf, WALKABLE } from './nodeNames';
 
 export interface MeshSize {
   readonly triangles: number;
