@@ -1,5 +1,5 @@
 import { bytesOf, parseGlb, WIDTHS, type Gltf } from './glb';
-import { COLLISION, HULL, WALKABLE } from './optimiseGlb';
+import { COLLISION, HULL, levelOf, WALKABLE } from './optimiseGlb';
 
 export interface MeshSize {
   readonly triangles: number;
@@ -24,6 +24,9 @@ export const NOTHING: MeshSize = { triangles: 0, vertices: 0, bytes: 0, memory: 
 export const GROUND = '-ground';
 /** Smaller copies of a picture take a third of it again. */
 const COPIES = 4 / 3;
+/** Bytes for a texel: as numbers, and in the packed forms of graphics cards. */
+const UNPACKED = 4;
+const PACKED = 1;
 
 const sum = (a: MeshSize, b: MeshSize): MeshSize => ({
   triangles: a.triangles + b.triangles, vertices: a.vertices + b.vertices, bytes: a.bytes + b.bytes, memory: a.memory + b.memory
@@ -43,11 +46,31 @@ function sizeOf(json: Gltf, mesh: number): MeshSize {
   }, NOTHING);
 }
 
-/** Width and height that a PNG or JPEG states. */
-function pictureSize(data: Uint8Array): readonly [number, number] {
+const letters = (data: Uint8Array, from: number, to: number): string => String.fromCharCode(...data.subarray(from, to));
+
+/** Bytes that a picture takes once uploaded, from the size it states. */
+function pictureMemory(data: Uint8Array): number {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (letters(data, 1, 4) === 'KTX') {
+    return view.getUint32(20, true) * view.getUint32(24, true) * PACKED;
+  }
+  const [width, height] = pictureSize(data, view);
+  return width * height * UNPACKED;
+}
+
+/** Width and height that a PNG, WebP or JPEG states. */
+function pictureSize(data: Uint8Array, view: DataView): readonly [number, number] {
   if (data[0] === 0x89) {
     return [view.getUint32(16), view.getUint32(20)];
+  }
+  if (letters(data, 8, 12) === 'WEBP') {
+    const kind = letters(data, 12, 16);
+    const wide = (at: number): number => view.getUint16(at, true);
+    return kind === 'VP8X'
+      ? [(view.getUint32(24, true) & 0xffffff) + 1, (view.getUint32(26, true) >>> 8) + 1]
+      : kind === 'VP8L'
+        ? [(view.getUint32(21, true) & 0x3fff) + 1, ((view.getUint32(21, true) >>> 14) & 0x3fff) + 1]
+        : [wide(26) & 0x3fff, wide(28) & 0x3fff];
   }
   for (let at = 2; at < data.length - 9; at += 2 + view.getUint16(at + 2)) {
     const marker = data[at + 1];
@@ -75,7 +98,7 @@ export function measureGlb(data: Uint8Array): ModelSize {
     } else if (name.endsWith(GROUND)) {
       ground = sum(ground, size);
     } else {
-      const level = Number(/_LOD(\d+)/.exec(name)?.[1] ?? 0);
+      const level = levelOf(name);
       levels.set(level, sum(levels.get(level) ?? NOTHING, size));
     }
   }
@@ -89,8 +112,7 @@ export function measureGlb(data: Uint8Array): ModelSize {
     textures: {
       bytes: pictures.reduce((bytes, { byteLength }) => bytes + byteLength, 0),
       memory: pictures.reduce((memory, { byteOffset = 0, byteLength }) => {
-        const [width, height] = pictureSize(bin.subarray(byteOffset, byteOffset + byteLength));
-        return memory + width * height * 4 * COPIES;
+        return memory + pictureMemory(bin.subarray(byteOffset, byteOffset + byteLength)) * COPIES;
       }, 0)
     }
   };

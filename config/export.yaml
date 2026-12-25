@@ -5,19 +5,19 @@ targets:
   web:
     label: Web
     note: For three.js. Give GLTFLoader the MeshoptDecoder. It reads all levels, and LOD objects are made from the names _LOD0, _LOD1 and so on.
-    picks: { layout: together, optimise: compressed, textures: '1024', collision: none, keep: '1', walkable: false }
+    picks: { layout: together, optimise: compressed, simplify: '0.01', textures: '1024', pictures: webp, collision: none, walkable: false }
   unity:
     label: Unity
-    note: Import with the glTFast package. Put the levels, one file each, into an LOD Group. For Compressed also add com.unity.meshopt.decompress.
-    picks: { layout: apart, optimise: quantised, textures: '1024', collision: light, keep: '1', walkable: true }
+    note: Import with the glTFast package. Add an LOD Group to the root and give it the objects _LOD0, _LOD1 and so on. Compressed needs com.unity.meshopt.decompress, and GPU textures need KTX for Unity.
+    picks: { layout: together, optimise: quantised, simplify: '0.01', textures: '1024', pictures: jpeg, collision: light, walkable: true }
   unreal:
     label: Unreal
     note: Plain files are the safe choice here. Import the first level, then add the others as LODs in the mesh editor.
-    picks: { layout: apart, optimise: none, textures: '1024', collision: hulls, keep: '1', walkable: false }
+    picks: { layout: apart, optimise: none, simplify: '0', textures: '1024', pictures: jpeg, collision: hulls, walkable: false }
   godot:
     label: Godot
     note: Godot turns the mesh ending in -colonly into collision and the one ending in -navmesh into navigation. It makes its own levels on import, so the first one is enough.
-    picks: { layout: apart, optimise: none, textures: '1024', collision: light, keep: '1', walkable: true }
+    picks: { layout: apart, optimise: none, simplify: '0.01', textures: '1024', pictures: jpeg, collision: light, walkable: true }
 
 choices:
   layout:
@@ -31,20 +31,27 @@ choices:
       none: { label: Plain, note: 'Opens everywhere, and is the largest.' }
       quantised: { label: Quantised, note: 'Smaller numbers in an order that graphics cards like. Needs KHR_mesh_quantization, and no decoder.' }
       compressed: { label: Compressed, note: 'The smallest. Needs a decoder for EXT_meshopt_compression.' }
-  keep:
+  simplify:
     label: Simplify
     options:
-      '1': { label: As built, note: '' }
-      '0.75': { label: 75 %, note: 'Drops triangles where the shape changes least, in every level.' }
-      '0.5': { label: 50 %, note: 'Drops triangles where the shape changes least, in every level.' }
-      '0.25': { label: 25 %, note: 'Drops triangles where the shape changes least, in every level. Edges get softer.' }
+      '0': { label: As built, note: '' }
+      '0.01': { label: 1 cm, note: 'Drops triangles as long as the nearest level moves by no more than this. Farther levels may move more, as they are seen from afar.' }
+      '0.02': { label: 2 cm, note: 'Drops triangles as long as the nearest level moves by no more than this. Farther levels may move more, as they are seen from afar.' }
+      '0.04': { label: 4 cm, note: 'Drops triangles as long as the nearest level moves by no more than this. Small edges get softer.' }
   textures:
     label: Textures
     options:
-      full: { label: Full size, note: Lossless PNG. }
-      '1024': { label: '1024', note: Colour as JPEG and the rest as PNG. }
-      '512': { label: '512', note: Colour as JPEG and the rest as PNG. }
+      full: { label: Full size, note: '' }
+      '1024': { label: '1024', note: '' }
+      '512': { label: '512', note: '' }
       none: { label: None, note: Vertex colours only. }
+  pictures:
+    label: Texture format
+    options:
+      jpeg: { label: JPEG, note: Opens everywhere. }
+      webp: { label: WebP, note: 'Smaller than JPEG at the same look. Needs EXT_texture_webp, which glTFast for Unity does not read. A browser that cannot write it gets JPEG.' }
+      gpu: { label: GPU (KTX2), note: 'Stays packed on the graphics card, so textures take about a quarter of the memory, but the file is larger than with WebP. Needs KHR_texture_basisu, in three.js the KTX2Loader. Takes some seconds to make.' }
+      png: { label: PNG, note: 'Lossless, and by far the largest.' }
   collision:
     label: Collision
     options:
@@ -59,10 +66,20 @@ switches:
 
 # Most triangles of the light collision mesh, and how far it may leave the rock, in metres.
 collision: { triangles: 4000, error: 0.35 }
-# Bits kept of texture coordinates when compressed.
-uvBits: 14
-# How much colours and normals count when triangles are dropped.
-weights: { normal: 0.6, color: 0.35, uv: 0.4 }
+# Finest step of places in metres; the grid of a large scene is coarser by itself.
+grid: 0.002
+# Widest step of texture coordinates, as a share of a picture. Past it they stay as they are, with so many bits kept.
+uv: { step: 0.0008, bits: 14 }
+# How much normals and colours count beside the shape when triangles are dropped.
+weights: { normal: 0.15, color: 0.1 }
+# How much farther levels may move: metres for each metre that a level is off already, for a wanted change of one metre.
+farther: 25
+# From where a level looks like the nearest one: when it is off by no more than so many pixels on a screen of so many lines,
+# seen with this field of view in degrees. `share` of the places tried has to fit; `samples` are tried.
+seen: { pixels: 2, lines: 1080, view: 50, share: 0.95, samples: 3000 }
+# How GPU textures are packed: quality of colours from 1 to 255 and effort from 0 to 6. `fine` is the effort, from 0 to 4,
+# for normal maps, which take a finer and larger form, or the relief of the rock would blur.
+ktx: { quality: 200, effort: 1, fine: 1 }
 # Room over a walkable place, the smallest one worth keeping in square metres, and how far the ground reaches, in radii of the scene.
 walkable: { headroom: 1.8, least: 1.2 }
 ground: { reach: 1.8 }

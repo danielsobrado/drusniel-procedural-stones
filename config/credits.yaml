@@ -60,4 +60,6 @@ others:
   - { label: three.js and three-mesh-bvh, by: their contributors, licence: MIT }
   - { label: Spark splat renderer, by: World Labs, licence: MIT }
   - { label: meshoptimizer, by: Arseny Kapoulkine, licence: MIT }
+  - { label: ktx2-encoder, by: Hu Song, licence: MIT }
+  - { label: 'Basis Universal, Copyright 2016-2026 Binomial LLC', by: Binomial LLC, licence: Apache-2.0 }
   - { label: Rapier physics, by: Dimforge, licence: Apache-2.0 }

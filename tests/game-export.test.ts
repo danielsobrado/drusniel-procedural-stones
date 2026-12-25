@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EXPORT_CONFIG } from '../src/config/exportConfig';
-import { parseGlb } from '../src/export/glb';
+import { packGlb, parseGlb } from '../src/export/glb';
+import { levelErrors, seenFrom, toleranceAt } from '../src/export/levelError';
 import { exportLevels, type ExportLevel, type LevelExportOptions } from '../src/export/LevelExport';
 import { measureGlb } from '../src/export/measureGlb';
 import { optimiseGlb, type OptimiseOptions } from '../src/export/optimiseGlb';
@@ -13,7 +14,7 @@ import { createRockRecipe } from '../src/library/presets';
 import { generateRockLevels } from '../src/library/rockScene';
 import { createRockMeshes } from '../src/library/three/rockObject';
 
-const PLAIN: OptimiseOptions = { mode: 'none', keep: 1, lightCollision: false };
+const PLAIN: OptimiseOptions = { mode: 'none', tolerances: [], lightCollision: false };
 let levels: ExportLevel[];
 
 beforeAll(() => {
@@ -68,7 +69,7 @@ describe('optimised models', () => {
   it.each(['quantised', 'compressed'] as const)('are smaller and in the same place: %s', async (mode) => {
     const data = await write({ joined: false, collision: 'mesh' });
     const small = await optimiseGlb(data, { ...PLAIN, mode });
-    expect(small.length).toBeLessThan(data.length * (mode === 'compressed' ? 0.35 : 0.72));
+    expect(small.length).toBeLessThan(data.length * (mode === 'compressed' ? 0.25 : 0.62));
     const [before, after] = [await load(data), await load(small)];
     const names = (root: THREE.Object3D): string[] => {
       const list: string[] = [];
@@ -77,8 +78,8 @@ describe('optimised models', () => {
     };
     expect(names(after)).toEqual(names(before));
     const [box, moved] = [before, after].map((root) => new THREE.Box3().setFromObject(root, true));
-    expect(moved.min.distanceTo(box.min)).toBeLessThan(1e-3);
-    expect(moved.max.distanceTo(box.max)).toBeLessThan(1e-3);
+    expect(moved.min.distanceTo(box.min)).toBeLessThan(EXPORT_CONFIG.grid);
+    expect(moved.max.distanceTo(box.max)).toBeLessThan(EXPORT_CONFIG.grid);
     const [old, now] = [middles(before), middles(after)];
     expect(now).toHaveLength(old.length);
     const total = (list: number[][], axis: number): number => list.reduce((sum, place) => sum + place[axis], 0) / list.length;
@@ -108,12 +109,57 @@ describe('optimised models', () => {
     expect(back.geometry.getAttribute('color').count).toBe(position.count);
   });
 
+  it('store texture coordinates as whole numbers on one grid', async () => {
+    const plane = (shift: number): THREE.Mesh => {
+      const geometry = new THREE.PlaneGeometry(4, 4, 8, 8);
+      const uv = geometry.getAttribute('uv');
+      Array.from({ length: uv.count }, (_, at) => uv.setX(at, uv.getX(at) * 9 - shift));
+      return new THREE.Mesh(geometry, material);
+    };
+    const material = new THREE.MeshStandardMaterial();
+    const { json, bin } = parseGlb(new Uint8Array(await writeGlb([plane(5), plane(-12)])));
+    json.materials = [{ normalTexture: { index: 0 } }];
+    json.textures = [{}];
+    const small = parseGlb(await optimiseGlb(packGlb({ json, bin }), { ...PLAIN, mode: 'quantised' }));
+    const { offset, scale } = small.json.materials![0].normalTexture!.extensions!.KHR_texture_transform as Record<'offset' | 'scale', number[]>;
+    const edges = small.json.meshes!.map(({ primitives: [{ attributes }] }) => {
+      const { bufferView, count, componentType } = small.json.accessors![attributes.TEXCOORD_0];
+      expect(componentType).toBe(5123);
+      const { byteOffset = 0 } = small.json.bufferViews![bufferView!];
+      const values = Array.from(new Uint16Array(small.bin.slice(byteOffset, byteOffset + count * 4).buffer)).filter((_, at) => at % 2 === 0).map((value) => (value / 65535) * scale[0] + offset[0]);
+      return [Math.min(...values), Math.max(...values)];
+    });
+    edges.forEach(([low, high], at) => {
+      expect(low).toBeCloseTo([-5, 12][at], 2);
+      expect(high).toBeCloseTo([4, 21][at], 2);
+    });
+  });
+
   it('drop triangles only from what is seen, and thin out what is collided with', async () => {
     const data = await write({ collision: 'light' });
-    const [before, half] = [measureGlb(data), measureGlb(await optimiseGlb(data, { ...PLAIN, keep: 0.5, lightCollision: true }))];
+    const [before, half] = [measureGlb(data), measureGlb(await optimiseGlb(data, { ...PLAIN, tolerances: [0.04, 0.04], lightCollision: true }))];
     expect(half.levels.get(0)!.triangles).toBeLessThan(before.levels.get(0)!.triangles * 0.65);
     expect(half.collision.triangles).toBeLessThanOrEqual(EXPORT_CONFIG.collision.triangles * 1.05);
     expect(half.collision.triangles).toBeGreaterThan(50);
+  });
+});
+
+describe('distances of levels', () => {
+  it('follow from how far they are off', () => {
+    const errors = levelErrors(levels);
+    expect(errors[0]).toBe(0);
+    expect(errors[1]).toBeGreaterThan(0.001);
+    expect(errors[1]).toBeLessThan(0.5);
+    expect(seenFrom(0.1)).toBeGreaterThan(40);
+    expect(seenFrom(0.2)).toBeCloseTo(seenFrom(0.1) * 2, 5);
+    expect(toleranceAt(0, 0.1)).toBe(0);
+    expect(toleranceAt(0.01, 0.1)).toBeGreaterThan(0.01);
+  });
+
+  it('are written for engines that switch by distance', async () => {
+    const { json } = parseGlb(await write({ distances: [0, 63] }));
+    expect(json.nodes!.find(({ name }) => name === 'rocks_LOD0')).toHaveProperty('extras.lodDistances', [0, 63]);
+    expect((await load(await optimiseGlb(await write({ distances: [0, 63] }), { ...PLAIN, mode: 'compressed' }))).getObjectByName('rocks_LOD0')!.userData.lodDistances).toEqual([0, 63]);
   });
 });
 

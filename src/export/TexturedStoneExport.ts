@@ -213,19 +213,21 @@ export interface ExportSkin {
   dispose(): void;
 }
 
-/** Tell the exporter to write a picture as JPEG, which is a fraction of the size. */
-export function storeAsPhoto(map: THREE.Texture | null, photo: boolean): void {
-  if (map !== null && photo) {
-    map.userData.mimeType = 'image/jpeg';
+export type PictureType = 'image/jpeg' | 'image/webp' | 'image/png';
+
+/** Tell the exporter how to write a picture. */
+export function storeAs(map: THREE.Texture | null, type: PictureType): void {
+  if (map !== null) {
+    map.userData.mimeType = type;
   }
 }
 
-/** The material's own images, or vertex colours, over the scan when the stones show one. A `photo` has its colours stored as JPEG. */
-export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?: ExportTextures, photo = false): ExportSkin {
+/** The material's own images, or vertex colours, over the scan when the stones show one. */
+export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?: ExportTextures, type: PictureType = 'image/png'): ExportSkin {
   const plain = { vertexColors: true, roughness: ROUGHNESS, metalness: 0 };
   if (own !== undefined) {
     const { material, maps } = ownMaterial(own, plain);
-    storeAsPhoto(material.map, photo);
+    maps.forEach((map) => storeAs(map, type));
     return {
       material,
       geometry: ({ geometry, scale }) => projectGeometry(geometry, scale.x, own.size),
@@ -250,11 +252,14 @@ export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?:
     };
   }
   const map = bakeDetailMap(surface);
-  storeAsPhoto(map, photo);
+  storeAs(map, type);
+  // The stage goes on using its own.
+  const normalMap = surface.normal.clone();
+  storeAs(normalMap, type);
   const material = new THREE.MeshStandardMaterial({
     ...plain,
     map,
-    normalMap: surface.normal,
+    normalMap,
     normalScale: new THREE.Vector2(surface.normalStrength, surface.normalStrength)
   });
   return {
@@ -263,6 +268,7 @@ export function createExportSkin(surface: StoneSurfaceTexture | undefined, own?:
     dispose: () => {
       material.dispose();
       map.dispose();
+      normalMap.dispose();
     }
   };
 }

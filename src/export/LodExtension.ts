@@ -4,6 +4,8 @@ import type { LevelSpec } from '../stones/DetailLevels';
 
 export const LOD_EXTENSION = 'MSFT_lod';
 const COVERAGE = 'MSFT_screencoverage';
+/** Metres from which each level is meant to be seen, for engines that switch by distance. */
+const DISTANCES = 'lodDistances';
 /** Half the field of view that distances are turned into screen shares for. */
 const HALF_VIEW = Math.tan((25 * Math.PI) / 180);
 
@@ -23,13 +25,13 @@ export function screenCoverage(levels: readonly LevelSpec[]): number[] {
 }
 
 /** Writes nodes as levels of detail of the first one. */
-export function lodPlugin(nodes: readonly THREE.Object3D[], levels: readonly LevelSpec[]) {
+export function lodPlugin(nodes: readonly THREE.Object3D[], levels: readonly LevelSpec[], distances?: readonly number[]) {
   return (writer: GLTFWriter): GLTFExporterPlugin => ({
     afterParse: () => {
       const { json, nodeMap } = writer as unknown as WriterInternals;
       const [first, ...ids] = nodes.map((node) => nodeMap.get(node) as number);
       json.nodes[first].extensions = { ...json.nodes[first].extensions, [LOD_EXTENSION]: { ids } };
-      json.nodes[first].extras = { ...json.nodes[first].extras, [COVERAGE]: screenCoverage(levels) };
+      json.nodes[first].extras = { ...json.nodes[first].extras, [COVERAGE]: screenCoverage(levels), ...(distances && { [DISTANCES]: distances }) };
       writer.extensionsUsed[LOD_EXTENSION] = true;
     }
   });

@@ -7,7 +7,7 @@ import type { CaveLight } from '../world/cave/CaveLight';
 import { LIGHT_DEPTH } from '../world/cave/CaveLight';
 import type { CaveView } from './CaveView';
 
-export interface CaveExportOptions extends Pick<LevelExportOptions, 'name' | 'layout' | 'collision'> {
+export interface CaveExportOptions extends Pick<LevelExportOptions, 'name' | 'layout' | 'collision' | 'distances'> {
   /** Bake the light of the cave into the vertex colours, for viewers without its shader. */
   readonly lit: boolean;
 }
@@ -118,7 +118,7 @@ function material(kind: Kind, lit: boolean): THREE.Material {
 }
 
 /** Write a cave as binary glTF: ice, ground, stones and stream at every level, with one mesh to walk on. */
-export async function exportCave(levels: readonly ExportLevel[], view: CaveView, { name, layout, collision, lit }: CaveExportOptions): Promise<ExportFile[]> {
+export async function exportCave(levels: readonly ExportLevel[], view: CaveView, { name, layout, collision, lit, distances }: CaveExportOptions): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
   }
@@ -166,7 +166,7 @@ export async function exportCave(levels: readonly ExportLevel[], view: CaveView,
       const root = new THREE.Group();
       root.name = name;
       root.add(...chosen, ...(first === 0 ? shapes : []));
-      const plugins = chosen.length > 1 ? [lodPlugin(chosen, levels)] : [];
+      const plugins = chosen.length > 1 ? [lodPlugin(chosen, levels, distances)] : [];
       files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins)) });
     }
     [...nodes, ...shapes].forEach((node) => node.traverse((part) => part instanceof THREE.Mesh && (part.geometry as THREE.BufferGeometry).dispose()));
