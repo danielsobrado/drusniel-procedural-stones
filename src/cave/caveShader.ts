@@ -459,9 +459,9 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
     float low = clamp((uCaveGlow.r - uCaveGlow.b) * 0.7, 0.0, 1.0) * (1.0 - max(fresh, 0.0));
     float inward = max(p.z - uCaveOpen.x, 0.0);
     float edgewise = smoothstep(0.1, 0.9, dot(n, toMouth));
-    float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 9.0) * edgewise * 1.5 * smoothstep(3.8, 0.4, p.y)) * (1.0 - 0.6 * dirt);
+    float warm = low * (exp(-inward / 2.2) * 0.6 + exp(-inward / 7.5) * edgewise * 1.5 * smoothstep(3.8, 0.4, p.y)) * (1.0 - 0.6 * dirt);
     warm = clamp(warm, 0.0, 0.9);
-    light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.72, 0.42), min(warm * 1.5, 0.92)) + uCaveGlow.r * vec3(0.44, 0.23, 0.07) * warm * (0.2 + 1.3 * edgewise);
+    light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))) * vec3(1.0, 0.72, 0.42), min(warm * 2.6, 0.94)) + uCaveGlow.r * vec3(0.44, 0.23, 0.07) * warm * (0.2 + 1.3 * edgewise);
   }
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
   if (uCaveSnow > 0.0 || fresh < -0.5) {

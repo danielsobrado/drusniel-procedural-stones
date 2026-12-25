@@ -440,7 +440,7 @@ export class CaveShape {
     if (sculpt === 0 && shelf === 0) {
       return 0;
     }
-    const across = smooth(clamp01((Math.abs(this.hollow(x, y, z + 0.25) - this.hollow(x, y, z - 0.25)) / 0.5 - 0.45) * 2.6));
+    const across = smooth(clamp01((Math.abs(this.hollow(x, y, z + 0.25) - this.hollow(x, y, z - 0.25)) / 0.5 - 0.55) * 2.6)) * (1 - this.stillness(x, y, z));
     if (across === 0) {
       return 0;
     }
