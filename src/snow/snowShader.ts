@@ -168,7 +168,7 @@ void snowDirect(
   float loose = 1.0 - 0.7 * clamp(snowPress, 0.0, 1.0);
   // Blue goes farthest through snow: it reaches round forms and into the edges of shadows.
   vec3 reach = uSnowGlow * uSnowBody.y;
-  vec3 round = clamp((facing + reach * 0.34) / (1.0 + reach * 0.34), 0.0, 1.0);
+  vec3 round = clamp((facing + reach * 0.2) / (1.0 + reach * 0.2), 0.0, 1.0);
   vec3 passed = pow(vec3(open), 1.0 / (1.0 + reach * 0.7));
   float lit = clamp(facing, 0.0, 1.0);
   vec3 rough = snowDiffuse(max(lit, 0.03), view, dot(directLight.direction, geometryViewDir), uSnowBody.x * loose, material.diffuseContribution);

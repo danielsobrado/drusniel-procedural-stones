@@ -128,6 +128,11 @@ export class WalkMode {
     this.jumpQueued = true;
   }
 
+  /** Where the walker stands and how it moves. */
+  public get walker(): Pick<WalkerBody, 'feet' | 'velocity' | 'grounded'> {
+    return this.body;
+  }
+
   public update(elapsed: number): void {
     const delta = Math.min(elapsed, MAX_FRAME);
     if (this.pilot !== null && !this.pilot.finished) {

@@ -92,11 +92,11 @@ export class TrackField {
         }
         const depth = cut.depth * strength;
         const index = row * texels + column;
-        const uneven = valueNoise3(x * 21, 0.5, z * 21, NOISE_SEED) * 0.6 + valueNoise3(x * 47, 1.5, z * 47, NOISE_SEED) * 0.4;
-        const inside = 1 - smooth(-cut.soft, cut.soft, away + (uneven - 0.5) * cut.soft * 1.2);
+        const uneven = valueNoise3(x * 11, 0.5, z * 11, NOISE_SEED) * 0.65 + valueNoise3(x * 29, 1.5, z * 29, NOISE_SEED) * 0.35;
+        const inside = 1 - smooth(-cut.soft, cut.soft, away + (uneven - 0.5) * cut.soft * 0.7);
         const bottom = -depth * (0.86 + 0.28 * uneven);
         const sunk = depth > 0 ? Math.min(1, Math.max(0, -heights[index] / depth)) : 0;
-        const pile = Math.exp(-(((away - rimAt) / cut.rimWidth) ** 2)) * (0.25 + 3 * uneven * uneven);
+        const pile = Math.exp(-(((away - rimAt) / cut.rimWidth) ** 2)) * (0.3 + 1.6 * uneven);
         const raised = heights[index] + depth * RIM_SHARE * cut.rim * pile * (1 - inside) * (1 - sunk);
         heights[index] = raised + (Math.min(bottom, heights[index]) - raised) * inside;
         press[index] = Math.max(press[index], inside * cut.press * strength);

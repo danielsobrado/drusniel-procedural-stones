@@ -93,8 +93,8 @@ field:
   rimWidth: 0.075
   stepReach: 0.16
   quality:
-    high: { texels: 2048, cells: 13, tiles: 120, clumps: 300, octaves: 3 }
-    medium: { texels: 1024, cells: 9, tiles: 90, clumps: 140, octaves: 2 }
+    high: { texels: 2048, cells: 12, tiles: 190, clumps: 300, octaves: 3 }
+    medium: { texels: 1024, cells: 9, tiles: 120, clumps: 140, octaves: 2 }
     low: { texels: 1024, cells: 6, tiles: 60, clumps: 50, octaves: 1 }
 
 # Lumps thrown up beside a trail: smallest and largest radius, and how far they roll.

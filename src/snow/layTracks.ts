@@ -139,7 +139,7 @@ function shifted(line: readonly TrackPoint[], aside: number): TrackPoint[] {
 }
 
 /** Steps along a line, foot by foot, a little uneven. */
-function stepsAlong(line: readonly TrackPoint[], { stride = 0.7, gauge = 0.2, gait = 2 }: TrackKind, random: StoneRandom): Step[] {
+function stepsAlong(line: readonly TrackPoint[], { stride = 0.7, gauge = 0.2, gait = 2, tread = 0 }: TrackKind, random: StoneRandom): Step[] {
   const steps: Step[] = [];
   const spacing = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]);
   let foot = 0;
@@ -150,7 +150,7 @@ function stepsAlong(line: readonly TrackPoint[], { stride = 0.7, gauge = 0.2, ga
     const [bx, bz] = line[at + 1];
     const heading = Math.atan2(bx - ax, bz - az);
     const side = foot % 2 === 0 ? 1 : -1;
-    const aside = side * gauge * 0.5 + (random.next() - 0.5) * 0.05;
+    const aside = side * gauge * 0.5 + (random.next() - 0.5) * (0.05 + tread * 0.8);
     steps.push({
       x: ax + (bx - ax) * share + Math.cos(heading) * aside,
       z: az + (bz - az) * share - Math.sin(heading) * aside,

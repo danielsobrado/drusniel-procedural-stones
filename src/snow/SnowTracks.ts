@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SNOW_CONFIG, type TrackQuality } from '../config/snowConfig';
 import { buildClumps } from './clumps';
 import { cutOf, layTracks, printStep, type Step } from './layTracks';
-import { hasTracks, isLivelySnow, type SnowSettings } from './SnowSettings';
+import { hasTracks, type SnowSettings } from './SnowSettings';
 import { TrackField } from './TrackField';
 import type { TrackGround } from './trackLines';
 
@@ -14,6 +14,8 @@ const CHANNELS = 2;
 /** The renderer counts update ranges as if every texel had four numbers. */
 const RANGE_STRIDE = 4;
 const MARK = 255;
+/** Middle of the stretch that gets fine ground first, as a share of the way from the centre to the edge. */
+const NEAR = 0.6;
 
 /** The coarse ground that fine ground has to join without a gap. */
 export interface TrackFloor extends Omit<TrackGround, 'half'> {
@@ -63,9 +65,10 @@ export class SnowTracks {
     const field = this.open(floor, quality);
     const edges = layTracks(field, settings, { ...floor, half: field.half });
     const marked = Array.from({ length: field.tiles ** 2 }, (_, tile) => tile).filter((tile) => field.isMarked(tile));
-    // Fine ground goes first to what lies nearest to where the trail begins, which is where it is seen from.
+    // Fine ground goes first to the near stretch of the first trail, which is where it is seen from.
     const bearing = THREE.MathUtils.degToRad(settings.trackBearing);
-    const from = [Math.sin(bearing) * floor.reach, Math.cos(bearing) * floor.reach];
+    const near = Math.min(floor.reach, field.half) * NEAR;
+    const from = [Math.sin(bearing) * near, Math.cos(bearing) * near];
     const distance = (tile: number): number =>
       Math.hypot(((tile % field.tiles) + 0.5) * field.tile - field.half - from[0], (Math.floor(tile / field.tiles) + 0.5) * field.tile - field.half - from[1]);
     marked.sort((a, b) => distance(a) - distance(b));
@@ -85,7 +88,7 @@ export class SnowTracks {
   /** Leave one step where somebody treads; false where snow takes no marks. */
   public tread(step: Step): boolean {
     const { settings, floor, quality } = this;
-    if (settings === null || floor === null || quality === null || !isLivelySnow(settings)) {
+    if (settings === null || floor === null || quality === null) {
       return false;
     }
     const field = this.field ?? this.open(floor, quality);
@@ -94,12 +97,16 @@ export class SnowTracks {
     }
     const box = printStep(field, SNOW_CONFIG.tracks[WALKED], step, cutOf({ ...settings, snowedIn: 0 }));
     if (box !== undefined) {
-      this.show(field.tilesIn(box).filter((tile) => field.isMarked(tile)));
+      const { tile: side } = field;
+      const around = { minX: box.minX - side, minZ: box.minZ - side, maxX: box.maxX + side, maxZ: box.maxZ + side };
+      this.show(field.tilesIn(around).filter((tile) => field.isMarked(tile)));
     }
     return true;
   }
 
+  /** Take every mark away; the snow takes none until it is laid again. */
   public clear(): void {
+    this.settings = null;
     this.field = null;
     this.slots.clear();
     for (const mesh of [this.fine, this.clumps]) {
@@ -202,6 +209,8 @@ export class SnowTracks {
         (mask.image.data as Uint8Array)[tile] = MARK;
         mask.needsUpdate = true;
       }
+    }
+    for (const tile of tiles) {
       this.shapeTile(field, tile, quality.cells);
     }
     map.needsUpdate = true;
@@ -220,11 +229,15 @@ export class SnowTracks {
     const corners = (cells + 1) ** 2;
     const left = (tile % field.tiles) * field.tile - field.half;
     const top = Math.floor(tile / field.tiles) * field.tile - field.half;
+    // Where fine ground ends it returns to the coarse surface, or a gap would open.
+    const open = { left: !this.slots.has(tile - 1), right: !this.slots.has(tile + 1), top: !this.slots.has(tile - field.tiles), bottom: !this.slots.has(tile + field.tiles) };
     for (let corner = 0; corner < corners; corner += 1) {
-      const x = left + ((corner % (cells + 1)) / cells) * field.tile;
-      const z = top + (Math.floor(corner / (cells + 1)) / cells) * field.tile;
+      const [column, row] = [corner % (cells + 1), Math.floor(corner / (cells + 1))];
+      const x = left + (column / cells) * field.tile;
+      const z = top + (row / cells) * field.tile;
       const ground = this.floor.surfaceAt(x, z, normal);
-      positions.setXYZ(slot * corners + corner, x, ground + field.heightAt(x, z), z);
+      const joined = (column === 0 && open.left) || (column === cells && open.right) || (row === 0 && open.top) || (row === cells && open.bottom);
+      positions.setXYZ(slot * corners + corner, x, joined ? ground : ground + field.heightAt(x, z), z);
       normals.setXYZ(slot * corners + corner, normal.x, normal.y, normal.z);
     }
     for (const attribute of [positions, normals]) {

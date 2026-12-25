@@ -45,8 +45,8 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     mode: 'cluster',
     source: { pieces: ['crackedCliff', 'seaCliff', 'jaggedBoulder', 'splitBlocks', 'squareBlock', 'chunkStone', 'brokenStone'] },
     ambience: 'mountain-shade',
-    view: { azimuth: 58, elevation: 7, distance: 17, target: [1, 1.6, 6], fov: 45 },
-    snow: { kind: 'wet', tracks: 'wagon', tone: 0.82, fluff: 0.7, sparkle: 0.25, sheen: 0.2, trackDepth: 0.24, trackBearing: 74, trackAside: -0.78, trackBend: 0.3, rim: 1, clumps: 1, slush: 0.62 },
+    view: { azimuth: 284, elevation: 6, distance: 15.5, target: [0.4, 1.3, 8.2], fov: 45 },
+    snow: { kind: 'wet', tracks: 'wagon', tone: 0.82, fluff: 0.7, sparkle: 0.25, sheen: 0.2, trackDepth: 0.24, trackBearing: 256, trackAside: 0.255, trackBend: 0.2, rim: 1, clumps: 1, slush: 0.62 },
     floor: { ...DRIFTED_GROUND, relief: 0.7, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, windBearing: 318, drift: 0.7, driftReach: 2.5, cover: 0.8, growth: 'frost', trees: 0.45, treeStart: 1.1, treeBearing: 180, treeArc: 200, treeSnow: 0.6 },
     formation: { detail: 0.8 },
     scene: { size: 1.4 },
@@ -132,6 +132,7 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
       key: 'snow', apron: 'snow', relief: 0.7, normalStrength: 0.4, variation: 0.3, berm: 0.4, bermWidth: 1.2, blendHeight: 0.35, blendStrength: 1,
       occlusion: 0.35, brightness: 0.85, dunes: 4, duneLength: 38, duneSoftness: 0.8, windBearing: 304, drift: 0.8, driftReach: 3, scoop: 0.2, crust: 0.5
     },
+    view: { azimuth: 10, elevation: 9, distance: 13, target: [0, 1.5, 3], fov: 45 },
     snow: { kind: 'glacial', tone: 0.8, tracks: 'boots', trackDepth: 0.14, trackBearing: 12, trackAside: 0.05, clumps: 0.6 },
     seed: 4,
     stages: {
@@ -163,7 +164,8 @@ export const SNOW_PRESETS: readonly StonePreset[] = [
       cover: 1, growth: 'winter', dunes: 5, duneLength: 48, duneSoftness: 0.8, windBearing: 292, drift: 1, driftReach: 3.5, crust: 0.6,
       trees: 0.7, treeStart: 1.05, treeBearing: 180, treeArc: 200, treeSize: 1.2, treeSnow: 0.45
     },
-    snow: { kind: 'drifted', tone: 0.8, streaming: 0.15, tracks: 'hooves', trackDepth: 0.16, trackBearing: 16, trackAside: 0.08, trackBend: 0.5, clumps: 0.3 },
+    view: { azimuth: 14, elevation: 8, distance: 16, target: [0, 2.1, 5], fov: 45 },
+    snow: { kind: 'drifted', tone: 0.8, streaming: 0.15, tracks: 'hooves', trackDepth: 0.16, trackBearing: 16, trackAside: 0.08, trackBend: 0.5, clumps: 0.15 },
     seed: 7,
     stages: {
       texture: { enabled: true, params: { strength: 0.7, tint: 0, normalStrength: 1, size: 3.2, detail: 0.7 } },

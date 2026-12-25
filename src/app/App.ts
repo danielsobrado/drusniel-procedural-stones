@@ -37,6 +37,7 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { kinOf, skinOf } from '../mine/CliffInside';
+import { Footsteps } from '../snow/Footsteps';
 import { isLivelySnow } from '../snow/SnowSettings';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { MineSession } from '../mine/MineSession';
@@ -1229,7 +1230,12 @@ export class App {
     );
     this.walk = { mode, panel };
     this.renderer.scene.add(mode.group);
-    this.renderer.onUpdate((elapsed) => mode.update(elapsed));
+    const { floor: snowfield } = this.renderer;
+    const footsteps = new Footsteps((x, z) => snowfield.landAt(x, z), (step) => snowfield.tracks.tread(step));
+    this.renderer.onUpdate((elapsed) => {
+      mode.update(elapsed);
+      footsteps.follow(mode.walker);
+    });
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
     this.stageRadius = WALK_REACH / 4;
