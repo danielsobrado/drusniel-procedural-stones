@@ -37,7 +37,7 @@ w.shoot = (o: any) => {
   const camera = new THREE.PerspectiveCamera(o.fov, o.w / o.h, 0.05, 900);
   camera.position.set(...(o.eye as [number, number, number])); const target = new THREE.Vector3(...(o.at as [number, number, number]));
   if (o.confine) view.confine(camera.position, target);
-  camera.lookAt(target); camera.updateMatrixWorld();
+  camera.lookAt(target); camera.updateMatrixWorld(); view.flare(camera);
   const t = performance.now();
   const post = o.post as any;
   if (post) chain.render(renderer, scene, { camera, sun: view.sunDirection, light: new THREE.Color(...(o.shaftColor ?? [1, 0.7, 0.4])), distance: 8 }, post, planPost(post, true));

@@ -23,5 +23,7 @@ with sync_playwright() as p:
           s.camera.clearViewOffset();s.renderer.setSize(w,h,false);s.camera.aspect=w/h;s.camera.updateProjectionMatrix();s.controls.enableDamping=false;
           const out=js?await (new (Object.getPrototypeOf(async function(){}).constructor)('lab',js))(lab):null;
           s.tick();s.tick();return {url:s.renderer.domElement.toDataURL('image/png'),out,eye:s.camera.position.toArray(),fov:s.camera.fov,tris:s.renderer.info.render.triangles,calls:s.renderer.info.render.calls}}""",[int(j[1]),int(j[2]),j[4] if len(j)>4 else None])
+        if isinstance(r.get('out'),dict) and 'glb' in r['out']: open(j[0].replace('.png','.glb'),'wb').write(base64.b64decode(r['out'].pop('glb')))
+        for i,u in enumerate((r.get('out') or {}).pop('shots',[]) if isinstance(r.get('out'),dict) else []): Image.open(io.BytesIO(base64.b64decode(u.split(',')[1]))).convert('RGB').save(j[0].replace('.png',f'-{i}.png'))
         Image.open(io.BytesIO(base64.b64decode(r.pop('url').split(',')[1]))).convert('RGB').save(j[0]);print(j[0],round(t1-t,1),round(time.time()-t1,1),json.dumps(r),flush=True)
     b.close()

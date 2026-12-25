@@ -1,0 +1,24 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { STONE_PRESETS } from '../src/stones/presets';
+import { createRockRecipe } from '../src/library/presets';
+import { generateRockScene } from '../src/library/rockScene';
+it('prints', () => {
+  const out: Record<string, string> = {};
+  for (const { id, archetype } of STONE_PRESETS) {
+    if ((archetype as string) === 'ice-cave') continue;
+    try {
+      const recipe = createRockRecipe(id as never) as any;
+      const scene = generateRockScene({ ...recipe, source: { ...recipe.source, kind: 'procedural' } }, { detail: 0.6 });
+      const hash = createHash('sha1');
+      for (const part of scene.parts) {
+        const { mesh, surface, position, yaw, scale } = part as any;
+        for (const s of [mesh.positions, mesh.normals, mesh.indices, surface.colors, surface.moss, surface.wetness]) hash.update(Buffer.from(s.buffer, s.byteOffset, s.byteLength));
+        hash.update(JSON.stringify([position, yaw, scale]));
+      }
+      out[id] = `${scene.parts.length}:${hash.digest('hex')}`;
+    } catch (e) { out[id] = 'ERR ' + String(e).slice(0, 80); }
+    writeFileSync(process.env.FP_OUT!, JSON.stringify(out, null, 1));
+  }
+}, 1800000);
