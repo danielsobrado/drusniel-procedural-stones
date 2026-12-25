@@ -190,7 +190,10 @@ void main() {
   float path_ = exp(-dot(aside, aside) * 1.6);
   float glint = pow(clamp(0.5 + (a.y + b.y * 0.8 + c.y * 0.9) * 1.6, 0.0, 1.0), 5.0);
   if (uCaveFrozen > 0.0) {
-    float dusting = smoothstep(0.66, 0.74, caveNoise(p * vec2(0.6, 0.9) + 3.0) * 0.58 + caveNoise(p * 3.7) * 0.24 + caveNoise(p * 17.0) * 0.18 + 0.2 * smoothstep(0.12, 0.0, deep));
+    // Wind has drawn the snow out into thin tongues that come from the banks.
+    vec2 swept = vec2(p.x * 0.55 + p.y * 0.25, p.y * 1.5 - p.x * 0.3) + (vec2(caveNoise(p * 0.8), caveNoise(p * 0.8 + 9.0)) - 0.5) * 1.4;
+    float lying = caveNoise(swept) * 0.55 + caveNoise(swept * 3.1) * 0.27 + caveNoise(p * 11.0) * 0.1 + caveNoise(p * 60.0) * 0.08 + 0.34 * smoothstep(0.17, 0.0, deep);
+    float dusting = 0.4 * smoothstep(0.52, 0.72, lying) + 0.6 * smoothstep(0.62, 0.72, lying);
     color = mix(color, snowLight(vWorld, vec3(0.0, 1.0, 0.0), cameraPosition), dusting * uCaveFrozen * 0.85);
   }
   color += uCaveSunColor * sun * path_ * (0.1 + 2.6 * glint) * (0.4 + bounce) * (1.0 - 0.8 * uCaveFrozen);

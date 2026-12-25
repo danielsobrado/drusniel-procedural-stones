@@ -218,7 +218,7 @@ export class CaveShape {
     }
     const at = Math.floor(run);
     const top = Math.min(steps, Math.max(0, at + smooth(clamp01((run - at) / 0.16)))) * STEP_RISE + 0.03;
-    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z)) - 1.35 - (fieldNoise(x, y, z * 2, this.seed + 96) - 0.5) * 0.3, run - steps - 0.4);
+    return Math.max((y - top) * 0.8, Math.abs(x - this.middle(z) - (hash(at, 5, this.seed) - 0.5) * 0.5) - 1.25 - hash(at, 6, this.seed) * 0.5 - (fieldNoise(x * 1.6, y * 2, z * 1.6, this.seed + 96) - 0.5) * 0.7, run - steps - 0.4);
   }
 
   /** Half width and height of the vault. */

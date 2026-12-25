@@ -18,7 +18,9 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
     ambience: 'cave-golden',
     seed: 7,
-    formation: { caveFlutes: 1, caveMouth: 7.4, height: 4.4, caveLayers: 0.7, caveChambers: 1, caveBulges: 3 }
+    formation: { caveFlutes: 1, caveMouth: 7.4, height: 4.4, caveLayers: 0.7, caveChambers: 1, caveBulges: 3 },
+    light: { azimuth: 189 },
+    view: { azimuth: 10.8, elevation: -0.7, distance: 7, target: [-0.81, 1.48, -0.28], fov: 56 }
   },
   {
     ...CAVE,
@@ -64,7 +66,7 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     ambience: 'cave-overcast',
     seed: 31,
     light: { exposure: 1.45 },
-    formation: { height: 5.4, caveLength: 27, caveWidth: 13.5, caveMouth: 5.5, caveBend: 0.5, caveChambers: 1, caveBulges: 1, caveScallops: 1.2, caveScallopDepth: 0.2, caveRibs: 0.1, caveLayers: 2.6, caveIcicles: 0.8, caveRoof: 4.4, caveStream: 1.3, caveStones: 0.25, caveBlocks: 0.7, caveSpires: 7, caveSteps: 7, caveSnow: 0.85, caveFrozen: 1 },
+    formation: { caveFlutes: 0.5, height: 5.4, caveLength: 27, caveWidth: 13.5, caveMouth: 5.5, caveBend: 0.5, caveChambers: 1, caveBulges: 1, caveScallops: 1.2, caveScallopDepth: 0.2, caveRibs: 0.1, caveLayers: 1, caveIcicles: 0.8, caveRoof: 4.4, caveStream: 1.3, caveStones: 0.12, caveBlocks: 0.7, caveSpires: 7, caveSteps: 7, caveSnow: 0.85, caveFrozen: 1 },
     cave: { dirt: 0.15, frost: 0.5 },
     view: { azimuth: -7.3, elevation: 1.8, distance: 7, target: [-0.21, 1.88, -0.04], fov: 56 }
   },
@@ -76,7 +78,7 @@ export const CAVE_PRESETS: readonly StonePreset[] = [
     tags: ['formation', 'ice', 'cave', 'water', 'scene', 'world'],
     ambience: 'cave-overcast',
     seed: 52,
-    formation: { height: 5, caveLength: 26, caveWidth: 9.5, caveMouth: 6.2, caveBend: 0.7, caveChambers: 1, caveBulges: 3, caveScallops: 0.75, caveScallopDepth: 0.24, caveRibs: 0.1, caveLayers: 0.4, caveIcicles: 0.6, caveRoof: 5.5, caveStream: 2, caveStones: 0.15, caveBlocks: 0.4, caveTeeth: 9, cavePillars: 0 },
+    formation: { caveFlutes: 0.5, height: 5, caveLength: 26, caveWidth: 9.5, caveMouth: 6.2, caveBend: 0.7, caveChambers: 1, caveBulges: 3, caveScallops: 0.75, caveScallopDepth: 0.24, caveRibs: 0.1, caveLayers: 0.4, caveIcicles: 0.6, caveRoof: 5.5, caveStream: 2, caveStones: 0.15, caveBlocks: 0.4, caveTeeth: 9, cavePillars: 0 },
     cave: { dirt: 0.1, frost: 0.4, fibres: 1.6, depth: 0.9 },
     view: { azimuth: -1.8, elevation: -0.4, distance: 7, target: [-0.08, 1.45, -0.2], fov: 56 }
   }

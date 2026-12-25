@@ -390,7 +390,7 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   float finer = clamp(fwidth(strand.w) * 1.2, 0.03, 0.4);
   float crest = (0.55 * pow(smoothstep(0.75 + thin, 0.0, flute.w), 2.0) * step(0.0, flute.y) + 0.35 * smoothstep(0.07 + thin, 0.0, flute.w) + 0.45 * pow(smoothstep(0.7 + finer, 0.0, strand.w), 2.0) * step(0.0, strand.y) * strand.z * close) * fluted * smoothstep(0.25, 0.7, caveNoise(home.zy * 2.3 + home.x));
   // Under open sky the ice is flooded with daylight.
-  light += uCaveFlutes * uCaveRoof * vec3(0.35, 0.95, 1.05) * smoothstep(0.02, 0.3, here.w) * (0.35 + 0.65 * smoothstep(-0.6, 0.8, proud)) * 0.7;
+  light += uCaveFlutes * uCaveRoof * vec3(0.35, 0.95, 1.05) * smoothstep(0.0, 0.14, here.w) * (0.35 + 0.65 * smoothstep(-0.6, 0.8, proud)) * 0.7;
   // Old dense ice lets little through: whole stretches lie in the dark.
   float dense_ = uCaveFlutes * smoothstep(0.56, 0.78, caveNoise(vec2(home.z * 0.21 + 2.0, home.y * 0.3 + home.x * 0.17)) * 0.8 + broad * 0.3) * (1.0 - max(fresh, 0.0));
   light *= mix(vec3(1.0), vec3(0.22, 0.36, 0.5), dense_);
@@ -466,9 +466,10 @@ vec3 iceLight(vec3 p, vec3 home, vec3 face, vec3 eye, float proud, float broken,
   // Gold takes the place of the blue; laid over it, it would turn mauve.
   light = light * mix(vec3(1.0), vec3(0.85, 0.62, 0.22), min(warm * 1.4, 1.0)) + uCaveGlow * vec3(0.36, 0.33, 0.25) * warm * (0.35 + 1.1 * edgewise + 0.7 * smoothstep(-0.1, 0.8, proud));
   // Snow that has settled on ledges, thick at the back and frayed at the edge.
-  if (uCaveSnow > 0.0 || fresh < -0.5) {
+  if (uCaveSnow > 0.0 || fresh < -0.05) {
     float lies = face.y + (broad - 0.5) * 0.9 + (speck - 0.5) * 0.16;
-    float snow = fresh < -0.5 ? 1.0 : smoothstep(0.62, 0.74, lies) * smoothstep(0.0, 0.25, uCaveSnow);
+    float drifted = smoothstep(0.45, 0.6, -fresh + (broad - 0.5) * 0.7 + (speck - 0.5) * 0.12);
+    float snow = max(drifted, smoothstep(0.62, 0.74, lies) * smoothstep(0.0, 0.25, uCaveSnow));
     light = mix(light, snowLight(p, normalize(face + slope * 0.25), eye), snow);
   }
   return caveMist(light, eye, p);
@@ -533,8 +534,10 @@ float gravelHeight(vec2 p, out float name) {
   vec3 a = gravelAt(p / 0.1);
   vec3 b = gravelAt(p / 0.042 + 13.0);
   vec3 c = gravelAt(p / 0.019 + 5.0);
-  float big = a.x * step(0.76, a.y) * 0.036;
-  float mid = b.x * step(0.3, b.y) * 0.02;
+  // Coarse gravel lies in patches, with sand and grit between them.
+  float sorted = caveNoise(p * 0.75 + 3.0) * 0.7 + caveNoise(p * 2.6) * 0.3;
+  float big = a.x * step(1.06 - sorted * 0.62, a.y) * 0.04;
+  float mid = b.x * step(0.95 - sorted * 1.1, b.y) * 0.02;
   float small = c.x * 0.009;
   float height = max(big, max(mid, small));
   name = big >= height ? a.y : mid >= height ? b.y : c.y;
