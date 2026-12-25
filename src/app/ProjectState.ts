@@ -318,7 +318,7 @@ export function createDefaultProject(): ProjectState {
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
     post: tableDefaults<PostSettings>('post'),
     cave: { ...CAVE_LOOK },
-    sculpt: { active: false, tool: 'grab', symmetry: false },
+    sculpt: { active: false, tool: 'mass', symmetry: false },
     brush: tableDefaults<BrushSettings>('sculpt'),
     sculptLayer: null,
     walk: tableDefaults<WalkSettings>('walk'),

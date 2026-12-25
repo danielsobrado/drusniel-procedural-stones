@@ -165,7 +165,8 @@ function stageName(state: ProjectState): string {
 /** Whoever stands less than this above the ground stands on the ground, in metres. */
 const GROUND_REACH = 0.6;
 const CLUSTER_CLOSENESS = 2.3;
-const BRUSH_STEP = 0.05;
+/** Share by which a key changes the reach of the brush. */
+const BRUSH_STEP = 0.15;
 /** Builds spent on a wanted number of triangles, and how near is near enough. */
 const FIT_ATTEMPTS = 3;
 const FIT_TOLERANCE = 0.04;
@@ -275,7 +276,8 @@ export class App {
           draft.sculptLayer = layer;
         });
         this.committingStroke = false;
-      }
+      },
+      (reach) => this.setReach(reach)
     );
     this.mining = new MineSession({
       renderer: this.renderer,
@@ -1361,6 +1363,7 @@ export class App {
   }
 
   private toggleSculpt(): void {
+    this.sculptor.settle();
     this.mining.leave();
     if (this.state.state.mode !== 'single') {
       this.state.update('mode', (draft) => {
@@ -1857,10 +1860,13 @@ export class App {
   }
 
   private resizeBrush(direction: 1 | -1): void {
+    const { radius } = this.state.state.brush;
+    this.setReach(radius + direction * Math.max(LAB_CONFIG.sculpt.radius.step, radius * BRUSH_STEP));
+  }
+
+  private setReach(reach: number): void {
     const [size] = BRUSH_CONTROLS;
-    this.state.adjust('viewport', (draft) =>
-      size.write(draft, snapToRange(size.read(draft) + direction * BRUSH_STEP, size.range))
-    );
+    this.state.adjust('viewport', (draft) => size.write(draft, snapToRange(reach, size.range)));
   }
 
   private reroll(): void {

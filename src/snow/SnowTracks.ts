@@ -155,6 +155,11 @@ export class SnowTracks {
     this.show(Array.from({ length: field.tiles ** 2 }, (_, tile) => tile).filter((tile) => field.isMarked(tile)));
   }
 
+  /** How firmly the snow is pressed at a place, 0 to 1. */
+  public pressedAt(x: number, z: number): number {
+    return this.field?.pressAt(x, z) ?? 0;
+  }
+
   /** How deep a foot goes in, in metres; 0 where snow takes no marks. */
   public get depth(): number {
     return this.settings?.trackDepth ?? 0;

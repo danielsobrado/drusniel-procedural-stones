@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.11 and is deployed: snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.12 and is deployed: pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -33,6 +33,15 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
   (heights on the processor), `SnowTracks` (map, fine ground, lumps), `Powder` (plumes, sheets, puffs), `Footsteps`.
 - Fine ground replaces the coarse floor tile by tile; its borders return to the coarse surface, or gaps open.
 - Step `weather`, `powder` and the floor's wind by hand when filming; the first frames of a gust are empty.
+
+- Everybody stands on `FloorSystem.topAt`, the ground as drawn; walkers collide with `FloorSystem.solid`. The platform course alone has level ground.
+- The marked window of `TrackField` moves with the walker and keeps what leaves it. Fine ground goes to the tiles nearest to the walker.
+
+## Sculpting, where things are
+
+- `src/sculpt/SculptPull.ts`: lumps, centre of gravity and pulls, always worked out from the rock before the pull, so a changed reach can repeat it.
+- `src/engine/SculptHandles.ts`: dots and reach ring. Settings in `sculpting` of `interface.yaml`.
+- `src/mine/mineObstacle.ts` and `toolStrength.ts` decide what can be mined and with what.
 
 ## Owner's standing decisions
 

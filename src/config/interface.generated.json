@@ -8,6 +8,20 @@
     "randomSpread": 0.3,
     "tapTravel": 8
   },
+  "sculpting": {
+    "lumps": 6,
+    "dot": 20,
+    "gravity": 30,
+    "touch": 30,
+    "wheel": 0.0012,
+    "settle": 450,
+    "colors": {
+      "lump": "#ffe9a8",
+      "gravity": "#ff9f5a",
+      "held": "#ffffff",
+      "ring": "#ffe9a8"
+    }
+  },
   "sources": {
     "procedural": {
       "label": "Fully procedural",
@@ -379,7 +393,7 @@
       "grain": "Film grain"
     },
     "sculpt": {
-      "radius": "Size (m)",
+      "radius": "Reach (m)",
       "resolution": "Triangles"
     },
     "walk": {
@@ -409,6 +423,14 @@
         [
           "Sculpt",
           "One finger on the stone; two fingers still move the camera"
+        ],
+        [
+          "Pull a mass, or the centre of gravity",
+          "Drag its dot, with Masses"
+        ],
+        [
+          "Change the reach",
+          "Drag the dot on the ring. The last pull follows"
         ],
         [
           "Change a value",
@@ -444,8 +466,8 @@
           "E"
         ],
         [
-          "Brush size",
-          "[ and ]"
+          "Reach",
+          "[ and ], Shift and wheel, or the wheel while pulling"
         ],
         [
           "Frame the stone",

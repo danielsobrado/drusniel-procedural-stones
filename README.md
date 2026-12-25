@@ -28,6 +28,16 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.12 pulling masses, and a quicker Lab
+
+- **Masses:** the new first tool of Sculpt puts a dot on each lump of a rock and a larger one on its centre of gravity. Pull a lump and it moves as a whole; pull the centre and the rock leans, rises or settles while its foot and its volume stay.
+- **Reach:** a ring shows how far a pull goes. Drag its dot, turn the wheel or move the bar, up to 5 metres; the last pull is made again with the new reach.
+- **Walking on what you see:** walkers, villagers and the scale figure stand on the drifts as drawn, and tracks in the snow follow the walker as far as he goes.
+- **Presets on stage:** tap the name at the top left for every preset, by world.
+- **Mine** and its tools are dimmed where they cannot work. The tooltip, or a tap, says why.
+
+![V0.12: tracks over a drift, the preset menu, a boulder with its masses, and the same boulder raised by its centre of gravity](docs/images/v0-12-showcase.jpg)
+
 ## V0.11 living snow
 
 - **Six kinds of snow** under Floor: fresh powder, wind-carved, old crust, wet, glacier snow, and the plain white cover of before. Fluffiness, blue light within, lumps, pillows, wind ridges, glitter, glaze and snow blowing over the ground are sliders, and snow on the rocks follows.

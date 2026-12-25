@@ -1,10 +1,12 @@
 import type { ProjectState } from '../app/ProjectState';
 import { startingPoint } from '../app/PresetDraft';
-import { SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
+import { isDragTool, SCULPT_TOOLS, type SculptTool } from '../sculpt/SculptBrush';
 import { escapeHtml } from '../utils/html';
 import { icon, isIconName } from './icons';
 import { BRUSH_CONTROLS, type RangeControl } from './ParameterCatalog';
 import { scrubField, ScrubFields, syncScrubField } from './ScrubFields';
+
+const STRENGTH = 'brush.strength';
 
 export interface SculptBarCallbacks {
   onTool(tool: SculptTool): void;
@@ -68,6 +70,8 @@ export class SculptBar {
       const field = this.bar.querySelector<HTMLElement>(`[data-field="${control.id}"]`);
       if (field !== null) {
         syncScrubField(field, control, control.read(state), control.read(start));
+        // A pull goes as far as the pointer, and a single vertex has no surroundings.
+        field.hidden = control.id === STRENGTH ? isDragTool(tool) : tool === 'vertex';
       }
     }
   }

@@ -1992,7 +1992,7 @@
   "sculpt": {
     "radius": {
       "min": 0.02,
-      "max": 1.5,
+      "max": 5,
       "step": 0.01,
       "default": 0.3
     },

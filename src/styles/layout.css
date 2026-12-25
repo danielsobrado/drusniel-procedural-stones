@@ -279,8 +279,8 @@
 .sculpt-settings { display: flex; gap: 6px; align-items: center; padding: 8px 8px 0; }
 .sculpt-settings .field { flex: 1; min-width: 0; margin: 0; }
 .sculpt-actions { display: flex; gap: 6px; align-items: center; }
-.sculpt-tools { display: flex; padding: 4px; }
-.sculpt-tools .tab { height: 52px; }
+.sculpt-tools { display: flex; overflow-x: auto; padding: 4px; }
+.sculpt-tools .tab { min-width: 54px; height: 52px; }
 
 .rock-bar {
   position: absolute;
