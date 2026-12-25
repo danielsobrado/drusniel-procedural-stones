@@ -26,6 +26,7 @@ export interface LabConfig {
   readonly pieces: Record<string, ControlRange>;
   readonly field: Record<string, ControlRange>;
   readonly floor: Record<string, ControlRange>;
+  readonly snow: Record<string, ControlRange>;
   readonly light: Record<string, ControlRange>;
   readonly weather: Record<string, ControlRange>;
   readonly post: Record<string, ControlRange>;
@@ -93,6 +94,7 @@ function parseLabConfig(source: unknown): LabConfig {
     pieces: asRangeMap(raw.pieces, 'pieces'),
     field: asRangeMap(raw.field, 'field'),
     floor: asRangeMap(raw.floor, 'floor'),
+    snow: asRangeMap(raw.snow, 'snow'),
     light: asRangeMap(raw.light, 'light'),
     weather: asRangeMap(raw.weather, 'weather'),
     post: asRangeMap(raw.post, 'post'),

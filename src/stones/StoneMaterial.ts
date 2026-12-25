@@ -40,10 +40,11 @@ export function stoneMaterialSignature({
   rich,
   sheets,
   material,
-  cave
+  cave,
+  snowLight
 }: StoneAppearance): string {
   const surface = stages.filter(({ kind, enabled }) => enabled && SURFACE_STAGES.has(kind));
-  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material, ...(cave ? ['cave'] : [])]);
+  return JSON.stringify([surface, textureKey, style, bands, debugView, maxSlope, rich, sheets, material, ...(cave ? ['cave'] : []), ...(snowLight ? ['snow'] : [])]);
 }
 
 export function stoneShaderConfig(stages: readonly StoneStage[]): WorldConfig {

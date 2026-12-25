@@ -303,6 +303,32 @@ floor:
   treeArc: { min: 10, max: 360, step: 1, default: 200 }
   treeSnow: { min: 0, max: 1, step: 0.01, default: 0 }
 
+# Snow on the ground and on the ledges, for every kind but the plain one; config/snow.yaml has the kinds.
+snow:
+  tone: { min: 0.4, max: 1, step: 0.01, default: 0.86 }
+  fluff: { min: 0, max: 1, step: 0.01, default: 0.8 }
+  glow: { min: 0, max: 1.5, step: 0.01, default: 0.6 }
+  glowHue: { min: 180, max: 250, step: 1, default: 214 }
+  grain: { min: 0, max: 1.5, step: 0.01, default: 0.5 }
+  grainSize: { min: 0.02, max: 0.5, step: 0.01, default: 0.1 }
+  swell: { min: 0, max: 1.5, step: 0.01, default: 0.4 }
+  carve: { min: 0, max: 1.5, step: 0.01, default: 0 }
+  carveSize: { min: 0.3, max: 5, step: 0.05, default: 1.4 }
+  sparkle: { min: 0, max: 1.5, step: 0.01, default: 0.5 }
+  sparkleSize: { min: 0.5, max: 3, step: 0.05, default: 1 }
+  sheen: { min: 0, max: 1, step: 0.01, default: 0 }
+  streaming: { min: 0, max: 1, step: 0.01, default: 0 }
+  trails: { min: 0, max: 3, step: 1, default: 1 }
+  trackDepth: { min: 0.02, max: 0.45, step: 0.01, default: 0.14 }
+  trackBearing: { min: 0, max: 360, step: 1, default: 20 }
+  trackAside: { min: -1.5, max: 1.5, step: 0.01, default: 0.35 }
+  trackBend: { min: 0, max: 1, step: 0.01, default: 0.4 }
+  rim: { min: 0, max: 1.5, step: 0.01, default: 0.7 }
+  clumps: { min: 0, max: 1.5, step: 0.01, default: 0.6 }
+  slush: { min: 0, max: 1, step: 0.01, default: 0 }
+  snowedIn: { min: 0, max: 1, step: 0.01, default: 0.1 }
+  trackSeed: { min: 0, max: 999, step: 1, default: 1 }
+
 light:
   azimuth: { min: 0, max: 360, step: 1, default: 300 }
   elevation: { min: 3, max: 90, step: 1, default: 46 }
@@ -335,6 +361,7 @@ weather:
   speed: { min: 0, max: 4, step: 0.05, default: 1 }
   wind: { min: 0, max: 4, step: 0.05, default: 0.4 }
   sway: { min: 0, max: 1, step: 0.01, default: 0.4 }
+  powder: { min: 0, max: 1, step: 0.01, default: 0 }
 
 # Effects on the finished picture; these defaults leave it untouched.
 post:
@@ -389,6 +416,7 @@ paths:
   homeSize: { min: 0.7, max: 1.5, step: 0.01, default: 1 }
   lights: { min: 0, max: 1, step: 0.01, default: 0.7 }
   villagers: { min: 0, max: 12, step: 1, default: 0 }
+  snowed: { min: 0, max: 1, step: 0.01, default: 0 }
 
 # Ore in rock with a material; config/materials.yaml has the materials.
 material:

@@ -43,6 +43,8 @@ export interface HomePlan {
   readonly wide: number;
   readonly deep: number;
   readonly walls: number;
+  /** Snow on the roof, 0 to 1. */
+  readonly snowed: number;
   readonly seed: number;
   readonly openings: readonly Opening[];
   /** Trail it belongs to, and the index of the point on it that the door looks to. */
@@ -60,6 +62,7 @@ interface Frame {
   readonly deep: number;
   readonly walls: number;
   readonly openings: readonly Opening[];
+  readonly snowed: number;
 }
 
 /** Into the wall's own axes: along it, up, and outwards. */
@@ -167,7 +170,7 @@ function jar({ build, random }: Frame, x: number, z: number, size: number): void
 
 /** A stone hut under hides, with snow lying on them. */
 function snowHut(frame: Frame): void {
-  const { build, random, wide, deep, walls, openings } = frame;
+  const { build, random, wide, deep, walls, openings, snowed } = frame;
   const { styles, masonry } = SETTLEMENT_CONFIG.homes;
   const { pitch, eaves, batter } = styles.snow;
   const [x1, z1] = [wide / 2, deep / 2];
@@ -200,11 +203,12 @@ function snowHut(frame: Frame): void {
     const wave = random.range(0, 6);
     const lie = slope(side, 0);
     build.sheet((u, v) => {
-      const reach = v * (edge + Math.sin(u * 7 + wave) * 0.07 + Math.sin(u * 17 + wave) * 0.03);
+      const reach = v * (Math.min(1.04, edge + snowed * 0.3) + Math.sin(u * 7 + wave) * 0.07 + Math.sin(u * 17 + wave) * 0.03);
       const rim = Math.min(1, v === 0 ? 1 : (1 - v) * 6, u * 9 + 0.12, (1 - u) * 9 + 0.12);
       const [x, y, z] = lie(0.02 + u * 0.96, reach);
-      return [x, y + 0.035 + 0.17 * Math.sqrt(Math.max(0, rim)) * (0.8 + 0.2 * Math.sin(u * 11 + v * 5)), z];
-    }, 14, 7, 0.1, 'snow');
+      const lumps = 1 + snowed * (0.16 * Math.sin(u * 6.3 + wave) + 0.1 * Math.sin(v * 7 + u * 13 + wave));
+      return [x, y + 0.035 + (0.17 + snowed * 0.3) * lumps * Math.sqrt(Math.max(0, rim)) * (0.8 + 0.2 * Math.sin(u * 11 + v * 5)), z];
+    }, snowed > 0 ? 24 : 14, snowed > 0 ? 12 : 7, 0.1 + snowed * 0.12, 'snow');
   }
   // Rafters cross above the ridge at both ends.
   for (const end of [-1, 1]) {
@@ -405,7 +409,7 @@ function logHouse(frame: Frame): void {
 const BUILDERS: Readonly<Record<HomeStyle, (frame: Frame) => void>> = { snow: snowHut, desert: mudHouse, valley: logHouse };
 
 /** Decide everything about the home for a site but its mesh. */
-export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number): HomePlan {
+export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: number, snowed = 0): HomePlan {
   const { site: ground, styles, door } = SETTLEMENT_CONFIG.homes;
   const form = styles[style];
   const random = StoneRandom.fromSeed(seed).fork(`home:${index}`);
@@ -423,7 +427,7 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   const placed = ([px, py, pz]: Vector): Vector => [x + (px * cos + pz * sin) * size, y + py * size, z + (pz * cos - px * sin) * size];
   return {
-    x, y, z, yaw, size, style, wide, deep, walls, openings,
+    x, y, z, yaw, size, style, wide, deep, walls, openings, snowed,
     seed: random.integer(0, SEED_LIMIT),
     trail: site.trail,
     point: site.point,
@@ -439,9 +443,9 @@ export function planHome(site: HomeSite, index: number, style: HomeStyle, seed: 
 
 /** The mesh of a home in the scene's space; `detail` scales its density. */
 export function meshHome(plan: HomePlan, detail: number): HomeMesh {
-  const { style, wide, deep, walls, openings, seed } = plan;
+  const { style, wide, deep, walls, openings, seed, snowed } = plan;
   const random = StoneRandom.fromSeed(seed);
   const build = new HomeBuilder(random.fork('wear'), detail, seed);
-  BUILDERS[style]({ build, random: random.fork('build'), wide, deep, walls, openings });
+  BUILDERS[style]({ build, random: random.fork('build'), wide, deep, walls, openings, snowed });
   return build.finish([plan.x, plan.y, plan.z], plan.yaw, plan.size);
 }

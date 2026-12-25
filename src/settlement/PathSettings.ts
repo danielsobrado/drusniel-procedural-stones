@@ -26,6 +26,8 @@ export interface PathNumbers {
   readonly homeSize: number;
   readonly lights: number;
   readonly villagers: number;
+  /** Snow piled on roofs, against walls and over trodden ground. */
+  readonly snowed: number;
 }
 
 export interface PathSettings extends PathNumbers {

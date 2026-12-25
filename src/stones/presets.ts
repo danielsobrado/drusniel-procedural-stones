@@ -7,6 +7,7 @@ import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { LevelSpec } from './DetailLevels';
 import type { MaterialSettings } from '../mining/MaterialSettings';
 import type { SceneSettings } from './SceneSize';
+import type { SnowSettings } from '../snow/SnowSettings';
 import type { PathSettings } from '../settlement/PathSettings';
 import type { RockSource } from './RockSource';
 import type { StoneStageKind } from './StoneStages';
@@ -14,7 +15,7 @@ import { DESERT_PRESETS } from './presets/desert';
 import { MINING_PRESETS } from './presets/mining';
 import { CAVE_PRESETS } from './presets/caves';
 import { HAMLET_PRESETS } from './presets/hamlets';
-import { SNOW_PRESETS } from './presets/snow';
+import { SNOW_COVER_PRESETS, SNOW_PRESETS } from './presets/snow';
 import { WORLD_PRESETS } from './presets/worlds';
 
 export interface StonePresetStageOverride {
@@ -34,11 +35,13 @@ export interface StonePreset {
   readonly textureKey?: RockTextureKey;
   /** Floor surfaces the Lab shows the stone on. */
   readonly floor?: Readonly<Record<string, string | number>>;
+  /** Kind of snow and what has gone through it; the plain cover when absent. */
+  readonly snow?: Readonly<Partial<SnowSettings>>;
   readonly look?: StoneStyle;
   readonly backdrop?: string;
   /** Land on the horizon; the backdrop's own when absent. */
   readonly skyline?: string;
-  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost';
+  readonly environment?: 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost' | 'winter';
   /** Sky map behind and over the stone. */
   readonly sky?: string;
   /** Named sky, light, weather and picture effects; whatever else the preset sets goes on top. */
@@ -478,6 +481,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
     paletteKey: 'alpineSlate',
     textureKey: 'slateCliff',
     floor: { key: 'snow', apron: 'gravel' },
+    snow: { kind: 'powder', tone: 0.72, tracks: 'paws', trackDepth: 0.07, trackBearing: 40, trackAside: 0.5, clumps: 0 },
     seed: 0,
     stages: {
       texture: { enabled: true },
@@ -611,6 +615,7 @@ export const STONE_PRESETS: readonly StonePreset[] = [
   ...DESERT_PRESETS,
   ...MINING_PRESETS,
   ...WORLD_PRESETS,
+  ...SNOW_COVER_PRESETS,
   ...SNOW_PRESETS,
   ...HAMLET_PRESETS,
   ...CAVE_PRESETS

@@ -9,7 +9,7 @@ worlds:
     presets: [moss-terrace, amber-valley, hero-cliff, mossy-ledges, moorland-tor, moss-blanket, mossy-river-boulder, lichen-garden, capstone-outcrop]
   - label: Alpine and snow
     description: Frost-split granite under snow and cold light.
-    presets: [frozen-shore, glacier-field, high-country, snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
+    presets: [sunrise-drift, powder-ridge, snowbound-road, whiteout, frozen-shore, glacier-field, high-country, snow-pass, winter-crag, frost-massif, alpine-granite-block, spire-group, quartz-granite, granite-shard]
   - label: Ice caves
     description: Tunnels melted through a glacier, lit through the ice.
     presets: [blue-tunnel, crystal-skylight, dirty-ice-gallery, pillared-ice-hall, snowy-ice-hall, flooded-ice-tunnel]

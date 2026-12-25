@@ -17,6 +17,7 @@ export const WORLD_PRESETS: readonly StonePreset[] = [
     sky: 'night',
     light: { azimuth: 326, elevation: 32, sun: 1.4, ambient: 2.1, sky: 1.2, exposure: 1.05, air: 0.5, airStart: 0.9, airGround: 0.5, airGlow: 0.3, veil: 0.35, veilStart: 1.1, veilGround: 0.4, rim: 0.4 },
     floor: { key: 'snow', apron: 'snow', relief: 0.5, berm: 0.45, bermWidth: 1.4, blendHeight: 0.35, blendStrength: 0.95, occlusion: 0.4, brightness: 0.72, cover: 0.9, growth: 'frost', hills: 0, windBearing: 318, drift: 0.7, driftReach: 2.5, scoop: 0.35, scoopWidth: 0.7, crust: 0.8 },
+    snow: { kind: 'crusted', tone: 0.84, glow: 0.7, tracks: 'party', trackDepth: 0.16, trackBearing: 10, trackAside: -0.1, clumps: 0.7 },
     seed: 3,
     valueScale: 1.3,
     stages: {

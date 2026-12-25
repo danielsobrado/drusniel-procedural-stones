@@ -1,0 +1,108 @@
+# Kinds of snow and what has gone through it. Lengths in metres.
+
+# A kind fills the sliders of the `snow` section of lab.yaml; what it leaves out returns to its default.
+# `plain` is the flat white cover without any of the effects below.
+kinds:
+  plain: { label: Plain white }
+  powder:
+    label: Fresh powder
+    settings: { tone: 0.9, fluff: 1, glow: 0.7, grain: 0.55, grainSize: 0.12, swell: 0.6, carve: 0.08, sparkle: 0.7, sheen: 0 }
+  drifted:
+    label: Wind-carved
+    settings: { tone: 0.86, fluff: 0.8, glow: 0.65, grain: 0.4, grainSize: 0.08, swell: 0.35, carve: 0.85, carveSize: 1.5, sparkle: 0.5, sheen: 0.12, streaming: 0.35 }
+  crusted:
+    label: Old crust
+    settings: { tone: 0.78, fluff: 0.45, glow: 0.5, grain: 0.75, grainSize: 0.05, swell: 0.4, carve: 0.45, carveSize: 0.9, sparkle: 0.35, sheen: 0.4 }
+  wet:
+    label: Wet and heavy
+    settings: { tone: 0.68, fluff: 0.2, glow: 0.8, grain: 0.7, grainSize: 0.16, swell: 0.7, carve: 0, sparkle: 0.05, sheen: 0.7, slush: 0.7 }
+  glacial:
+    label: Glacier snow
+    settings: { tone: 0.84, fluff: 0.7, glow: 1.2, glowHue: 212, grain: 0.45, grainSize: 0.1, swell: 0.5, carve: 0.5, carveSize: 1.8, sparkle: 0.8, sheen: 0.2, streaming: 0.2 }
+
+# Colours in linear light: dry snow, snow pressed down, soaked slush, and the ground beneath it.
+colors:
+  dry: [0.93, 0.965, 1]
+  pressed: [0.7, 0.79, 0.9]
+  slush: [0.3, 0.35, 0.41]
+  soil: [0.07, 0.072, 0.08]
+
+# What left its marks.
+#   print: outline of one step, as circles [along, aside, radius]; stride and gauge: distance between steps and between sides;
+#   gait: feet that take turns; ruts: grooves [aside, half width, depth share]; tread: width of a trampled bed.
+tracks:
+  none: { label: Untouched }
+  boots:
+    label: Footprints
+    gait: 2
+    stride: 0.72
+    gauge: 0.2
+    print: [[0.09, 0, 0.055], [0.05, 0, 0.058], [0, 0, 0.045], [-0.06, 0, 0.042], [-0.1, 0, 0.044]]
+  party:
+    label: Several people
+    parallel: 3
+    spread: 0.75
+    gait: 2
+    stride: 0.7
+    gauge: 0.2
+    print: [[0.09, 0, 0.055], [0.05, 0, 0.058], [0, 0, 0.045], [-0.06, 0, 0.042], [-0.1, 0, 0.044]]
+  hooves:
+    label: Horse
+    gait: 4
+    stride: 0.62
+    gauge: 0.26
+    print: [[0.03, 0, 0.07], [-0.035, 0.03, 0.05], [-0.035, -0.03, 0.05]]
+  paws:
+    label: Wolf
+    gait: 2
+    stride: 0.42
+    gauge: 0.1
+    print: [[0.045, 0.02, 0.022], [0.045, -0.02, 0.022], [0.025, 0.045, 0.02], [0.025, -0.045, 0.02], [-0.02, 0, 0.038]]
+  sledge:
+    label: Sledge
+    ruts: [[-0.38, 0.055, 0.6], [0.38, 0.055, 0.6]]
+    parallel: 1
+    gait: 2
+    stride: 0.66
+    gauge: 0.2
+    print: [[0.09, 0, 0.055], [0.05, 0, 0.058], [0, 0, 0.045], [-0.06, 0, 0.042], [-0.1, 0, 0.044]]
+  wagon:
+    label: Wagon road
+    tread: 0.95
+    ruts: [[-0.72, 0.1, 1], [0.72, 0.1, 1]]
+    gait: 4
+    stride: 0.55
+    gauge: 0.3
+    print: [[0.03, 0, 0.07], [-0.035, 0.03, 0.05], [-0.035, -0.03, 0.05]]
+  trench:
+    label: Waded trench
+    tread: 0.34
+    gait: 2
+    stride: 0.55
+    gauge: 0.24
+    print: [[0.1, 0, 0.075], [0, 0, 0.07], [-0.1, 0, 0.065]]
+
+# How the marks are kept and drawn. Lengths in metres.
+#   half: half width of the area that can take marks, in scene radii and within limits;
+#   tile: side of a patch of fine ground; clear: room a trail keeps from rock; dry: height over water at which it ends.
+field:
+  half: { reach: 1.9, limits: [10, 26] }
+  tile: 0.8
+  clear: 0.55
+  dry: 0.12
+  rimWidth: 0.075
+  stepReach: 0.16
+  quality:
+    high: { texels: 2048, cells: 12, tiles: 190, clumps: 300, octaves: 3 }
+    medium: { texels: 1024, cells: 9, tiles: 120, clumps: 140, octaves: 2 }
+    low: { texels: 1024, cells: 6, tiles: 60, clumps: 50, octaves: 1 }
+
+# Lumps thrown up beside a trail: smallest and largest radius, and how far they roll.
+clumps: { size: [0.018, 0.085], scatter: 0.42, facets: 1 }
+
+# Snow dust in the wind and from feet.
+#   most: clouds in the air by quality; size: a cloud as it leaves and as it fades, in metres; glow: light sent on when looking into the sun;
+#   kicks: puffs from feet at once; puffs: clouds to a step; kickLife: seconds a puff lasts.
+powder: { most: { high: 620, low: 170 }, size: [0.3, 1.7], glow: 1, kicks: 60, puffs: 6, kickLife: 1.1 }
+# How a walker wades: share of the depth it sinks by, and the depth from which feet drag a furrow, in metres.
+wade: { sink: 0.75, furrow: 0.12, share: 0.6, width: 0.065 }

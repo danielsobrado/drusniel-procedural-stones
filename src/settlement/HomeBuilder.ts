@@ -11,6 +11,8 @@ export type Distance = (x: number, y: number, z: number) => number;
 /** Triangles of a home with a colour per vertex. */
 export interface HomeMesh extends CreasedMesh {
   readonly colours: Float32Array;
+  /** 1 where snow lies, 0 elsewhere. */
+  readonly snowy: Float32Array;
 }
 
 const SMOOTH = Math.cos((38 * Math.PI) / 180);
@@ -240,7 +242,7 @@ export class HomeBuilder {
     const { colours } = SETTLEMENT_CONFIG.homes;
     const count = this.parts.reduce((sum, { mesh }) => sum + mesh.positions.length / 3, 0);
     const [positions, normals, tints] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count * 3)];
-    const [ridge, crease] = [new Float32Array(count), new Float32Array(count)];
+    const [ridge, crease, snowy] = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
     const indices: number[] = [];
     const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
     let first = 0;
@@ -258,6 +260,7 @@ export class HomeBuilder {
         const light = shade * (1 + patch * 0.45) * (material === 'snow' ? 1 : foot) * (1 + mesh.ridge[vertex] * 0.35) * (1 - mesh.crease[vertex] * 0.35);
         tints.set(colours[material].map((channel) => Math.min(0.95, channel * light)), to);
       }
+      snowy.fill(material === 'snow' ? 1 : 0, first, first + vertices);
       ridge.set(mesh.ridge, first);
       crease.set(mesh.crease, first);
       for (let corner = 0; corner < mesh.indices.length; corner += 1) {
@@ -265,6 +268,6 @@ export class HomeBuilder {
       }
       first += vertices;
     }
-    return { positions, normals, indices, ridge, crease, colours: tints };
+    return { positions, normals, indices, ridge, crease, snowy, colours: tints };
   }
 }

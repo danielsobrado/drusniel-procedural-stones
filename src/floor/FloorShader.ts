@@ -1,4 +1,5 @@
 import { DUNE_SHADER } from './Dunes';
+import { FLOOR_SNOW_COLOR, FLOOR_SNOW_COMMON, FLOOR_SNOW_START } from '../snow/floorSnow';
 
 /** Floor surface: anti-tiled maps, a second surface around stones, wetness and snow. */
 
@@ -44,6 +45,7 @@ varying vec3 vFloorNormal;
 
 float floorRoughness = 0.95;
 vec3 floorTilt = vec3(0.0);
+float floorBankWet = 0.0;
 
 float floorHash(vec2 p) {
   vec3 q = fract(p.xyx * 0.1031);
@@ -110,10 +112,11 @@ vec2 duneSlope(vec2 point) {
   ) / reach;
 }
 
-const vec3 FLOOR_SNOW_COLOR = vec3(0.8, 0.86, 0.92);
-`;
+const vec3 FLOOR_SNOW_WHITE = vec3(0.8, 0.86, 0.92);
+${FLOOR_SNOW_COMMON}`;
 
 export const FLOOR_COLOR = `
+${FLOOR_SNOW_START}
 vec2 floorUv = vFloorPosition.xz / uFloorTile;
 vec2 floorFieldUv = vFloorPosition.xz / (2.0 * uFloorExtent) + 0.5;
 float floorInside = step(max(abs(floorFieldUv.x - 0.5), abs(floorFieldUv.y - 0.5)), 0.5);
@@ -205,7 +208,7 @@ float floorSnow = smoothstep(
   0.2,
   uFloorSnow * 1.45 - floorArm.b * 0.35 - floorMacro * 0.45 - (1.0 - vFloorNormal.y) * 1.4
 ) * step(0.001, uFloorSnow);
-floorColor = mix(floorColor, FLOOR_SNOW_COLOR, floorSnow);
+floorColor = mix(floorColor, FLOOR_SNOW_WHITE, floorSnow);
 floorRoughness = mix(floorRoughness, 0.75, floorSnow);
 floorSlope *= 1.0 - floorSnow * 0.8;
 
@@ -245,12 +248,13 @@ if (uFloorShore.x > 0.0) {
   vec3 shoreBed = vec3(0.05, 0.06, 0.065) * (0.6 + 0.8 * floorNoise(vFloorPosition.xz * vec2(9.0, 14.0)));
   floorColor = mix(floorColor, shoreBed, shoreWet * 0.92);
   floorRoughness = mix(floorRoughness, 0.45, shoreWet);
+  floorBankWet = shoreWet;
 }
 floorTilt = vec3(floorSlope.x, 0.0, -floorSlope.y) * uFloorNormalStrength + floorRipple;
 float floorAway = smoothstep(uFloorShade.y, uFloorShade.z, length(vFloorPosition.xz));
 diffuseColor.rgb = floorColor * uFloorBrightness *
   (1.0 - uFloorShade.x * floorAway * (1.0 - uFloorShade.w));
-`;
+${FLOOR_SNOW_COLOR}`;
 
 export const FLOOR_NORMAL = `
 if (uFloorDunes.x > 0.0) {

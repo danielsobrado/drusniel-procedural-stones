@@ -3,6 +3,7 @@ import type { StoneSheeting } from './StoneSheeting';
 import { STONE_PATINA_COMMON, stonePatinaUniforms, type StoneCarpet, type StonePatina } from './StonePatinaShader';
 import { stoneOreDefines, stoneOreUniforms, type StoneOre } from './StoneOreShader';
 import { isPhysicalStyle, type StoneStyle } from './StoneStyle';
+import { SNOW_COMMON } from '../../snow/snowShader';
 
 export { isPhysicalStyle, STONE_STYLES, type StoneStyle } from './StoneStyle';
 
@@ -106,6 +107,8 @@ export interface StoneLayers {
   readonly ice?: StoneIce;
   readonly dust?: StoneDust;
   readonly snow?: StoneSnow;
+  /** Uniforms of snow with a light and grain of its own; matte white when absent. */
+  readonly snowLight?: Readonly<Record<string, THREE.IUniform>>;
   readonly ore?: StoneOre;
   /** Uniforms shared with the floor the stone stands on. */
   readonly floor?: Readonly<Record<string, THREE.IUniform>>;
@@ -255,6 +258,11 @@ vec3 stoneFloorColor() {
 #endif
 #if STONE_DEBUG == 9
 uniform float uStoneWalkableUp;
+#endif
+#ifdef STONE_SNOW_LIGHT
+${SNOW_COMMON}
+uniform vec2 uFloorIsSnow;
+vec3 stoneSnowTilt = vec3(0.0);
 #endif
 `;
 
@@ -500,6 +508,10 @@ export const STONE_COVER_COLOR = `
   float stoneGrip = clamp(dot(diffuseColor.rgb, STONE_LUMA) * 3.2 + 0.45, 0.72, 1.28);
   diffuseColor.rgb = mix(diffuseColor.rgb, stoneFloorColor() * stoneGrip, floorCoat);
   stoneRoughness = mix(stoneRoughness, 0.95, floorCoat);
+  #ifdef STONE_SNOW_LIGHT
+    snowShare = floorCoat * uFloorIsSnow.x;
+    diffuseColor.rgb = mix(diffuseColor.rgb, snowColor(vStoneWorldPosition), snowShare);
+  #endif
   float floorShade = (1.0 - smoothstep(0.0, 0.55, floorAbove)) * floorInside;
   diffuseColor.rgb *= 1.0 - floorShade * uFloorOcclusion * 0.6;
 }
@@ -557,7 +569,14 @@ export const STONE_COVER_COLOR = `
   }
   #endif
   // Feet keep trodden ground clear.
-  snowCap *= 1.0 - 0.94 * step(vStoneMantle, -2.5);
+  float snowTrodden = step(vStoneMantle, -2.5);
+  #ifdef STONE_SNOW_LIGHT
+    // Or, where snow packs down, press it firm.
+    snowCap = mix(snowCap, 0.62 + 0.3 * smoothstep(0.3, 0.7, stoneNoise3(vStoneWorldPosition * 1.7)), snowTrodden);
+    snowPress = snowTrodden;
+  #else
+    snowCap *= 1.0 - 0.94 * snowTrodden;
+  #endif
   float snowLevel = clamp(vStoneGrowthPosition.y, 0.0, 1.0);
   float snowSkirtTop = max(
     0.001,
@@ -572,16 +591,34 @@ export const STONE_COVER_COLOR = `
     snowCrack = 0.0;
   #endif
   float snow = clamp(max(max(snowCap, snowSkirt), snowCrack), 0.0, 1.0);
-  vec3 snowColor = STONE_SNOW_COLOR;
-  #ifdef STONE_SNOW_TATTER
-    snowColor *= mix(vec3(1.0), vec3(0.72, 0.79, 0.9), snowShade);
-    snowColor *= mix(vec3(0.62, 0.72, 0.88), vec3(1.0), smoothstep(-0.2, 0.6, stoneUp));
+  #ifdef STONE_SNOW_LIGHT
+    vec3 snowTone = snowColor(vStoneWorldPosition);
+  #else
+    vec3 snowTone = STONE_SNOW_COLOR;
   #endif
-  diffuseColor.rgb = mix(diffuseColor.rgb, snowColor, snow);
+  #ifdef STONE_SNOW_TATTER
+    snowTone *= mix(vec3(1.0), vec3(0.72, 0.79, 0.9), snowShade);
+    snowTone *= mix(vec3(0.62, 0.72, 0.88), vec3(1.0), smoothstep(-0.2, 0.6, stoneUp));
+  #endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, snowTone, snow);
   stoneRoughness = mix(stoneRoughness, 0.72, snow);
   stoneTilt *= 1.0 - snow * 0.85;
+  #ifdef STONE_SNOW_LIGHT
+    snowShare = max(snowShare, snow);
+  #endif
   stoneGlow *= 1.0 - snow;
   stoneCover = max(stoneCover, snow);
+}
+#endif
+
+#ifdef STONE_SNOW_LIGHT
+if (snowShare > 0.0) {
+  snowPlace = vStoneWorldPosition;
+  snowPit = 0.6 * (1.0 - clamp(stoneOpen, 0.0, 1.0));
+  vec3 snowUpright = normalize(vStoneWorldNormal);
+  vec3 snowLumps = snowSlope(vStoneWorldPosition, max(length(dFdx(vStoneWorldPosition)), length(dFdy(vStoneWorldPosition))));
+  stoneSnowTilt = -(snowLumps - snowUpright * dot(snowLumps, snowUpright)) * snowShare * 0.6;
+  stoneRoughness = mix(stoneRoughness, mix(0.86, 0.36, uSnowBody.z), snowShare);
 }
 #endif
 
@@ -593,6 +630,9 @@ stoneRoughness = 0.8;
 
 export const STONE_LAYER_NORMAL = `
 normal = normalize(normal + normalMatrix * stoneTilt);
+#ifdef STONE_SNOW_LIGHT
+normal = normalize(normal + mat3(viewMatrix) * stoneSnowTilt);
+#endif
 `;
 
 export const STONE_LAYER_ROUGHNESS = `
@@ -656,6 +696,7 @@ export function stoneLayerDefines(layers: StoneLayers): string {
     layers.dust ? '#define STONE_DUST' : '',
     layers.snow ? '#define STONE_SNOW' : '',
     layers.snow && layers.snow.tatter > 0 ? '#define STONE_SNOW_TATTER' : '',
+    layers.snowLight && isPhysicalStyle(layers.style) ? '#define STONE_SNOW_LIGHT' : '',
     layers.floor ? '#define STONE_FLOOR' : '',
     layers.ore ? stoneOreDefines(layers.ore) : ''
   ]
@@ -709,6 +750,7 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneSnowHabit: { value: [snow.tatter, 1 / snow.patchSize, snow.cling] }
     }),
     ...(ore && stoneOreUniforms(ore)),
+    ...layers.snowLight,
     ...floor
   };
 }

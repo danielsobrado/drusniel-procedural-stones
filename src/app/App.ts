@@ -37,6 +37,9 @@ import { placeOf, RockPicker } from '../engine/RockPicker';
 import { SculptController, type BrushState } from '../engine/SculptController';
 import { WalkMode } from '../engine/WalkMode';
 import { kinOf, skinOf } from '../mine/CliffInside';
+import { SNOW_CONFIG } from '../config/snowConfig';
+import { Footsteps } from '../snow/Footsteps';
+import { isLivelySnow } from '../snow/SnowSettings';
 import { normalizeMaterial, type MaterialSettings } from '../mining/MaterialSettings';
 import { MineSession } from '../mine/MineSession';
 import { formationSourceOf } from '../library/minedScene';
@@ -83,7 +86,8 @@ import {
   snapToRange,
   writeControl,
   type Control,
-  type ControlValue
+  type ControlValue,
+  WALK_IN_SNOW
 } from '../ui/ParameterCatalog';
 import { pieceCredits } from '../ui/credits';
 import { RockBar } from '../ui/RockBar';
@@ -561,6 +565,7 @@ export class App {
       sheets: state.modelKey === null ? resolveSheeting(state.archetype, state.formation) : undefined,
       rich: this.renderer.qualityTier(state.surface.quality).rich,
       material: state.mode === 'field' ? null : state.material ?? this.insideOf(state),
+      snowLight: isLivelySnow(state.snow) ? this.renderer.floor.snowUniforms : undefined,
       floor: this.renderer.floor.stoneUniforms
     };
   }
@@ -599,7 +604,9 @@ export class App {
   }
 
   private applyFloorSurface(state: ProjectState): void {
-    this.renderer.floor.applySurface(state.floor, resolveSnow(state.stages)?.amount ?? 0);
+    const lying = resolveSnow(state.stages)?.amount ?? 0;
+    this.renderer.floor.applySurface(state.floor, lying);
+    this.renderer.floor.applySnow(state.floor, state.snow, this.renderer.qualityLevel(state.surface.quality), lying);
   }
 
   /** Occlusion, moss fronds and ground cover for what stands on stage. */
@@ -965,6 +972,7 @@ export class App {
     const floor = this.stageFloor(state);
     this.figure.show(this.renderer.stoneGroup, state.surface.figure && scene.cave === undefined ? stand : undefined);
     this.settleFloor(floor, scene.ground, bounds.radius, rebuilt);
+    this.layTracks(state);
     if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();
     } else {
@@ -995,6 +1003,10 @@ export class App {
       this.floorShape = shape;
       this.renderer.floor.settleField(ground, reach, floor);
     }
+  }
+
+  private layTracks({ snow, surface }: ProjectState): void {
+    this.renderer.floor.layTracks(snow, this.renderer.qualityLevel(surface.quality));
   }
 
   private finishStaging(state: ProjectState): void {
@@ -1075,7 +1087,7 @@ export class App {
     const composed = preset?.archetype === state.archetype ? preset.view : undefined;
     const view = composed === undefined ? usual : viewAtSize(composed, size / (preset?.scene?.size ?? 1));
     this.stageRadius = bounds.radius;
-    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}`;
+    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}:${composed === undefined ? '' : state.presetId}`;
     if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.reframe = false;
       this.framedKey = frameKey;
@@ -1189,6 +1201,7 @@ export class App {
     const { walk } = state;
     const floor = this.walkFloor(state);
     this.settleFloor(floor, ground, bounds.radius, true);
+    this.layTracks(state);
     // Baking shade for a whole course would outlast the walk.
     if (state.arena.place === 'course' || this.renderer.cave.shown) {
       this.renderer.undress();
@@ -1219,7 +1232,17 @@ export class App {
     );
     this.walk = { mode, panel };
     this.renderer.scene.add(mode.group);
-    this.renderer.onUpdate((elapsed) => mode.update(elapsed));
+    const { floor: snowfield } = this.renderer;
+    const footsteps = new Footsteps((x, z) => snowfield.landAt(x, z), (step) => {
+      if (snowfield.tracks.tread(step)) {
+        const { velocity } = mode.walker;
+        this.renderer.powder.kick(step.x, snowfield.landAt(step.x, step.z), step.z, Math.min(1, Math.hypot(velocity.x, velocity.z) / WALK_CONFIG.walker.runSpeed + snowfield.tracks.depth));
+      }
+    });
+    this.renderer.onUpdate((elapsed) => {
+      mode.update(elapsed);
+      mode.sinkBy(footsteps.follow(mode.walker) ? snowfield.tracks.depth * SNOW_CONFIG.wade.sink : 0);
+    });
     this.renderer.setFollowTarget(true);
     this.renderer.setShadowExtent(9);
     this.stageRadius = WALK_REACH / 4;
@@ -1421,6 +1444,12 @@ export class App {
       this.shell.toast('Recipe exported. The library rebuilds this rock from it.');
     });
     this.shell.onCommand('export-splats', () => void this.splats.openExport());
+    this.shell.onCommand(WALK_IN_SNOW, () =>
+      this.state.update('mode', (draft) => {
+        draft.mode = 'walk';
+        draft.arena.place = 'scene';
+      })
+    );
     this.shell.onCommand(SPLAT_COMMANDS.again, () => this.splats.again());
     this.shell.onCommand(SPLAT_COMMANDS.compare, () => this.splats.compare(true));
     this.shell.onCommand(SPLAT_COMMANDS.open, () => this.splats.pickFile());

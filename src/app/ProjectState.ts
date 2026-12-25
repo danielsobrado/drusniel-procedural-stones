@@ -25,6 +25,7 @@ import type { FormationDamage } from '../mining/cliffs/MinedFormation';
 import { normalizeRockSource, type RockSource } from '../stones/RockSource';
 import { normalizeLevels, type LevelSpec } from '../stones/DetailLevels';
 import { normalizeSplats, type SplatSettings } from '../splatting/SplatSettings';
+import { normalizeSnow, type SnowSettings } from '../snow/SnowSettings';
 import { normalizePaths, type PathSettings } from '../settlement/PathSettings';
 import { normalizeScene, type SceneSettings } from '../stones/SceneSize';
 import { savedStoneForm, type StoneFormId } from '../stones/StoneForm';
@@ -38,7 +39,7 @@ import {
 
 export type LabMode = 'single' | 'cluster' | 'field' | 'walk';
 
-export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost';
+export type EnvironmentPreset = 'meadow' | 'overcast' | 'studio' | 'gallery' | 'cold' | 'golden' | 'frost' | 'winter';
 
 export interface ClusterSettings {
   seed: number;
@@ -107,6 +108,8 @@ export interface WeatherSettings {
   /** Strength; the floor sets where it comes from. */
   wind: number;
   sway: number;
+  /** Snow dust the wind takes off crests and open ground. */
+  powder: number;
 }
 
 /** Effects on the finished picture. */
@@ -221,6 +224,8 @@ export interface ProjectState {
   levels: LevelSpec[];
   surface: SurfaceSettings;
   floor: Mutable<FloorSettings>;
+  /** How the snow looks and what has walked through it. */
+  snow: Mutable<SnowSettings>;
   light: LightSettings;
   /** Ambience last picked, or `preset` for the preset's own. */
   ambience: string;
@@ -307,6 +312,7 @@ export function createDefaultProject(): ProjectState {
     levels: normalizeLevels(undefined),
     surface: { style: 'realistic', debugView: 'none', sky: 'sky', backdrop: 'sky', skyline: BACKDROP_SKYLINE, quality: 'auto', figure: true },
     floor: { key: 'grass', apron: 'soil', growth: GROUND_GROWTH, ...tableDefaults<Omit<FloorSettings, 'key' | 'apron' | 'growth'>>('floor') },
+    snow: normalizeSnow({}),
     light: tableDefaults<LightSettings>('light'),
     ambience: PRESET_AMBIENCE,
     weather: { ...tableDefaults<Omit<WeatherSettings, 'kind'>>('weather'), kind: 'square' },
@@ -432,8 +438,9 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
 
 /** Tells formations apart that a damage would fit differently. */
 export function minedKey({ archetype, seed, formation, paths, scene, source, floor }: ProjectState): string {
-  const { lights, villagers, ...laid } = paths;
+  const { lights, villagers, snowed, ...rest } = paths;
   void [lights, villagers];
+  const laid = snowed > 0 ? { ...rest, snowed } : rest;
   const { detail, ...shape } = formation;
   void detail;
   if (!isCaveId(archetype)) {
@@ -515,6 +522,7 @@ export function normalizeProject(raw: unknown): ProjectState {
     environment === 'cold' ||
     environment === 'golden' ||
     environment === 'frost' ||
+    environment === 'winter' ||
     environment === 'gallery'
   ) {
     base.environment = environment;
@@ -552,6 +560,7 @@ export function normalizeProject(raw: unknown): ProjectState {
   }
   normalizeRanges(base.formation, raw.formation, 'formation');
   normalizeRanges(base.floor, raw.floor, 'floor');
+  base.snow = normalizeSnow(raw.snow);
   normalizeRanges(base.light, raw.light, 'light');
   normalizeRanges(base.weather, raw.weather, 'weather');
   normalizeRanges(base.post, raw.post, 'post');

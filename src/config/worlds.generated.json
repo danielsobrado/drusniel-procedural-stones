@@ -32,6 +32,10 @@
       "label": "Alpine and snow",
       "description": "Frost-split granite under snow and cold light.",
       "presets": [
+        "sunrise-drift",
+        "powder-ridge",
+        "snowbound-road",
+        "whiteout",
         "frozen-shore",
         "glacier-field",
         "high-country",

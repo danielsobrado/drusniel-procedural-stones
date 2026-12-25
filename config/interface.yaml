@@ -79,6 +79,7 @@ environments:
   cold: Cold storm
   golden: Golden hour
   frost: Low sun on snow
+  winter: Winter sun, blue shade
   gallery: Gallery
 
 walkPlaces:
@@ -105,6 +106,7 @@ labels:
     homeSize: Size of homes
     lights: Lit windows
     villagers: People
+    snowed: Snow on the homes
   stone: { valueScale: Brightness }
   cluster:
     seed: Cluster seed
@@ -268,11 +270,36 @@ labels:
     cropWide: Keep of the width
     cropHigh: Keep of the height
     cropDeep: Keep of the depth
+  snow:
+    tone: Whiteness
+    fluff: Fluffiness
+    glow: Blue light within
+    glowHue: Hue of that light
+    grain: Lumps
+    grainSize: Size of lumps (m)
+    swell: Pillows
+    carve: Wind ridges
+    carveSize: Ridge spacing (m)
+    sparkle: Glitter
+    sparkleSize: Size of glitter
+    sheen: Icy glaze
+    streaming: Snow blowing over the ground
+    trails: Trails
+    trackDepth: Depth (m)
+    trackBearing: Start bearing
+    trackAside: Distance from the middle
+    trackBend: Bends
+    rim: Raised rims
+    clumps: Loose lumps
+    slush: Slush and mud
+    snowedIn: Snowed in again
+    trackSeed: Trail seed
   weather:
     amount: Amount
     speed: Falling speed
     wind: Wind strength
     sway: Swirl
+    powder: Powder snow off ridges
   post:
     bloom: Glow of bright parts
     bloomThreshold: Glow begins at

@@ -12,6 +12,7 @@ const MAX_FRAME = 1 / 20;
 const RUNNING_SPEED = 3.2;
 const FADE = 0.16;
 const TURN_RATE = 12;
+const SINK_RATE = 9;
 const EYE_HEIGHT = 1.1;
 const MARKER_HEIGHT = 2.1;
 const MARKER_RADIUS = 0.11;
@@ -57,6 +58,9 @@ export class WalkMode {
   private clip: ClipName | null = null;
   private jumpQueued = false;
   private airborne = 0;
+  /** How far the walker stands in the snow, in metres, now and in the end. */
+  private sunk = 0;
+  private sinking = 0;
   private disposed = false;
 
   public constructor(
@@ -126,6 +130,16 @@ export class WalkMode {
   public jump(): void {
     this.pilot = null;
     this.jumpQueued = true;
+  }
+
+  /** Where the walker stands and how it moves. */
+  public get walker(): Pick<WalkerBody, 'feet' | 'velocity' | 'grounded'> {
+    return this.body;
+  }
+
+  /** Let the figure sink into soft ground. */
+  public sinkBy(depth: number): void {
+    this.sinking = depth;
   }
 
   public update(elapsed: number): void {
@@ -231,7 +245,9 @@ export class WalkMode {
 
   private pose(delta: number): void {
     const { feet, velocity, grounded } = this.body;
+    this.sunk += (this.sinking - this.sunk) * Math.min(1, SINK_RATE * delta);
     this.figure.position.copy(feet);
+    this.figure.position.y -= this.sunk;
     const speed = Math.hypot(velocity.x, velocity.z);
     if (speed > 0.2) {
       const wanted = Math.atan2(velocity.x, velocity.z);

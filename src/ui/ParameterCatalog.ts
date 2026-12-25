@@ -39,6 +39,8 @@ import {
 } from '../world/stones/StoneLayerShader';
 import { materialGroups } from './MaterialControls';
 import { splatGroups } from './SplatControls';
+import { NO_TRACKS, PLAIN_SNOW, SNOW_CONFIG } from '../config/snowConfig';
+import { withSnowKind } from '../snow/SnowSettings';
 import { STONE_PALETTES, type StoneLinearColor, type StonePalette } from '../world/stones/StonePalette';
 
 /** Ranges with more steps than this are picked by number, not by dragging. */
@@ -149,13 +151,13 @@ export interface ControlGroup {
   readonly restore?: (draft: ProjectState, start: ProjectState) => void;
 }
 
-type NumberSection = 'cluster' | 'formation' | 'paths' | 'field' | 'floor' | 'light' | 'weather' | 'post' | 'cave' | 'walk' | 'brush';
+type NumberSection = 'cluster' | 'formation' | 'paths' | 'field' | 'floor' | 'snow' | 'light' | 'weather' | 'post' | 'cave' | 'walk' | 'brush';
 
 /** Controls that trade speed for detail rather than change the design. */
 const COST_KEYS = new Set(['formation.detail', 'facets.detail', 'strata.detail']);
 
 const OPTIONAL_KEYS = new Set(['light.stars', 'light.aurora', 'light.auroraHue']);
-const OPTIONAL_SECTIONS: ReadonlySet<NumberSection> = new Set(['weather', 'post', 'paths']);
+const OPTIONAL_SECTIONS: ReadonlySet<NumberSection> = new Set(['weather', 'post', 'paths', 'snow']);
 
 const REASONS: Record<NumberSection, StateChangeReason> = {
   cluster: 'cluster',
@@ -163,6 +165,7 @@ const REASONS: Record<NumberSection, StateChangeReason> = {
   paths: 'formation',
   field: 'field',
   floor: 'floor',
+  snow: 'floor',
   light: 'light',
   weather: 'light',
   post: 'light',
@@ -954,6 +957,55 @@ function stoneFamily(state: ProjectState): StoneFamily {
   return isFracturedRockId(state.archetype) ? 'fractured' : 'clipped';
 }
 
+/** Command of the button that sets a walker down in the scene. */
+export const WALK_IN_SNOW = 'walk-in-snow';
+
+const SNOW_KIND_CONTROL = choice(
+  'chips', 'snow.kind', 'Kind of snow', labelled(SNOW_CONFIG.kinds), 'floor',
+  ({ snow }) => snow.kind,
+  (draft, value) => {
+    draft.snow = withSnowKind(draft.snow, value);
+  }
+);
+
+const TRACKS_CONTROL = choice(
+  'chips', 'snow.tracks', 'Tracks', labelled(SNOW_CONFIG.tracks), 'floor',
+  ({ snow }) => snow.tracks,
+  (draft, value) => {
+    draft.snow.tracks = value;
+  }
+);
+
+const SNOW_CONTROLS = sectionControls('snow');
+const TRACK_CONTROLS_FROM = SNOW_CONTROLS.findIndex(({ id }) => id === 'snow.trails');
+
+/** Snow for scenes that have any: how it looks, and what went through it. */
+function snowGroups({ snow, floor, stages, surface }: ProjectState): ControlGroup[] {
+  const lies = SETTLEMENT_CONFIG.scenes.snow.includes(floor.key) ||
+    stages.some(({ kind, enabled }) => kind === 'snow' && enabled);
+  if (!lies || !isPhysicalStyle(surface.style)) {
+    return [];
+  }
+  const lively = snow.kind !== PLAIN_SNOW;
+  return [
+    {
+      id: 'snow',
+      tab: 'floor',
+      label: 'Snow',
+      note: 'A kind sets the sliders below it. Snow on the rocks follows.',
+      controls: [SNOW_KIND_CONTROL, ...(lively ? SNOW_CONTROLS.slice(0, TRACK_CONTROLS_FROM) : [])]
+    },
+    ...(lively ? [{
+      id: 'tracks',
+      tab: 'floor' as const,
+      label: 'Tracks in the snow',
+      note: 'Trails go round rocks and end at water. Walk through the snow to leave your own.',
+      actions: [{ actions: [{ command: WALK_IN_SNOW, label: 'Walk in this snow' }] }],
+      controls: [TRACKS_CONTROL, ...(snow.tracks === NO_TRACKS ? SNOW_CONTROLS.filter(({ id }) => id === 'snow.trackDepth' || id === 'snow.rim') : SNOW_CONTROLS.slice(TRACK_CONTROLS_FROM))]
+    }] : [])
+  ];
+}
+
 /**
  * Every control that has an effect on what is on stage, in display order.
  * `picked` is the place of the rock that is picked, where rocks have kits of their own.
@@ -979,6 +1031,7 @@ export function controlGroups(state: ProjectState, picked: number | null = null)
     ...stages,
     ...mesh,
     ...(state.mode === 'single' ? [levelGroup(state)] : []),
+    ...(cave ? [] : snowGroups(state)),
     ...(cave ? [] : [{
       id: 'floor',
       tab: 'floor' as const,
