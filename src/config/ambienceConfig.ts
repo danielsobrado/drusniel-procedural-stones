@@ -39,6 +39,16 @@ interface AmbienceConfig {
     readonly smallest: number;
     readonly kinds: Readonly<Record<string, WeatherKind>>;
   };
+  readonly ridge: {
+    readonly away: number;
+    readonly reach: number;
+    readonly step: number;
+    readonly foot: number;
+    readonly crown: number;
+    readonly crownPeriod: number;
+    readonly tooth: number;
+    readonly toothPeriod: number;
+  };
   readonly post: {
     readonly bloomLevels: { readonly full: number; readonly low: number };
     readonly blurRadius: number;

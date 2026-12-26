@@ -24,6 +24,10 @@ post:
   blurRadius: 0.011
   aberration: 0.028
 
+# A ridge out of the picture that shades low ground, in metres: distance towards the sun, half its length, spacing of its outline, depth of
+# its foot, and height and spacing of its crowns and of the trees on them.
+ridge: { away: 30, reach: 90, step: 0.5, foot: 90, crown: 1.6, crownPeriod: 14, tooth: 0.8, toothPeriod: 1.6 }
+
 # An ambience dresses any rock: sky, land on the horizon, light, haze, weather and picture effects.
 # Whatever it leaves out returns to its default. The rock and the ground stay as they are.
 ambiences:

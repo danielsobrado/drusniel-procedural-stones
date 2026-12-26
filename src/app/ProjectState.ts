@@ -91,6 +91,8 @@ export interface LightSettings {
   rim: number;
   scatter: number;
   bounce: number;
+  /** Height in metres up to which a ridge out of the picture shades the scene; 0 is off. */
+  shade: number;
   /** Radius of the sun in a painted sky, in degrees. */
   sunDisc: number;
   sunGlow: number;

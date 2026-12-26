@@ -305,6 +305,7 @@ labels:
     rim: Sunlit edges
     scatter: Sun in the shadows
     bounce: Light off the ground
+    shade: Shade of a ridge, up to (m)
     sunDisc: Sun disc size (°)
     sunGlow: Glow round the sun
     skylineHeight: Skyline height

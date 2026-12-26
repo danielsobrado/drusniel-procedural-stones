@@ -90,6 +90,16 @@
     "blurRadius": 0.011,
     "aberration": 0.028
   },
+  "ridge": {
+    "away": 30,
+    "reach": 90,
+    "step": 0.5,
+    "foot": 90,
+    "crown": 1.6,
+    "crownPeriod": 14,
+    "tooth": 0.8,
+    "toothPeriod": 1.6
+  },
   "ambiences": {
     "cave-golden": {
       "label": "Golden mouth",

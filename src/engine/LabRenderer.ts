@@ -43,6 +43,7 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { MassifView } from '../land/MassifView';
 import { SETTLEMENT_NAME, SettlementView } from './SettlementView';
+import { ShadeRidge } from './ShadeRidge';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
 import { PERFORMANCE_CONFIG } from '../config/performanceConfig';
@@ -258,6 +259,7 @@ export class LabRenderer {
   private steering = false;
   private awakeUntil = 0;
   private asleep = false;
+  private readonly ridge = new ShadeRidge();
   /** Frames since the shadow map was drawn. */
   private shadowAge = 0;
   private started = false;
@@ -308,7 +310,7 @@ export class LabRenderer {
     this.sun.castShadow = true;
     this.configureShadow(9);
     this.scene.add(this.sun);
-    this.scene.add(this.sun.target);
+    this.scene.add(this.sun.target, this.ridge.mesh);
 
     this.scene.add(this.floor.mesh, this.massif.mesh);
     this.scene.add(this.skyDome.mesh);
@@ -392,6 +394,7 @@ export class LabRenderer {
       )
       .multiplyScalar(60)
       .add(this.sun.target.position);
+    this.ridge.place(light.shade, { azimuth, elevation });
     this.sun.color.set(environment.sun);
     this.sun.intensity = environment.sunIntensity * light.sun * (physical ? PHYSICAL_SUN : 1);
     this.hemisphere.color.set(environment.hemisphereSky);
@@ -973,6 +976,7 @@ export class LabRenderer {
     this.floor.dispose();
     this.massif.dispose();
     this.cave.dispose();
+    this.ridge.dispose();
     this.skyDome.dispose();
     this.weather.dispose();
     this.powder.dispose();
