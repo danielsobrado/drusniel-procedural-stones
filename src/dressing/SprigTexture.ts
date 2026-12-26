@@ -297,6 +297,12 @@ function draw(strokes: readonly Stroke[], snowy: boolean, fine?: { readonly scal
 
 const drawn = new Map<SprigShape, THREE.DataTexture>();
 
+/** Share of snow that shows where a picture holds so much of it, as the shader of the stage has it. */
+export function lyingSnow(held: number, snow: number): number {
+  const t = Math.min(1, Math.max(0, (held - 1 + snow) / 0.25));
+  return snow <= 0 ? 0 : t * t * (3 - 2 * t);
+}
+
 /** Leaf outline of a shape drawn on cards; undefined for solid shapes. */
 export function sprigTexture(shape: SprigShape): THREE.DataTexture | undefined {
   const drawing = DRAWINGS[shape];

@@ -682,6 +682,11 @@ export class LabRenderer {
   }
 
   /** Bake occlusion and plant moss and ground cover round the stones on stage. */
+  /** Plants and trees that stand on the ground. */
+  public get plants(): THREE.Object3D {
+    return this.dressing.cover;
+  }
+
   public dressStage(
     settings: FloorSettings,
     carpet: StoneCarpet | undefined,

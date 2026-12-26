@@ -92,7 +92,7 @@
   "mesh": {
     "cell": 1.05,
     "buried": 1.2,
-    "soft": 2,
+    "soft": 1,
     "crease": 48
   }
 }

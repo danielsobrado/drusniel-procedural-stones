@@ -310,6 +310,7 @@ export function createSprigMesh(list: SprigList, style: SprigStyle): THREE.Mesh 
   const mesh = new THREE.Mesh(geometry, createMaterial(style));
   mesh.name = DRESSING_NAME;
   mesh.userData.shape = style.shape;
+  mesh.userData.snow = style.snow;
   mesh.receiveShadow = true;
   if (style.castShadow) {
     mesh.castShadow = true;

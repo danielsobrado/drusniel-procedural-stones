@@ -186,6 +186,10 @@
     "ground": {
       "label": "Ground round the rock",
       "note": "The ground as it lies on stage, with its colour picture."
+    },
+    "trees": {
+      "label": "Trees",
+      "note": "The firs on stage. Those of a kind share one mesh, with boughs cut out of a picture."
     }
   },
   "collision": {

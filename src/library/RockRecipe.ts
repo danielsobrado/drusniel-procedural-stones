@@ -63,6 +63,15 @@ export interface RockGroundSettings {
   readonly massifArc: number;
   readonly massifCrags: number;
   readonly massifSnow: number;
+  /** Conifers round the scene, their size, where they begin in scene radii, their bearing and arc, and the snow on them. */
+  readonly trees: number;
+  readonly treeSize: number;
+  readonly treeStart: number;
+  readonly treeBearing: number;
+  readonly treeArc: number;
+  readonly treeSnow: number;
+  /** Firs and brushwood that frame the first view. */
+  readonly front: number;
 }
 
 /** Hand edits of a single rock. */
@@ -136,7 +145,14 @@ const GROUND_NUMBERS = [
   'massifBearing',
   'massifArc',
   'massifCrags',
-  'massifSnow'
+  'massifSnow',
+  'trees',
+  'treeSize',
+  'treeStart',
+  'treeBearing',
+  'treeArc',
+  'treeSnow',
+  'front'
 ] as const;
 
 function fieldsOf(value: unknown): Fields {

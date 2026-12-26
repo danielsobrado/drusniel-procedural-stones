@@ -39,6 +39,8 @@ export interface LevelExportOptions {
   readonly places?: TrailPlan;
   /** The ground round the rocks, in its own material. */
   readonly ground?: THREE.Mesh;
+  /** Trees round the rocks, placed already. */
+  readonly trees?: readonly THREE.Object3D[];
   /** Steepest slope, in degrees, of a surface to walk on; absent for none. */
   readonly maxSlope?: number;
   /** Longest side of a picture. */
@@ -183,7 +185,7 @@ function disposeNode(root: THREE.Object3D): void {
 /** Write levels as binary glTF: all in one file with MSFT_lod and `_LODn` names, or a file each. */
 export async function exportLevels(
   levels: readonly ExportLevel[],
-  { name, layout, collision, joined, surface, own, places, ground, maxSlope, textureSize, pictureType, distances }: LevelExportOptions
+  { name, layout, collision, joined, surface, own, places, ground, trees = [], maxSlope, textureSize, pictureType, distances }: LevelExportOptions
 ): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
@@ -198,6 +200,7 @@ export async function exportLevels(
     ...collisionNodes(last, name, nearest, collision, ghost),
     ...(maxSlope === undefined ? [] : walkableNodes(last, ground, name, maxSlope, ghost)),
     ...(ground === undefined ? [] : [groundNode(ground, name)]),
+    ...trees,
     ...placeNodes(places)
   ];
   try {

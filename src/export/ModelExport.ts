@@ -21,6 +21,8 @@ export interface ModelSource extends Pick<LevelExportOptions, 'name' | 'surface'
   readonly cave?: CaveView;
   /** The ground within a distance of the middle. */
   ground(reach: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** The trees on stage. */
+  trees(): readonly THREE.Mesh[];
 }
 
 export interface Model {
@@ -65,6 +67,7 @@ export async function buildModel(source: ModelSource, choice: ExportChoice): Pro
     const written = cave === undefined
       ? await exportLevels(levels, {
           ...options, joined: choice.joined, places, textureSize, pictureType: type, ground,
+          ...(choice.trees && { trees: source.trees() }),
           ...(!plain && { surface: source.surface, own: source.own }),
           ...(choice.walkable && { maxSlope })
         })

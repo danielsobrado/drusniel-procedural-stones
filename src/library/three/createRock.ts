@@ -8,6 +8,7 @@ import { resolveCarpet, resolveSheeting } from '../../stones/StoneLayerSettings'
 import type { IndexedPositions } from '../../world/stones/MeshSignals';
 import { isPhysicalStyle } from '../../world/stones/StoneStyle';
 import type { PieceSet } from '../../world/stones/pieces/PieceGeometry';
+import type { DressingPlan } from '../../dressing/StageDressing';
 import { normalizeRockRecipe, type RockGroundSettings } from '../RockRecipe';
 import { settleRockScene, type GroundHeight, type RockScene } from '../rockScene';
 import { createRockCollision } from '../collision';
@@ -36,6 +37,8 @@ export interface RockOptions extends Omit<RockMaterialOptions, 'ground' | 'packe
   readonly dressing?: boolean;
   /** Plant the recipe's ground cover too. Needs `ground.map` and `dressing`. Default false. */
   readonly cover?: boolean;
+  /** Plant the recipe's trees, and those that frame its view. Needs `ground.map` and `dressing`. Default false. */
+  readonly trees?: boolean;
   /** Geometry of the outside mesh a recipe names. */
   readonly model?: IndexedPositions;
   /** Geometry of the detail pieces that a recipe with the `pieces` source names. */
@@ -51,6 +54,19 @@ export interface Rock {
   readonly ready: Promise<void>;
   /** Free geometry and materials. Textures stay with whoever supplied them. */
   dispose(): void;
+}
+
+const DEGREE = Math.PI / 180;
+
+/** Trees as a recipe asks for them. */
+function treesOf(ground: RockGroundSettings, { view }: RockScene): Pick<DressingPlan, 'trees' | 'front'> {
+  return {
+    trees: {
+      amount: ground.trees, size: ground.treeSize, start: ground.treeStart,
+      bearing: ground.treeBearing * DEGREE, arc: ground.treeArc * DEGREE, snow: ground.treeSnow
+    },
+    ...(view !== undefined && { front: { amount: ground.front, view } })
+  };
 }
 
 function addOutlines(group: THREE.Group, material: THREE.Material): void {
@@ -140,7 +156,8 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
         groundKey: settings.key,
         groundUniforms: contact?.uniforms ?? {},
         cover: nearest && options.cover && contact ? settings.cover : 0,
-        coverSize: settings.coverSize
+        coverSize: settings.coverSize,
+        ...(nearest && options.trees && contact && treesOf(settings, near))
       });
       groups[index].add(stage.growth, stage.cover);
       await stage.whenSettled();

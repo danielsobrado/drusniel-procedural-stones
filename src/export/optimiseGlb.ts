@@ -1,7 +1,7 @@
 import type { MeshoptEncoder as Encoder } from 'meshoptimizer';
 import { EXPORT_CONFIG } from '../config/exportConfig';
 import { FLOAT, packGlb, parseGlb, readAccessor, WIDTHS, type Glb, type GltfMaterial, type GltfNode, type GltfPrimitive, type GltfTextureInfo } from './glb';
-import { COLLISION, isHidden, levelOf } from './nodeNames';
+import { COLLISION, isHidden, levelOf, TREE } from './nodeNames';
 import { COMPRESSION, GlbWriter, lighten, loadMeshTools, QUANTISATION, reorder, simplify, type MeshNumbers } from './meshTools';
 
 export type OptimiseMode = 'none' | 'quantised' | 'compressed';
@@ -166,7 +166,7 @@ export async function optimiseGlb(data: Uint8Array<ArrayBuffer>, { mode, toleran
     const size = scaleOf(nodes[0]);
     if (lightCollision && name.includes(COLLISION)) {
       lighten(mesh, tools);
-    } else if (!isHidden(name) && tolerance > 0) {
+    } else if (!isHidden(name) && !name.includes(TREE) && tolerance > 0) {
       simplify(mesh, tolerance / size, tools);
     }
     reorder(mesh, tools);

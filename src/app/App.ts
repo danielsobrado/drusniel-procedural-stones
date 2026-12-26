@@ -6,6 +6,7 @@ import { DRESSING_CONFIG } from '../config/dressingConfig';
 import { exportCave } from '../cave/CaveExport';
 import { isShut } from '../cave/CaveView';
 import { EXPORT_CONFIG } from '../config/exportConfig';
+import { treeNodes } from '../export/treeNodes';
 import { buildModel, type Model } from '../export/ModelExport';
 import { buildPack } from '../export/packExport';
 import { countText, sizeText } from '../ui/ExportDialog';
@@ -2165,7 +2166,8 @@ export class App {
         buildModel(
           {
             levels, size, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
-            cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach), ...this.exportSkin(state)
+            cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach),
+            trees: () => treeNodes(this.renderer.plants, this.exportName(state)), ...this.exportSkin(state)
           },
           choice
         )

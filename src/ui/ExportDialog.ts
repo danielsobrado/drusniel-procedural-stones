@@ -24,7 +24,7 @@ const CHOICES = Object.entries(EXPORT_CONFIG.choices) as [ChoiceName, (typeof EX
 const SWITCHES = Object.entries(EXPORT_CONFIG.switches) as [SwitchName, (typeof EXPORT_CONFIG.switches)[SwitchName]][];
 const TARGETS = Object.entries(EXPORT_CONFIG.targets);
 /** Choices that mean nothing for a cave, which has neither pictures nor hulls. */
-const NOT_IN_CAVES: ReadonlySet<string> = new Set(['textures', 'pictures', 'walkable', 'ground']);
+const NOT_IN_CAVES: ReadonlySet<string> = new Set(['textures', 'pictures', 'walkable', 'ground', 'trees']);
 /** All that is left to choose for a pack. */
 const IN_PACKS: ReadonlySet<string> = new Set(['simplify', 'walkable']);
 const [KILO, MEGA] = [1e3, 1e6];

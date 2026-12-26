@@ -9,6 +9,9 @@ export const HULL = 'UCX_';
 /** Ends the name of the surface that can be walked on. */
 export const WALKABLE = '-navmesh';
 
+/** Marks the name of a tree. */
+export const TREE = '-tree';
+
 /** Whether a node is there for the engine, not for the eye. */
 export function isHidden(name: string): boolean {
   return name.includes(COLLISION) || name.startsWith(HULL) || name.includes(WALKABLE);
