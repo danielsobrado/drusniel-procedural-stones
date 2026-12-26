@@ -92,7 +92,7 @@ plan:
   others: 0.6
   # Lamps light the darkest stretch of the way that still has none near: places tried, how light counts, least distance between two,
   # how much more a place behind an archway is worth, light that a stretch needs, size and strength.
-  lamps: { tries: 260, spacing: 4.5, beckon: 0.9, past: [0.8, 3.2], need: 0.5, length: [0.7, 1.15], shoots: 5, strength: 5, most: 14 }
+  lamps: { tries: 260, spacing: 4.5, beckon: 0.9, past: [0.8, 3.2], need: 0.5, length: [0.7, 1.15], shoots: 9, strength: 5, most: 14 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
-  # and how much it asks for lamps in sight.
-  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 18, fov: 62, lit: 4 }
+  # and how much it asks for lamps in sight and for great crystals on both sides.
+  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 18, fov: 62, lit: 2, flank: 2 }

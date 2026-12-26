@@ -20,7 +20,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   if (plan === undefined) {
     return undefined;
   }
-  const { eye, step, ahead, clear, depth, fov, lit } = CAVE_PLAN.view;
+  const { eye, step, ahead, clear, depth, fov, lit, flank } = CAVE_PLAN.view;
   const strike = (x: number, y: number, z: number, dx: number, dy: number, dz: number, reach: number): number => {
     let far = 0;
     while (far < reach) {
@@ -73,7 +73,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
       })), 0);
       const framed = plan.arches.some((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < 10);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * 1.6 + Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1] + (framed ? 0.6 : 0) + shown * lit - crowded - hidden * 4;
+      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * 1.6 + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + (framed ? 0.6 : 0) + shown * lit - crowded - hidden * 4;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

@@ -15,6 +15,9 @@ export interface BenchShape {
   /** Height over which one bed gives way to the next, and width over which one block does. */
   readonly tread: number;
   readonly joint: number;
+  /** Share of the rock that stays whole, and the size of such places. */
+  readonly calm: number;
+  readonly calmPeriod: number;
   /** Share of its depth by which a face leans back towards its top. */
   readonly batter: number;
   readonly seed: number;
@@ -22,7 +25,7 @@ export interface BenchShape {
 
 const UNIT = 1 / 1023;
 /** How far the edges of beds and the hearts of blocks stray from an even grid. */
-const UNEVEN = 0.56;
+const UNEVEN = 0.86;
 const STRAY = 0.7;
 
 function hash(x: number, y: number, z: number, seed: number): number {
@@ -58,7 +61,9 @@ function setBack(bed: number, x: number, z: number, joint: number, seed: number)
 
 /** How far rock stands back at a point, in metres: level treads where a block ends, hollows where the one above leans out. */
 export function benchDepth(x: number, y: number, z: number, shape: BenchShape): number {
-  const { height, width, tilt, depth, bend, bendPeriod, tread, joint, batter, seed } = shape;
+  const { height, width, tilt, depth, bend, bendPeriod, tread, joint, batter, calm, calmPeriod, seed } = shape;
+  const broken = Math.min(1, Math.max(0, (fieldNoise(x / calmPeriod, y / calmPeriod, z / calmPeriod, seed & 0xffff) - calm) * 5));
+  const most = depth * (0.25 + 0.75 * broken);
   const level = (y - x * tilt[0] - z * tilt[1]) / height + (fieldNoise(x / bendPeriod, 2.5, z / bendPeriod, 931) - 0.5) * 2 * bend;
   let bed = Math.floor(level);
   bed += level < edgeOf(bed, seed) ? -1 : level >= edgeOf(bed + 1, seed) ? 1 : 0;
@@ -68,10 +73,10 @@ export function benchDepth(x: number, y: number, z: number, shape: BenchShape): 
   const here = back(bed, (level - low) / (high - low));
   const half = tread / height / 2;
   if (high - level < half) {
-    return depth * (here + (back(bed + 1, 0) - here) * 0.5 * (1 - (high - level) / half));
+    return most * (here + (back(bed + 1, 0) - here) * 0.5 * (1 - (high - level) / half));
   }
   if (level - low < half) {
-    return depth * (here + (back(bed - 1, 1) - here) * 0.5 * (1 - (level - low) / half));
+    return most * (here + (back(bed - 1, 1) - here) * 0.5 * (1 - (level - low) / half));
   }
-  return depth * here;
+  return most * here;
 }

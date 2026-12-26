@@ -342,10 +342,11 @@ function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (
     const long = random.range(...length);
     for (let shoot = 0; shoot < shoots; shoot += 1) {
       const turn = shoot * 2.4 + random.signed(0.4);
-      const lean = shoot === 0 ? 0 : random.range(0.25, 0.7);
+      const outer = shoot / shoots;
+      const lean = shoot === 0 ? 0 : random.range(0.2, 0.35) + 0.5 * outer;
       const aside = add(add([0, 0, 0], one, Math.cos(turn)), two, Math.sin(turn));
       const along = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
-      const span = long * (shoot === 0 ? 1 : random.range(0.4, 0.75));
+      const span = long * (shoot === 0 ? 1 : (0.9 - 0.65 * outer) * random.range(0.8, 1.1));
       lamps.push({
         at: add(add(at, aside, shoot === 0 ? 0 : long * 0.08), along, -span * growth.sunk), along, length: span * (1 + growth.sunk), girth: random.range(0.8, 1.1),
         spin: random.range(0, Math.PI * 2), own: random.next(), species: fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.lampMix ? 1 : 0, lamp: strength

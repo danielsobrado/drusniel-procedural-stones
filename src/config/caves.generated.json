@@ -341,7 +341,7 @@
         0.7,
         1.15
       ],
-      "shoots": 5,
+      "shoots": 9,
       "strength": 5,
       "most": 14
     },
@@ -352,7 +352,8 @@
       "clear": 5.5,
       "depth": 18,
       "fov": 62,
-      "lit": 4
+      "lit": 2,
+      "flank": 2
     }
   }
 }
