@@ -7,7 +7,8 @@ import { facingsOf, meshField, type SolidField } from '../stones/formation/DualC
 import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
 import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
-import { bakeCrystalLight, crustOn, growCrystals, socketStones, type Crystal, type CrystalLight } from './CaveCrystals';
+import { bakeCrystalLight, crustOn, crystalLamps, growCrystals, socketStones, type Crystal, type CrystalLamp, type CrystalLight } from './CaveCrystals';
+import { bestView } from './CaveSight';
 import { CaveField } from './CaveField';
 import { CaveFloor, type CaveStone } from './CaveFloor';
 import { bakeCaveLight, type CaveLight } from './CaveLight';
@@ -20,6 +21,10 @@ export interface CaveScene {
   readonly light: CaveLight;
   /** Absent in a cave without crystals. */
   readonly crystals?: { readonly all: readonly Crystal[]; readonly light: CrystalLight };
+  /** The brightest spots, for hosts that light with lamps of their own. */
+  readonly lamps: readonly CrystalLamp[];
+  /** Where the way begins, where there is one. */
+  readonly start?: readonly [number, number, number];
 }
 
 const CELL = 0.13;
@@ -73,7 +78,9 @@ export function caveControls(controls: FormationControls): CaveControls {
     pillarRibs: controls.cavePillarRibs,
     sockets: controls.caveSockets,
     arches: controls.caveArches,
-    crystalGirth: controls.caveCrystalGirth
+    crystalGirth: controls.caveCrystalGirth,
+    route: controls.caveRoute,
+    lamps: controls.caveLamps
   };
 }
 
@@ -247,8 +254,19 @@ export function generateCave(seed: number, controls: FormationControls): Formati
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
     radius: cave.half,
     height: own.height,
-    cave: { controls: own, seed, light, ...(all.length > 0 && { crystals: { all, light: bakeCrystalLight(all, light) } }) }
+    view: bestView(cave, (x, z) => ground.height(x, z), roots),
+    cave: { controls: own, seed, light, lamps: crystalLamps(all), start: startOf(cave, ground), ...(all.length > 0 && { crystals: { all, light: bakeCrystalLight(all, light) } }) }
   };
+}
+
+/** The near end of the way, on the ground. */
+function startOf({ plan }: CaveShape, ground: CaveFloor): readonly [number, number, number] | undefined {
+  if (plan === undefined) {
+    return undefined;
+  }
+  const z = plan.to - 1;
+  const x = plan.way(z);
+  return [x, ground.height(x, z), z];
 }
 
 /** The solids behind the first two pieces of a cave. */

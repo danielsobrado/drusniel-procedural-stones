@@ -405,7 +405,7 @@ function composeFormationScene(
   const prepared = source.kind === 'pieces'
     ? (options.prepared ?? prepareFormation(id, recipe.seed, recipe.formation, source.loose, source.bridge, paths))
     : undefined;
-  const { pieces, stand, radius, height, trails, cave } =
+  const { pieces, stand, radius, height, trails, cave, view } =
     prepared === undefined
       ? (options.formation ??
         generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }, paths))
@@ -432,7 +432,7 @@ function composeFormationScene(
     stand: { ...stand, y: stand.y + ground },
     trails,
     cave,
-    view: FORMATION_CONFIG.kinds[id].view,
+    view: view ?? FORMATION_CONFIG.kinds[id].view,
     // Coarse bodies may vanish into their neighbours, so the whole is built again.
     remeshed: (at) =>
       composeFormationScene(recipe, id, at, { groundAt: options.groundAt, pieces: options.pieces, reserved: options.reserved, prepared }).rocks

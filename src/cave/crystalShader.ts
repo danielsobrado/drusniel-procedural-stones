@@ -2,11 +2,11 @@ import { MOST_FACES } from '../world/crystal/CrystalForm';
 import { CAVE_LIGHT } from './caveShader';
 
 export const CRYSTAL_VERTEX = `
-attribute vec3 crystal;
+attribute vec4 crystal;
 varying vec3 vWorld;
 varying vec3 vLocal;
 flat varying vec3 vFacing;
-flat varying vec3 vCrystal;
+flat varying vec4 vCrystal;
 /** Rows of the turn from the world into the space of the form. */
 flat varying vec3 vRowX;
 flat varying vec3 vRowY;
@@ -32,7 +32,7 @@ varying vec3 vWorld;
 varying vec3 vLocal;
 flat varying vec3 vFacing;
 /** Species, own number and length in metres. */
-flat varying vec3 vCrystal;
+flat varying vec4 vCrystal;
 flat varying vec3 vRowX;
 flat varying vec3 vRowY;
 flat varying vec3 vRowZ;
@@ -130,7 +130,8 @@ void main() {
   if (dot(n, view) > -0.02) n = normalize(vFacing);
 
   vec4 here = caveAt(vWorld + vFacing * 0.12);
-  vec3 glow = uGemLight[kind];
+  float bright = 1.0 + vCrystal.w * 0.35;
+  vec3 glow = uGemLight[kind] * bright;
   vec3 fall = gemSoft(caveFall(vWorld + vFacing * 0.12, n, here));
   float bounce = pow((1.0 - inside.w) / (1.0 + inside.w), 2.0);
   float mirror = bounce + (1.0 - bounce) * pow(1.0 - max(dot(n, -view), 0.0), 5.0);
@@ -175,7 +176,7 @@ void main() {
     float walled = 0.25 + 1.6 * pow(caveHash(wall.xz * 7.3 + wall.y * 3.1 + own), 1.6);
     // Clouds of growth keep it from being even.
     float cloud = caveNoise(vec2(middle.y * 5.0 + own * 13.0, (middle.x + middle.z) * 9.0)) * 0.6 + caveNoise(vec2(middle.y * 13.0, (middle.x - middle.z) * 21.0 + own * 5.0)) * 0.4;
-    vec3 lit = mix(glow, uGemCrown[kind], smoothstep(0.2, 0.9, height));
+    vec3 lit = mix(glow, uGemCrown[kind] * bright, smoothstep(0.2, 0.9, height));
     vec3 ember = lit * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
     vec3 scattered = body * faced * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
@@ -201,7 +202,7 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind], vLocal.y) * uGemEmber[kind] * 1.3);
+  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * 1.3);
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);

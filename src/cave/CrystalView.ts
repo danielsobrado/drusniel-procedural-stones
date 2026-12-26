@@ -143,7 +143,7 @@ export class CrystalView {
           return;
         }
         const geometry = geometryOf(form);
-        geometry.setAttribute('crystal', new THREE.InstancedBufferAttribute(Float32Array.from(own.flatMap((one) => [species, (one.own * forms.length) % 1, one.length])), 3));
+        geometry.setAttribute('crystal', new THREE.InstancedBufferAttribute(Float32Array.from(own.flatMap((one) => [species, (one.own * forms.length) % 1, one.length, one.lamp ?? 0])), 4));
         const faces = Array.from({ length: MOST_FACES }, (_, face) => (form.planes[face] === undefined ? NO_FACE : new THREE.Vector4(...form.planes[face])));
         const material = new THREE.ShaderMaterial({
           defines: this.defines, vertexShader: CRYSTAL_VERTEX, fragmentShader: CRYSTAL_FRAGMENT, uniforms: { ...this.light, ...this.look, uFaces: { value: faces } }

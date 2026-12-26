@@ -2,7 +2,10 @@ import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
+import { offWay } from './CavePlan';
 
+/** Largest stone that a walker steps over. */
+const UNDERFOOT = 0.2;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
@@ -70,6 +73,10 @@ export class CaveFloor {
     const random = StoneRandom.fromSeed(this.cave.seed).fork('cave-stones');
     const all: CaveStone[] = [];
     const add = (x: number, z: number, radius: number, sink: number, ice = 0): void => {
+      const { plan } = this.cave;
+      if (plan !== undefined && radius > UNDERFOOT && offWay(plan, x, 0, z) < radius) {
+        return;
+      }
       if (this.cave.hollow(x, Math.max(0.15, radius * 0.4), z) < -radius * 0.55 || z < -half) {
         all.push({
           x, z, radius, ice,
@@ -84,6 +91,9 @@ export class CaveFloor {
       const [middle, wide] = this.stream(z);
       const [x, radius] = [middle - wide + 0.25 + random.signed(0.22), random.range(0.2, 0.46)];
       add(x, z, radius, 0.02);
+      if (all.length === 0) {
+        continue;
+      }
       all[all.length - 1] = { ...all[all.length - 1], form: 1 + 2 * Math.floor(random.range(0, 3)) };
       for (let near = 0; near < 9; near += 1) {
         const [turn, away] = [random.range(0, Math.PI * 2), radius * random.range(0.9, 1.9)];

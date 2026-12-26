@@ -9,6 +9,7 @@ import {
   type FormationControls,
   type FormationId,
   type FormationPart,
+  type FormationView,
   type MantleKind
 } from '../../../config/formationConfig';
 import { measureBody } from '../MeshSignals';
@@ -109,6 +110,8 @@ export interface Formation {
   readonly trails?: TrailPlan;
   /** Light and furniture of a hollow that is seen from within. */
   readonly cave?: CaveScene;
+  /** Camera that shows it best, where rules can tell. */
+  readonly view?: FormationView;
 }
 
 /** Answers how far a point is from rock, optionally leaving out one body. */

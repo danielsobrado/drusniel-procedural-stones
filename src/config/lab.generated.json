@@ -1274,6 +1274,18 @@
       "step": 0.01,
       "default": 0
     },
+    "caveRoute": {
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "default": 0
+    },
+    "caveLamps": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0
+    },
     "detail": {
       "min": 0.3,
       "max": 1.4,

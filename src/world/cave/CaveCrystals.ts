@@ -5,6 +5,8 @@ import { LIGHT_SPAN, type CaveLight } from './CaveLight';
 import type { CaveStone } from './CaveFloor';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
+import { CAVE_PLAN } from '../../config/caveConfig';
+import { offWay, type CavePlan } from './CavePlan';
 
 type Point = readonly [number, number, number];
 
@@ -20,6 +22,15 @@ export interface Crystal {
   readonly own: number;
   /** 0 for the first species of a cave, 1 for the second. */
   readonly species: 0 | 1;
+  /** Light it gives off beyond the usual, as a multiple; only lamps do. */
+  readonly lamp?: number;
+}
+
+/** A bright spot that a host can light with a lamp of its own. */
+export interface CrystalLamp {
+  readonly at: Point;
+  readonly species: 0 | 1;
+  readonly power: number;
 }
 
 /** Where a cluster is rooted: the place, the way out of the rock, and the length of its great crystal. */
@@ -103,7 +114,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     // A crystal ends short of whatever it grows towards.
     const free = probe.strike(add(at, along, Math.min(0.3, long * 0.3)), along, long * 1.4);
     const fits = free === undefined ? long : Math.min(long, Math.hypot(free[0] - at[0], free[1] - at[1], free[2] - at[2]) * 0.72);
-    if (fits > long * 0.35) {
+    if (fits > long * 0.35 && !blocks(at, along, fits)) {
       found.push({ at, along, length: fits, girth, spin: random.range(0, Math.PI * 2), own: random.next(), species: kind });
     }
   };
@@ -126,13 +137,24 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     }
   };
 
-  const count = Math.round(growth.clusters * crystals);
+  const { plan } = cave;
+  /** Whether a crystal would reach into the way of a walker. */
+  const blocks = (at: Point, along: Point, long: number): boolean =>
+    plan !== undefined && [0, 0.5, 1].some((share) => {
+      const [x, y, z] = add(at, along, long * share);
+      return offWay(plan, x, y - ground(x, z), z) < long * 0.12;
+    });
+  const heroes = crystals > 0 && plan !== undefined ? plan.halls : [];
+  const count = Math.max(heroes.length, Math.round(growth.clusters * crystals));
   for (let index = 0; index < count; index += 1) {
     const random = StoneRandom.fromSeed(cave.seed).fork(`crystals:${index}`);
-    const z = cave.half * 0.92 - ((index + random.range(0.1, 0.9)) / count) * length * 0.95;
-    const side = (index + (cave.seed % 2)) % 2 === 0 ? 1 : -1;
-    const hangs = random.next() < crystalRoof;
-    const angle = hangs ? Math.PI / 2 - side * random.range(0.15, 0.95) : Math.PI / 2 - side * (Math.PI / 2 + random.range(-0.1, 0.62));
+    const hero = heroes[index];
+    const z = hero === undefined
+      ? cave.half * 0.92 - ((index + random.range(0.1, 0.9)) / count) * length * 0.95
+      : hero.from + (hero.to - hero.from) * random.range(...CAVE_PLAN.hero.along);
+    const side = hero?.side ?? ((index + (cave.seed % 2)) % 2 === 0 ? 1 : -1);
+    const hangs = hero === undefined && random.next() < crystalRoof;
+    const angle = hero !== undefined ? Math.PI / 2 - side * (Math.PI / 2 - random.range(...CAVE_PLAN.hero.angle)) : hangs ? Math.PI / 2 - side * random.range(0.15, 0.95) : Math.PI / 2 - side * (Math.PI / 2 + random.range(-0.1, 0.62));
     const root = probe.surface(z, angle);
     if (root === undefined) {
       continue;
@@ -144,7 +166,8 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     }
     // They stand up from the ground and hang from the roof rather than stick out straight.
     const axis = unit([out[0] * 0.7, out[1] * 0.7 + (hangs ? -1.3 : 1.35), out[2] * 0.7 + random.signed(0.3)]);
-    const main = random.range(...growth.length) * crystalSize * (index % 3 === 0 ? growth.leading : 1);
+    const rank = plan === undefined ? (index % 3 === 0 ? growth.leading : 1) : hero === undefined ? CAVE_PLAN.others : growth.leading * CAVE_PLAN.hero.size;
+    const main = random.range(...growth.length) * crystalSize * rank;
     grow(add(root, axis, -main * growth.sunk), axis, main * (1 + growth.sunk), random.range(0.9, 1.25) * crystalGirth, kind, random);
     const [one, two] = besides(axis);
     const others = Math.round(random.range(...growth.others));
@@ -217,7 +240,87 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       }
     }
   }
-  return { all: found, roots };
+  return { all: plan === undefined || cave.controls.lamps === 0 ? found : [...found, ...placeLamps(cave, plan, probe, ground, found)], roots };
+}
+
+/**
+ * Clusters that shine as lamps. One after the other goes where the way is darkest, to the wall that
+ * lights most of it. A place just past an archway counts for more: light beyond a dark frame draws
+ * people on. Lamps keep their distance, so that shade is left between them.
+ */
+function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, crystals: readonly Crystal[]): Crystal[] {
+  const { tries, spacing, beckon, past, need, length, shoots, strength, most } = CAVE_PLAN.lamps;
+  const random = StoneRandom.fromSeed(cave.seed).fork('crystal-lamps');
+  const stops = Array.from({ length: Math.max(1, Math.floor(plan.to - plan.from)) }, (_, index): Point => {
+    const z = plan.from + index + 0.5;
+    const x = plan.way(z);
+    return [x, ground(x, z) + 1.6, z];
+  });
+  const reaches = ([x, y, z]: Point, to: Point): boolean => {
+    const way: Point = [to[0] - x, to[1] - y, to[2] - z];
+    const far = Math.hypot(...way);
+    return probe.strike([x, y, z], unit(way), far - 0.2) === undefined;
+  };
+  const gain = (from: Point, power: number, to: Point): number => {
+    const away = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+    return away > light.reach || !reaches(from, to) ? 0 : (power * light.strength * (1 - away / light.reach) ** 2) / (0.3 + away * away);
+  };
+  const shine = stops.map((stop) => gather(crystals).reduce((sum, { place, weight }) => sum + gain(place, weight, stop), 0));
+  const places = Array.from({ length: tries }, () => {
+    const z = random.range(plan.from, plan.to);
+    const at = probe.surface(z, random.range(-0.1, Math.PI + 0.1));
+    if (at === undefined || offWay(plan, at[0], at[1] - ground(at[0], z), z) < 0.4) {
+      return undefined;
+    }
+    const out = probe.outward(at, 0.35);
+    // People come from either end, so light past an archway counts from both.
+    const beckons = plan.arches.some((arch) => Math.abs(arch.z - z) > past[0] + arch.thick && Math.abs(arch.z - z) < past[1] + arch.thick);
+    const heart = add(at, out, 0.8);
+    return { at, out, beckons, lights: stops.map((stop) => gain(heart, strength, stop)) };
+  }).filter((place) => place !== undefined);
+  const lamps: Crystal[] = [];
+  const taken: Point[] = [];
+  const wanted = Math.min(most, Math.round(((plan.to - plan.from) / spacing) * cave.controls.lamps));
+  while (taken.length < wanted) {
+    let best: (typeof places)[number] | undefined;
+    let most_ = 0;
+    for (const place of places) {
+      if (taken.some((other) => Math.hypot(other[0] - place.at[0], other[1] - place.at[1], other[2] - place.at[2]) < spacing)) {
+        continue;
+      }
+      const worth = place.lights.reduce((sum, value, stop) => sum + Math.min(value, Math.max(0, need - shine[stop])), 0) * (1 + (place.beckons ? beckon : 0));
+      if (worth > most_) {
+        most_ = worth;
+        best = place;
+      }
+    }
+    if (best === undefined) {
+      break;
+    }
+    const { at, out, lights } = best;
+    taken.push(at);
+    lights.forEach((value, stop) => { shine[stop] += value; });
+    const axis = unit([out[0], out[1] + (out[1] < -0.3 ? -0.5 : 0.7), out[2]]);
+    const [one, two] = besides(axis);
+    const long = random.range(...length);
+    for (let shoot = 0; shoot < shoots; shoot += 1) {
+      const turn = shoot * 2.4 + random.signed(0.4);
+      const lean = shoot === 0 ? 0 : random.range(0.25, 0.7);
+      const aside = add(add([0, 0, 0], one, Math.cos(turn)), two, Math.sin(turn));
+      const along = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
+      const span = long * (shoot === 0 ? 1 : random.range(0.4, 0.75));
+      lamps.push({
+        at: add(add(at, aside, shoot === 0 ? 0 : long * 0.08), along, -span * growth.sunk), along, length: span * (1 + growth.sunk), girth: random.range(0.8, 1.1),
+        spin: random.range(0, Math.PI * 2), own: random.next(), species: fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.crystalMix ? 1 : 0, lamp: strength
+      });
+    }
+  }
+  return lamps;
+}
+
+/** The brightest spots of a cave, for hosts that light with lamps: strongest first. */
+export function crystalLamps(crystals: readonly Crystal[], most: number = CAVE_PLAN.lamps.most): CrystalLamp[] {
+  return gather(crystals).sort((a, b) => b.weight - a.weight).slice(0, most).map(({ place, weight, species }) => ({ at: place, species, power: weight * light.strength }));
 }
 
 /** Lumps of broken rock that a cluster has grown out of, half sunk in the wall round its root. */
@@ -273,9 +376,9 @@ interface Lamp {
 /** Crystals that stand close together shine as one lamp. */
 function gather(crystals: readonly Crystal[]): Lamp[] {
   const bins = new Map<string, Lamp>();
-  for (const { at, along, length, girth, species } of crystals) {
+  for (const { at, along, length, girth, species, lamp: extra = 0 } of crystals) {
     const place = add(at, along, length * 0.6);
-    const weight = Math.min(2.2, length) ** 2 * girth;
+    const weight = Math.min(2.2, length) ** 2 * girth * (1 + extra);
     const key = `${species}:${place.map((value) => Math.floor(value / light.bin)).join(':')}`;
     const lamp = bins.get(key) ?? { place: [0, 0, 0], weight: 0, species };
     place.forEach((value, axis) => { lamp.place[axis] += value * weight; });

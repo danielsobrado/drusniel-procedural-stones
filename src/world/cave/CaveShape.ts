@@ -1,5 +1,6 @@
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { raise } from '../raise';
+import { offWay, planCave, type Arch, type CavePlan } from './CavePlan';
 
 /** Everything that shapes an ice cave. Lengths are in metres. */
 export interface CaveControls {
@@ -55,6 +56,9 @@ export interface CaveControls {
   /** Archways across the hollow. */
   readonly arches: number;
   readonly crystalGirth: number;
+  /** Width of the way that is kept free, or 0, and lamps along it. */
+  readonly route: number;
+  readonly lamps: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -117,14 +121,6 @@ interface Bulb {
   readonly rz: number;
 }
 
-interface Arch {
-  readonly x: number;
-  readonly z: number;
-  readonly half: number;
-  readonly tall: number;
-  readonly thick: number;
-}
-
 interface Pillar {
   readonly x: number;
   readonly z: number;
@@ -162,6 +158,8 @@ const TEETH = [
 /** Archways: share of the length, middle, half width and height as shares of the hollow, and thickness in metres. */
 const ARCHES = [[0.3, 0.1, 0.62, 0.72, 1.5], [0.5, -0.12, 0.72, 0.8, 1.1], [0.13, -0.05, 0.5, 0.6, 1.8], [0.7, 0.08, 0.74, 0.84, 1]] as const;
 
+/** Room for the relief of the walls beside the way. */
+const WAY_ROOM = 0.45;
 /** Height and depth of a step. */
 const STEP_RISE = 0.29;
 const STEP_RUN = 0.72;
@@ -186,6 +184,8 @@ export class CaveShape {
   private readonly masses: readonly Bulb[];
   private readonly columns: readonly Pillar[];
   private readonly arches: readonly Arch[];
+  /** How the cave is laid out along its way, where it has one. */
+  public readonly plan?: CavePlan;
   private readonly cones: readonly Cone[];
   /** Free spires on the ground, which are bodies of their own. */
   public readonly spires: readonly Cone[];
@@ -211,12 +211,18 @@ export class CaveShape {
       return { x: (wallAt + x - Math.sign(x) * rx * 0.6) / 2, y: y + 0.05 * height, z: z - 0.1, rx: Math.abs(x - wallAt) * 0.75 + 0.5, ry: 0.3 * height, rz: 1.15 };
     });
     this.masses = (carved ? [...CARVED_MASSES, ...MASSES.slice(2)] : MASSES).slice(0, Math.round(bulges)).map((mass, index) => bulb(mass, index, 9));
-    this.columns = COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
+    if (controls.route > 0) {
+      this.plan = planCave({
+        seed, half: this.half, arches: controls.arches, pillars, route: controls.route,
+        middle: (z) => this.middle(z), section: (z) => this.section(z)
+      });
+    }
+    this.columns = this.plan?.pillars.map((pillar, index) => ({ ...pillar, middle: this.section(pillar.z)[1] * 0.45, lean: jitter(index, 24) * 0.16 })) ?? COLUMNS.slice(0, Math.round(pillars)).map(([t, across, radius], index) => {
       const z = -this.half + t * length + jitter(index, 21);
       const [half, tall] = this.section(z);
       return { x: this.middle(z) + across * half + jitter(index, 22) * 0.5, z, radius: radius * (1 + jitter(index, 23) * 0.5), middle: tall * 0.45, lean: jitter(index, 24) * 0.22 };
     });
-    this.arches = ARCHES.slice(0, Math.round(controls.arches)).map(([t, aside, wide, high, thick], index) => {
+    this.arches = this.plan?.arches ?? ARCHES.slice(0, Math.round(controls.arches)).map(([t, aside, wide, high, thick], index) => {
       const z = -this.half + t * length + jitter(index, 51) * 1.5;
       const [half, tall] = this.section(z);
       return { x: this.middle(z) + aside * half + jitter(index, 52), z, half: half * wide, tall: tall * high, thick };
@@ -344,7 +350,7 @@ export class CaveShape {
     for (const room of this.rooms) {
       air = smoothMin(air, bulbDistance(room, x, y, z), 0.5);
     }
-    const [lit] = this.rooms;
+    const [lit] = this.controls.rock > 0 ? [] : this.rooms;
     if (lit !== undefined) {
       // The first room has fallen in at the top.
       air = smoothMin(air, Math.max(Math.hypot(x - lit.x + 0.2, (z - lit.z) * 0.8) - lit.rx * 0.5 - (y - lit.y) * 0.08, lit.y + 0.4 - y), 0.5);
@@ -406,8 +412,10 @@ export class CaveShape {
       air = -smoothMin(-air, Math.hypot(x - px - lean * (y - middle) - bent, z - pz) - wide, 0.55);
     }
     // The tunnel is choked at its back.
-    const shut = -smoothMin(-air, this.half - 0.6 - z, 0.8);
-    return this.controls.mouth > 0 ? shut : -smoothMin(-shut, z + this.half - 1.4, 0.8);
+    let shut = -smoothMin(-air, this.half - 0.6 - z, 0.8);
+    shut = this.controls.mouth > 0 ? shut : -smoothMin(-shut, z + this.half - 1.4, 0.8);
+    // Nothing stands in the way.
+    return this.plan === undefined ? shut : smoothMin(shut, offWay(this.plan, x, y - this.lift(z), z) - WAY_ROOM, 0.5);
   }
 
   /** Distance to the rock round an archway: negative inside it. */

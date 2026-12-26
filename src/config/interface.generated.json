@@ -249,6 +249,8 @@
       "caveSockets": "Rock round crystals",
       "caveArches": "Archways",
       "caveCrystalGirth": "Girth of great crystals",
+      "caveRoute": "Way through (m)",
+      "caveLamps": "Crystal lamps",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
     },

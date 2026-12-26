@@ -454,6 +454,11 @@ export class CaveView {
   /** A dry place near the back to start a walk from. */
   public get entrance(): THREE.Vector3 {
     const { cave, floor } = this;
+    const { plan } = cave!;
+    if (plan !== undefined) {
+      const start = plan.to - 1;
+      return new THREE.Vector3(plan.way(start), floor!.height(plan.way(start), start), start);
+    }
     const z = cave!.half * 0.5;
     const [stream, wide] = floor!.stream(z);
     let x = stream - wide - 0.5;

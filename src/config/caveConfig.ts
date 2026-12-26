@@ -28,12 +28,40 @@ export interface CaveQuality {
   readonly crystals: number;
 }
 
+type Span = readonly [number, number];
+
+/** Rules by which a cave with a way through it is laid out. */
+export interface CavePlanRules {
+  readonly ends: number;
+  readonly swing: number;
+  readonly uneven: number;
+  readonly headroom: number;
+  readonly arch: { readonly room: number; readonly half: Span; readonly tall: Span; readonly least: number; readonly thick: Span };
+  readonly pillar: { readonly along: Span; readonly radius: Span; readonly foot: number; readonly aside: Span };
+  readonly hero: { readonly along: Span; readonly angle: Span; readonly girth: number; readonly size: number };
+  readonly others: number;
+  readonly lamps: {
+    readonly tries: number;
+    readonly spacing: number;
+    readonly beckon: number;
+    readonly past: Span;
+    readonly need: number;
+    readonly length: Span;
+    readonly shoots: number;
+    readonly strength: number;
+    readonly most: number;
+  };
+  readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number };
+}
+
 interface CaveConfig {
+  readonly plan: CavePlanRules;
   readonly skies: Readonly<Record<string, CaveSkyColours>>;
   readonly quality: Readonly<Record<'low' | 'medium' | 'high', CaveQuality>>;
 }
 
 export const CAVE_CONFIG = data as unknown as CaveConfig;
+export const CAVE_PLAN = CAVE_CONFIG.plan;
 /** The sky of a cave whose ambience has none of its own. */
 export const USUAL_CAVE_SKY = 'golden';
 
