@@ -236,6 +236,12 @@ V0.27, ours first, 0 of 3 for both scenes. `azure-lake`, upright: 6-8.5, 6-8.5, 
 All six agree on what is left. Lake: a flat dark wall behind the arch with a straight waterline, the pillar in front of the best cluster, folds with thin crumpled edges, one colour.
 Camp: blocks of one size without large calm planes, even light without a shaded foreground against a sunlit distance, plain cabins and figures.
 
+V0.28, ours first, 0 of 3 for both scenes. `azure-lake`, upright, seed 57: 6-8.5, 6.5-8.5, 6-8.5 with bright outlines on crystals, then 6-8.5, 6.5-8.5, 6.5-8.5 without them.
+`winter-camp`, wide, in the shade of a ridge: 6-8, 6.5-8, 6-7.5 with evenly spaced black slots in the cliff, then 6-7.5, 6-7.5, 6.5-7.5 with fewer beds at more angles.
+Praised: diagonal crystals, the violet light, reflections; the cliff as the clearer and larger rock. One critic would pick the camp on rock surface alone.
+Left for the lake: a flat back wall of stretched texture, crystals too dark in their lower half with abrupt bright tips, the hanging cluster at the upper right is a tangle.
+Left for the camp: lumpy snow on the rubble right of the cliff, no talus at its foot, repeated firs and shrubs, plain cabins, no subject in front.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.
