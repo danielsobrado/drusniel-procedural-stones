@@ -225,6 +225,12 @@ V0.25, five rounds. `winter-camp` 7-6.5, 6.5-7.5, 6.5-7.5 with the craggy mounta
 What helps the lake: archways, depth, black rock. What hurts: light on the back wall, haze, crystals cut off by the frame. Largest gaps left: walls without folds and
 stalactites, reflections that smear, slopes behind the camp softer than its cliff.
 
+V0.26, ours first. `azure-lake`, upright, 0 of 3 every round: 6.2-8.5, 6-8.3, 6-8.5 with folds; 4.5-8, 5-8.5, 4.5-8.5 with loose crystals; 5.5-8.5, 5-8.5, 5.5-8.5 when crystals cut
+off by the edge were left; 5.5-8.5, 5.5-8.5, 5-8.5; 4.5-8.5 three times with a wall close to the eye; 5.5-8.5, 5.5-8.5, 5.8-8.4 looking through an arch, and 6-8.5, 5.5-8.5, 6-8.5 with less haze.
+Still asked for: saturated crystal cores instead of pale striped faces, something to see behind the arch, folds that flow without facets, a second rock colour.
+`winter-camp`, wide: 6.5-8, 6-7.5, 5.5-7.5, then 6-7, **6.5-6**, 6.5-7.5 with the clearer mountainside and thickets in their true wide place. Won 1 of 3; V0.25 had 2 of 3.
+Still asked for: snow that banks on ledges instead of patches with hard edges, a few large calm faces between broken zones, sun on the far rock against a shaded foreground.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.

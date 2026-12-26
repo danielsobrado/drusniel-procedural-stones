@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.25 and is deployed: broken crystals, trees and snow in models, faulted cliffs, a foreground by rule, broken ledges, rooted crystals with bright cores, walkable caves laid out by rule with crystal lamps, a mountainside, views by rule, finer rock that is thinned, sand that moves, crystal caves, and from before a road in the thaw, all layers on WebGPU, rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.26 and is deployed: sculpted cave walls with hanging stone, first views through archways, winter thickets, trees from the library on any ground, broken crystals, trees and snow in models, faulted cliffs, a foreground by rule, broken ledges, rooted crystals with bright cores, walkable caves laid out by rule with crystal lamps, a mountainside, views by rule, finer rock that is thinned, sand that moves, crystal caves, and from before a road in the thaw, all layers on WebGPU, rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first
@@ -71,6 +71,9 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 - Poly Haven and similar asset hosts are blocked from the shell; GitHub and npm work.
 
 ## Lessons
+
+- `shoot.py`-like captures must load a scene once at the wanted width first: trees that frame a view depend on the width of the picture at the time they are planted.
+- An option of the library that does nothing without another one is a trap: check each in a plain three.js page, not only in tests.
 
 - Merge often. Branches that each pass can fail together: run the full suite after every merge and before every push.
 - Judge every round blind, also what won before: one round looked better to its builder and to the orchestrator and lost all nine verdicts.
