@@ -70,6 +70,9 @@ function partAt(x: number, z: number, layer: number, seed: number): Part {
 
 const share = (mixed: number): number => ((mixed >>> 20) & 1023) * UNIT;
 
+/** Most blocks stand flush and make up large faces; a few have fallen out. */
+const fallen = (value: number): number => value * value * value;
+
 /** Every bed has joints of its own, so that none runs through the whole rock. */
 const blockAt = (bed: number, x: number, z: number, seed: number): Part =>
   partAt(x + (hash(bed, 3, 1, seed) & 1023) * UNIT * 7, z + (hash(bed, 5, 2, seed) & 1023) * UNIT * 7, bed, seed);
@@ -77,8 +80,7 @@ const blockAt = (bed: number, x: number, z: number, seed: number): Part =>
 /** How far the blocks of one bed stand back in plan, 0 to 1; joints ramp over `joint` block widths. */
 function setBack(bed: number, x: number, z: number, joint: number, seed: number): number {
   const { own, other, beside } = blockAt(bed, x, z, seed);
-  // Most blocks stand flush and make up large faces; a few have fallen out.
-  const [here, next] = [share(own) ** 3, share(other) ** 3];
+  const [here, next] = [fallen(share(own)), fallen(share(other))];
   return beside < joint ? here + (next - here) * 0.5 * (1 - beside / joint) : here;
 }
 
