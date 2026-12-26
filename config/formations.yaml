@@ -114,6 +114,9 @@ layout:
       terraceLedges: 4
       gullyDepth: 1.6
       gullyPeriod: 4.4
+      # Broken ledges: tilted beds in large blocks that stand back by up to `depth` metres. `tread` and `joint` are how soft the
+      # steps between beds and between blocks are, `batter` how far faces lean back.
+      benches: { height: 2.1, width: 4.2, tilt: [-0.24, 0.1], depth: 2, bend: 0.35, bendPeriod: 9, tread: 0.18, joint: 0.5, batter: 0.2 }
     masses:
       # The dome: steep on the left, falling away to the right.
       - at: [1.8, 2.4, -2]

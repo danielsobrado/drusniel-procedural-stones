@@ -2,6 +2,7 @@ import type { Carve } from '../world/stones/carve/Carve';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { MantleForm, PillowForm } from '../world/stones/formation/MantleField';
+import type { BenchShape } from '../world/stones/formation/BenchRelief';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
 import data from './formations.generated.json';
@@ -95,6 +96,8 @@ export interface FormationControls {
   /** How far a massive cliff rises in walls with shoulders between them, and gullies that run down it. */
   readonly terraces: number;
   readonly gullies: number;
+  /** How far large blocks of a massive cliff stand back from each other. */
+  readonly benches: number;
   /** Depth of a moss cushion, and of snow, that lies on the rock as a body of its own. */
   readonly cushion: number;
   readonly snowpack: number;
@@ -323,10 +326,12 @@ export interface TorLayoutConfig {
   /** Depth inside lower rock from which an underside is left out. */
   readonly resting?: number;
   readonly sheeting: Omit<StoneSheeting, 'thickness' | 'open'>;
-  readonly relief: Omit<TorRelief, 'sheeting' | 'terraces' | 'terraceHeight' | 'gullies'> & {
+  readonly relief: Omit<TorRelief, 'sheeting' | 'terraces' | 'terraceHeight' | 'gullies' | 'benches'> & {
     /** Ledges that make up one steep wall, and the depth of gullies at 1, in metres. */
     readonly terraceLedges: number;
     readonly gullyDepth: number;
+    /** Tilted beds that break into large blocks; their depth is the one at 1. */
+    readonly benches: Omit<BenchShape, 'seed'>;
   };
   readonly masses: readonly TorMassSpec[];
   readonly rubble: {
@@ -495,7 +500,7 @@ const SOLID = {
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
 
 /** Rock is bare and evenly broken unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0, terraces: 0, gullies: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0, terraces: 0, gullies: 0, benches: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [

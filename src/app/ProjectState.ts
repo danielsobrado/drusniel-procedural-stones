@@ -446,7 +446,7 @@ function normalizeChoices(base: ProjectState, raw: Record<string, unknown>): voi
 /** Controls that came after the first saved damage: at their usual value they leave a key as it was. */
 const LATER_KEYS = [
   'snowTidy', 'caveRock', 'caveCrystals', 'caveCrystalSize', 'caveCrystalRoof', 'caveCrystalMix', 'caveCoat', 'caveBeams',
-  'cavePillarRibs', 'caveSockets', 'caveArches', 'caveCrystalGirth', 'caveRoute', 'caveLamps', 'caveLampMix', 'terraces', 'gullies'
+  'cavePillarRibs', 'caveSockets', 'caveArches', 'caveCrystalGirth', 'caveRoute', 'caveLamps', 'caveLampMix', 'terraces', 'gullies', 'benches'
 ] as const satisfies readonly (keyof FormationControls)[];
 
 /** Tells formations apart that a damage would fit differently. */

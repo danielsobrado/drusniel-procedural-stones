@@ -1,4 +1,5 @@
 import { sampleSheets, type SheetSample, type StoneSheeting } from '../StoneSheeting';
+import { benchDepth, type BenchShape } from './BenchRelief';
 import { sampleBlocks, type BlockSample } from './BlockRelief';
 import type { SolidField } from './DualContour';
 import type { Bounds } from './FormationField';
@@ -60,6 +61,8 @@ export interface TorRelief {
   /** Depth of the gullies that run down the sides, and the distance between them. */
   readonly gullies?: number;
   readonly gullyPeriod?: number;
+  /** Beds that break into large blocks and leave ledges between them. */
+  readonly benches?: BenchShape;
 }
 
 const FAR = 1e3;
@@ -121,7 +124,7 @@ export class TorField implements SolidField<Placed> {
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
     this.terraces = (relief.terraces ?? 0) * (relief.terraceHeight ?? 0);
-    this.slack = this.terraces + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.slack = this.terraces + (relief.benches?.depth ?? 0) + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
     this.blend = relief.blend ?? 0;
     this.proud = relief.swell + this.blend / 4 + this.terraces / 2;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
@@ -149,9 +152,10 @@ export class TorField implements SolidField<Placed> {
   }
 
   public shape(x: number, y: number, z: number, parts: readonly Placed[] = this.parts): number {
+    const back = this.benchAt(x, y, z);
     let distance = FAR;
     for (const part of parts) {
-      distance = smoothMin(distance, this.quickDistance(part, x, y, z), this.blend);
+      distance = smoothMin(distance, this.quickDistance(part, x, y, z) + back * part.share, this.blend);
     }
     return distance;
   }
@@ -164,7 +168,8 @@ export class TorField implements SolidField<Placed> {
     sampleSheets(x, y, z, relief.sheeting, this.sheet);
     const [width, height] = relief.block;
     sampleBlocks((x * 0.86 + z * 0.51) / width, y / height, (z * 0.86 - x * 0.51) / width, 7, this.blocks);
-    const back = this.sheet.recess * relief.step + this.blocks.depth * relief.breaks + this.gullyAt(x, y, z);
+    const back = this.sheet.recess * relief.step + this.blocks.depth * relief.breaks + this.gullyAt(x, y, z) +
+      this.benchAt(x, y, z);
     let distance = FAR;
     for (const part of parts) {
       const swell =
@@ -236,6 +241,12 @@ export class TorField implements SolidField<Placed> {
     // Some stretches keep their plain slope.
     const share = Math.min(1, Math.max(0, (fieldNoise(x / 6.1, y / 6.1, z / 6.1, 917) - 0.28) * 4));
     return (risen - within + wall / 2) * this.terraces * share;
+  }
+
+  /** Ledges are wide enough to hold snow and people, so that the plain shape has them too. */
+  private benchAt(x: number, y: number, z: number): number {
+    const { benches } = this.relief;
+    return benches === undefined ? 0 : benchDepth(x, y, z, benches);
   }
 
   /** Depth of the gullies at a point: narrow, winding and deepest where they have gathered. */

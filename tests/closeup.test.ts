@@ -42,7 +42,7 @@ describe('rock seen from close by', () => {
 describe('broken cliffs', () => {
   it('step back in shoulders and are cut by gullies', () => {
     const plain = fingerprints(build('granite-tor', {}));
-    for (const change of [{ terraces: 0.8 }, { gullies: 0.8 }]) {
+    for (const change of [{ terraces: 0.8 }, { gullies: 0.8 }, { benches: 0.8 }]) {
       expect(fingerprints(build('granite-tor', change))).not.toEqual(plain);
     }
     /** Share of the rock that lies level or stands upright, where a dome has every slope alike. */
@@ -63,9 +63,26 @@ describe('broken cliffs', () => {
     expect(decided(build('granite-tor', { terraces: 1 }))).toBeGreaterThan(decided(build('granite-tor', {})));
   });
 
+  it('break into ledges that hold more snow', () => {
+    /** Area of the snow that lies on the rock. */
+    const snowy = (formation: Formation): number => {
+      const { positions, indices } = formation.pieces.find(({ part }) => part === 'snow')!.mesh;
+      let sum = 0;
+      for (let face = 0; face < indices.length; face += 3) {
+        const [a, b, c] = [0, 1, 2].map((corner) => indices[face + corner] * 3);
+        const u = [0, 1, 2].map((axis) => positions[b + axis] - positions[a + axis]);
+        const v = [0, 1, 2].map((axis) => positions[c + axis] - positions[a + axis]);
+        sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+      }
+      return sum;
+    };
+    const deep = { snowpack: 0.25, snowPillow: 0.4 };
+    expect(snowy(build('granite-tor', { ...deep, benches: 1 }))).toBeGreaterThan(snowy(build('granite-tor', deep)));
+  });
+
   it('leave the damage of older rocks valid', () => {
     const project = createDefaultProject();
-    expect(minedKey(project)).not.toMatch(/terraces|gullies|caveSockets/);
+    expect(minedKey(project)).not.toMatch(/terraces|gullies|benches|caveSockets/);
   });
 });
 

@@ -314,6 +314,19 @@
         "size": 0.8
       }
     ],
+    "crowd": {
+      "count": 170,
+      "away": [
+        0.07,
+        0.5
+      ],
+      "length": [
+        0.03,
+        0.46
+      ],
+      "fall": 1.8,
+      "base": 0.2
+    },
     "others": 0.6,
     "lamps": {
       "tries": 260,
@@ -336,7 +349,7 @@
       "eye": 2,
       "step": 0.8,
       "ahead": 7,
-      "clear": 2.4,
+      "clear": 5.5,
       "depth": 18,
       "fov": 62,
       "lit": 4

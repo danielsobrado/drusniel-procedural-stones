@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.23 rock and crystals that grew there
+
+- **Broken ledges:** *Shape > Broken ledges* splits massive cliffs into tilted beds of large blocks that stand back from each other. They give real ledges, overhangs and shadows, and snow settles on them.
+- **Crystals with roots:** every great crystal of a hall stands in a crowd that grows smaller outwards, down to a crust, on broken rock.
+- **Clearer crystals:** the blue ones are deeper at the root and less milky inside.
+- **A better first view:** the rule for caves asks for lamps in sight and keeps pillars and crystals out of the lens.
+
+![V0.23: Winter camp under broken, snowy ledges, and rooted crystals that light a lake hall](docs/images/v0-23-showcase.jpg)
+
 ## V0.22 places that lay themselves out
 
 - **Caves to explore:** *Cave > Way through* lays a swinging way from hall to hall under archways, with pillars beside it and never on it. Every seed stays walkable from end to end; tests check it.

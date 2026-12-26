@@ -98,6 +98,14 @@ describe('a cave laid out along a way', () => {
     }
   });
 
+  it('crowds smaller crystals round the foot of every great one', () => {
+    const { crystals } = generateRockScene(createRockRecipe('azure-lake'), { detail: 0.3 }).cave!;
+    for (const great of crystals!.all.filter(({ length }) => length > 4)) {
+      const near = crystals!.all.filter(({ at, length }) => length < great.length * 0.4 && Math.hypot(...at.map((value, axis) => value - great.at[axis])) < great.length * 0.6);
+      expect(near.length).toBeGreaterThan(12);
+    }
+  });
+
   it('is written to a file with its walls, ground, crystals, lamps and a mesh to walk on', async () => {
     readBlobs();
     const scene = generateRockScene(createRockRecipe('azure-lake'), { detail: 0.3 });

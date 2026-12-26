@@ -137,6 +137,7 @@ export function planTor(
     terraces: controls.terraces,
     terraceHeight: controls.ledgeHeight * relief.terraceLedges,
     gullies: controls.gullies * relief.gullyDepth,
+    benches: controls.benches > 0 ? { ...relief.benches, depth: relief.benches.depth * controls.benches, seed } : undefined,
     splitDepth: (relief.splitDepth * controls.cleft) / NEUTRAL
   };
   const masses = authored
@@ -151,7 +152,7 @@ export function planTor(
     bodies: [
       ...(flowing.length > 0 ? [{ field: new TorField(flowing, { ...form, blend: layout.blend }), loose: false }] : []),
       ...masses.filter((mass) => !flowing.includes(mass)).map((mass) => ({ field: new TorField([mass], form), loose: false })),
-      ...(loose.length > 0 ? [{ field: new TorField(loose, { ...form, step: 0, terraces: 0, gullies: 0 }), loose: true }] : [])
+      ...(loose.length > 0 ? [{ field: new TorField(loose, { ...form, step: 0, terraces: 0, gullies: 0, benches: undefined }), loose: true }] : [])
     ],
     stand: { x: 0, y: 0, z: rubbleEdge(solid) }
   };

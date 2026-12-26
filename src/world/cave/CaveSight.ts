@@ -1,19 +1,21 @@
 import type { FormationView } from '../../config/formationConfig';
 import { CAVE_PLAN } from '../../config/caveConfig';
-import type { CrystalLamp, CrystalRoot } from './CaveCrystals';
+import type { Crystal, CrystalLamp, CrystalRoot } from './CaveCrystals';
 import type { CaveShape } from './CaveShape';
 
 const DEGREE = Math.PI / 180;
 /** Rays that look for walls close by, as shares of half the field of view. */
-const FEELERS = [-0.95, -0.5, 0, 0.5, 0.95] as const;
+const FEELERS = [-0.95, -0.7, -0.45, -0.22, 0, 0.22, 0.45, 0.7, 0.95] as const;
 const RAY_STEP = 0.3;
+/** Length from which a crystal can hide a hall, in metres. */
+const GREAT = 1.2;
 
 /**
  * The view that shows a cave best. From every step along the way it looks on in both directions and
  * counts what makes a picture: depth in the middle, great crystals on both sides of it, an archway
  * for a frame, lamps that light the halls ahead, and no wall right before the eye.
  */
-export function bestView(cave: CaveShape, ground: (x: number, z: number) => number, roots: readonly CrystalRoot[], lamps: readonly CrystalLamp[]): FormationView | undefined {
+export function bestView(cave: CaveShape, ground: (x: number, z: number) => number, crystals: readonly Crystal[], roots: readonly CrystalRoot[], lamps: readonly CrystalLamp[]): FormationView | undefined {
   const { plan } = cave;
   if (plan === undefined) {
     return undefined;
@@ -31,6 +33,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
     return reach;
   };
   const wide = fov * DEGREE * 0.75;
+  const great = crystals.filter(({ length }) => length > GREAT);
   const light = lamps.reduce((sum, { power }) => sum + power, 0) || 1;
   let best: { readonly worth: number; readonly view: FormationView } | undefined;
   for (let z = plan.from + 1; z < plan.to - 1; z += step) {
@@ -62,9 +65,15 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         }
       }
       const shown = lamps.reduce((sum, { at, power }) => sum + (sight(at).far > 0 ? power : 0), 0) / light;
+      // A great crystal right before the eye hides what lies behind it.
+      const hidden = great.reduce((most, { at, along, length }) => Math.max(most, ...[0.4, 0.7, 1].map((share) => {
+        const [dx, dy, dz] = [at[0] + along[0] * length * share - x, at[1] + along[1] * length * share - y, at[2] + along[2] * length * share - z];
+        const ahead = dx * Math.sin(turn) + dz * Math.cos(turn);
+        return ahead > 0 ? 1 - Math.hypot(dx, dy, dz) / clear : 0;
+      })), 0);
       const framed = plan.arches.some((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < 10);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[2] / depth) * 1.6 + Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1] + (framed ? 0.6 : 0) + shown * lit - crowded * 1.2;
+      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * 1.6 + Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1] + (framed ? 0.6 : 0) + shown * lit - crowded - hidden * 4;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

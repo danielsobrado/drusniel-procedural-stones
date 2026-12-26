@@ -56,6 +56,9 @@ function besides(way: Point): readonly [Point, Point] {
   return [one, cross(way, one)];
 }
 
+/** Shares of a great crystal's length by which searches for the rock round its foot stand off. */
+const SEAT = { across: 0.16, upright: 0.5 } as const;
+
 /** Finds rock and open space in one cave. */
 class CaveProbe {
   public constructor(private readonly cave: CaveShape, private readonly ground: (x: number, z: number) => number) {}
@@ -77,6 +80,22 @@ class CaveProbe {
   /** Whether there is a metre of rock behind a point, enough for a great crystal to root in. */
   public deep(place: Point, out: Point): boolean {
     return this.room(add(place, out, -1)) < -0.45;
+  }
+
+  /** The surface under a point beside a root, seen from `lift` above it. */
+  public seat(from: Point, out: Point, lift: number, reach: number): Point | undefined {
+    const above = add(from, out, lift);
+    return this.room(above) < 0.05 ? undefined : this.strike(above, [-out[0], -out[1], -out[2]], reach);
+  }
+
+  /** A place beside the foot of a crystal, by turns on the wall that it grows from and on what lies level round it. */
+  public foot(root: Point, out: Point, main: number, index: number, far: number, turn: number): Point | undefined {
+    const wall = index % 3 === 0;
+    const facing: Point = wall ? out : [0, out[1] < -0.3 ? -1 : 1, 0];
+    const [one, two] = besides(facing);
+    const beside = add(add(root, one, Math.cos(turn) * far), two, Math.sin(turn) * far);
+    const lift = Math.max(0.5, main * (wall ? SEAT.across : SEAT.upright));
+    return this.seat(beside, facing, lift, lift * 2.4);
   }
 
   /** Where a ray leaves the hollow; undefined when it meets nothing. */
@@ -121,11 +140,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       found.push({ at, along, length: fits, girth, spin: random.range(0, Math.PI * 2), own: random.next(), species: kind });
     }
   };
-  /** The surface under a point that lies beside a root. */
-  const seat = (from: Point, out: Point): Point | undefined => {
-    const above = add(from, out, 0.6);
-    return probe.room(above) < 0.1 ? undefined : probe.strike(above, [-out[0], -out[1], -out[2]], 1.3);
-  };
+  const seat = (from: Point, out: Point): Point | undefined => probe.seat(from, out, 0.6, 1.3);
 
   /** Small crystals round the foot of a great one. */
   const skirt = (root: Point, out: Point, main: number, kind: 0 | 1, random: StoneRandom): void => {
@@ -136,6 +151,21 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       if (place !== undefined) {
         const way = unit(add(probe.outward(place), [random.signed(0.6), random.signed(0.6), random.signed(0.6)]));
         grow(place, way, main * (0.05 + 0.17 * random.next() ** 2), random.range(0.9, 1.5), kind, random);
+      }
+    }
+  };
+
+  /** Crystals that crowd round the foot of a great one and grow smaller outwards, down to a crust. */
+  const crowd = (root: Point, out: Point, axis: Point, main: number, kind: 0 | 1, random: StoneRandom): void => {
+    const { count, away, length: [least, most], fall } = CAVE_PLAN.crowd;
+    for (let small = 0; small < count; small += 1) {
+      const share = (small + random.next()) / count;
+      const place = probe.foot(root, out, main, small, main * (away[0] + (away[1] - away[0]) * share), small * 2.4 + random.signed(0.5));
+      if (place !== undefined) {
+        const aside = unit([place[0] - root[0], place[1] - root[1], place[2] - root[2]]);
+        const way = unit(add(add(add(probe.outward(place), axis, 0.7), aside, 0.25 + 0.5 * share), [random.signed(0.4), random.signed(0.4), random.signed(0.4)]));
+        const long = main * (least + (most - least) * raise(1 - share, fall)) * random.range(0.6, 1.2);
+        grow(add(place, way, -long * growth.sunk), way, long, random.range(0.9, 1.5), kind, random);
       }
     }
   };
@@ -182,9 +212,13 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       const span = main * (0.86 - 0.6 * rank) * random.range(0.75, 1.15);
       const way = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
       // All of a cluster fan out from one root.
-      grow(add(add(root, aside, main * (0.05 + 0.1 * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3) * crystalGirth, kind, random);
+      grow(add(add(root, aside, main * (0.05 + (hero === undefined ? 0.1 : CAVE_PLAN.crowd.base) * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3) * crystalGirth, kind, random);
     }
-    skirt(root, out, main, kind, random);
+    if (hero === undefined) {
+      skirt(root, out, main, kind, random);
+    } else {
+      crowd(root, out, axis, main, kind, random);
+    }
     roots.push({ at: root, out, main });
   }
 
@@ -332,14 +366,18 @@ export function socketStones(cave: CaveShape, ground: (x: number, z: number) => 
   const probe = new CaveProbe(cave, ground);
   return roots.flatMap(({ at, out, main }, index) => {
     const random = StoneRandom.fromSeed(cave.seed).fork(`crystal-socket:${index}`);
-    const [one, two] = besides(out);
     return Array.from({ length: Math.round(count * cave.controls.sockets) }, (_, lump): CaveStone | undefined => {
       const turn = lump * 2.4 + random.signed(0.6);
       const far = main * random.range(...away);
-      const radius = main * random.range(...size) * (1.25 - 0.5 * (far / (main * away[1])));
-      const above = add(add(add(at, one, Math.cos(turn) * far), two, Math.sin(turn) * far), out, 0.5);
-      const place = probe.room(above) < 0.05 ? undefined : probe.strike(above, [-out[0], -out[1], -out[2]], 1.6);
+      const wished = main * random.range(...size) * (1.25 - 0.5 * (far / (main * away[1])));
+      const place = probe.foot(at, out, main, lump, far, turn);
       if (place === undefined) {
+        return undefined;
+      }
+      // Beside the way of a walker only small ones find room.
+      const aside = cave.plan === undefined ? Infinity : offWay(cave.plan, place[0], place[1] - ground(place[0], place[2]), place[2]);
+      const radius = Math.min(wished, aside);
+      if (radius < wished * 0.3) {
         return undefined;
       }
       const [x, y, z] = add(place, probe.outward(place), -radius * sunk);

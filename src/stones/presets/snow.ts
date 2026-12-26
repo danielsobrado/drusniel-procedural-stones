@@ -123,7 +123,7 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     ambience: 'snow-gulch',
     light: { azimuth: 80, elevation: 19, sun: 2.8, ambient: 2.6, sky: 0.8, exposure: 0.64, air: 0.4, airStart: 0.9, airGround: 0.4, airGlow: 0.9, veil: 0.2, veilStart: 1, veilGround: 0.3, rim: 0.6 },
     view: { azimuth: 21, elevation: 1.5, distance: 34, target: [1.9, 6.1, 8], fov: 45 },
-    formation: { height: 12, detail: 0.6, terraces: 0.75, gullies: 0.8, rubble: 1.4, snowpack: 0.19, snowPillow: 0.45, snowSlip: 0.04, snowTidy: 1, moss: 0 },
+    formation: { height: 12, detail: 0.6, benches: 1, gullies: 0.8, cracks: 0.15, rubble: 1.4, snowpack: 0.26, snowPillow: 0.45, snowSlip: 0.04, snowTidy: 1, moss: 0 },
     floor: { ...DRIFTED_GROUND, relief: 0.8, berm: 0.45, bermWidth: 1.4, blendHeight: 0.4, windBearing: 292, drift: 1, driftReach: 3.5, cover: 1.5, coverSize: 1.4, growth: 'winter', trees: 0.9, treeStart: 0.75, treeSize: 1.3, treeBearing: 199, treeArc: 230, treeSnow: 0.5, massif: 24, massifStart: 10, massifBearing: 199, massifArc: 170, massifSnow: 1 },
     snow: { kind: 'wet', tracks: 'thawed', tone: 0.76, fluff: 0.6, swell: 1, sparkle: 0.3, sheen: 0.3, trackDepth: 0.24, trackBearing: 20, trackAside: 0.02, trackBend: 0.55, rim: 1, clumps: 1, slush: 0.8, melt: 0.9 },
     scene: { size: 2.2 },

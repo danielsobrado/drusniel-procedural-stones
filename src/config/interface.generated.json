@@ -214,6 +214,7 @@
       "snowTidy": "Clean snow edges",
       "terraces": "Stepped shoulders",
       "gullies": "Gullies",
+      "benches": "Broken ledges",
       "caveLength": "Length (m)",
       "caveWidth": "Width (m)",
       "caveBend": "Bend (m)",
