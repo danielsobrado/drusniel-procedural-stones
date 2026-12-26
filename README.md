@@ -28,6 +28,17 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.25 light inside, and more in every file
+
+- **Broken crystals:** sheets that broke inside, lined faces, dark roots and bright tips. `breaks` in `config/crystals.yaml` sets it for each type; the azure one has it.
+- **Views of caves:** the rule looks for archways and depth, keeps pillars out of the middle and crystals out of the lens, and leaves room for upright pictures. A faint cluster marks the far end.
+- **A mountainside of the same rock:** tilted beds, faults and blocks as on the cliffs in front.
+- **Framed on phones too:** the firs that frame a view stand closer in upright pictures. Snow by the stem lies in blue shade.
+- **Trees in models:** tick *Trees* in the export dialog. All firs of a kind share one mesh. In the library, `createRock(recipe, { trees: true })` plants them.
+- **Snow in models:** snow on rock and roofs has a mesh and a white material of its own, where it used to look like bare stone.
+
+![V0.25: Winter camp under a craggy mountain, and broken crystals in a dark hall](docs/images/v0-25-showcase.jpg)
+
 ## V0.24 near, middle and far
 
 - **Faulted cliffs:** leaning breaks part a cliff, and the beds of each part lie at an angle of their own. Blocks differ in tone, and smaller breaks run through the large ones. All of it follows *Shape > Broken ledges*.

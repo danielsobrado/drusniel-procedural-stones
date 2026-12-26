@@ -10,7 +10,7 @@ import { packTextures } from './gpuTextures';
 import { levelErrors, seenFrom, toleranceAt } from './levelError';
 import { storeAs, type PictureType } from './TexturedStoneExport';
 
-export interface ModelSource extends Pick<LevelExportOptions, 'name' | 'surface' | 'own' | 'places'> {
+export interface ModelSource extends Pick<LevelExportOptions, 'snowy' | 'name' | 'surface' | 'own' | 'places'> {
   readonly levels: readonly ExportLevel[];
   /** Radius of the scene in metres. */
   readonly radius: number;
@@ -66,7 +66,7 @@ export async function buildModel(source: ModelSource, choice: ExportChoice): Pro
   try {
     const written = cave === undefined
       ? await exportLevels(levels, {
-          ...options, joined: choice.joined, places, textureSize, pictureType: type, ground,
+          ...options, joined: choice.joined, places, textureSize, pictureType: type, ground, snowy: source.snowy,
           ...(choice.trees && { trees: source.trees() }),
           ...(!plain && { surface: source.surface, own: source.own }),
           ...(choice.walkable && { maxSlope })

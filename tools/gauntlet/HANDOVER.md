@@ -5,7 +5,7 @@ JUDGE.md, scores are in STATUS.md. Details of the ice caves are in icecave/HANDO
 
 ## Where things stand
 
-`main` holds V0.24 and is deployed: faulted cliffs, a foreground by rule, broken ledges, rooted crystals with bright cores, walkable caves laid out by rule with crystal lamps, a mountainside, views by rule, finer rock that is thinned, sand that moves, crystal caves, and from before a road in the thaw, all layers on WebGPU, rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
+`main` holds V0.25 and is deployed: broken crystals, trees and snow in models, faulted cliffs, a foreground by rule, broken ledges, rooted crystals with bright cores, walkable caves laid out by rule with crystal lamps, a mountainside, views by rule, finer rock that is thinned, sand that moves, crystal caves, and from before a road in the thaw, all layers on WebGPU, rock packs for games, carving formations and exporting them for engines, pulling masses in Sculpt, a preset menu on stage, reasons why something cannot be mined, snow with tracks, powder and wading, and from before procedural and scanned rocks, scene size and levels, trails with homes and villagers, mining of rocks and cliffs,
 50 materials and own ones, ice caves, Gaussian splats. No unmerged work is left on other branches.
 
 ## Open, largest first

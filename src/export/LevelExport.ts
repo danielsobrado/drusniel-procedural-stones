@@ -7,6 +7,7 @@ import type { LevelSpec } from '../stones/DetailLevels';
 import type { StoneSurfaceTexture } from '../world/stones/StoneTextureShader';
 import { writeGlb } from './exporters';
 import { GROUND } from './measureGlb';
+import { partSnow, snowGeometry, snowMaterial } from './snowPart';
 import { COLLISION, WALKABLE } from './nodeNames';
 import { walkableSurface } from './walkableSurface';
 import { lodPlugin } from './LodExtension';
@@ -39,6 +40,8 @@ export interface LevelExportOptions {
   readonly places?: TrailPlan;
   /** The ground round the rocks, in its own material. */
   readonly ground?: THREE.Mesh;
+  /** Whether the marks on the rocks stand for snow, which gets a material of its own. */
+  readonly snowy?: boolean;
   /** Trees round the rocks, placed already. */
   readonly trees?: readonly THREE.Object3D[];
   /** Steepest slope, in degrees, of a surface to walk on; absent for none. */
@@ -72,6 +75,27 @@ function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const whole = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
   return whole;
+}
+
+/** Snow of a level as one mesh beside its rock. */
+function withSnow(meshes: readonly THREE.Mesh[], name: string, skin: ExportSkin, joined: boolean, white: THREE.Material): THREE.Object3D {
+  const parts = meshes.map(partSnow);
+  const snow = parts.flatMap(({ snow: part }) => (part === undefined ? [] : [part]));
+  const bare = parts.map(({ bare: part }) => part).filter(({ geometry }) => ((geometry as THREE.BufferGeometry).getIndex()?.count ?? 1) > 0);
+  if (snow.length === 0 || bare.length === 0) {
+    return levelNode(meshes, name, skin, joined);
+  }
+  const rock = levelNode(bare, name, skin, joined);
+  const node = joined ? new THREE.Group() : rock;
+  if (joined) {
+    rock.name = `${name}_rock`;
+    node.name = name;
+    node.add(rock);
+  }
+  const lying = new THREE.Mesh(merged(snow.map((part) => placed(snowGeometry(part), part))), white);
+  lying.name = `${name}_snow`;
+  node.add(lying);
+  return node;
 }
 
 function levelNode(meshes: readonly THREE.Mesh[], name: string, skin: ExportSkin, joined: boolean): THREE.Object3D {
@@ -185,7 +209,7 @@ function disposeNode(root: THREE.Object3D): void {
 /** Write levels as binary glTF: all in one file with MSFT_lod and `_LODn` names, or a file each. */
 export async function exportLevels(
   levels: readonly ExportLevel[],
-  { name, layout, collision, joined, surface, own, places, ground, trees = [], maxSlope, textureSize, pictureType, distances }: LevelExportOptions
+  { name, layout, collision, joined, surface, own, places, ground, snowy = false, trees = [], maxSlope, textureSize, pictureType, distances }: LevelExportOptions
 ): Promise<ExportFile[]> {
   if (levels.length === 0) {
     throw new Error('Choose at least one level to export.');
@@ -193,6 +217,7 @@ export async function exportLevels(
   const skin = createExportSkin(surface, own, pictureType);
   const ghost = new THREE.MeshStandardMaterial();
   ghost.name = 'collision';
+  const white = snowMaterial();
   const single = levels.length === 1;
   const nameOf = (index: number): string => (single ? name : `${name}_LOD${index}`);
   const last = levels[levels.length - 1].meshes;
@@ -211,7 +236,8 @@ export async function exportLevels(
       const root = new THREE.Group();
       root.name = name;
       const first = levels.indexOf(chosen[0]);
-      const nodes = chosen.map(({ meshes }, index) => levelNode(meshes, nameOf(first + index), skin, joined));
+      const nodes = chosen.map(({ meshes }, index) =>
+        snowy ? withSnow(meshes, nameOf(first + index), skin, joined, white) : levelNode(meshes, nameOf(first + index), skin, joined));
       root.add(...nodes, ...(first === 0 ? extras(nameOf(0)) : []));
       const plugins = nodes.length > 1 ? [lodPlugin(nodes, chosen, distances)] : [];
       files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins, textureSize)) });
@@ -221,6 +247,7 @@ export async function exportLevels(
   } finally {
     skin.dispose();
     ghost.dispose();
+    white.dispose();
   }
 }
 

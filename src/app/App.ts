@@ -2167,6 +2167,7 @@ export class App {
           {
             levels, size, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
             cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach),
+            snowy: (resolveSnow(state.stages)?.amount ?? 0) > 0,
             trees: () => treeNodes(this.renderer.plants, this.exportName(state)), ...this.exportSkin(state)
           },
           choice

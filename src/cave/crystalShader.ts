@@ -135,7 +135,7 @@ void main() {
     }
   }
   float chip = caveNoise(vLocal.xy * 13.0 * size + own * 50.0) * caveNoise(vLocal.zy * 9.0 * size + own * 20.0);
-  float bevel = min(0.004 + 0.012 * sqrt(size), 0.05 * size) * (0.6 + 1.1 * chip) + far * (0.0007 + 0.0016 * uGemBreaks[kind] * uGemClear);
+  float bevel = min(0.004 + 0.012 * sqrt(size), 0.05 * size) * (0.6 + 1.1 * chip) + far * (0.0007 + 0.0008 * uGemBreaks[kind] * uGemClear);
   float edge = smoothstep(bevel, 0.0, near);
   // Faces of the sides are ruled across by growth; every face waves a little.
   float side = 1.0 - smoothstep(0.2, 0.5, abs(dot(vFacing, up)));
@@ -231,7 +231,7 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * (1.3 + 3.0 * breaks * vLocal.y));
+  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * (1.3 + 1.2 * breaks * vLocal.y));
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);

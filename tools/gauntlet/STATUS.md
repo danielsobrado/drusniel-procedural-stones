@@ -219,6 +219,12 @@ in front; the critics who picked it judged the rock and called the reference the
 Largest gaps left: the crag stands abruptly before a softer mountain, near firs look cut out; crystals glow evenly like plastic without
 fractures inside, and the pillar blocks the middle of the lake view.
 
+V0.25, five rounds. `winter-camp` 7-6.5, 6.5-7.5, 6.5-7.5 with the craggy mountainside; 6-7.5, 5.5-7.5, 6-7.5 when parts of the cliff were left whole; 6.5-7.5, 6.5-7.5, 6.5-7;
+6.5-7.5 three times with deep snow caps, which read as blobs; then **won 2 of 3** again with thin snow: 7-6.5, 7-6.5, 6-7. `azure-lake` stayed 0 of 3: 5.5-8.5, 5.5-8.5, 5-8.5 before a flat back wall,
+5.5, 5.5, 6 with a bright far end, 6, 6.5, 6 with a dark one, 6, 6, 6 and 6.5, 6, 6 with mist, each against 8.5. The mist was taken out afterwards and not judged again.
+What helps the lake: archways, depth, black rock. What hurts: light on the back wall, haze, crystals cut off by the frame. Largest gaps left: walls without folds and
+stalactites, reflections that smear, slopes behind the camp softer than its cliff.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.
