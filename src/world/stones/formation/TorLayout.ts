@@ -7,6 +7,7 @@ import {
 import type { StoneSheeting } from '../StoneSheeting';
 import { StoneRandom } from '../StoneRandom';
 import type { FormationStand } from './FormationLayout';
+import type { BenchShape } from './BenchRelief';
 import { TorField, type TorMass, type TorPlane, type TorRelief } from './TorField';
 import { raise } from '../../raise';
 
@@ -29,6 +30,11 @@ export function torSheeting(
   { sheeting }: TorLayoutConfig = FORMATION_CONFIG.layout.tor
 ): StoneSheeting {
   return { ...sheeting, thickness: controls.ledgeHeight, open: controls.cracks };
+}
+
+/** Broken beds as deep as the controls ask for. */
+function benchesOf({ benches: amount }: FormationControls, { benches }: TorLayoutConfig['relief'], seed: number): BenchShape {
+  return { ...benches, depth: benches.depth * amount, fault: { ...benches.fault, step: benches.fault.step * amount }, seed };
 }
 
 function resolveMass(
@@ -137,7 +143,7 @@ export function planTor(
     terraces: controls.terraces,
     terraceHeight: controls.ledgeHeight * relief.terraceLedges,
     gullies: controls.gullies * relief.gullyDepth,
-    benches: controls.benches > 0 ? { ...relief.benches, depth: relief.benches.depth * controls.benches, seed } : undefined,
+    benches: controls.benches > 0 ? benchesOf(controls, relief, seed) : undefined,
     splitDepth: (relief.splitDepth * controls.cleft) / NEUTRAL
   };
   const masses = authored

@@ -225,6 +225,8 @@ export interface Surroundings {
   readonly wind?: WindRelief;
   /** Contrast of colour between beds. */
   readonly bedTint?: number;
+  /** Shade of single blocks, as a share of the usual tone. */
+  readonly shade?: (x: number, y: number, z: number) => number;
 }
 
 /** Nearby rock as the wind has carved it, so that beds shade each other. */
@@ -260,10 +262,13 @@ function occlusionAt(index: NearbyRock, x: number, y: number, z: number, nx: num
   return clamp01(closed * occlusionStrength);
 }
 
+/** Depth below the surface at which a face finds the block that it belongs to, in metres. */
+const SHADE_DEPTH = 0.12;
+
 /** Add every surface stream a stone material reads. */
 export function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundings): StoneMeshData {
   const { surface } = FORMATION_CONFIG;
-  const { index, seed, height, moss } = around;
+  const { index, seed, height, moss, shade } = around;
   const { positions, normals, ridge, crease: creases } = mesh;
   const indices = Uint16Array.from(mesh.indices);
   const extent = { ...measureBody(positions), seed };
@@ -292,11 +297,12 @@ export function dress(mesh: CreasedMesh, part: FormationPart, around: Surroundin
     const run = fieldNoise(x * 2.4, y * 0.14, z * 2.4, seed + 53) - 0.5;
     const streak = 1 + run * steep * (0.35 + 0.65 * calm);
 
+    const own = shade?.(x - nx * SHADE_DEPTH, y - ny * SHADE_DEPTH, z - nz * SHADE_DEPTH) ?? 0;
     const bed = around.wind === undefined ? 1 : 1 + bedShade(x, y, z, around.wind) * FORMATION_CONFIG.layout.wind.shade;
-    tones[vertex] = clamp01(bed * resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
+    tones[vertex] = clamp01(bed * (1 + own) * resolveCornerTone(0, ny, y, height, crease) * (1 - TONE_SHADE * closed) * streak);
     wears[vertex] = clamp01(ridge[vertex] * surface.edgeWear * (0.25 + 0.75 * worn) * (1 - closed) * (1 - (packed ? 0 : TOP_CALM) * clamp01(ny)));
     bounces[vertex] = resolveCornerBounce(y, height, ny, Math.max(crease * 0.7, closed));
-    const mineral = resolveCornerMineral(x, y, z, extent);
+    const mineral = clamp01(resolveCornerMineral(x, y, z, extent) + own);
     const tint = around.wind === undefined ? 0 : around.bedTint ?? 0;
     minerals[vertex] = tint > 0 ? clamp01(mineral + (bedMineral(x, y, z, around.wind!) - mineral) * tint) : mineral;
     weatherings[vertex] = resolveCornerWeathering(x, y, z, ny, height, extent);
@@ -453,7 +459,7 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls,
           : withoutSplinters(meshField(trails.cut(field), cell, -buried));
         const mesh = splitCreases(withoutHidden(net, body, index, loose ? 0.02 : field.slack, resting));
         if (mesh.positions.length / 3 <= MAXIMUM_VERTICES) {
-          return { part: loose ? ('rubble' as const) : ('block' as const), place: loose ? undefined : body, mesh, grid: { cell, floor: -buried } };
+          return { part: loose ? ('rubble' as const) : ('block' as const), place: loose ? undefined : body, field, mesh, grid: { cell, floor: -buried } };
         }
         cell *= growOnOverflow;
       }
@@ -461,12 +467,12 @@ function generateTor(id: FormationId, seed: number, controls: FormationControls,
     .filter(({ mesh }) => mesh.indices.length > 0);
   const height = Math.max(1, ...pieces.map(({ mesh }) => measureBody(mesh.positions).height));
   const dressed = [
-    ...pieces.map(({ part, place, mesh, grid }) => ({
+    ...pieces.map(({ part, place, field, mesh, grid }) => ({
       part,
       place,
       grid,
       mesh: dress(mesh, 'block', {
-        index, seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
+        index, shade: (x, y, z) => field.shadeAt(x, y, z), seed, height, moss: controls.moss, openGround: true, bedding: part === 'rubble' ? FALLEN : 0
       })
     })),
     ...layMantles(

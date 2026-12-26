@@ -1,5 +1,5 @@
 import { sampleSheets, type SheetSample, type StoneSheeting } from '../StoneSheeting';
-import { benchDepth, type BenchShape } from './BenchRelief';
+import { benchDepth, benchShade, type BenchShape } from './BenchRelief';
 import { sampleBlocks, type BlockSample } from './BlockRelief';
 import type { SolidField } from './DualContour';
 import type { Bounds } from './FormationField';
@@ -124,7 +124,7 @@ export class TorField implements SolidField<Placed> {
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
     this.terraces = (relief.terraces ?? 0) * (relief.terraceHeight ?? 0);
-    this.slack = this.terraces + (relief.benches?.depth ?? 0) + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.slack = this.terraces + (relief.benches === undefined ? 0 : relief.benches.depth + relief.benches.fault.step) + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
     this.blend = relief.blend ?? 0;
     this.proud = relief.swell + this.blend / 4 + this.terraces / 2;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));
@@ -241,6 +241,12 @@ export class TorField implements SolidField<Placed> {
     // Some stretches keep their plain slope.
     const share = Math.min(1, Math.max(0, (fieldNoise(x / 6.1, y / 6.1, z / 6.1, 917) - 0.28) * 4));
     return (risen - within + wall / 2) * this.terraces * share;
+  }
+
+  /** Shade of the rock at a point, as a share of its usual tone; blocks between breaks differ. */
+  public shadeAt(x: number, y: number, z: number): number {
+    const { benches } = this.relief;
+    return benches === undefined || benches.depth === 0 ? 0 : benchShade(x, y, z, benches) * benches.tint;
   }
 
   /** Ledges are wide enough to hold snow and people, so that the plain shape has them too. */
