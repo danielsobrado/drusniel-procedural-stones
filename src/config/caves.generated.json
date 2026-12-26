@@ -325,7 +325,7 @@
         0.46
       ],
       "fall": 1.8,
-      "base": 0.2,
+      "base": 0.36,
       "lesser": 0.4
     },
     "folds": {
@@ -415,15 +415,16 @@
         0.5
       ],
       "room": 0.35,
-      "radius": 0.85,
-      "proud": 0.32,
+      "radius": 0.95,
+      "proud": 0.42,
       "rocks": 9,
-      "count": 34,
+      "count": 44,
+      "spread": 0.55,
       "length": [
-        0.1,
-        0.62
+        0.07,
+        0.55
       ],
-      "species": 1
+      "species": 0
     },
     "trim": {
       "least": 0.35,
@@ -439,8 +440,8 @@
       "lit": 2,
       "flank": 2,
       "middle": 2,
-      "arched": 1.6,
-      "deep": 5,
+      "arched": 2.4,
+      "deep": 9,
       "trimmed": 3
     }
   }

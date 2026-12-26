@@ -88,7 +88,7 @@ plan:
   # Crystals that crowd round the foot of a great one: how many, how far out, and their length from the outermost to the
   # innermost, both as shares of the great one, how quickly they grow smaller, how wide the great ones stand apart,
   # and the share that lesser clusters get.
-  crowd: { count: 170, away: [0.07, 0.5], length: [0.03, 0.46], fall: 1.8, base: 0.2, lesser: 0.4 }
+  crowd: { count: 170, away: [0.07, 0.5], length: [0.03, 0.46], fall: 1.8, base: 0.36, lesser: 0.4 }
   # Curtains of flowstone: size of the stretches they cover and the share of the wall, width and depth of a fold, height of a tier and
   # how far its hem stands out, share of a tier over which the hem rolls under, how many small folds go into a large one, and the
   # broad buttresses that all of them lie on.
@@ -107,12 +107,12 @@ plan:
   beacon: { aside: [0.3, -0.3, 0.38, -0.38, 0.22, -0.22], reach: 34, high: 0.8, length: 1.1, strength: 1.2 }
   # Broken rock with small crystals at the near edge of the first view: how far off and how far aside it may lie (metres and radians, first
   # choice first), room to the way, radius of its rock and how far that stands out of the ground or the water, smaller rocks round it, and
-  # how many crystals of which species and length grow on it.
-  bank: { away: [3.9, 4.6, 5.4], aside: [-0.36, 0.36, -0.5, 0.5], room: 0.35, radius: 0.85, proud: 0.32, rocks: 9, count: 34, length: [0.1, 0.62], species: 1 }
+  # how many crystals grow on it, over which share of it, how long, and of which species.
+  bank: { away: [3.9, 4.6, 5.4], aside: [-0.36, 0.36, -0.5, 0.5], room: 0.35, radius: 0.95, proud: 0.42, rocks: 9, count: 44, spread: 0.55, length: [0.07, 0.55], species: 0 }
   # Crystals at least this long and at most this far from the eye are left out where they reach into the first view with their foot outside it.
   trim: { least: 0.35, near: 9 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
   # and how much it asks for lamps in sight and for great crystals on both sides,
   # how much a pillar in the middle counts against it, and what each archway ahead and a deep middle are worth,
   # and how much a great crystal that the edge cuts through counts against it.
-  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 24, fov: 62, lit: 2, flank: 2, middle: 2, arched: 1.6, deep: 5, trimmed: 3 }
+  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 24, fov: 62, lit: 2, flank: 2, middle: 2, arched: 2.4, deep: 9, trimmed: 3 }

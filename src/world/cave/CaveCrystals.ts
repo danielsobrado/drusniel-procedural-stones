@@ -336,7 +336,7 @@ function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: St
 
 /** A low rock with crystals on it at the lower edge of a view, beside the way: what lies there gives the picture a near end. */
 function nearBank(cave: CaveShape, plan: CavePlan, ground: (x: number, z: number) => number, view: FormationView): { readonly crystals: readonly Crystal[]; readonly stones: readonly CaveStone[] } | undefined {
-  const { away, aside, room, radius, proud, rocks, count, length: [least, most], species } = CAVE_PLAN.bank;
+  const { away, aside, room, radius, proud, rocks, count, spread, length: [least, most], species } = CAVE_PLAN.bank;
   const turn = view.azimuth * (Math.PI / 180);
   const [eyeX, eyeZ] = [view.target[0] + Math.sin(turn) * view.distance, view.target[2] + Math.cos(turn) * view.distance];
   const spot = aside.flatMap((off) => away.map((far) => {
@@ -361,9 +361,9 @@ function nearBank(cave: CaveShape, plan: CavePlan, ground: (x: number, z: number
     // The longest stand in the middle and lean outwards round it.
     const out = Math.sqrt((index + 0.3) / count);
     const round = index * 2.4 + random.signed(0.3);
-    const [dx, dz] = [Math.cos(round) * out * 0.8, Math.sin(round) * out * 0.8];
+    const [dx, dz] = [Math.cos(round) * out * spread, Math.sin(round) * out * spread];
     const long = (least + (most - least) * raise(1 - out, 1.5)) * random.range(0.75, 1.2);
-    const along = unit([dx * 0.8 + random.signed(0.15), 1, dz * 0.8 + random.signed(0.15)]);
+    const along = unit([dx * 1.7 + random.signed(0.2), 1, dz * 1.7 + random.signed(0.2)]);
     const foot: Point = [x + dx * radius, y + radius * BANK_TALL * Math.sqrt(Math.max(0.05, 1 - dx * dx - dz * dz)), z + dz * radius];
     return { at: add(foot, along, -long * 0.35), along, length: long * 1.35, girth: random.range(0.9, 1.4), spin: random.range(0, Math.PI * 2), own: random.next(), species };
   });
