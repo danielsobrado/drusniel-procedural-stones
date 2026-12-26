@@ -722,7 +722,7 @@ export class LabRenderer {
         arc: settings.treeArc * DEGREE,
         snow: settings.treeSnow
       },
-      front: view && { amount: settings.front, view }
+      front: view && { amount: settings.front, view, aspect: this.camera.aspect }
     });
   }
 

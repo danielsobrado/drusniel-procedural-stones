@@ -280,7 +280,7 @@ function draw(strokes: readonly Stroke[], snowy: boolean, fine?: { readonly scal
     if (snowy) {
       const snow = lying === undefined
         ? snowOnBough((((point % width) + 0.5) / width) * 2 - 1, (Math.floor(point / width) + 0.5) / height)
-        : Math.min(1, Math.max(0, lying.covers[point])) * Math.min(1, 0.55 + 0.45 * lying.lights[point]);
+        : Math.min(1, Math.max(0, lying.covers[point])) * Math.min(1, 0.62 + 0.38 * (4 * lying.lights[point] - 3));
       data[offset + 2] = snow * 255;
       alpha = Math.max(alpha, snow);
     }

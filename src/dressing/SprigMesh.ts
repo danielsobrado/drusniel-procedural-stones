@@ -57,6 +57,7 @@ attribute float rise;
 attribute vec2 sprigUv;
 varying vec2 vSprigUv;
 varying float vSprigGlow;
+varying float vSprigRise;
 attribute vec4 sprigRoot;
 attribute vec4 sprigNormal;
 attribute vec4 sprigDirection;
@@ -113,6 +114,7 @@ vec3 sprigBase = sprigColor;
   sprigGround = mix(sprigGround, dot(sprigGround, vec3(0.2126, 0.7152, 0.0722)) * uFloorTint.rgb, uFloorTint.a);
   sprigBase = mix(sprigBase, sprigGround * (0.75 + sprigDirection.w * 0.6), uSprigTint);
 #endif
+vSprigRise = rise;
 vSprigGlow = rise * rise * sprigNormal.w;
 #ifdef SPRIG_STONE
 vSprigGlow = 0.0;
@@ -137,6 +139,7 @@ const FRAGMENT_COMMON = `
 varying vec3 vSprigColor;
 varying vec2 vSprigUv;
 varying float vSprigGlow;
+varying float vSprigRise;
 uniform sampler2D uSprigMap;
 uniform float uSprigSnow;
 #ifdef SPRIG_STONE
@@ -169,9 +172,16 @@ diffuseColor.rgb = vSprigColor;
   #ifdef SPRIG_SNOWY
     diffuseColor.rgb *= sprigTexel.r * 1.28;
     float sprigSnow = smoothstep(0.0, 0.25, sprigTexel.b - 1.0 + uSprigSnow) * step(0.001, uSprigSnow);
+    vec3 sprigLying = vec3(0.78, 0.84, 0.92) * mix(0.62, 1.0, sprigTexel.b);
+    #ifdef SPRIG_NEAR
+      // Boughs above keep the snow by the stem in blue shade.
+      float sprigOpen = smoothstep(0.2, 0.9, vSprigRise);
+      sprigLying *= mix(vec3(0.3, 0.37, 0.5), vec3(1.0), sprigOpen) * mix(0.55, 1.0, smoothstep(0.55, 0.95, sprigTexel.b));
+      diffuseColor.rgb *= mix(0.45, 1.25, sprigOpen);
+    #endif
     // Snow lies on top; from below only the shaded needles show.
     diffuseColor.rgb = gl_FrontFacing
-      ? mix(diffuseColor.rgb, vec3(0.78, 0.84, 0.92) * mix(0.62, 1.0, sprigTexel.b), sprigSnow)
+      ? mix(diffuseColor.rgb, sprigLying, sprigSnow)
       : diffuseColor.rgb * 0.6;
   #else
   diffuseColor.rgb *= sprigTexel.rgb * 1.28;
@@ -244,6 +254,7 @@ function createMaterial({ shape, physical, ground, snow }: SprigStyle): THREE.Ma
     ...(faced && { SPRIG_FACED: '' }),
     ...(STONE_SHAPES.has(shape) && { SPRIG_STONE: '' }),
     ...(snow !== undefined && { SPRIG_SNOWY: '' }),
+    ...(shape === 'nearFir' && { SPRIG_NEAR: '' }),
     ...(ground && { SPRIG_GROUND: '' })
   };
   if (texture !== undefined) {

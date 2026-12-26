@@ -15,14 +15,16 @@ export interface FrontSettings {
   readonly amount: number;
   /** The view that they frame. */
   readonly view: FormationView;
+  /** Width of the picture beside its height; as wide as the rules are for when absent. */
+  readonly aspect?: number;
 }
 
 /** Places on the ground by depth before the eye and by how far out they stand, 1 at the edge of a wide picture. */
-function placer({ azimuth, elevation, distance, target, fov }: FormationView): (depth: number, out: number) => readonly [number, number] {
+function placer({ azimuth, elevation, distance, target, fov }: FormationView, aspect: number): (depth: number, out: number) => readonly [number, number] {
   const [sin, cos] = [Math.sin(azimuth * DEGREE), Math.cos(azimuth * DEGREE)];
   const back = distance * Math.cos(elevation * DEGREE);
   const [eyeX, eyeZ] = [target[0] + sin * back, target[2] + cos * back];
-  const wide = Math.tan((fov / 2) * DEGREE) * DRESSING_CONFIG.front.aspect;
+  const wide = Math.tan((fov / 2) * DEGREE) * aspect;
   return (depth, out) => {
     const ahead = depth * distance;
     const aside = out * wide * ahead;
@@ -31,9 +33,12 @@ function placer({ azimuth, elevation, distance, target, fov }: FormationView): (
 }
 
 /** Tall trees at the edges of a view and brushwood along its foot, so that a scene has a near, a middle and a far. */
-export function scatterFront(ground: CoverGround, { amount, view }: FrontSettings): { readonly trees: SprigList; readonly brush: SprigList } {
+export function scatterFront(ground: CoverGround, { amount, view, aspect: picture = DRESSING_CONFIG.front.aspect }: FrontSettings): { readonly trees: SprigList; readonly brush: SprigList } {
   const { trees: rules, scrub, clear } = DRESSING_CONFIG.front;
-  const place = placer(view);
+  const aspect = Math.min(picture, DRESSING_CONFIG.front.aspect);
+  const place = placer(view, aspect);
+  // Upright pictures are narrow for a tree, so that it stands farther out and shows one side.
+  const narrow = (1 - aspect / DRESSING_CONFIG.front.aspect) * DRESSING_CONFIG.front.narrow;
   const random = StoneRandom.fromSeed(SEED);
   const [trees, brush] = [new SprigList(), new SprigList()];
   const [position, up, direction, color] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
@@ -53,12 +58,12 @@ export function scatterFront(ground: CoverGround, { amount, view }: FrontSetting
     for (let attempt = 0; attempt < TRIES; attempt += 1) {
       // A spot that is taken moves outwards and on.
       const slack = attempt / TRIES;
-      if (plant(trees, place(depth + slack * 0.12, side * (out + slack * 0.15)), size * random.range(0.9, 1.1), DRESSING_CONFIG.trees.colors, clear)) {
+      if (plant(trees, place(depth + slack * 0.12, side * (out + narrow + slack * 0.15)), size * random.range(0.9, 1.1), DRESSING_CONFIG.trees.colors, clear)) {
         break;
       }
     }
   }
-  for (let index = 0; index < Math.round(scrub.count * amount); index += 1) {
+  for (let index = 0; index < Math.round(scrub.count * amount * Math.max(0.5, aspect / DRESSING_CONFIG.front.aspect)); index += 1) {
     const side = random.chance(0.5) ? 1 : -1;
     const depth = random.range(...scrub.depth);
     plant(brush, place(depth, side * random.range(...scrub.out)), random.range(...scrub.size), scrub.colors, 0.2);

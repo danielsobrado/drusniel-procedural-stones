@@ -100,6 +100,7 @@ interface DressingConfig {
   /** Trees and brushwood that frame a view. */
   readonly front: {
     readonly aspect: number;
+    readonly narrow: number;
     readonly clear: number;
     readonly trees: readonly { readonly side: 1 | -1; readonly depth: number; readonly out: number; readonly size: number }[];
     readonly scrub: {

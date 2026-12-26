@@ -7,6 +7,7 @@ import { fieldNoise } from '../stones/formation/FieldNoise';
 import type { Bounds } from '../stones/formation/FormationField';
 import { dress } from '../stones/formation/FormationMesh';
 import type { StoneMeshData } from '../stones/StoneGeometry';
+import { benchDepth, benchShade, type BenchShape } from '../stones/formation/BenchRelief';
 import { sampleSheets, type SheetSample, type StoneSheeting } from '../stones/StoneSheeting';
 
 const DEGREE = Math.PI / 180;
@@ -65,18 +66,20 @@ export class MassifField implements SolidField<number> {
   private readonly stand: number;
   private readonly bearing: number;
   private readonly sheeting: StoneSheeting;
+  private readonly benches: BenchShape;
   /** Side of the summit. */
   private readonly side: 1 | -1;
   private readonly block: BlockSample = { depth: 0, joint: 0, seam: 0 };
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
 
   public constructor(private readonly seed: number, private readonly controls: MassifControls) {
-    const { slabs, breaks, beds, slope, mesh } = MASSIF_CONFIG;
+    const { slabs, breaks, beds, benches, slope, mesh } = MASSIF_CONFIG;
+    this.benches = { ...benches, seed };
     this.stand = slabs.stand * controls.crags;
     this.bearing = controls.bearing * DEGREE;
     this.side = fieldNoise(0.5, 0.5, 0.5, seed + 27) < 0.5 ? 1 : -1;
     this.sheeting = { thickness: beds.thickness, wander: 0.7, sag: 0, centre: [0, 0], tilt: [0.16, -0.1], open: 0.8 };
-    this.slack = this.stand + beds.step * 1.3 + breaks.reduce((sum, { depth }) => sum + depth * 1.6, 0);
+    this.slack = this.stand + beds.step * 1.3 + breaks.reduce((sum, { depth }) => sum + depth * 1.6, 0) + benches.depth + benches.fine.depth + benches.fault.step;
     const far = controls.start * (1 + slope.wander[1]) + slope.spurs[1] + (controls.height * (2 * (1 + slope.crest[1]) * (1 + MASSIF_CONFIG.summit.rise) / Math.tan(slope.rise * DEGREE) + slope.ridge + MASSIF_CONFIG.ends.back)) + BLEND * 2;
     const half = Math.min(Math.PI, (controls.arc / 2 + MASSIF_CONFIG.ends.over) * DEGREE);
     const near = controls.start * (1 - slope.wander[1]) - this.stand;
@@ -159,13 +162,18 @@ export class MassifField implements SolidField<number> {
     let back = 0;
     if (share > 0) {
       sampleSheets(x, y, z, this.sheeting, this.sheet);
-      back = this.sheet.recess * beds.step;
+      back = this.sheet.recess * beds.step + benchDepth(x, y, z, this.benches);
       for (const [index, { size: [wide, high], depth }] of breaks.entries()) {
         sampleBlocks((x * 0.86 + z * 0.51) / wide, y / high, (z * 0.86 - x * 0.51) / wide, this.seed + 41 + index, this.block);
         back += this.block.depth * depth;
       }
     }
     return (y - risen) * this.lean(risen) - standing + back * share;
+  }
+
+  /** Shade of its rock at a point, as a share of the usual tone. */
+  public shadeAt(x: number, y: number, z: number): number {
+    return benchShade(x, y, z, this.benches) * this.benches.tint;
   }
 
   /** Height of the ground on it at a spot; below the floor where it has not begun. */
@@ -198,6 +206,7 @@ export function generateMassif(seed: number, controls: MassifControls, detail = 
     }
     const mesh = dress(creased, 'block', {
       index: { distance: (x, y, z) => field.surface(x, y, z) },
+      shade: (x, y, z) => field.shadeAt(x, y, z),
       seed, height: controls.height, moss: 0, openGround: true, bedding: UNDRAWN
     });
     const mosses = mesh.mosses.map((_, vertex) => {

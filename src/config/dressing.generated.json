@@ -927,6 +927,7 @@
   },
   "front": {
     "aspect": 1.78,
+    "narrow": 0.75,
     "clear": 1.4,
     "trees": [
       {

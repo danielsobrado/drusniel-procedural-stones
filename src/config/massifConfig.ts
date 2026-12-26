@@ -1,3 +1,4 @@
+import type { BenchShape } from '../world/stones/formation/BenchRelief';
 import data from './massif.generated.json';
 
 type Pair = readonly [number, number];
@@ -27,6 +28,7 @@ interface MassifConfig {
   };
   readonly breaks: readonly { readonly size: Pair; readonly depth: number }[];
   readonly beds: { readonly thickness: number; readonly step: number };
+  readonly benches: Omit<BenchShape, 'seed'>;
   readonly gathers: { readonly below: number; readonly over: number };
   /** `soft` is how often the mesh is evened out, `crease` the angle in degrees from which a fold stays hard. */
   readonly mesh: { readonly cell: number; readonly buried: number; readonly soft: number; readonly crease: number };
