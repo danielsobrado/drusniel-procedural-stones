@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FloorSettings } from '../floor/FloorSystem';
 import { MassifField } from '../world/land/Massif';
-import { massifControls } from './massifControls';
+import { massifControls } from '../library/massifPart';
 
 const NAME = 'lab-massif';
 

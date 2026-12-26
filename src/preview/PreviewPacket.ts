@@ -41,6 +41,8 @@ export interface PreviewPacket {
   readonly massif?: PackedGeometry;
   readonly stand?: StonePreviewResult['stand'];
   readonly view?: StonePreviewResult['view'];
+  /** Whether rules found that view for this very scene. */
+  readonly composed?: boolean;
   /** Trails of a formation and places for homes. */
   readonly trails?: TrailPlan;
   /** Light and furniture of a cave. */

@@ -56,6 +56,13 @@ export interface RockGroundSettings {
   readonly relief: number;
   readonly cover: number;
   readonly coverSize: number;
+  /** Height of a mountainside behind the scene, or 0, how far off its foot is, its bearing and arc, its crags and its snow. */
+  readonly massif: number;
+  readonly massifStart: number;
+  readonly massifBearing: number;
+  readonly massifArc: number;
+  readonly massifCrags: number;
+  readonly massifSnow: number;
 }
 
 /** Hand edits of a single rock. */
@@ -123,7 +130,13 @@ const GROUND_NUMBERS = [
   'occlusion',
   'relief',
   'cover',
-  'coverSize'
+  'coverSize',
+  'massif',
+  'massifStart',
+  'massifBearing',
+  'massifArc',
+  'massifCrags',
+  'massifSnow'
 ] as const;
 
 function fieldsOf(value: unknown): Fields {

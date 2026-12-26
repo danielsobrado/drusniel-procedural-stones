@@ -6,6 +6,7 @@ import { LIGHT_SPAN, type CaveLight } from '../world/cave/CaveLight';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import { CaveShape, type CaveControls } from '../world/cave/CaveShape';
 import { CAVE_CONFIG, USUAL_CAVE_SKY, type CaveLook, type CaveQuality } from '../config/caveConfig';
+import { CRYSTAL_CONFIG } from '../config/crystalConfig';
 import { CAVE_LIGHT, GROUND_LIGHT, ICE_COMMON, ICE_OUTPUT, ROCK_LIGHT, SNOW_LIGHT } from './caveShader';
 import { CrystalView } from './CrystalView';
 import { createIceStructure, createIceWisps, createRippleMap } from './iceTextures';
@@ -308,6 +309,7 @@ export class CaveView {
   private readonly burst = buildBurst();
   private readonly lantern = buildLantern();
   private readonly crystals: CrystalView;
+  private bright: CaveScene['lamps'] = [];
   private gems: THREE.Data3DTexture | undefined;
   private volume: THREE.Data3DTexture | undefined;
   private light: CaveLight | undefined;
@@ -386,6 +388,7 @@ export class CaveView {
     uniforms.uIceRipple.value = this.ripple;
     uniforms.uIceWisps.value = this.wisps;
     this.defines = caveDefines({ rock: controls.rock > 0.5, shut: isShut(controls) });
+    this.bright = scene.lamps;
     this.lightCrystals(scene, quality.crystals);
     uniforms.uCaveSnow.value = controls.snow;
     uniforms.uCaveFrozen.value = controls.frozen;
@@ -466,6 +469,18 @@ export class CaveView {
       x += 0.1;
     }
     return new THREE.Vector3(x, floor!.height(x, z), z);
+  }
+
+  /** Lamps that light a cave as its crystals do, for scenes and files without its shader; strongest first. */
+  public lamps(): THREE.PointLight[] {
+    const colours = this.uniforms.uGemLight.value as THREE.Vector3[];
+    return this.bright.map(({ at, species, power }) => {
+      const { x, y, z } = colours[species];
+      const most = Math.max(x, y, z, 1e-3);
+      const lamp = new THREE.PointLight(new THREE.Color(x / most, y / most, z / most), power * most * Math.PI, CRYSTAL_CONFIG.light.reach);
+      lamp.position.set(...at);
+      return lamp;
+    });
   }
 
   /** Light of the crystals on the same grid; undefined without any. */

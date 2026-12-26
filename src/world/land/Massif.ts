@@ -47,6 +47,13 @@ const smooth = (value: number): number => {
 };
 const smoothMax = (a: number, b: number, reach: number): number => Math.max(a, b) + Math.max(0, reach - Math.abs(a - b)) ** 2 / (4 * reach);
 
+/** The slope at a spot: its height, metres along it from its middle, and the share of its rock that stands out there. */
+interface Slope {
+  readonly risen: number;
+  readonly along: number;
+  readonly rocky: number;
+}
+
 /** The mountainside as a solid. Its plain shape runs along the outsides of the slabs; everything else cuts into it. */
 export class MassifField implements SolidField<number> {
   public readonly parts = [0];
@@ -58,6 +65,8 @@ export class MassifField implements SolidField<number> {
   private readonly stand: number;
   private readonly bearing: number;
   private readonly sheeting: StoneSheeting;
+  /** Side of the summit. */
+  private readonly side: 1 | -1;
   private readonly block: BlockSample = { depth: 0, joint: 0, seam: 0 };
   private readonly sheet: SheetSample = { recess: 0, below: 0, open: 0 };
 
@@ -65,9 +74,10 @@ export class MassifField implements SolidField<number> {
     const { slabs, breaks, beds, slope, mesh } = MASSIF_CONFIG;
     this.stand = slabs.stand * controls.crags;
     this.bearing = controls.bearing * DEGREE;
+    this.side = fieldNoise(0.5, 0.5, 0.5, seed + 27) < 0.5 ? 1 : -1;
     this.sheeting = { thickness: beds.thickness, wander: 0.7, sag: 0, centre: [0, 0], tilt: [0.16, -0.1], open: 0.8 };
     this.slack = this.stand + beds.step * 1.3 + breaks.reduce((sum, { depth }) => sum + depth * 1.6, 0);
-    const far = controls.start * (1 + slope.wander[1]) + slope.spurs[1] + (controls.height * (1 + slope.crest[1])) / Math.tan(slope.rise * DEGREE) + BLEND * 2;
+    const far = controls.start * (1 + slope.wander[1]) + slope.spurs[1] + (controls.height * (2 * (1 + slope.crest[1]) * (1 + MASSIF_CONFIG.summit.rise) / Math.tan(slope.rise * DEGREE) + slope.ridge + MASSIF_CONFIG.ends.back)) + BLEND * 2;
     const half = Math.min(Math.PI, (controls.arc / 2 + MASSIF_CONFIG.ends.over) * DEGREE);
     const near = controls.start * (1 - slope.wander[1]) - this.stand;
     const spots = Array.from({ length: 49 }, (_, at) => this.bearing + (at / 24 - 1) * half).flatMap((angle) =>
@@ -76,7 +86,7 @@ export class MassifField implements SolidField<number> {
     const end = (pick: (...values: number[]) => number, axis: 0 | 1): number => pick(...spots.map((spot) => spot[axis]));
     this.bounds = {
       min: [end(Math.min, 0), -mesh.buried, end(Math.min, 1)],
-      max: [end(Math.max, 0), controls.height * (1 + slope.crest[1] / 2) + this.stand, end(Math.max, 1)]
+      max: [end(Math.max, 0), controls.height * (1 + slope.crest[1] / 2) * (1 + MASSIF_CONFIG.summit.rise) + this.stand, end(Math.max, 1)]
     };
   }
 
@@ -85,9 +95,8 @@ export class MassifField implements SolidField<number> {
     return [[min[0] - margin, min[1] - margin, min[2] - margin], [max[0] + margin, max[1] + margin, max[2] + margin]];
   }
 
-  /** Metres behind the foot of the slope, height of the slope there, and metres along it from its middle. */
-  private slopeAt(x: number, z: number): readonly [number, number, number] {
-    const { slope, ends } = MASSIF_CONFIG;
+  private slopeAt(x: number, z: number): Slope {
+    const { slope, ends, summit } = MASSIF_CONFIG;
     const { start, height, arc } = this.controls;
     const away = Math.hypot(x, z);
     const turn = Math.atan2(x, z) - this.bearing;
@@ -101,16 +110,15 @@ export class MassifField implements SolidField<number> {
     const gentle = depth * Math.tan(slope.foot * DEGREE);
     const gathered = height * slope.gathered;
     const steep = gathered + (depth - gathered / Math.tan(slope.foot * DEGREE)) * Math.tan(slope.rise * DEGREE);
-    const crest = height * (1 + (ring(slope.crest[0], 25) - 0.5) * 2 * slope.crest[1] + (ring(slope.crest[0] * 0.31, 26) - 0.5) * slope.crest[1] * 0.5);
+    // The summit stands off the middle, across from the pass, so that the skyline leans.
+    const hump = (side: number): number => Math.exp(-(((angle / (arc * DEGREE) - side * summit.aside) / summit.wide) ** 2));
+    const leaning = 1 + summit.rise * hump(this.side) - summit.pass * hump(-this.side);
+    const crest = height * leaning * (1 - (1 - ends.least) * beyond) * (1 + (ring(slope.crest[0], 25) - 0.5) * 2 * slope.crest[1] + (ring(slope.crest[0] * 0.31, 26) - 0.5) * slope.crest[1] * 0.5);
     const risen = -smoothMax(-smoothMax(gentle, steep, BLEND), -crest, BLEND);
-    return [depth, risen, angle * (start + height * 0.5)];
-  }
-
-  /** Whether a spot lies behind the crest, where nobody looks. */
-  public behind(x: number, z: number): boolean {
-    const [depth, risen] = this.slopeAt(x, z);
-    const { slope } = MASSIF_CONFIG;
-    return depth > risen / Math.tan(slope.rise * DEGREE) + this.controls.height * 0.2 + BLEND;
+    // Behind the crest it falls off in a plain slope, which nobody looks at from the stage.
+    const over = depth - crest / Math.tan(slope.rise * DEGREE) - height * slope.ridge - BLEND;
+    const bare = smooth(over / BLEND + 1);
+    return { risen: -smoothMax(-risen, over * Math.tan(slope.rise * DEGREE) - crest, BLEND), along: angle * (start + height * 0.5), rocky: (1 - beyond) * (1 - bare) };
   }
 
   /** Share of the way from the slope up to its normal. */
@@ -121,12 +129,15 @@ export class MassifField implements SolidField<number> {
   }
 
   public shape(x: number, y: number, z: number): number {
-    const [, risen] = this.slopeAt(x, z);
+    const { risen } = this.slopeAt(x, z);
     return (y - risen) * this.lean(risen) - this.stand;
   }
 
   /** Metres by which rock stands out of the slope. */
-  public standing(x: number, y: number, z: number, along = this.slopeAt(x, z)[2]): number {
+  public standing(x: number, y: number, z: number, { along, rocky } = this.slopeAt(x, z)): number {
+    if (rocky === 0) {
+      return 0;
+    }
     const { slabs } = MASSIF_CONFIG;
     const { block, seed } = this;
     const warp = (fieldNoise(x / 11, y / 11, z / 11, seed + 31) - 0.5) * 0.7;
@@ -136,13 +147,14 @@ export class MassifField implements SolidField<number> {
     const present = smooth((fieldNoise(u * 0.9, v * 0.9, 4.5, seed + 35) - slabs.missing) * 5);
     // Slabs end in steep sides, and narrow gullies part them.
     const side = raise(smooth(block.joint / slabs.gully), 0.6);
-    return this.stand * clamp01(1.05 - block.depth * 0.7) * side * present * (0.35 + 0.65 * smooth(y / RISEN));
+    return this.stand * rocky * clamp01(1.05 - block.depth * 0.7) * side * present * (0.35 + 0.65 * smooth(y / RISEN));
   }
 
   public surface(x: number, y: number, z: number): number {
     const { breaks, beds } = MASSIF_CONFIG;
-    const [, risen, along] = this.slopeAt(x, z);
-    const standing = this.standing(x, y, z, along);
+    const slope = this.slopeAt(x, z);
+    const { risen } = slope;
+    const standing = this.standing(x, y, z, slope);
     const share = clamp01(standing / 2);
     let back = 0;
     if (share > 0) {
@@ -158,7 +170,7 @@ export class MassifField implements SolidField<number> {
 
   /** Height of the ground on it at a spot; below the floor where it has not begun. */
   public heightAt(x: number, z: number): number {
-    const [, risen] = this.slopeAt(x, z);
+    const { risen } = this.slopeAt(x, z);
     let y = risen + this.stand / this.lean(risen);
     for (let step = 0; step < 60 && y > -1; step += 1) {
       const over = this.surface(x, y, z);
@@ -179,17 +191,7 @@ export function generateMassif(seed: number, controls: MassifControls, detail = 
   let cell = usual / detail;
   for (;;) {
     const net = meshField(field, cell, bounds.min[1]);
-    const { positions, facings } = net;
-    const indices: number[] = [];
-    const kept: number[] = [];
-    for (let face = 0; face < net.indices.length; face += 3) {
-      const at = net.indices[face] * 3;
-      if (!field.behind(positions[at], positions[at + 2])) {
-        indices.push(net.indices[face], net.indices[face + 1], net.indices[face + 2]);
-        kept.push(facings[face], facings[face + 1], facings[face + 2]);
-      }
-    }
-    const creased = splitCreases({ positions, indices, facings: kept }, SMOOTH);
+    const creased = splitCreases(net, SMOOTH);
     if (creased.positions.length / 3 > MOST) {
       cell *= 1.15;
       continue;

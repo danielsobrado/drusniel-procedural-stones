@@ -1,3 +1,4 @@
+import { massifControls } from '../library/massifPart';
 import { stageSize, type ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { isFormationId } from '../config/formationConfig';
@@ -47,6 +48,7 @@ export function geometryKey(state: ProjectState, detail: number): string {
     state.source.kind === 'pieces' && state.source,
     shapedMaterial(state.material),
     [stageSize(state), state.levels[0].detail],
+    ...(mode !== 'single' && state.floor.massif > 0 ? [massifControls(state.floor)] : []),
     mode === 'walk' && [state.walk, state.arena]
   ]);
 }
@@ -56,6 +58,5 @@ export function groundKey({ floor }: ProjectState): string {
   const drift = floor.drift > 0 && [floor.drift, floor.driftReach, floor.windBearing];
   const scoop = floor.scoop > 0 && [floor.scoop, floor.scoopWidth];
   const shore = floor.water > 0 && [floor.water, floor.waterBearing, floor.waterStart];
-  const massif = floor.massif > 0 && [floor.massif, floor.massifStart, floor.massifBearing, floor.massifArc, floor.massifCrags, floor.massifSnow];
-  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore, massif]);
+  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore]);
 }

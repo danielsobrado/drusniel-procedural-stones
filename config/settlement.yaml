@@ -74,3 +74,7 @@ homes:
     dark: [0.012, 0.01, 0.009]
     end: [0.33, 0.215, 0.115]
     ice: [0.5, 0.66, 0.78]
+
+# How a view is found for homes at the foot of a rock: field of view, turns that are tried in degrees, least and greatest distance,
+# share of the picture that the homes take up, height below which a home counts as standing at the foot, and share of the rock's height that shows.
+view: { fov: 45, turns: 65, step: 5, nearest: 22, farthest: 32, fill: 0.62, low: 4, rise: 0.42 }

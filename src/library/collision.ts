@@ -12,7 +12,8 @@ export interface RockCollision {
 }
 
 /** Merge a scene's parts with their places applied. A coarser level is usually enough. */
-export function createRockCollision({ parts }: Pick<RockScene, 'parts'>): RockCollision {
+export function createRockCollision({ parts: own, massif }: Pick<RockScene, 'parts' | 'massif'>): RockCollision {
+  const parts = massif === undefined ? own : [...own, massif];
   const positions = new Float32Array(parts.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
   const indices = new Uint32Array(parts.reduce((sum, { mesh }) => sum + mesh.indices.length, 0));
   let vertex = 0;

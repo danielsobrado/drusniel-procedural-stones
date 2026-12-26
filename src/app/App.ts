@@ -1172,10 +1172,11 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds, view: usual, cave }: PreviewPacket): void {
+  private frame(state: ProjectState, { bounds, view: usual, composed: ruled, cave }: PreviewPacket): void {
     const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
     const size = stageSize(state);
-    const composed = preset?.archetype === state.archetype ? preset.view : undefined;
+    // A view that was set by hand fits its own seed only.
+    const composed = preset?.archetype === state.archetype && (ruled !== true || preset.seed === state.seed) ? preset.view : undefined;
     const view = composed === undefined ? usual : viewAtSize(composed, size / (preset?.scene?.size ?? 1));
     this.stageRadius = bounds.radius;
     const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}:${composed === undefined ? '' : state.presetId}`;

@@ -6,7 +6,7 @@ import { isFormationId, type FormationView } from '../config/formationConfig';
 import { floorRelief } from '../floor/GroundField';
 import type { RockRecipe } from '../library/RockRecipe';
 import { sceneFromComposition } from '../library/rockScene';
-import { createRockMeshes } from '../library/three/rockObject';
+import { createRockMeshes, MASSIF_NAME } from '../library/three/rockObject';
 import { pathPlan } from '../settlement/PathSettings';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
@@ -68,6 +68,10 @@ export interface StonePreviewResult {
   stand?: FormationStand;
   /** Camera placement that shows the whole scene. */
   view?: FormationView;
+  /** Whether rules found that placement for this very scene. */
+  composed?: boolean;
+  /** Mountainside behind the scene. */
+  massif?: THREE.Mesh;
   /** Trails and places for homes. */
   trails?: TrailPlan;
   /** Light and furniture of a cave. */
@@ -77,10 +81,12 @@ export interface StonePreviewResult {
 function preview(
   recipe: RockRecipe,
   composition: Composition,
-  material: THREE.Material
+  material: THREE.Material,
+  detail = 1
 ): StonePreviewResult {
-  const { radius, height, stand, view, sculpt, trails, cave } = composition;
-  const meshes = createRockMeshes(sceneFromComposition(recipe, composition), material);
+  const { radius, height, stand, view, composed, sculpt, trails, cave } = composition;
+  const all = createRockMeshes(sceneFromComposition(recipe, composition, detail), material);
+  const meshes = all.filter(({ name }) => name !== MASSIF_NAME);
   return {
     meshes,
     bounds: { radius, height },
@@ -92,6 +98,8 @@ function preview(
     },
     stand,
     view,
+    composed,
+    massif: all.find(({ name }) => name === MASSIF_NAME),
     trails,
     cave
   };
@@ -155,6 +163,6 @@ export function buildLevelPreviews(state: ProjectState, material: THREE.Material
   const [recipe, composition] = state.mode === 'single' ? composeStone(state, 1, pieces) : composeCluster(state, 1, pieces);
   const { remeshed } = composition;
   return state.levels.map(({ detail }, index) =>
-    preview(recipe, index === 0 ? composition : { ...composition, rocks: remeshed(detail) }, material)
+    preview(recipe, index === 0 ? composition : { ...composition, rocks: remeshed(detail) }, material, detail)
   );
 }

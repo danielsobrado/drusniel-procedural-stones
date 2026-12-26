@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hasSceneSize, stageSize, type ProjectState } from '../app/ProjectState';
+import { stageSize, type ProjectState } from '../app/ProjectState';
 import { isFacetedRockId } from '../config/facetedRockConfig';
 import { WALK_CONFIG } from '../config/walkConfig';
 import { groundFieldOptions } from '../floor/FloorSystem';
@@ -19,17 +19,11 @@ import { buildCourse, platformMatrix } from '../walk/CourseBuilder';
 import { groundOfTrails } from '../world/stones/trails/TrailBed';
 import { analyseWalkability } from '../walk/Walkability';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
-import { FORMATION_CONFIG } from '../config/formationConfig';
-import { massifControls } from '../land/massifControls';
-import { createStoneAssetGeometry } from '../library/three/StoneGeometryAdapter';
-import { buildStoneSurfaceData } from '../stones/StoneSurface';
-import { generateMassif } from '../world/land/Massif';
 import { geometryKey } from './previewKey';
 import { thinGeometry, type Simplifier } from './thinMesh';
 import {
   packGeometry,
   packMesh,
-  type PackedGeometry,
   type CoursePacket,
   type LevelsPacket,
   type PreviewPacket
@@ -73,27 +67,8 @@ function stonesOf(state: ProjectState, detail: number, pieces?: PieceSet): Stone
   return latest.preview;
 }
 
-let massif: { readonly key: string; readonly geometry: THREE.BufferGeometry } | undefined;
-
-/** The mountainside of a scene; changes to its rocks leave it as it is. */
-function massifOf(state: ProjectState, draft: boolean, simplifier?: Simplifier): PackedGeometry | undefined {
-  const floor = floorAtSize(state.floor, stageSize(state));
-  if (floor.massif === 0 || !hasSceneSize(state)) {
-    return undefined;
-  }
-  const settings = settingsFromProject(state);
-  const controls = massifControls(floor);
-  const key = JSON.stringify([settings, controls, draft]);
-  if (massif?.key !== key) {
-    const mesh = generateMassif(state.seed, controls, draft ? FORMATION_CONFIG.mesh.farDetail : 1);
-    const geometry = createStoneAssetGeometry({ mesh, surface: buildStoneSurfaceData(mesh, settings) });
-    massif = { key, geometry: simplifier === undefined ? geometry : thinGeometry(geometry, DRESSING_CONFIG.thinning.far, simplifier) };
-  }
-  return packGeometry(massif.geometry);
-}
-
 function buildPreview({ state, draft, detail, turn, pieces, tolerance = 0 }: PreviewJob, simplifier?: Simplifier): PreviewPacket {
-  const { meshes, bounds, sculpt, stand, view, trails, cave } = stonesOf(state, detail, pieces);
+  const { meshes, bounds, sculpt, stand, view, composed, massif, trails, cave } = stonesOf(state, detail, pieces);
   const turned = new THREE.Matrix4().makeRotationY(turn);
   const ground = computeGroundField(
     meshes.filter(({ userData }) => userData.worn !== true).map((mesh) => {
@@ -115,9 +90,10 @@ function buildPreview({ state, draft, detail, turn, pieces, tolerance = 0 }: Pre
     bounds,
     draft,
     ground,
-    massif: massifOf(state, draft, simplifier),
+    massif: massif && packGeometry(simplifier === undefined ? massif.geometry : thinGeometry(massif.geometry, DRESSING_CONFIG.thinning.far, simplifier)),
     stand,
     view,
+    composed,
     trails,
     cave,
     sculpt: sculpt && { base: sculpt.base, key: sculpt.key },
@@ -173,7 +149,7 @@ function buildWalkCourse({ state, detail }: PreviewJob): CoursePacket {
 
 function buildLevels({ state, pieces }: PreviewJob): LevelsPacket {
   const levels = buildLevelPreviews(state, placeholder, pieces);
-  return { levels: levels.map(({ meshes }) => meshes.map(packMesh)), bounds: levels[0].bounds };
+  return { levels: levels.map(({ meshes, massif }) => [...meshes, ...(massif ? [massif] : [])].map(packMesh)), bounds: levels[0].bounds };
 }
 
 /** Do a job; meshes are only thinned with a simplifier at hand. */

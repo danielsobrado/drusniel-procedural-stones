@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { applyPresetToDraft } from '../src/app/PresetDraft';
+import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
+import { recipeFromProject } from '../src/app/ProjectRecipe';
+import { CAVE_PLAN } from '../src/config/caveConfig';
+import { LAB_CONFIG } from '../src/config/labConfig';
+import { WALK_CONFIG } from '../src/config/walkConfig';
+import { createRockRecipe, generateFormation, generateRockScene } from '../src/library/index';
+import { STONE_PRESETS } from '../src/stones/presets';
+import { CollisionWorld } from '../src/walk/CollisionWorld';
+import { WalkerBody } from '../src/walk/WalkerBody';
+import { caveControls } from '../src/world/cave/CaveFormation';
+import { CaveFloor } from '../src/world/cave/CaveFloor';
+import { offWay } from '../src/world/cave/CavePlan';
+import { CaveShape } from '../src/world/cave/CaveShape';
+
+const state = createDefaultProject();
+applyPresetToDraft(state, STONE_PRESETS.find(({ id }) => id === 'azure-lake')!);
+const controls = normalizeProject(state).formation;
+const SEEDS = Array.from({ length: 24 }, (_, index) => index * 37 + 1);
+
+function caveOf(seed: number) {
+  const cave = new CaveShape(caveControls(controls), seed);
+  return { cave, floor: new CaveFloor(cave), plan: cave.plan! };
+}
+
+/** Walls and ground as one solid. */
+function worldOf(seed: number): CollisionWorld {
+  const { cave, floor } = caveOf(seed);
+  const [lining] = generateFormation('crystal-cave', seed, { ...controls, detail: 0.35, caveCrystals: 0, caveLamps: 0 }).pieces;
+  const positions: number[] = [...lining.mesh.indices].flatMap((vertex) => [...lining.mesh.positions.slice(vertex * 3, vertex * 3 + 3)]);
+  const [wide, pitch] = [cave.controls.width / 2 + 2, 0.4];
+  const at = (x: number, z: number): number[] => [x, floor.height(x, z), z];
+  for (let z = -cave.half; z < cave.half; z += pitch) {
+    for (let x = -wide; x < wide; x += pitch) {
+      positions.push(...at(x, z), ...at(x, z + pitch), ...at(x + pitch, z), ...at(x + pitch, z), ...at(x, z + pitch), ...at(x + pitch, z + pitch));
+    }
+  }
+  return new CollisionWorld(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)));
+}
+
+describe('a cave laid out along a way', () => {
+  it('leaves room for a walker from end to end, whatever the seed', () => {
+    for (const seed of SEEDS) {
+      const { cave, floor, plan } = caveOf(seed);
+      for (let z = plan.from; z <= plan.to; z += 0.4) {
+        const x = plan.way(z);
+        for (const aside of [-0.35, 0, 0.35]) {
+          const ground = floor.height(x + aside, z);
+          for (const over of [0.35, 1, 1.8]) {
+            expect(cave.ice(x + aside, ground + over, z), `seed ${seed} at ${z.toFixed(1)}, ${over} m up`).toBeGreaterThan(0.05);
+          }
+        }
+        expect(Math.abs(floor.height(plan.way(z + 0.4), z + 0.4) - floor.height(x, z))).toBeLessThan(0.35);
+      }
+      for (const { x, z, radius } of floor.stones().filter((stone) => stone.radius > 0.25)) {
+        expect(offWay(plan, x, 0, z)).toBeGreaterThan(radius * 0.5);
+      }
+    }
+  });
+
+  it.each([5, 57, 131])('lets the walker of the Lab through (seed %i)', (seed) => {
+    const { floor, plan } = caveOf(seed);
+    const { walk } = LAB_CONFIG;
+    const body = new WalkerBody(worldOf(seed), {
+      ...WALK_CONFIG.walker, gravity: walk.gravity.default, jumpHeight: walk.jumpHeight.default, stepHeight: walk.stepHeight.default, maxSlope: walk.maxSlope.default
+    });
+    const start = plan.to - 1;
+    body.teleport(plan.way(start), floor.height(plan.way(start), start) + 0.3, start);
+    for (let frame = 0; frame < 60 * 60 && body.feet.z > plan.from + 1; frame += 1) {
+      const { x, z } = body.feet;
+      const way = new THREE.Vector2(plan.way(z - 0.8) - x, -0.8).normalize();
+      body.update(1 / 60, { x: way.x, z: way.y, run: false, jump: false });
+    }
+    expect(body.feet.z).toBeLessThan(plan.from + 1);
+  });
+
+  it('puts crystals and lamps beside the way, and lamps apart from each other', () => {
+    for (const seed of SEEDS.slice(0, 6)) {
+      const { floor, plan } = caveOf(seed);
+      const { cave, view } = generateFormation('crystal-cave', seed, { ...controls, detail: 0.3 });
+      const { all } = cave!.crystals!;
+      for (const { at, along, length } of all.filter((crystal) => crystal.length > 0.6)) {
+        const [x, y, z] = at.map((value, axis) => value + along[axis] * length);
+        expect(offWay(plan, x, y - floor.height(x, z), z)).toBeGreaterThan(-0.01);
+      }
+      const lamps = all.filter(({ lamp }) => lamp !== undefined);
+      const roots = lamps.filter((_, index) => index % CAVE_PLAN.lamps.shoots === 0).map(({ at }) => new THREE.Vector3(...at));
+      expect(roots.length).toBeGreaterThan(2);
+      roots.forEach((root, index) => roots.slice(index + 1).forEach((other) => expect(root.distanceTo(other)).toBeGreaterThan(CAVE_PLAN.lamps.spacing * 0.7)));
+      expect(cave!.lamps.length).toBeGreaterThan(2);
+      expect(view!.distance).toBe(CAVE_PLAN.view.ahead);
+    }
+  });
+
+  it('comes the same from the library', () => {
+    const scene = generateRockScene(createRockRecipe('azure-lake'), { detail: 0.3 });
+    expect(scene.composed).toBe(true);
+    expect(scene.cave!.lamps.length).toBeGreaterThan(0);
+    expect(scene.cave!.start).toBeDefined();
+  });
+});
+
+describe('scenes under a mountainside', () => {
+  it('bring it from the library, outside of their own parts and size', () => {
+    const camp = createDefaultProject();
+    applyPresetToDraft(camp, STONE_PRESETS.find(({ id }) => id === 'winter-camp')!);
+    const recipe = recipeFromProject(normalizeProject({ ...camp, mode: 'cluster' }));
+    const scene = generateRockScene(recipe, { detail: 0.4 });
+    expect(scene.massif!.mesh.metrics.height).toBeGreaterThan(20);
+    expect(scene.radius).toBeLessThan(scene.massif!.mesh.metrics.footprintRadius);
+    expect(scene.composed).toBe(true);
+    expect(generateRockScene({ ...recipe, ground: { ...recipe.ground, massif: 0 } }, { detail: 0.4 }).massif).toBeUndefined();
+    expect(createRockRecipe('winter-camp').ground.massif).toBeGreaterThan(0);
+  });
+});

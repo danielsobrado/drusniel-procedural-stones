@@ -290,5 +290,15 @@
         0.78
       ]
     }
+  },
+  "view": {
+    "fov": 45,
+    "turns": 65,
+    "step": 5,
+    "nearest": 22,
+    "farthest": 32,
+    "fill": 0.62,
+    "low": 4,
+    "rise": 0.42
   }
 }

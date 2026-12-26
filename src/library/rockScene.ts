@@ -16,6 +16,7 @@ import type { StoneMeshData } from '../world/stones/StoneGeometry';
 import type { MeshGrid } from '../world/stones/formation/FormationMesh';
 import type { CaveScene } from '../world/cave/CaveFormation';
 import type { TrailPlan } from '../world/stones/trails/TrailPlan';
+import { massifPart } from './massifPart';
 import { minedParts } from './minedScene';
 import { normalizeRockRecipe, type RockRecipe } from './RockRecipe';
 
@@ -76,6 +77,10 @@ export interface RockScene {
   readonly cave?: CaveScene;
   /** Camera placement that shows a formation well; angles in degrees. */
   readonly view?: FormationView;
+  /** Whether rules found that view for this very scene, seed and all. */
+  readonly composed?: boolean;
+  /** Mountainside behind the scene, which is neither mined nor counted in its size. */
+  readonly massif?: RockPart;
 }
 
 function toPart({ place, settings, mesh, x, y, z, yaw, scale, ground, part, worn, home, grid }: PlacedRock): RockPart {
@@ -137,11 +142,11 @@ export function partOre({ mesh, scale, material }: RockPart, recipe: RockRecipe)
 /** Finish a composition with its surface attributes. */
 export function sceneFromComposition(
   recipe: RockRecipe,
-  { rocks, radius, height, stand, view, trails, cave }: Omit<Composition, 'remeshed'>,
+  { rocks, radius, height, stand, view, composed, trails, cave }: Omit<Composition, 'remeshed'>,
   detail = 1
 ): RockScene {
   const parts = withMaterial(rocks.map(toPart), recipe, rocks);
-  return { recipe, detail, radius, height, stand, view, cave, ...(recipe.mined === null ? { parts, trails } : minedParts(recipe, parts, recipe.mined, trails)) };
+  return { recipe, detail, radius, height, stand, view, composed, cave, massif: cave === undefined ? massifPart(recipe, detail) : undefined, ...(recipe.mined === null ? { parts, trails } : minedParts(recipe, parts, recipe.mined, trails)) };
 }
 
 /** Generate everything a recipe describes: a rock, collection, tor, cluster or formation. */

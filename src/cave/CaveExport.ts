@@ -200,13 +200,16 @@ export async function exportCave(levels: readonly ExportLevel[], view: CaveView,
       mesh.name = `${name}-colonly`;
       shapes.push(mesh);
     }
+    // Lit files carry their light in the colours; others bring lamps.
+    const lamps = lit ? [] : view.lamps();
+    lamps.forEach((lamp, index) => { lamp.name = `${name}_lamp${index}`; });
     const together = layout === 'together' || single;
     const files: ExportFile[] = [];
     for (const chosen of together ? [nodes] : nodes.map((node) => [node])) {
       const first = nodes.indexOf(chosen[0]);
       const root = new THREE.Group();
       root.name = name;
-      root.add(...chosen, ...(first === 0 ? shapes : []));
+      root.add(...chosen, ...(first === 0 ? [...shapes, ...lamps] : []));
       const plugins = chosen.length > 1 ? [lodPlugin(chosen, levels, distances)] : [];
       files.push({ name: `${together ? name : nameOf(first)}.glb`, data: new Uint8Array(await writeGlb([root], plugins)) });
     }

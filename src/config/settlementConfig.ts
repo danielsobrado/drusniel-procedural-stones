@@ -33,6 +33,16 @@ export interface Masonry {
 }
 
 export interface SettlementConfig {
+  readonly view: {
+    readonly fov: number;
+    readonly turns: number;
+    readonly step: number;
+    readonly nearest: number;
+    readonly farthest: number;
+    readonly fill: number;
+    readonly low: number;
+    readonly rise: number;
+  };
   readonly trail: {
     readonly map: { readonly pitch: number; readonly mostCells: number; readonly margin: number; readonly approach: number };
     readonly terrain: { readonly slope: number; readonly fill: number; readonly smooth: number };

@@ -139,7 +139,7 @@ export async function packRockScenes(scenes: readonly RockScene[], options: Pack
   }
   const { simplify: change, rays, walkable, maxSlope } = { ...PACK_CONFIG.defaults, ...options };
   const tools = await loadMeshTools();
-  const levels = scenes.map(packMeshes);
+  const levels = scenes.map((scene) => packMeshes(scene.massif === undefined ? scene : { ...scene, parts: [...scene.parts, scene.massif] }));
   const built = levels.map((meshes) => ({ meshes: meshes.map(shapeOf) }));
   const errors = levelErrors(built);
   const tolerances = errors.map((error) => toleranceAt(change, error));

@@ -7,6 +7,7 @@ interface MassifConfig {
     readonly foot: number;
     readonly rise: number;
     readonly gathered: number;
+    readonly ridge: number;
     /** Period and share by which the foot comes nearer and falls back. */
     readonly wander: Pair;
     /** Period and depth of the spurs between its valleys. */
@@ -14,7 +15,8 @@ interface MassifConfig {
     /** Period and share by which the crest rises and falls. */
     readonly crest: Pair;
   };
-  readonly ends: { readonly over: number; readonly back: number };
+  readonly ends: { readonly over: number; readonly back: number; readonly least: number };
+  readonly summit: { readonly aside: number; readonly wide: number; readonly rise: number; readonly pass: number };
   readonly slabs: {
     readonly size: Pair;
     readonly stand: number;

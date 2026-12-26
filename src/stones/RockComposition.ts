@@ -1,3 +1,4 @@
+import { homeView } from '../settlement/homeView';
 import { isFacetedRockId, type FacetedRockId } from '../config/facetedRockConfig';
 import {
   FORMATION_CONFIG,
@@ -126,6 +127,8 @@ export interface Composition {
   readonly stand?: FormationStand;
   /** Camera placement that suits a formation. */
   readonly view?: FormationView;
+  /** Whether rules found that view for this very scene. */
+  readonly composed?: boolean;
   readonly sculpt?: SculptBase;
   /** Trails and places for homes, on the ground at 0. */
   readonly trails?: TrailPlan;
@@ -411,6 +414,7 @@ function composeFormationScene(
         generateFormation(id, recipe.seed, { ...recipe.formation, detail: recipe.formation.detail * detail }, paths))
       : buildPieceFormation(prepared, pieceShelfFor(source, options.pieces), (place) => layingFor(source, place), detail, options.reserved);
   const ground = options.groundAt?.(0, 0) ?? 0;
+  const found = view ?? (trails && homeView(trails, height));
   return {
     rocks: pieces.map(({ mesh, part, place, worn, home, grid }) => ({
       place,
@@ -432,7 +436,8 @@ function composeFormationScene(
     stand: { ...stand, y: stand.y + ground },
     trails,
     cave,
-    view: view ?? FORMATION_CONFIG.kinds[id].view,
+    view: found ?? FORMATION_CONFIG.kinds[id].view,
+    composed: found !== undefined,
     // Coarse bodies may vanish into their neighbours, so the whole is built again.
     remeshed: (at) =>
       composeFormationScene(recipe, id, at, { groundAt: options.groundAt, pieces: options.pieces, reserved: options.reserved, prepared }).rocks
@@ -538,10 +543,11 @@ export function composeRocks(recipe: RockRecipe, options: CompositionOptions = {
     return composeAuthored(recipe, options);
   }
   const composition = composeAuthored(sized, { ...options, detail: (options.detail ?? 1) * density });
-  const { view, remeshed } = composition;
+  const { view, composed, remeshed } = composition;
   return {
     ...composition,
-    view: view && viewAtSize(view, recipe.scene.size),
+    // A view that rules found was found at this size.
+    view: view && composed !== true ? viewAtSize(view, recipe.scene.size) : view,
     remeshed: (detail) => remeshed(detail * density)
   };
 }
