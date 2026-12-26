@@ -223,6 +223,7 @@ labels:
     rim: Light round edges
     haze: Mist on the ground
     fill: Soft light on dark rock
+    temper: Even light beside crystals
   pieces:
     seed: Arrangement
     cover: Rock face cover

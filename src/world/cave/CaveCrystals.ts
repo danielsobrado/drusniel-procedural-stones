@@ -6,7 +6,7 @@ import type { CaveStone } from './CaveFloor';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
 import type { FormationView } from '../../config/formationConfig';
-import { bestView } from './CaveSight';
+import { bestView, trimmed } from './CaveSight';
 import { CAVE_PLAN } from '../../config/caveConfig';
 import { offWay, type CavePlan } from './CavePlan';
 
@@ -309,7 +309,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     crowd(bank, out, out, main, CAVE_PLAN.bank.species, StoneRandom.fromSeed(cave.seed).fork('bank'), CAVE_PLAN.bank.crowd);
     feet.push({ at: bank, out, main: main * CAVE_PLAN.bank.stones });
   }
-  return { all: found, roots, feet, view };
+  return { all: view === undefined ? found : trimmed(found, view), roots, feet, view };
 }
 
 /**

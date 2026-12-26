@@ -415,6 +415,10 @@
       "crowd": 0.45,
       "species": 1
     },
+    "trim": {
+      "least": 0.35,
+      "near": 9
+    },
     "view": {
       "eye": 2,
       "step": 0.8,

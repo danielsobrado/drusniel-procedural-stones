@@ -35,6 +35,7 @@ uniform sampler3D uCaveGems;
 uniform vec3 uGemLight[2];
 uniform float uGemLit;
 uniform float uCaveRim;
+uniform float uCaveTemper;
 
 float caveHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -60,7 +61,9 @@ vec3 caveGems(vec3 p) {
   vec2 lit = textureLod(uCaveGems, (p - uCaveMin) / uCaveSize, 0.0).rg;
   lit *= lit * ${CRYSTAL_CONFIG.light.span.toFixed(1)};
   // Outside the cave lies the dark.
-  return (uGemLight[0] * lit.x + uGemLight[1] * lit.y) * smoothstep(uCaveOpen.x - 1.0, uCaveOpen.x + 1.5, p.z);
+  vec3 light = uGemLight[0] * lit.x + uGemLight[1] * lit.y;
+  light /= 1.0 + uCaveTemper * max(light.r, max(light.g, light.b));
+  return light * smoothstep(uCaveOpen.x - 1.0, uCaveOpen.x + 1.5, p.z);
 }
 /** Where most of that light comes from. */
 vec3 caveGemWay(vec3 p) {

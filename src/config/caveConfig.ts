@@ -67,6 +67,7 @@ export interface CavePlanRules {
     readonly strength: number;
     readonly most: number;
   };
+  readonly trim: { readonly least: number; readonly near: number };
   readonly bank: { readonly away: readonly number[]; readonly aside: readonly number[]; readonly room: number; readonly size: number; readonly stones: number; readonly crowd: number; readonly species: 0 | 1 };
   readonly beacon: { readonly aside: readonly number[]; readonly reach: number; readonly high: number; readonly length: number; readonly strength: number };
   readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number; readonly lit: number; readonly flank: number; readonly middle: number; readonly arched: number; readonly deep: number; readonly trimmed: number };
@@ -112,6 +113,8 @@ export interface CaveLook {
   /** Mist that lies on the ground or water, and an even light that keeps rock in the dark readable. */
   readonly haze: number;
   readonly fill: number;
+  /** How far the light of crystals is evened out, so that rock beside them keeps its shape. */
+  readonly temper: number;
 }
 
 /** Clear ice as the Lab first shows it. */

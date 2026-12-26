@@ -11,8 +11,38 @@ const RAY_STEP = 0.3;
 const UPRIGHT = 0.52;
 /** Width of a usual screen beside its height. */
 const WIDE = 1.78;
+/** Width of an upright phone picture beside its height, and what a crystal cut off there counts beside one cut off in a wide picture. */
+const TALL = 0.75;
+const TALL_COUNTS = 0.6;
 /** Length from which a crystal can hide a hall, in metres. */
 const GREAT = 1.2;
+
+type Place = readonly [number, number, number];
+interface Eye { readonly at: Place; readonly turn: number; readonly half: number }
+
+/** Whether a picture of this width, beside its height, shows a place. */
+function shows({ at, turn, half }: Eye, aspect: number, place: Place): boolean {
+  const [dx, dy, dz] = [place[0] - at[0], place[1] - at[1], place[2] - at[2]];
+  const ahead = dx * Math.sin(turn) + dz * Math.cos(turn);
+  const aside = dx * Math.cos(turn) - dz * Math.sin(turn);
+  return ahead > 0.2 && Math.abs(aside) < half * aspect * ahead && Math.abs(dy) < half * ahead;
+}
+
+const partOf = ({ at, along, length }: Crystal, share: number): Place => [at[0] + along[0] * length * share, at[1] + along[1] * length * share, at[2] + along[2] * length * share];
+
+/** Whether a crystal reaches into a picture that its foot lies outside of. */
+const rootless = (eye: Eye, aspect: number, crystal: Crystal): boolean =>
+  !shows(eye, aspect, partOf(crystal, 0.15)) && [0.5, 0.75, 1].some((share) => shows(eye, aspect, partOf(crystal, share)));
+
+/** Crystals without those near the eye that reach into the first view from outside, as they would seem to float. */
+export function trimmed(crystals: readonly Crystal[], { azimuth, distance, target, fov }: FormationView): Crystal[] {
+  const { least, near } = CAVE_PLAN.trim;
+  const turn = (azimuth - 180) * DEGREE;
+  const at: Place = [target[0] - Math.sin(turn) * distance, target[1], target[2] - Math.cos(turn) * distance];
+  const eye = { at, turn, half: Math.tan((fov / 2) * DEGREE) };
+  return crystals.filter((crystal) => crystal.lamp !== undefined || crystal.length < least
+    || Math.hypot(...crystal.at.map((value, axis) => value - at[axis])) > near || !rootless(eye, WIDE, crystal));
+}
 
 /**
  * The view that shows a cave best. From every step along the way it looks on in both directions and
@@ -24,7 +54,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   if (plan === undefined) {
     return undefined;
   }
-  const { eye, step, ahead, clear, depth, fov, lit, flank, middle, arched, deep, trimmed } = CAVE_PLAN.view;
+  const { eye, step, ahead, clear, depth, fov, lit, flank, middle, arched, deep, trimmed: whole } = CAVE_PLAN.view;
   const strike = (x: number, y: number, z: number, dx: number, dy: number, dz: number, reach: number): number => {
     let far = 0;
     while (far < reach) {
@@ -38,7 +68,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   };
   const wide = fov * DEGREE * 0.75;
   const great = crystals.filter(({ length }) => length > GREAT);
-  const edge = Math.atan(Math.tan((fov / 2) * DEGREE) * WIDE);
+  const half = Math.tan((fov / 2) * DEGREE);
   const light = lamps.reduce((sum, { power }) => sum + power, 0) || 1;
   let best: { readonly worth: number; readonly view: FormationView } | undefined;
   for (let z = plan.from + 1; z < plan.to - 1; z += step) {
@@ -81,10 +111,10 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         return ahead > 0 ? 1 - Math.hypot(dx, dy, dz) / clear : 0;
       })), 0);
       // One that the edge of the picture cuts through has no root to be seen.
-      const cut = great.reduce((most, { at, along, length }) => {
-        const ends = [0.1, 1].map((share) => bearing([at[0] + along[0] * length * share, at[1] + along[1] * length * share, at[2] + along[2] * length * share]));
-        const [root, tip] = ends.map(({ angle }) => Math.abs(angle));
-        return Math.min(root, tip) < edge && Math.max(root, tip) > edge * 0.94 && Math.max(root, tip) < 1.6 ? Math.max(most, Math.min(1, length / Math.min(...ends.map(({ far }) => far)))) : most;
+      const looker: Eye = { at: [x, y, z], turn, half };
+      const cut = great.reduce((most, crystal) => {
+        const size = Math.min(1, crystal.length / bearing(partOf(crystal, 0.5)).far);
+        return Math.max(most, rootless(looker, WIDE, crystal) ? size : rootless(looker, TALL, crystal) ? size * TALL_COUNTS : 0);
       }, 0);
       // Nor should a pillar stand in the middle of the picture.
       const parted = plan.pillars.reduce((most, pillar) => {
@@ -93,7 +123,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
       }, 0);
       const framed = Math.min(2, plan.arches.filter((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < depth).length);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * deep + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + framed * arched + shown * lit - crowded - hidden * 4 - parted * middle - cut * trimmed;
+      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * deep + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + framed * arched + shown * lit - crowded - hidden * 4 - parted * middle - cut * whole;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

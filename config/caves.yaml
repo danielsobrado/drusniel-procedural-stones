@@ -107,6 +107,8 @@ plan:
   # Broken rock with small crystals at the near edge of the first view: how far off and how far aside it may lie (metres and radians, first
   # choice first), room to the way, size of the bank and of its stones, share of a full crowd, and which of the two species grows on it.
   bank: { away: [3.9, 4.6, 5.4], aside: [-0.36, 0.36, -0.5, 0.5], room: 0.35, size: 1.7, stones: 1.5, crowd: 0.45, species: 1 }
+  # Crystals at least this long and at most this far from the eye are left out where they reach into the first view with their foot outside it.
+  trim: { least: 0.35, near: 9 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
   # and how much it asks for lamps in sight and for great crystals on both sides,
   # how much a pillar in the middle counts against it, and what each archway ahead and a deep middle are worth,
