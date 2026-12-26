@@ -54,7 +54,7 @@ export interface CavePlanRules {
     readonly most: number;
   };
   readonly beacon: { readonly aside: readonly number[]; readonly reach: number; readonly high: number; readonly length: number };
-  readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number; readonly lit: number; readonly flank: number; readonly middle: number };
+  readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number; readonly lit: number; readonly flank: number; readonly middle: number; readonly arched: number; readonly deep: number };
 }
 
 interface CaveConfig {

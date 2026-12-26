@@ -99,5 +99,5 @@ plan:
   beacon: { aside: [0.12, -0.12, 0.22, -0.22, 0.32, -0.32], reach: 34, high: 1.1, length: 1.7 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
   # and how much it asks for lamps in sight and for great crystals on both sides,
-  # and how much a pillar in the middle counts against it.
-  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 18, fov: 62, lit: 2, flank: 2, middle: 3 }
+  # how much a pillar in the middle counts against it, and what each archway ahead and a deep middle are worth.
+  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 24, fov: 62, lit: 2, flank: 2, middle: 2, arched: 1.6, deep: 5 }

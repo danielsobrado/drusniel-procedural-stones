@@ -124,7 +124,7 @@ export class TorField implements SolidField<Placed> {
       ...masses.flatMap(({ splits }) => splits.map((split) => Math.abs(split.shift)))
     );
     this.terraces = (relief.terraces ?? 0) * (relief.terraceHeight ?? 0);
-    this.slack = this.terraces + (relief.benches === undefined ? 0 : relief.benches.depth + relief.benches.fine.depth + relief.benches.fault.step) + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
+    this.slack = this.terraces + (relief.benches === undefined ? 0 : relief.benches.depth + relief.benches.fine.depth * 1.5 + relief.benches.fault.step) + (relief.gullies ?? 0) * (1 + GULLY.share) + relief.step * 1.25 + relief.breaks * 1.6 + relief.splitDepth + relief.swell + shift + (relief.blend ?? 0) / 2;
     this.blend = relief.blend ?? 0;
     this.proud = relief.swell + this.blend / 4 + this.terraces / 2;
     const boxes = this.parts.map((part) => this.boxOf(part, relief.swell + 0.1));

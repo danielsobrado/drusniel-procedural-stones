@@ -122,8 +122,10 @@ export function benchDepth(x: number, y: number, z: number, shape: BenchShape): 
   const { depth, joint, calm, calmPeriod, fault, fine, seed } = shape;
   const broken = Math.min(1, Math.max(0, (fieldNoise(x / calmPeriod, y / calmPeriod, z / calmPeriod, seed & 0xffff) - calm) * 5));
   const most = depth * (0.25 + 0.75 * broken);
+  // Smaller breaks crowd in some places and leave others whole.
+  const small = fine.depth * (0.2 + 1.3 * Math.min(1, Math.max(0, (fieldNoise(x / (calmPeriod * 0.8) + 9, y / (calmPeriod * 0.8), z / (calmPeriod * 0.8), (seed & 0xffff) + 5) - 0.3) * 3)));
   const { own, other, beside } = faultAt(x, y, z, shape);
-  const standing = (part: number): number => most * backIn(part, x, y, z, shape) + fine.depth * backIn(part, x, y, z, shape, fine.split) + fault.step * share(Math.imul(part, 0x2c1b3c6d) >>> 0);
+  const standing = (part: number): number => most * backIn(part, x, y, z, shape) + small * backIn(part, x, y, z, shape, fine.split) + fault.step * share(Math.imul(part, 0x2c1b3c6d) >>> 0);
   const here = standing(own);
   const soft = joint / fault.width;
   return beside < soft ? here + (standing(other) - here) * 0.5 * (1 - beside / soft) : here;

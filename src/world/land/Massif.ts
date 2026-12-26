@@ -79,7 +79,7 @@ export class MassifField implements SolidField<number> {
     this.bearing = controls.bearing * DEGREE;
     this.side = fieldNoise(0.5, 0.5, 0.5, seed + 27) < 0.5 ? 1 : -1;
     this.sheeting = { thickness: beds.thickness, wander: 0.7, sag: 0, centre: [0, 0], tilt: [0.16, -0.1], open: 0.8 };
-    this.slack = this.stand + beds.step * 1.3 + breaks.reduce((sum, { depth }) => sum + depth * 1.6, 0) + benches.depth + benches.fine.depth + benches.fault.step;
+    this.slack = this.stand + beds.step * 1.3 + breaks.reduce((sum, { depth }) => sum + depth * 1.6, 0) + benches.depth + benches.fine.depth * 1.5 + benches.fault.step;
     const far = controls.start * (1 + slope.wander[1]) + slope.spurs[1] + (controls.height * (2 * (1 + slope.crest[1]) * (1 + MASSIF_CONFIG.summit.rise) / Math.tan(slope.rise * DEGREE) + slope.ridge + MASSIF_CONFIG.ends.back)) + BLEND * 2;
     const half = Math.min(Math.PI, (controls.arc / 2 + MASSIF_CONFIG.ends.over) * DEGREE);
     const near = controls.start * (1 - slope.wander[1]) - this.stand;
