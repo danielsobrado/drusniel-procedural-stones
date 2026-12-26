@@ -24,25 +24,30 @@ function clearance({ extent, resolution, data }: GroundField, x: number, z: numb
     : data[(row * resolution + column) * CHANNELS + 3];
 }
 
+function fieldAround({ positions, indices }: RockCollision, radius: number, heightAt: GroundHeight): GroundField {
+  const { resolution, reach } = LIBRARY_CONFIG.contact;
+  return computeGroundField([{ positions, indices, matrix: IDENTITY }], {
+    extent: radius * reach, resolution, relief: 0, berm: 0, bermWidth: 1, apronWidth: 0, heightAt
+  });
+}
+
+/** Metres from places on the ground to the nearest rock, for plants on ground that a host draws itself. */
+export function createClearance(rock: RockCollision, radius: number, heightAt: GroundHeight): (x: number, z: number) => number {
+  const field = fieldAround(rock, radius, heightAt);
+  return (x, z) => clearance(field, x, z);
+}
+
 /** Bake the ground around a rock whose origin stands at a point of the world. */
 export function createGroundContact(
-  { positions, indices }: RockCollision,
+  rock: RockCollision,
   radius: number,
   map: THREE.Texture,
   settings: RockGroundSettings,
   heightAt: GroundHeight,
   origin: THREE.Vector3
 ): GroundContact {
-  const { resolution, reach } = LIBRARY_CONFIG.contact;
-  const field = computeGroundField([{ positions, indices, matrix: IDENTITY }], {
-    extent: radius * reach,
-    resolution,
-    relief: 0,
-    berm: 0,
-    bermWidth: 1,
-    apronWidth: 0,
-    heightAt
-  });
+  const field = fieldAround(rock, radius, heightAt);
+  const { resolution } = field;
   const texels = Uint16Array.from(field.data, (value, index) =>
     THREE.DataUtils.toHalfFloat(index % CHANNELS === 0 ? value + origin.y : value)
   );

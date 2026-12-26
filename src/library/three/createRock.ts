@@ -12,9 +12,10 @@ import type { DressingPlan } from '../../dressing/StageDressing';
 import { normalizeRockRecipe, type RockGroundSettings } from '../RockRecipe';
 import { settleRockScene, type GroundHeight, type RockScene } from '../rockScene';
 import { createRockCollision } from '../collision';
-import { createGroundContact, type GroundContact } from './groundContact';
+import { createClearance, createGroundContact, type GroundContact } from './groundContact';
 import { RockBuilder } from './RockBuilder';
 import { createRockMaterial, qualityTier, type RockMaterialOptions } from './rockMaterial';
+import { massifHeight } from '../massifPart';
 import { createRockMeshes } from './rockObject';
 
 /** The host's ground, in world space. */
@@ -100,6 +101,10 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
   const settings = { ...normal.ground, ...ground };
   const contact: GroundContact | undefined =
     ground.map && createGroundContact(createRockCollision(near), near.radius, ground.map, settings, heightAt, origin);
+  const clearanceAt = contact?.clearanceAt ?? (options.trees && dressing ? createClearance(createRockCollision(near), near.radius, heightAt) : () => Infinity);
+  // Trees stand on the mountainside behind a scene as well.
+  const mountain = options.trees ? massifHeight(normal) : undefined;
+  const landAt: GroundHeight = mountain === undefined ? heightAt : (x, z) => Math.max(heightAt(x, z), mountain(x, z));
   const material = createRockMaterial(normal, { textures, quality, ground: contact?.uniforms });
   const outline = normal.look === 'toon' ? createOutlineMaterial() : undefined;
 
@@ -149,15 +154,15 @@ export async function createRock(recipe: unknown, options: RockOptions = {}): Pr
         tier: qualityTier(quality),
         ground: {
           reach: near.radius,
-          heightAt,
+          heightAt: landAt,
           lightAt: () => 1,
-          clearanceAt: (x, z) => contact?.clearanceAt(x, z) ?? Infinity
+          clearanceAt
         },
         groundKey: settings.key,
         groundUniforms: contact?.uniforms ?? {},
         cover: nearest && options.cover && contact ? settings.cover : 0,
         coverSize: settings.coverSize,
-        ...(nearest && options.trees && contact && treesOf(settings, near))
+        ...(nearest && options.trees && treesOf(settings, near))
       });
       groups[index].add(stage.growth, stage.cover);
       await stage.whenSettled();

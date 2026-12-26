@@ -67,7 +67,7 @@ and optional scans. Run `npm run build:lib` in the repository, then `npm install
 | `builder` | calling thread | A shared `RockBuilder` with a worker |
 | `dressing` | `true` | Bake occlusion and grow moss fronds |
 | `cover` | `false` | Plant ferns, grass and litter around the rock; needs `ground.map` |
-| `trees` | `false` | Plant the conifers of the recipe, and those that frame its view; needs `ground.map` |
+| `trees` | `false` | Plant the conifers of the recipe, and those that frame `levels[0].view` with brushwood. They stand on `ground.heightAt` and on the mountainside |
 | `model` | none | Geometry for a recipe made from an outside model |
 | `pieces` | none | Geometry of the detail pieces that a recipe with the `pieces` source names |
 
@@ -655,6 +655,8 @@ closes its far end. Crystals grow in caves of ice as well.
 | `caveBeams` | great crystals that lie across the hall |
 | `caveCrystalGirth` | how stout the crystals are |
 | `caveRoute`, `caveArches` | how far the way swings from side to side, and the archways between its halls |
+| `caveFolds` | curtains of flowstone and broad buttresses on the walls, 0 to 1 |
+| `caveDrips` | stone that hangs in tufts from the roof and archways, with stumps below, 0 to 2 |
 | `caveSockets` | broken rock round the foot of great crystals |
 | `caveLamps`, `caveLampMix` | clusters that light the way, and the share of them that are of the second species |
 

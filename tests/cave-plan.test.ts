@@ -16,6 +16,9 @@ import { WalkerBody } from '../src/walk/WalkerBody';
 import { caveControls } from '../src/world/cave/CaveFormation';
 import { CaveFloor } from '../src/world/cave/CaveFloor';
 import { offWay } from '../src/world/cave/CavePlan';
+import { growCrystals } from '../src/world/cave/CaveCrystals';
+import { trimmed } from '../src/world/cave/CaveSight';
+import { hangDrips } from '../src/world/cave/CaveBodies';
 import { CaveShape } from '../src/world/cave/CaveShape';
 import { readBlobs } from './support/readBlobs';
 
@@ -145,5 +148,39 @@ describe('scenes under a mountainside', () => {
     expect(scene.composed).toBe(true);
     expect(generateRockScene({ ...recipe, ground: { ...recipe.ground, massif: 0 } }, { detail: 0.4 }).massif).toBeUndefined();
     expect(createRockRecipe('winter-camp').ground.massif).toBeGreaterThan(0);
+  });
+});
+
+describe('sculpted caves', () => {
+  it('add folds and hanging stone only where they are asked for', () => {
+    const plain = { ...controls, detail: 0.35, caveCrystals: 0, caveLamps: 0, caveFolds: 0, caveDrips: 0 };
+    const [bare, hung] = [plain, { ...plain, caveDrips: 1 }].map((wanted) => generateFormation('crystal-cave', 3, wanted).pieces);
+    expect(hung.length).toBe(bare.length + 1);
+    expect([...hung[0].mesh.positions]).toEqual([...bare[0].mesh.positions]);
+    const [folded] = generateFormation('crystal-cave', 3, { ...plain, caveFolds: 1 }).pieces;
+    expect(folded.mesh.positions.length).not.toBe(bare[0].mesh.positions.length);
+  });
+
+  it('keep hanging stone, stumps and the bank before the first view out of the way', () => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const { cave, floor, plan } = caveOf(seed);
+      const ground = (x: number, z: number): number => floor.height(x, z);
+      const spikes = hangDrips(cave, ground, []).flatMap(({ positions }) => [...positions]);
+      for (let at = 0; at < spikes.length; at += 3) {
+        const [x, y, z] = [0, 1, 2].map((axis) => spikes[at + axis]);
+        expect(offWay(plan, x, y - ground(x, z), z), `seed ${seed}`).toBeGreaterThan(-0.05);
+      }
+      for (const { x, y, z, radius } of growCrystals(cave, ground).stones) {
+        expect(offWay(plan, x, Math.max(0, y - ground(x, z)), z), `seed ${seed}`).toBeGreaterThan(-radius * 0.5);
+      }
+    }
+  });
+
+  it('show no crystal near the eye that floats into the first view', () => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const { cave, floor } = caveOf(seed);
+      const { all, view } = growCrystals(cave, (x, z) => floor.height(x, z));
+      expect(trimmed(all, view!).length).toBe(all.length);
+    }
   });
 });
