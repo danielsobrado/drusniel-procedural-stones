@@ -208,6 +208,12 @@ with great crystals that frame its halls. Largest gaps left: the central cliff i
 stepped ledges, overhangs and snow lodged on them; great crystals meet the rock without a crusted base and small crystals of graded size.
 Praised: arch depth, the wet pillar, rock detail.
 
+V0.23, three rounds of three critics on both scenes. `winter-camp` first won one critic (ours first: 6.5-7.5, 6.5-7, 7-6.5) with even beds under clean snow,
+then 6-7.5, 6-7, 5.5-7.5 with uneven beds, then 6-7.5, 6.5-7.5, 6.3-7.6 with large faces. `azure-lake` rose from 4.5-8.5, 6-8.5, 5.5-8.5
+to 6.5-8.5, 6-8.5, 6-8.5 and 6.5-8.5, 6.5-8.5, 6.4-8.6, still 0 of 3. Largest gaps left: cracks of the cliff run near parallel and one grey texture covers
+all of it, snow dust is spread like salt, the foreground is blank; clusters on the pillar and the ceiling have no crusted base, and
+blue haze flattens the rock. Praised: bedding and mass of the cliff, cave rock, water.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.

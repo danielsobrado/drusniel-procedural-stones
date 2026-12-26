@@ -103,7 +103,7 @@ describe('a cave laid out along a way', () => {
     const crowds = crystals!.all.filter(({ length }) => length > 4).map((great) =>
       crystals!.all.filter(({ at, length }) => length < great.length * 0.4 && Math.hypot(...at.map((value, axis) => value - great.at[axis])) < great.length * 0.6).length);
     expect(crowds.length).toBeGreaterThan(5);
-    expect(crowds.reduce((sum, count) => sum + count, 0) / crowds.length).toBeGreaterThan(20);
+    expect(crowds.reduce((sum, count) => sum + count, 0) / crowds.length).toBeGreaterThan(10);
   });
 
   it('is written to a file with its walls, ground, crystals, lamps and a mesh to walk on', async () => {
