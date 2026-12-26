@@ -8,7 +8,6 @@ import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
 import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
 import { bakeCrystalLight, crustOn, crystalLamps, growCrystals, socketStones, type Crystal, type CrystalLamp, type CrystalLight } from './CaveCrystals';
-import { bestView } from './CaveSight';
 import { CaveField } from './CaveField';
 import { CaveFloor, type CaveStone } from './CaveFloor';
 import { bakeCaveLight, type CaveLight } from './CaveLight';
@@ -233,7 +232,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const spires = raiseSpires(cave, (x, z) => ground.height(x, z));
   const blocks = fallenBlocks(cave);
   const light = bakeCaveLight(cave, LIGHT_PITCH);
-  const { all, roots, feet } = growCrystals(cave, (x, z) => ground.height(x, z));
+  const { all, feet, view } = growCrystals(cave, (x, z) => ground.height(x, z));
   const sockets = socketStones(cave, (x, z) => ground.height(x, z), feet).map((stone) => settled(chipped(stoneBody(stone.form, true, SOCKET_PARTS)), stone));
   const ribbed = FLOW * own.pillarRibs;
   if (own.rock > 0) {
@@ -255,7 +254,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
     radius: cave.half,
     height: own.height,
-    view: bestView(cave, (x, z) => ground.height(x, z), all, roots, crystalLamps(all)),
+    view,
     cave: { controls: own, seed, light, lamps: crystalLamps(all), start: startOf(cave, ground), ...(all.length > 0 && { crystals: { all, light: bakeCrystalLight(all, light) } }) }
   };
 }

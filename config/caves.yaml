@@ -94,6 +94,9 @@ plan:
   # Lamps light the darkest stretch of the way that still has none near: places tried, how light counts, least distance between two,
   # how much more a place behind an archway is worth, light that a stretch needs, size, strength, and size of the foot beside the lamp.
   lamps: { tries: 260, spacing: 4.5, beckon: 0.9, past: [0.8, 3.2], need: 0.5, length: [0.7, 1.15], shoots: 9, strength: 5, most: 14, foot: 1.7 }
+  # A cluster that shines where the first view ends: how far beside its middle it may stand (radians, first choice first), how far the
+  # wall may be, its height over the ground, and its length.
+  beacon: { aside: [0.12, -0.12, 0.22, -0.22, 0.32, -0.32], reach: 34, high: 1.1, length: 1.7 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
   # and how much it asks for lamps in sight and for great crystals on both sides,
   # and how much a pillar in the middle counts against it.
