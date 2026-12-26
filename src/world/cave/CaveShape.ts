@@ -546,7 +546,7 @@ export class CaveShape {
 
   /** How far a curtain stands out: rounded folds with sharp valleys, finer ones on them, each tier widest at its hem. */
   private curtain(x: number, y: number, z: number): number {
-    const { width, depth, tier, hem, fine } = CAVE_PLAN.folds;
+    const { width, depth, tier, hem, round, fine, broad } = CAVE_PLAN.folds;
     const { seed } = this;
     const sway = (fieldNoise(x * 0.3, y * 0.42, z * 0.3, seed + 133) - 0.5) * 1.1;
     const [u, v] = [x / width + sway, z / width - sway * 0.6];
@@ -554,7 +554,10 @@ export class CaveShape {
     const small = 0.3 - Math.min(0.9, cups(u * fine, v * fine, seed + 135));
     const fall = y / tier + fieldNoise(x * 0.45, 3.5, z * 0.45, seed + 136) * 2.2;
     const part = fall - Math.floor(fall);
-    return depth * (fold * 2 + small * 0.55 + hem * (1 - part) * (1 - part) - 0.1);
+    // The hem rolls under, as an edge on its own would be thinner than any mesh.
+    const skirt = part > 1 - round ? smooth((part - 1 + round) / round) : raise(1 - part / (1 - round), 2);
+    const mass = 0.32 - Math.min(0.9, cups(x / broad.width + sway * 0.5, z / broad.width - sway * 0.3, seed + 137));
+    return depth * (fold * 2 + small * 0.55 + hem * skirt - 0.1) + broad.depth * mass * 2;
   }
 
   /** Broken rock: slanting beds with overhanging lips, blocks parted by joints, and a rough face. */

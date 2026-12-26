@@ -123,11 +123,13 @@ class CaveProbe {
 }
 
 const { growth, light } = CRYSTAL_CONFIG;
+/** Height of a loose rock beside its radius. */
+const BANK_TALL = 0.75;
 /** Shares of its length that a crystal tries before it gives way to a walker. */
 const YIELDS = [1, 0.8, 0.64, 0.5] as const;
 
 /** Crystals on the walls, the roof and the ground of a cave, and beams across it; `roots` are great clusters, `feet` all that stand on broken rock. */
-export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[]; readonly feet: readonly CrystalRoot[]; readonly view?: FormationView } {
+export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[]; readonly feet: readonly CrystalRoot[]; readonly stones: readonly CaveStone[]; readonly view?: FormationView } {
   const { crystals, crystalSize, crystalRoof, crystalMix, crystalGirth, coat, beams, length } = cave.controls;
   const probe = new CaveProbe(cave, ground);
   const found: Crystal[] = [];
@@ -284,7 +286,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     }
   }
   if (plan === undefined || cave.controls.lamps === 0) {
-    return { all: found, roots, feet: roots, view: bestView(cave, ground, found, roots, crystalLamps(found)) };
+    return { all: found, roots, feet: roots, stones: [], view: bestView(cave, ground, found, roots, crystalLamps(found)) };
   }
   const lamps = placeLamps(cave, plan, probe, ground, found);
   found.push(...lamps.crystals);
@@ -303,13 +305,9 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     crowd(end.at, end.out, end.out, long * CAVE_PLAN.lamps.foot, shining[0].species, random, CAVE_PLAN.crowd.lesser);
     feet.push({ ...end, main: long * CAVE_PLAN.lamps.foot });
   }
-  const bank = view && nearBank(plan, ground, view);
-  if (bank !== undefined) {
-    const { main, out } = { main: CAVE_PLAN.bank.size, out: [0, 1, 0] as Point };
-    crowd(bank, out, out, main, CAVE_PLAN.bank.species, StoneRandom.fromSeed(cave.seed).fork('bank'), CAVE_PLAN.bank.crowd);
-    feet.push({ at: bank, out, main: main * CAVE_PLAN.bank.stones });
-  }
-  return { all: view === undefined ? found : trimmed(found, view), roots, feet, view };
+  const bank = view && nearBank(cave, plan, ground, view);
+  found.push(...(bank?.crystals ?? []));
+  return { all: view === undefined ? found : trimmed(found, view), roots, feet, stones: bank?.stones ?? [], view };
 }
 
 /**
@@ -336,17 +334,40 @@ function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: St
   });
 }
 
-/** A spot on the ground at the lower edge of a view, beside the way: what lies there gives the picture a near end. */
-function nearBank(plan: CavePlan, ground: (x: number, z: number) => number, view: FormationView): Point | undefined {
-  const { away, aside, room } = CAVE_PLAN.bank;
+/** A low rock with crystals on it at the lower edge of a view, beside the way: what lies there gives the picture a near end. */
+function nearBank(cave: CaveShape, plan: CavePlan, ground: (x: number, z: number) => number, view: FormationView): { readonly crystals: readonly Crystal[]; readonly stones: readonly CaveStone[] } | undefined {
+  const { away, aside, room, radius, proud, rocks, count, length: [least, most], species } = CAVE_PLAN.bank;
   const turn = view.azimuth * (Math.PI / 180);
-  const [x, z] = [view.target[0] + Math.sin(turn) * view.distance, view.target[2] + Math.cos(turn) * view.distance];
-  const spots = aside.flatMap((off) => away.map((far): Point => {
+  const [eyeX, eyeZ] = [view.target[0] + Math.sin(turn) * view.distance, view.target[2] + Math.cos(turn) * view.distance];
+  const spot = aside.flatMap((off) => away.map((far) => {
     const heading = turn + Math.PI + off;
-    const [px, pz] = [x + Math.sin(heading) * far, z + Math.cos(heading) * far];
-    return [px, ground(px, pz), pz];
-  }));
-  return spots.find(([px, y, pz]) => offWay(plan, px, 0.2, pz) > room && Number.isFinite(y));
+    return [eyeX + Math.sin(heading) * far, eyeZ + Math.cos(heading) * far] as const;
+  })).find(([x, z]) => offWay(plan, x, 0.2, z) > room + radius * 0.5 && -cave.hollow(x, 0.6, z) > radius * 0.5);
+  if (spot === undefined) {
+    return undefined;
+  }
+  const random = StoneRandom.fromSeed(cave.seed).fork('bank');
+  const [x, z] = spot;
+  const y = Math.max(0, ground(x, z)) + proud - radius * BANK_TALL;
+  const rock = (px: number, py: number, pz: number, size: number): CaveStone =>
+    ({ x: px, y: py, z: pz, radius: size, yaw: random.range(0, Math.PI * 2), tilt: random.signed(0.25), form: random.integer(0, 5), ice: 0 });
+  const stones = [rock(x, y, z, radius), ...Array.from({ length: rocks }, (_, index) => {
+    const round = index * 2.4 + random.signed(0.4);
+    const size = radius * random.range(0.22, 0.55);
+    const far = radius * random.range(0.75, 1.25);
+    return rock(x + Math.cos(round) * far, Math.max(0, ground(x, z)) - size * 0.25, z + Math.sin(round) * far, size);
+  })];
+  const crystals = Array.from({ length: count }, (_, index): Crystal => {
+    // The longest stand in the middle and lean outwards round it.
+    const out = Math.sqrt((index + 0.3) / count);
+    const round = index * 2.4 + random.signed(0.3);
+    const [dx, dz] = [Math.cos(round) * out * 0.8, Math.sin(round) * out * 0.8];
+    const long = (least + (most - least) * raise(1 - out, 1.5)) * random.range(0.75, 1.2);
+    const along = unit([dx * 0.8 + random.signed(0.15), 1, dz * 0.8 + random.signed(0.15)]);
+    const foot: Point = [x + dx * radius, y + radius * BANK_TALL * Math.sqrt(Math.max(0.05, 1 - dx * dx - dz * dz)), z + dz * radius];
+    return { at: add(foot, along, -long * 0.35), along, length: long * 1.35, girth: random.range(0.9, 1.4), spin: random.range(0, Math.PI * 2), own: random.next(), species };
+  });
+  return { crystals, stones };
 }
 
 /** A place low on the wall where a view ends, a little beside its middle; undefined where the way or another lamp is too close. */

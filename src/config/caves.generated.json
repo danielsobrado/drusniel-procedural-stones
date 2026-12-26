@@ -330,12 +330,17 @@
     },
     "folds": {
       "period": 6.5,
-      "cover": 0.56,
+      "cover": 0.72,
       "width": 1.15,
-      "depth": 0.5,
+      "depth": 0.42,
       "tier": 2.6,
-      "hem": 0.75,
-      "fine": 2.7
+      "hem": 0.7,
+      "round": 0.16,
+      "fine": 2.7,
+      "broad": {
+        "width": 3.6,
+        "depth": 0.5
+      }
     },
     "drips": {
       "tufts": 28,
@@ -410,9 +415,14 @@
         0.5
       ],
       "room": 0.35,
-      "size": 1.7,
-      "stones": 1.5,
-      "crowd": 0.45,
+      "radius": 0.85,
+      "proud": 0.32,
+      "rocks": 9,
+      "count": 34,
+      "length": [
+        0.1,
+        0.62
+      ],
       "species": 1
     },
     "trim": {

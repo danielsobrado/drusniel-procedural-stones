@@ -90,8 +90,9 @@ plan:
   # and the share that lesser clusters get.
   crowd: { count: 170, away: [0.07, 0.5], length: [0.03, 0.46], fall: 1.8, base: 0.2, lesser: 0.4 }
   # Curtains of flowstone: size of the stretches they cover and the share of the wall, width and depth of a fold, height of a tier and
-  # how far its hem stands out, and how many small folds go into a large one.
-  folds: { period: 6.5, cover: 0.56, width: 1.15, depth: 0.5, tier: 2.6, hem: 0.75, fine: 2.7 }
+  # how far its hem stands out, share of a tier over which the hem rolls under, how many small folds go into a large one, and the
+  # broad buttresses that all of them lie on.
+  folds: { period: 6.5, cover: 0.72, width: 1.15, depth: 0.42, tier: 2.6, hem: 0.7, round: 0.16, fine: 2.7, broad: { width: 3.6, depth: 0.5 } }
   # Stone that hangs from the roof: tufts at 1 and the share under the rims of archways, places tried for the lowest one, length of the
   # longest spike, spikes to a tuft and how wide they spread, girth of a spike a metre long, least height of the hollow, the stumps
   # below, and how finely a spike is divided.
@@ -105,8 +106,9 @@ plan:
   # wall may be, its height over the ground, its length, and its light beside that of a plain crystal.
   beacon: { aside: [0.3, -0.3, 0.38, -0.38, 0.22, -0.22], reach: 34, high: 0.8, length: 1.1, strength: 1.2 }
   # Broken rock with small crystals at the near edge of the first view: how far off and how far aside it may lie (metres and radians, first
-  # choice first), room to the way, size of the bank and of its stones, share of a full crowd, and which of the two species grows on it.
-  bank: { away: [3.9, 4.6, 5.4], aside: [-0.36, 0.36, -0.5, 0.5], room: 0.35, size: 1.7, stones: 1.5, crowd: 0.45, species: 1 }
+  # choice first), room to the way, radius of its rock and how far that stands out of the ground or the water, smaller rocks round it, and
+  # how many crystals of which species and length grow on it.
+  bank: { away: [3.9, 4.6, 5.4], aside: [-0.36, 0.36, -0.5, 0.5], room: 0.35, radius: 0.85, proud: 0.32, rocks: 9, count: 34, length: [0.1, 0.62], species: 1 }
   # Crystals at least this long and at most this far from the eye are left out where they reach into the first view with their foot outside it.
   trim: { least: 0.35, near: 9 }
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,

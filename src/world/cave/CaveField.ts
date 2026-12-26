@@ -1,5 +1,6 @@
 import type { SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
+import { CAVE_PLAN } from '../../config/caveConfig';
 import type { CaveShape } from './CaveShape';
 
 /** Depth of ice behind the walls that belongs to the lining. */
@@ -14,7 +15,7 @@ export class CaveField implements SolidField<number> {
   public constructor(public readonly cave: CaveShape) {
     const { width, height, bend, scallopDepth, ribs, rock } = cave.controls;
     const across = width / 2 + bend * 1.4 + LINING;
-    this.slack = scallopDepth * (rock > 0 ? 3.4 : 2.2) + ribs + 0.3;
+    this.slack = scallopDepth * (rock > 0 ? 3.4 : 2.2) + ribs + 0.3 + (cave.controls.folds > 0 ? CAVE_PLAN.folds.broad.depth : 0);
     this.bounds = { min: [-across, -0.7, -cave.half - 1], max: [across, height + LINING + 0.6, cave.half + LINING] };
   }
 
