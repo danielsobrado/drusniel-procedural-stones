@@ -338,7 +338,7 @@
       "fine": 2.7
     },
     "drips": {
-      "tufts": 34,
+      "tufts": 28,
       "rims": 0.45,
       "tries": 7,
       "length": [
@@ -349,20 +349,20 @@
         5,
         11
       ],
-      "spread": 0.75,
-      "girth": 0.1,
+      "spread": 0.9,
+      "girth": 0.12,
       "open": 2.4,
       "stump": {
-        "share": 0.7,
+        "share": 0.5,
         "height": [
-          0.25,
-          0.6
+          0.12,
+          0.4
         ],
-        "girth": 1.7,
-        "room": 0.5
+        "girth": 2.2,
+        "room": 0.8
       },
-      "step": 0.14,
-      "sides": 9
+      "step": 0.12,
+      "sides": 10
     },
     "others": 0.6,
     "lamps": {
@@ -396,6 +396,24 @@
       "high": 0.8,
       "length": 1.1,
       "strength": 1.2
+    },
+    "bank": {
+      "away": [
+        3.9,
+        4.6,
+        5.4
+      ],
+      "aside": [
+        -0.36,
+        0.36,
+        -0.5,
+        0.5
+      ],
+      "room": 0.35,
+      "size": 1.7,
+      "stones": 1.5,
+      "crowd": 0.45,
+      "species": 1
     },
     "view": {
       "eye": 2,

@@ -163,12 +163,14 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     const { count: whole, away, length: [least, most], fall } = CAVE_PLAN.crowd;
     const count = Math.round(whole * amount);
     for (let small = 0; small < count; small += 1) {
-      const share = (small + random.next()) / count;
-      const place = probe.foot(root, out, main, small, main * (away[0] + (away[1] - away[0]) * share), small * 2.4 + random.signed(0.5));
-      if (place !== undefined) {
+      const wished = (small + random.next()) / count;
+      const place = probe.foot(root, out, main, small, main * (away[0] + (away[1] - away[0]) * wished), small * 2.4 + random.signed(0.5));
+      // The rock may lie farther off than wished; what has no part in the cluster is left out.
+      const share = place === undefined ? 2 : Math.max(wished, (Math.hypot(place[0] - root[0], place[1] - root[1], place[2] - root[2]) / main - away[0]) / (away[1] - away[0]));
+      if (place !== undefined && share < 1.1) {
         const aside = unit([place[0] - root[0], place[1] - root[1], place[2] - root[2]]);
-        const way = unit(add(add(add(probe.outward(place), axis, 0.7), aside, 0.25 + 0.5 * share), [random.signed(0.4), random.signed(0.4), random.signed(0.4)]));
-        const long = main * (least + (most - least) * raise(1 - share, fall)) * random.range(0.6, 1.2);
+        const way = unit(add(add(add(probe.outward(place), axis, 1.7), aside, 0.35 + 0.75 * share), [random.signed(0.3), random.signed(0.3), random.signed(0.3)]));
+        const long = main * (least + (most - least) * raise(Math.max(0, 1 - share), fall)) * random.range(0.6, 1.2);
         grow(add(place, way, -long * growth.sunk), way, long, random.range(0.9, 1.5), kind, random);
       }
     }
@@ -301,6 +303,12 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     crowd(end.at, end.out, end.out, long * CAVE_PLAN.lamps.foot, shining[0].species, random, CAVE_PLAN.crowd.lesser);
     feet.push({ ...end, main: long * CAVE_PLAN.lamps.foot });
   }
+  const bank = view && nearBank(plan, ground, view);
+  if (bank !== undefined) {
+    const { main, out } = { main: CAVE_PLAN.bank.size, out: [0, 1, 0] as Point };
+    crowd(bank, out, out, main, CAVE_PLAN.bank.species, StoneRandom.fromSeed(cave.seed).fork('bank'), CAVE_PLAN.bank.crowd);
+    feet.push({ at: bank, out, main: main * CAVE_PLAN.bank.stones });
+  }
   return { all: found, roots, feet, view };
 }
 
@@ -326,6 +334,19 @@ function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: St
       spin: random.range(0, Math.PI * 2), own: random.next(), species, lamp: strength
     };
   });
+}
+
+/** A spot on the ground at the lower edge of a view, beside the way: what lies there gives the picture a near end. */
+function nearBank(plan: CavePlan, ground: (x: number, z: number) => number, view: FormationView): Point | undefined {
+  const { away, aside, room } = CAVE_PLAN.bank;
+  const turn = view.azimuth * (Math.PI / 180);
+  const [x, z] = [view.target[0] + Math.sin(turn) * view.distance, view.target[2] + Math.cos(turn) * view.distance];
+  const spots = aside.flatMap((off) => away.map((far): Point => {
+    const heading = turn + Math.PI + off;
+    const [px, pz] = [x + Math.sin(heading) * far, z + Math.cos(heading) * far];
+    return [px, ground(px, pz), pz];
+  }));
+  return spots.find(([px, y, pz]) => offWay(plan, px, 0.2, pz) > room && Number.isFinite(y));
 }
 
 /** A place low on the wall where a view ends, a little beside its middle; undefined where the way or another lamp is too close. */

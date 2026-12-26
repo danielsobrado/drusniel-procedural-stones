@@ -42,13 +42,15 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   const light = lamps.reduce((sum, { power }) => sum + power, 0) || 1;
   let best: { readonly worth: number; readonly view: FormationView } | undefined;
   for (let z = plan.from + 1; z < plan.to - 1; z += step) {
-    for (const way of [-1, 1] as const) {
-      const [aim, x] = [z + way * ahead, plan.way(z)];
-      if (aim < plan.from || aim > plan.to) {
-        continue;
-      }
+    const x = plan.way(z);
+    // It looks along the way, or straight through an archway to what lies behind.
+    const aims = [
+      ...[-1, 1].map((way) => ({ way, z: z + way * ahead, x: plan.way(z + way * ahead) })),
+      ...plan.arches.map((arch) => ({ way: Math.sign(arch.z - z), z: arch.z, x: arch.x }))
+    ].filter((aim) => aim.z >= plan.from && aim.z <= plan.to && Math.abs(aim.z - z) > 3 && Math.abs(aim.z - z) < depth);
+    for (const { way, z: aim, x: toward } of aims) {
       const y = ground(x, z) + eye;
-      const turn = Math.atan2(plan.way(aim) - x, aim - z);
+      const turn = Math.atan2(toward - x, aim - z);
       const seen = FEELERS.map((share) => {
         const angle = turn + share * wide * 0.8;
         return strike(x, y, z, Math.sin(angle), 0.04, Math.cos(angle), depth);

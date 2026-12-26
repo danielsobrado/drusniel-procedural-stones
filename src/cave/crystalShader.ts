@@ -146,7 +146,7 @@ void main() {
   if (dot(n, view) > -0.02) n = normalize(vFacing);
 
   vec4 here = caveAt(vWorld + vFacing * 0.12);
-  float bright = 1.0 + vCrystal.w * 0.35;
+  float bright = 1.0 + vCrystal.w * mix(0.35, 0.14, uGemBreaks[kind]);
   vec3 glow = uGemLight[kind] * bright;
   vec3 fall = gemSoft(caveFall(vWorld + vFacing * 0.12, n, here));
   float bounce = pow((1.0 - inside.w) / (1.0 + inside.w), 2.0);
@@ -206,7 +206,7 @@ void main() {
     // Dark at the root and bright at the tip, with light caught in every break.
     float climb = mix(1.0, (0.05 + 2.1 * height * height) * (0.35 + 2.1 * sheets), breaks);
     vec3 ember = lit * core * climb * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
-    vec3 scattered = body * faced * mix(1.0, 0.45, uGemCore[kind]) * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
+    vec3 scattered = body * faced * mix(1.0, 0.45, uGemCore[kind]) * mix(1.0, 0.35, breaks) * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
     left *= tint * (1.0 - fog);
     color += left * crack * (fall * 0.5 + glow * 0.12 + 0.08 * gemSoft(caveGems(world))) * (0.7 + 0.6 * cos(vec3(0.0, 2.1, 4.2) + dot(end, vec3(9.0, 23.0, 7.0))));

@@ -207,11 +207,11 @@ function drip(x: number, y: number, z: number, length: number, radius: number, s
   for (let ring = 0; ring <= rings; ring += 1) {
     const share = ring / rings;
     const low = share * length;
-    const lump = 0.82 + 0.36 * fieldNoise(x * 3, low * 2.6, z * 3, seed);
+    const lump = 0.6 + 0.8 * fieldNoise(x * 3, low * 2.2, z * 3, seed);
     const wide = radius * (raise(1 - share, 0.8) * lump + 1.5 * Math.exp((-low / radius) * 0.55)) + 0.006;
     for (let side = 0; side < sides; side += 1) {
       const turn = (side / sides) * Math.PI * 2;
-      const fluted = 1 + (fieldNoise(Math.cos(turn) * 1.6 + x * 5, low * 0.8, Math.sin(turn) * 1.6 + z * 5, seed + 1) - 0.5) * 0.55;
+      const fluted = 1 + (fieldNoise(Math.cos(turn) * 1.6 + x * 5, low * 0.8, Math.sin(turn) * 1.6 + z * 5, seed + 1) - 0.5) * 1.1;
       positions.push(x + Math.cos(turn) * wide * fluted, y - low, z + Math.sin(turn) * wide * fluted);
       if (ring < rings) {
         const [a, b] = [ring * sides + side, ring * sides + ((side + 1) % sides)];
