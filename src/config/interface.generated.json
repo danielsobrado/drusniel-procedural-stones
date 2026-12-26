@@ -247,6 +247,8 @@
       "caveBeams": "Giant beams",
       "cavePillarRibs": "Ribs on pillars",
       "caveSockets": "Rock round crystals",
+      "caveArches": "Archways",
+      "caveCrystalGirth": "Girth of great crystals",
       "moss": "Moss on tops",
       "detail": "Mesh detail"
     },
@@ -266,7 +268,9 @@
       "glow": "Glow of the crystals",
       "flaws": "Flaws in the crystals",
       "motes": "Drifting motes",
-      "rim": "Light round edges"
+      "rim": "Light round edges",
+      "haze": "Mist on the ground",
+      "fill": "Soft light on dark rock"
     },
     "pieces": {
       "seed": "Arrangement",

@@ -151,6 +151,9 @@ export interface FormationControls {
   /** Flowstone that ribs pillars and teeth, and broken rock round the roots of great crystals. */
   readonly cavePillarRibs: number;
   readonly caveSockets: number;
+  /** Archways of rock or ice across the hollow, and the width of great crystals against the usual. */
+  readonly caveArches: number;
+  readonly caveCrystalGirth: number;
   /** Mesh density: 1 for near views, less for distant ones. */
   readonly detail: number;
 }
@@ -481,7 +484,7 @@ const SOLID = {
   caveLayers: 0, caveIcicles: 0, cavePillars: 0, caveBulges: 0, caveBlocks: 0, caveRoof: 0, caveStream: 0, caveStones: 0,
   caveSpires: 0, caveTeeth: 0, caveSteps: 0, caveSnow: 0, caveFrozen: 0, caveSculpt: 0, caveShelf: 0,
   caveRock: 0, caveCrystals: 0, caveCrystalSize: 0, caveCrystalRoof: 0, caveCrystalMix: 0, caveCoat: 0, caveBeams: 0,
-  cavePillarRibs: 0, caveSockets: 0
+  cavePillarRibs: 0, caveSockets: 0, caveArches: 0, caveCrystalGirth: 0
 } as const;
 
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];

@@ -1222,7 +1222,7 @@
     },
     "caveCrystalSize": {
       "min": 0,
-      "max": 3,
+      "max": 4,
       "step": 0.05,
       "default": 0
     },
@@ -1260,6 +1260,18 @@
       "min": 0,
       "max": 2,
       "step": 0.05,
+      "default": 0
+    },
+    "caveArches": {
+      "min": 0,
+      "max": 4,
+      "step": 1,
+      "default": 0
+    },
+    "caveCrystalGirth": {
+      "min": 0,
+      "max": 1.6,
+      "step": 0.01,
       "default": 0
     },
     "detail": {
@@ -2251,6 +2263,18 @@
       "max": 2,
       "step": 0.01,
       "default": 1
+    },
+    "haze": {
+      "min": 0,
+      "max": 0.6,
+      "step": 0.01,
+      "default": 0
+    },
+    "fill": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
     }
   },
   "paths": {

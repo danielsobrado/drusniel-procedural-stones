@@ -27,8 +27,8 @@ uniform vec3 uCaveAbsorb;
 /** Warm lamp inside: place and strength. */
 uniform vec4 uCaveLamp;
 uniform vec3 uCaveLampColor;
-/** Mist, stars. */
-uniform vec2 uCaveAir;
+/** Mist, stars, mist on the ground, light on dark rock. */
+uniform vec4 uCaveAir;
 uniform float uCaveTime;
 /** Light of the crystals of both species, and what colour each gives off; none without crystals. */
 uniform sampler3D uCaveGems;
@@ -194,6 +194,11 @@ vec3 caveFall(vec3 p, vec3 n, vec4 at) {
   light = mix(light, vec3(dot(light, vec3(0.25, 0.5, 0.25))), 0.72);
   light += uCaveMouth * at.z * 3.0 * (0.6 - 0.4 * n.z);
   light += uCaveRoof * at.w * 3.4 * (0.5 + 0.5 * n.y);
+  if (uCaveAir.w > 0.0) {
+    vec3 tint = uGemLit > 0.5 ? uGemLight[0] / max(uGemLight[0].r, max(uGemLight[0].g, uGemLight[0].b)) : vec3(0.7, 0.85, 1.0);
+    float turned = 0.5 + 0.5 * dot(n, vec3(-0.5, 0.62, 0.6));
+    light += mix(vec3(0.5), tint, 0.45) * uCaveAir.w * turned * turned;
+  }
   // Little light finds its way into corners.
   light *= mix(0.42, 1.0, smoothstep(0.0, 1.3, at.x));
   vec3 to = uCaveLamp.xyz - p;
@@ -214,13 +219,17 @@ vec3 caveMist(vec3 color, vec3 eye, vec3 p) {
   vec3 d = way / max(far, 1e-4);
   float toSun = pow(max(dot(d, uCaveSun), 0.0), 6.0);
   vec3 lit = vec3(0.0);
+  float thick = 0.0;
   for (int index = 0; index < 4; index += 1) {
     vec3 q = eye + way * (float(index) + 0.5) / 4.0;
     vec4 at = caveAt(q);
-    lit += uCaveMouth * at.z * 1.1 + uCaveRoof * (at.w * 1.5 + 0.18 * caveThrough(at.y + 1.0)) + caveLampAt(q) * 0.25 + caveGems(q) * 0.45;
+    float dense = uCaveAir.x;
+    if (uCaveAir.z > 0.0) dense += uCaveAir.z * exp(-max(q.y, 0.0) * 2.4) * smoothstep(0.15, 0.8, caveNoise(q.xz * 0.45 + uCaveTime * 0.03));
+    thick += dense;
+    lit += dense * (uCaveMouth * at.z * 1.1 + uCaveRoof * (at.w * 1.5 + 0.18 * caveThrough(at.y + 1.0)) + caveLampAt(q) * 0.25 + caveGems(q) * 0.45);
   }
-  lit = lit * 0.25 + uCaveGlow * toSun * 0.1;
-  return mix(color, lit, 1.0 - exp(-min(far, 40.0) * uCaveAir.x));
+  lit = lit / max(thick, 1e-5) + uCaveGlow * toSun * 0.1;
+  return mix(color, lit, 1.0 - exp(-min(far, 40.0) * thick * 0.25));
 }
 `;
 

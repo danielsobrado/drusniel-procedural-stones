@@ -52,6 +52,9 @@ export interface CaveControls {
   readonly pillarRibs: number;
   /** Broken rock round the roots of great crystals. */
   readonly sockets: number;
+  /** Archways across the hollow. */
+  readonly arches: number;
+  readonly crystalGirth: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */
@@ -114,6 +117,14 @@ interface Bulb {
   readonly rz: number;
 }
 
+interface Arch {
+  readonly x: number;
+  readonly z: number;
+  readonly half: number;
+  readonly tall: number;
+  readonly thick: number;
+}
+
 interface Pillar {
   readonly x: number;
   readonly z: number;
@@ -148,6 +159,9 @@ const TEETH = [
   [0.52, 0.22, 0.42, 0.5], [0.57, -0.38, 0.34, 0.42], [0.44, 0.5, 0.5, 0.46], [0.6, 0.55, 0.5, 0.6], [0.4, -0.52, 0.42, 0.4],
   [0.49, -0.1, 0.22, 0.34], [0.63, 0.05, 0.2, 0.4], [0.35, 0.3, 0.34, 0.36], [0.66, -0.66, 0.5, 0.5], [0.3, -0.4, 0.3, 0.3]
 ] as const;
+/** Archways: share of the length, middle, half width and height as shares of the hollow, and thickness in metres. */
+const ARCHES = [[0.3, 0.1, 0.62, 0.72, 1.5], [0.5, -0.12, 0.72, 0.8, 1.1], [0.13, -0.05, 0.5, 0.6, 1.8], [0.7, 0.08, 0.74, 0.84, 1]] as const;
+
 /** Height and depth of a step. */
 const STEP_RISE = 0.29;
 const STEP_RUN = 0.72;
@@ -171,6 +185,7 @@ export class CaveShape {
   private readonly doors: readonly Bulb[];
   private readonly masses: readonly Bulb[];
   private readonly columns: readonly Pillar[];
+  private readonly arches: readonly Arch[];
   private readonly cones: readonly Cone[];
   /** Free spires on the ground, which are bodies of their own. */
   public readonly spires: readonly Cone[];
@@ -200,6 +215,11 @@ export class CaveShape {
       const z = -this.half + t * length + jitter(index, 21);
       const [half, tall] = this.section(z);
       return { x: this.middle(z) + across * half + jitter(index, 22) * 0.5, z, radius: radius * (1 + jitter(index, 23) * 0.5), middle: tall * 0.45, lean: jitter(index, 24) * 0.22 };
+    });
+    this.arches = ARCHES.slice(0, Math.round(controls.arches)).map(([t, aside, wide, high, thick], index) => {
+      const z = -this.half + t * length + jitter(index, 51) * 1.5;
+      const [half, tall] = this.section(z);
+      return { x: this.middle(z) + aside * half + jitter(index, 52), z, half: half * wide, tall: tall * high, thick };
     });
     const cone = (hanging: boolean) => ([t, across, tall_, radius]: readonly number[], index: number): Cone => {
       const at = -this.half + t * length + jitter(index, hanging ? 41 : 31);
@@ -365,6 +385,9 @@ export class CaveShape {
         air = -smoothMin(-air, cone * 0.8, 0.28 + 0.5 * Math.max(0, 1 - along * 2.2));
       }
     }
+    for (const arch of this.arches) {
+      air = -smoothMin(-air, this.webOf(arch, x, y, z), 0.9);
+    }
     air = -smoothMin(-air, this.step(x, y, z), 0.12);
     if (this.controls.shelf > 0 && y < 1.6) {
       // Ice has grown out from the walls over the water, wide in some places and gone in others.
@@ -385,6 +408,21 @@ export class CaveShape {
     // The tunnel is choked at its back.
     const shut = -smoothMin(-air, this.half - 0.6 - z, 0.8);
     return this.controls.mouth > 0 ? shut : -smoothMin(-shut, z + this.half - 1.4, 0.8);
+  }
+
+  /** Distance to the rock round an archway: negative inside it. */
+  private webOf({ x: ax, z: az, half, tall, thick }: Arch, x: number, y: number, z: number): number {
+    const bow = (fieldNoise(x * 0.24, y * 0.24, az, this.seed + 121) - 0.5) * 3.2;
+    const across = Math.abs(z - az - bow) - thick * (0.55 + 0.45 * fieldNoise(x * 0.5, y * 0.5, az + 3, this.seed + 122));
+    if (across > 2) {
+      return across;
+    }
+    // The way through leans and is wider at its foot than a round arch.
+    const ragged = (fieldNoise(x * 0.7, y * 0.7, z * 0.5, this.seed + 123) - 0.5) * 0.9;
+    const up = Math.max(0, y - this.lift(z) - tall * 0.35) / (tall * 0.65);
+    const beside = (x - ax - y * 0.08) / half;
+    const open = (Math.hypot(beside, up) - 1) * Math.min(half, tall) * 0.8 + ragged;
+    return Math.max(across, -open);
   }
 
   /** Place on the wall: along the flow, and round the vault from the floor on the right. */

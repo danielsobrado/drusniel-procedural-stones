@@ -30,6 +30,7 @@ import { meshBlocks, type RockBlock } from './BlockNet';
 import { splitCreases, type CreasedMesh } from './CreaseNormals';
 import { meshField, softly, type FacetNet, type SolidField } from './DualContour';
 import { heightOver, type DrawnMesh } from './DrawnRock';
+import { partsOf, withFaces, withoutSplinters } from './NetParts';
 import { MantleField, settleMantle, type RockDistance } from './MantleField';
 import { FRAYED, MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
@@ -59,8 +60,6 @@ const FALLEN = -1;
 /** Parts of a body whose lowest point stays above its foot by more than this have come loose. */
 const LOOSE_RISE = 0.35;
 const BLOCKS_PER_MESH = 420;
-/** Share of a body's triangles below which a part is a splinter. */
-const SPLINTER = 0.03;
 const MINIMUM_DETAIL = 0.06;
 /** Columns lose their worn edges and chips below this detail. */
 const WORN_DETAIL = 0.4;
@@ -120,23 +119,6 @@ interface CarvedRock extends NearbyRock {
   readonly soft: NearbyRock;
 }
 
-/** Finds one vertex that stands for the whole connected part a vertex belongs to. */
-function partsOf({ positions, indices }: FacetNet): (vertex: number) => number {
-  const parent = Int32Array.from({ length: positions.length / 3 }, (_, vertex) => vertex);
-  const rootOf = (vertex: number): number => {
-    let root = vertex;
-    while (parent[root] !== root) {
-      parent[root] = parent[parent[root]];
-      root = parent[root];
-    }
-    return root;
-  };
-  for (let index = 0; index < indices.length; index += 1) {
-    parent[rootOf(indices[index])] = rootOf(indices[index % 3 === 2 ? index - 2 : index + 1]);
-  }
-  return rootOf;
-}
-
 /** Drop crumbs that carving has cut loose: every solid part reaches down to the floor. */
 function withoutLoose(net: FacetNet, floor: number): FacetNet {
   const { positions, indices } = net;
@@ -149,17 +131,6 @@ function withoutLoose(net: FacetNet, floor: number): FacetNet {
     }
   }
   return withFaces(net, (face) => grounded[rootOf(indices[face])] === 1);
-}
-
-/** Drop splinters that a trail has cut off a body whose masses need not reach the floor. */
-function withoutSplinters(net: FacetNet): FacetNet {
-  const { positions, indices } = net;
-  const rootOf = partsOf(net);
-  const sizes = new Uint32Array(positions.length / 3);
-  for (let face = 0; face < indices.length; face += 3) {
-    sizes[rootOf(indices[face])] += 1;
-  }
-  return withFaces(net, (face) => sizes[rootOf(indices[face])] * 3 > indices.length * SPLINTER);
 }
 
 /** Drop the parts of a layer that cover less level ground than an area. */
@@ -176,18 +147,6 @@ function withoutScraps(net: FacetNet, area: number): FacetNet {
     covered[rootOf(indices[face])] += Math.max(0, double) / 2;
   }
   return withFaces(net, (face) => covered[rootOf(indices[face])] >= area);
-}
-
-/** Keep the triangles that pass a test on their first index. */
-function withFaces({ positions, indices, facings }: FacetNet, keep: (face: number) => boolean): FacetNet {
-  const kept: { indices: number[]; facings: number[] } = { indices: [], facings: [] };
-  for (let face = 0; face < indices.length; face += 3) {
-    if (keep(face)) {
-      kept.indices.push(indices[face], indices[face + 1], indices[face + 2]);
-      kept.facings.push(facings[face], facings[face + 1], facings[face + 2]);
-    }
-  }
-  return { positions, ...kept };
 }
 
 /** Drop undersides and triangles hidden inside other bodies. */

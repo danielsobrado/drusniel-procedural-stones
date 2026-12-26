@@ -63,6 +63,9 @@ export interface CaveLook {
   readonly motes: number;
   /** Light of crystals that wraps round the edges of rock before them. */
   readonly rim: number;
+  /** Mist that lies on the ground or water, and an even light that keeps rock in the dark readable. */
+  readonly haze: number;
+  readonly fill: number;
 }
 
 /** Clear ice as the Lab first shows it. */

@@ -16,6 +16,8 @@ const MOST = 65535;
 const WHOLE = 0.98;
 /** Openness to the sky at which snow and scree begin to lie, and lie everywhere. */
 const LIES = [0.42, 0.66] as const;
+/** Folds sharper than this, as a cosine, stay hard. */
+const SMOOTH = Math.cos(MASSIF_CONFIG.mesh.crease * DEGREE);
 /** Bedding of rock whose joints are part of its shape alone. */
 const UNDRAWN = -1;
 /** Height over which slabs come out of the foot of the slope. */
@@ -51,6 +53,8 @@ export class MassifField implements SolidField<number> {
   public readonly bounds: Bounds;
   public readonly slack: number;
   public readonly proud = 0;
+  /** Seen from afar, steps that its mesh cannot follow would turn into dark spikes. */
+  public readonly soft = MASSIF_CONFIG.mesh.soft;
   private readonly stand: number;
   private readonly bearing: number;
   private readonly sheeting: StoneSheeting;
@@ -185,7 +189,7 @@ export function generateMassif(seed: number, controls: MassifControls, detail = 
         kept.push(facings[face], facings[face + 1], facings[face + 2]);
       }
     }
-    const creased = splitCreases({ positions, indices, facings: kept });
+    const creased = splitCreases({ positions, indices, facings: kept }, SMOOTH);
     if (creased.positions.length / 3 > MOST) {
       cell *= 1.15;
       continue;

@@ -1,6 +1,7 @@
 import type { FormationControls } from '../../config/formationConfig';
 import { measureBody } from '../stones/MeshSignals';
 import { fingerprintMesh, type StoneMeshData } from '../stones/StoneGeometry';
+import { withoutSplinters } from '../stones/formation/NetParts';
 import { splitCreases } from '../stones/formation/CreaseNormals';
 import { facingsOf, meshField, type SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
@@ -70,7 +71,9 @@ export function caveControls(controls: FormationControls): CaveControls {
     coat: controls.caveCoat,
     beams: controls.caveBeams,
     pillarRibs: controls.cavePillarRibs,
-    sockets: controls.caveSockets
+    sockets: controls.caveSockets,
+    arches: controls.caveArches,
+    crystalGirth: controls.caveCrystalGirth
   };
 }
 
@@ -151,7 +154,8 @@ function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMesh
       kept.facings.push(facings[face], facings[face + 1], facings[face + 2]);
     }
   }
-  const mesh = splitCreases({ positions, ...kept }, SMOOTH);
+  // Rough rock leaves chips hanging in the air.
+  const mesh = splitCreases(cave.controls.arches > 0 ? withoutSplinters({ positions, ...kept }) : { positions, ...kept }, SMOOTH);
   const ice = new Float32Array((mesh.positions.length / 3) * 2);
   for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
     const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];

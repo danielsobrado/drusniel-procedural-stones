@@ -330,7 +330,7 @@ export class CaveView {
       uCaveRoof: colour(), uCaveMouth: colour(), uCaveAbsorb: colour(),
       uCaveLamp: { value: new THREE.Vector4() },
       uCaveLampColor: { value: new THREE.Vector3(1, 0.5, 0.17) },
-      uCaveAir: { value: new THREE.Vector2() },
+      uCaveAir: { value: new THREE.Vector4() },
       uCaveTime: { value: 0 },
       uIceStructure: { value: null },
       uIceRipple: { value: null },
@@ -611,7 +611,7 @@ export class CaveView {
     uniforms.uCaveMouth.value.set(...sky.mouth);
     uniforms.uCaveLamp.value.w = look.lamp * LAMP;
     this.lantern.visible = look.lamp > 0;
-    uniforms.uCaveAir.value.set(look.mist, sky.stars);
+    uniforms.uCaveAir.value.set(look.mist, sky.stars, look.haze, look.fill);
     uniforms.uIceInside.value.set(look.fibres, look.fractures, look.bubbles, look.cloud);
     uniforms.uIceSkin.value.set(look.dirt, look.frost, look.wet, look.size);
     uniforms.uCaveRipples.value = look.ripples;

@@ -2945,6 +2945,7 @@
         "caveCoat": 0.4,
         "cavePillarRibs": 0.8,
         "caveSockets": 1,
+        "caveCrystalGirth": 1,
         "detail": 0.8
       },
       "view": {

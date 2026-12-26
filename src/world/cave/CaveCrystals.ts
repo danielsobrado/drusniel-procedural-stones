@@ -93,7 +93,7 @@ const { growth, light } = CRYSTAL_CONFIG;
 
 /** Crystals on the walls, the roof and the ground of a cave, and beams across it. */
 export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[] } {
-  const { crystals, crystalSize, crystalRoof, crystalMix, coat, beams, length } = cave.controls;
+  const { crystals, crystalSize, crystalRoof, crystalMix, crystalGirth, coat, beams, length } = cave.controls;
   const probe = new CaveProbe(cave, ground);
   const found: Crystal[] = [];
   const roots: CrystalRoot[] = [];
@@ -145,7 +145,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     // They stand up from the ground and hang from the roof rather than stick out straight.
     const axis = unit([out[0] * 0.7, out[1] * 0.7 + (hangs ? -1.3 : 1.35), out[2] * 0.7 + random.signed(0.3)]);
     const main = random.range(...growth.length) * crystalSize * (index % 3 === 0 ? growth.leading : 1);
-    grow(add(root, axis, -main * growth.sunk), axis, main * (1 + growth.sunk), random.range(0.9, 1.25), kind, random);
+    grow(add(root, axis, -main * growth.sunk), axis, main * (1 + growth.sunk), random.range(0.9, 1.25) * crystalGirth, kind, random);
     const [one, two] = besides(axis);
     const others = Math.round(random.range(...growth.others));
     for (let other = 0; other < others; other += 1) {
@@ -156,7 +156,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       const span = main * (0.86 - 0.6 * rank) * random.range(0.75, 1.15);
       const way = unit(add([axis[0] * Math.cos(lean), axis[1] * Math.cos(lean), axis[2] * Math.cos(lean)], aside, Math.sin(lean)));
       // All of a cluster fan out from one root.
-      grow(add(add(root, aside, main * (0.05 + 0.1 * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3), kind, random);
+      grow(add(add(root, aside, main * (0.05 + 0.1 * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3) * crystalGirth, kind, random);
     }
     skirt(root, out, main, kind, random);
     roots.push({ at: root, out, main });
