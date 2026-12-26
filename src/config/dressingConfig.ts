@@ -17,7 +17,7 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume' | 'fir' | 'farFir';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume' | 'fir' | 'farFir' | 'nearFir';
 
 /** Plant choice that follows the ground's surface. */
 export const GROUND_GROWTH = 'ground';
@@ -96,6 +96,19 @@ interface DressingConfig {
     readonly spacing: number;
     readonly nearby: number;
     readonly colors: readonly [string, string];
+  };
+  /** Trees and brushwood that frame a view. */
+  readonly front: {
+    readonly aspect: number;
+    readonly clear: number;
+    readonly trees: readonly { readonly side: 1 | -1; readonly depth: number; readonly out: number; readonly size: number }[];
+    readonly scrub: {
+      readonly count: number;
+      readonly depth: readonly [number, number];
+      readonly out: readonly [number, number];
+      readonly size: readonly [number, number];
+      readonly colors: readonly string[];
+    };
   };
   readonly coverEdge: number;
   readonly coverDensity: number;

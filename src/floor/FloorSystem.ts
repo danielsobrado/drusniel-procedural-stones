@@ -118,6 +118,8 @@ export interface FloorSettings {
   readonly treeBearing: number;
   readonly treeArc: number;
   readonly treeSnow: number;
+  /** Trees and brushwood that frame the first view. */
+  readonly front: number;
   /** Kind of plants, or `ground` for those that suit the surface. */
   readonly growth: string;
 }

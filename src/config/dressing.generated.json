@@ -925,6 +925,50 @@
       "#33433a"
     ]
   },
+  "front": {
+    "aspect": 1.78,
+    "clear": 1.4,
+    "trees": [
+      {
+        "side": 1,
+        "depth": 0.4,
+        "out": 0.84,
+        "size": 12
+      },
+      {
+        "side": -1,
+        "depth": 0.5,
+        "out": 0.97,
+        "size": 10
+      },
+      {
+        "side": 1,
+        "depth": 0.56,
+        "out": 1,
+        "size": 8
+      }
+    ],
+    "scrub": {
+      "count": 70,
+      "depth": [
+        0.5,
+        0.72
+      ],
+      "out": [
+        0.1,
+        1
+      ],
+      "size": [
+        0.35,
+        1.2
+      ],
+      "colors": [
+        "#4f3d2c",
+        "#66503a",
+        "#7b684e"
+      ]
+    }
+  },
   "coverEdge": 0.35,
   "coverDensity": 180,
   "coverReach": 9,

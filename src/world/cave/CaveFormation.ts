@@ -233,8 +233,8 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const spires = raiseSpires(cave, (x, z) => ground.height(x, z));
   const blocks = fallenBlocks(cave);
   const light = bakeCaveLight(cave, LIGHT_PITCH);
-  const { all, roots } = growCrystals(cave, (x, z) => ground.height(x, z));
-  const sockets = socketStones(cave, (x, z) => ground.height(x, z), roots).map((stone) => settled(chipped(stoneBody(stone.form, true, SOCKET_PARTS)), stone));
+  const { all, roots, feet } = growCrystals(cave, (x, z) => ground.height(x, z));
+  const sockets = socketStones(cave, (x, z) => ground.height(x, z), feet).map((stone) => settled(chipped(stoneBody(stone.form, true, SOCKET_PARTS)), stone));
   const ribbed = FLOW * own.pillarRibs;
   if (own.rock > 0) {
     // Walls of rock carry their crust where those of ice tell how far they stand out.

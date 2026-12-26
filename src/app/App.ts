@@ -74,7 +74,7 @@ import { levelFloor } from '../floor/FloorSystem';
 import { canCarve, CarveSession } from './CarveSession';
 import { mineObstacle, rocksOf } from '../mine/mineObstacle';
 import { FACING, ScaleFigure, type FigurePosition } from '../engine/ScaleFigure';
-import { FORMATION_CONFIG, isCaveId, isFormationId } from '../config/formationConfig';
+import { FORMATION_CONFIG, isCaveId, isFormationId, type FormationView } from '../config/formationConfig';
 import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import type { WalkabilityReport } from '../walk/Walkability';
@@ -167,7 +167,8 @@ const FLOOR_SHAPE_KEYS = new Set([
   'treeStart',
   'treeBearing',
   'treeArc',
-  'treeSnow'
+  'treeSnow',
+  'front'
 ]);
 const FIELD_RADIUS = 60;
 
@@ -667,7 +668,8 @@ export class App {
     state: ProjectState,
     floor: ProjectState['floor'],
     reach: number,
-    rebuilt: boolean
+    rebuilt: boolean,
+    view?: FormationView
   ): void {
     const { surface, sculpt, mode } = state;
     const sculpting = sculpt.active && mode === 'single';
@@ -676,6 +678,7 @@ export class App {
     const carpet = bare ? undefined : resolveCarpet(state.stages, surface.style);
     const options = {
       reach,
+      view,
       physical: isPhysicalStyle(surface.style),
       tier: this.renderer.qualityTier(surface.quality),
       sheets: this.appearance(state).sheets
@@ -683,7 +686,7 @@ export class App {
     const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options]);
     if (rebuilt || outfit !== this.dressed) {
       this.dressed = outfit;
-      this.renderer.dressStage(bare ? { ...floor, cover: 0, trees: 0 } : floor, carpet, options);
+      this.renderer.dressStage(bare ? { ...floor, cover: 0, trees: 0, front: 0 } : floor, carpet, options);
     }
   }
 
@@ -1062,7 +1065,7 @@ export class App {
     if (scene.draft || scene.cave !== undefined) {
       this.renderer.undress();
     } else {
-      this.dress(state, floor, bounds.radius, rebuilt);
+      this.dress(state, floor, bounds.radius, rebuilt, this.viewOf(state, scene).view);
     }
     this.renderer.setWireframe(state.wireframe);
     const brush = this.brushState(state);
@@ -1172,14 +1175,22 @@ export class App {
     );
   }
 
-  private frame(state: ProjectState, { bounds, view: usual, composed: ruled, cave }: PreviewPacket): void {
+  /** The view that shows a scene first, and whether it was set by hand. */
+  private viewOf(state: ProjectState, { view: usual, composed: ruled }: PreviewPacket): { readonly view?: FormationView; readonly byHand: boolean } {
     const preset = STONE_PRESETS.find(({ id }) => id === state.presetId);
-    const size = stageSize(state);
     // A view that was set by hand fits its own seed only.
     const composed = preset?.archetype === state.archetype && (ruled !== true || preset.seed === state.seed) ? preset.view : undefined;
-    const view = composed === undefined ? usual : viewAtSize(composed, size / (preset?.scene?.size ?? 1));
+    return composed === undefined
+      ? { view: usual, byHand: false }
+      : { view: viewAtSize(composed, stageSize(state) / (preset?.scene?.size ?? 1)), byHand: true };
+  }
+
+  private frame(state: ProjectState, scene: PreviewPacket): void {
+    const { bounds, cave } = scene;
+    const size = stageSize(state);
+    const { view, byHand } = this.viewOf(state, scene);
     this.stageRadius = bounds.radius;
-    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}:${composed === undefined ? '' : state.presetId}`;
+    const frameKey = `${state.mode}:${state.modelKey}:${state.archetype}:${state.seed}:${state.cluster.seed}:${state.cluster.radius}:${byHand ? state.presetId : ''}`;
     if (this.reframe || frameKey !== this.framedKey || this.lastMode !== state.mode) {
       this.reframe = false;
       this.framedKey = frameKey;

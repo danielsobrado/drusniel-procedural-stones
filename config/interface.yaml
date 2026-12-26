@@ -284,6 +284,7 @@ labels:
     treeBearing: Trees bearing (°)
     treeArc: Trees arc (°)
     treeSnow: Snow on trees
+    front: Trees that frame the view
   light:
     azimuth: Sun bearing (°)
     elevation: Sun height (°)

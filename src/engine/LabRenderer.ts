@@ -686,8 +686,8 @@ export class LabRenderer {
     settings: FloorSettings,
     carpet: StoneCarpet | undefined,
     {
-      physical, reach, tier, sheets
-    }: { physical: boolean; reach: number; tier: QualityTier; sheets?: StoneSheeting }
+      physical, reach, tier, sheets, view
+    }: { view?: FormationView; physical: boolean; reach: number; tier: QualityTier; sheets?: StoneSheeting }
   ): void {
     const stones = this.stoneGroup.children.filter(
       (child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name !== OUTLINE_NAME
@@ -721,7 +721,8 @@ export class LabRenderer {
         bearing: settings.treeBearing * DEGREE,
         arc: settings.treeArc * DEGREE,
         snow: settings.treeSnow
-      }
+      },
+      front: view && { amount: settings.front, view }
     });
   }
 

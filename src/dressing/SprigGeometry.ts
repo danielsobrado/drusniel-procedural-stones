@@ -343,7 +343,7 @@ function flake({ sides, thickness: [thin, thick], top: [narrow, wide], ragged, s
 }
 
 /** Whorls of drooping boughs round a trunk; each bough is a card folded along its spine. */
-function conifer(whorls: number, boughs: number, segments: number): Builder {
+function conifer(whorls: number, boughs: number, segments: number, slim = whorls < 9 ? 1.35 : 1): Builder {
   const build = new Builder();
   const normals: number[] = [];
   const place = (x: number, y: number, z: number, rise: number, u: number, v: number): number => {
@@ -367,7 +367,7 @@ function conifer(whorls: number, boughs: number, segments: number): Builder {
       const salt = whorl * 13 + bough;
       const angle = ((bough + 0.8 * vary(salt, 91)) / count + whorl * 0.38) * Math.PI * 2;
       const length = (0.03 + 0.2 * (1 - level) ** 0.8) * (0.72 + 0.5 * vary(salt, 92));
-      const half = (length * 0.46 + 0.014) * (whorls < 9 ? 1.35 : 1);
+      const half = (length * 0.46 + 0.014) * slim;
       const lift = -0.15 + 0.6 * level;
       const droop = 0.62 + 0.35 * vary(salt, 93);
       const root = height + (vary(salt, 94) - 0.5) * 0.03;
@@ -415,7 +415,8 @@ const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   sward,
   plume: () => crown(6, 0.13, 1.45, 0.45, 0.5),
   fir: () => conifer(15, 8, 2),
-  farFir: () => conifer(8, 6, 1)
+  farFir: () => conifer(8, 6, 1),
+  nearFir: () => conifer(14, 7, 4, 1.05)
 };
 
 export function sprigGeometry(shape: SprigShape): SprigGeometry {

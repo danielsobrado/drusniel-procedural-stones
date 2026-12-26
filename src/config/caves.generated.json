@@ -325,7 +325,8 @@
         0.46
       ],
       "fall": 1.8,
-      "base": 0.2
+      "base": 0.2,
+      "lesser": 0.4
     },
     "others": 0.6,
     "lamps": {
@@ -343,7 +344,8 @@
       ],
       "shoots": 9,
       "strength": 5,
-      "most": 14
+      "most": 14,
+      "foot": 1.7
     },
     "view": {
       "eye": 2,

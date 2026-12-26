@@ -142,6 +142,17 @@ growths:
 # rocks within which trees get all of their boughs.
 trees: { count: 130, size: [4.5, 10.5], span: 48, spacing: 0.34, nearby: 16, colors: ["#1f2f2a", "#33433a"] }
 
+# What frames the first view of a scene. depth: share of the way from the eye to its aim; out: 1 is the edge of a picture as wide as
+# `aspect`; side: 1 is right; size: metres; clear: least distance from rock and trails for trees, in metres.
+front:
+  aspect: 1.78
+  clear: 1.4
+  trees:
+    - { side: 1, depth: 0.4, out: 0.84, size: 12 }
+    - { side: -1, depth: 0.5, out: 0.97, size: 10 }
+    - { side: 1, depth: 0.56, out: 1, size: 8 }
+  scrub: { count: 70, depth: [0.5, 0.72], out: [0.1, 1], size: [0.35, 1.2], colors: ["#4f3d2c", "#66503a", "#7b684e"] }
+
 # Plants thin out to this share of their size at the rim of the cover.
 coverEdge: 0.35
 # Ground cover is at least this dense, in instances per square metre, or it grows larger.

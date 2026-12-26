@@ -4,9 +4,10 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { scatterCover, type CoverGround } from './GroundScatter';
 import { scatterMoss } from './MossScatter';
+import { scatterFront, type FrontSettings } from './FrontScatter';
 import { scatterTrees, type TreeSettings } from './TreeScatter';
 import { bakeOcclusion } from './RockOcclusion';
-import { createSprigMesh, DRESSING_NAME, type SprigList, type SprigStyle } from './SprigMesh';
+import { createSprigMesh, DRESSING_NAME, SprigList, type SprigStyle } from './SprigMesh';
 
 const SLICE_MS = 7;
 /** Share of the time between slices to work for, so slow frames do not starve it. */
@@ -23,6 +24,7 @@ export interface DressingPlan {
   readonly cover: number;
   readonly coverSize: number;
   readonly trees?: TreeSettings;
+  readonly front?: FrontSettings;
   readonly carpet: StoneCarpet | undefined;
   readonly sheets: StoneSheeting | undefined;
   readonly physical: boolean;
@@ -170,9 +172,17 @@ export class StageDressing {
         }
       });
     }
-    if (plan.trees !== undefined && plan.trees.amount > 0) {
-      const { near, far } = yield* scatterTrees(ground, plan.trees);
-      const shared = { physical, snow: plan.trees.snow };
+    const { trees, front } = plan;
+    if ((trees?.amount ?? 0) > 0 || (front?.amount ?? 0) > 0) {
+      const { near, far } = trees === undefined ? { near: new SprigList(), far: new SprigList() } : yield* scatterTrees(ground, trees);
+      const shared = { physical, snow: trees?.snow ?? 0 };
+      if (front !== undefined && front.amount > 0) {
+        const framing = scatterFront(ground, front);
+        planted.push(
+          { list: framing.trees, style: { ...shared, shape: 'nearFir', castShadow: true }, parent: this.cover },
+          { list: framing.brush, style: { shape: 'scrub', physical, castShadow: true }, parent: this.cover }
+        );
+      }
       planted.push(
         { list: near, style: { ...shared, shape: 'fir', castShadow: true }, parent: this.cover },
         { list: far, style: { ...shared, shape: 'farFir' }, parent: this.cover }

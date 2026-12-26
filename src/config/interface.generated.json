@@ -340,7 +340,8 @@
       "treeStart": "Trees begin (scene radii)",
       "treeBearing": "Trees bearing (°)",
       "treeArc": "Trees arc (°)",
-      "treeSnow": "Snow on trees"
+      "treeSnow": "Snow on trees",
+      "front": "Trees that frame the view"
     },
     "light": {
       "azimuth": "Sun bearing (°)",

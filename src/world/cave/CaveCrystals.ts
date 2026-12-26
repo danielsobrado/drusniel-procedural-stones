@@ -90,7 +90,8 @@ class CaveProbe {
 
   /** A place beside the foot of a crystal, by turns on the wall that it grows from and on what lies level round it. */
   public foot(root: Point, out: Point, main: number, index: number, far: number, turn: number): Point | undefined {
-    const wall = index % 3 === 0;
+    const high = root[1] - this.ground(root[0], root[2]) > main * 0.4 && Math.abs(out[1]) < 0.6;
+    const wall = high || index % 3 === 0;
     const facing: Point = wall ? out : [0, out[1] < -0.3 ? -1 : 1, 0];
     const [one, two] = besides(facing);
     const beside = add(add(root, one, Math.cos(turn) * far), two, Math.sin(turn) * far);
@@ -123,8 +124,8 @@ const { growth, light } = CRYSTAL_CONFIG;
 /** Shares of its length that a crystal tries before it gives way to a walker. */
 const YIELDS = [1, 0.8, 0.64, 0.5] as const;
 
-/** Crystals on the walls, the roof and the ground of a cave, and beams across it. */
-export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[] } {
+/** Crystals on the walls, the roof and the ground of a cave, and beams across it; `roots` are great clusters, `feet` all that stand on broken rock. */
+export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[]; readonly feet: readonly CrystalRoot[] } {
   const { crystals, crystalSize, crystalRoof, crystalMix, crystalGirth, coat, beams, length } = cave.controls;
   const probe = new CaveProbe(cave, ground);
   const found: Crystal[] = [];
@@ -156,8 +157,9 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
   };
 
   /** Crystals that crowd round the foot of a great one and grow smaller outwards, down to a crust. */
-  const crowd = (root: Point, out: Point, axis: Point, main: number, kind: 0 | 1, random: StoneRandom): void => {
-    const { count, away, length: [least, most], fall } = CAVE_PLAN.crowd;
+  const crowd = (root: Point, out: Point, axis: Point, main: number, kind: 0 | 1, random: StoneRandom, amount = 1): void => {
+    const { count: whole, away, length: [least, most], fall } = CAVE_PLAN.crowd;
+    const count = Math.round(whole * amount);
     for (let small = 0; small < count; small += 1) {
       const share = (small + random.next()) / count;
       const place = probe.foot(root, out, main, small, main * (away[0] + (away[1] - away[0]) * share), small * 2.4 + random.signed(0.5));
@@ -214,10 +216,10 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       // All of a cluster fan out from one root.
       grow(add(add(root, aside, main * (0.05 + (hero === undefined ? 0.1 : CAVE_PLAN.crowd.base) * rank)), way, -span * growth.sunk), way, span * (1 + growth.sunk), random.range(0.8, 1.3) * crystalGirth, kind, random);
     }
-    if (hero === undefined) {
+    if (plan === undefined) {
       skirt(root, out, main, kind, random);
     } else {
-      crowd(root, out, axis, main, kind, random);
+      crowd(root, out, axis, main, kind, random, hero === undefined ? CAVE_PLAN.crowd.lesser : 1);
     }
     roots.push({ at: root, out, main });
   }
@@ -277,7 +279,15 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       }
     }
   }
-  return { all: plan === undefined || cave.controls.lamps === 0 ? found : [...found, ...placeLamps(cave, plan, probe, ground, found)], roots };
+  if (plan === undefined || cave.controls.lamps === 0) {
+    return { all: found, roots, feet: roots };
+  }
+  const lamps = placeLamps(cave, plan, probe, ground, found);
+  found.push(...lamps.crystals);
+  lamps.feet.forEach(({ at, out, main }, index) => {
+    crowd(at, out, out, main, lamps.crystals[index * CAVE_PLAN.lamps.shoots].species, StoneRandom.fromSeed(cave.seed).fork(`lamp-foot:${index}`), CAVE_PLAN.crowd.lesser);
+  });
+  return { all: found, roots, feet: [...roots, ...lamps.feet] };
 }
 
 /**
@@ -285,7 +295,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
  * lights most of it. A place just past an archway counts for more: light beyond a dark frame draws
  * people on. Lamps keep their distance, so that shade is left between them.
  */
-function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, crystals: readonly Crystal[]): Crystal[] {
+function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, crystals: readonly Crystal[]): { readonly crystals: readonly Crystal[]; readonly feet: readonly CrystalRoot[] } {
   const { tries, spacing, beckon, past, need, length, shoots, strength, most } = CAVE_PLAN.lamps;
   const random = StoneRandom.fromSeed(cave.seed).fork('crystal-lamps');
   const stops = Array.from({ length: Math.max(1, Math.floor(plan.to - plan.from)) }, (_, index): Point => {
@@ -316,6 +326,7 @@ function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (
     return { at, out, beckons, lights: stops.map((stop) => gain(heart, strength, stop)) };
   }).filter((place) => place !== undefined);
   const lamps: Crystal[] = [];
+  const feet: CrystalRoot[] = [];
   const taken: Point[] = [];
   const wanted = Math.min(most, Math.round(((plan.to - plan.from) / spacing) * cave.controls.lamps));
   while (taken.length < wanted) {
@@ -340,6 +351,7 @@ function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (
     const axis = unit([out[0], out[1] + (out[1] < -0.3 ? -0.5 : 0.7), out[2]]);
     const [one, two] = besides(axis);
     const long = random.range(...length);
+    feet.push({ at, out, main: long * CAVE_PLAN.lamps.foot });
     for (let shoot = 0; shoot < shoots; shoot += 1) {
       const turn = shoot * 2.4 + random.signed(0.4);
       const outer = shoot / shoots;
@@ -353,7 +365,7 @@ function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (
       });
     }
   }
-  return lamps;
+  return { crystals: lamps, feet };
 }
 
 /** The brightest spots of a cave, for hosts that light with lamps: strongest first. */

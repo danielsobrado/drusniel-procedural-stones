@@ -158,8 +158,58 @@ function snowOnBough(x: number, y: number): number {
   return Math.min(1, Math.max(0, (wide + lumps - Math.abs(x)) * 6 + 0.5)) * (y > 0.04 ? 1 : 0);
 }
 
+/** Side twigs of a bough seen from close by, from the root of the bough to its tip. */
+function twigs(): { readonly from: readonly [number, number]; readonly to: readonly [number, number] }[] {
+  const pairs = 13;
+  return Array.from({ length: pairs * 2 }, (_, index) => {
+    const side = index % 2 === 0 ? 1 : -1;
+    const t = 0.05 + ((index + vary(index, 21) * 0.8) / (pairs * 2)) * 0.88;
+    const length = 0.86 * (0.4 + 0.6 * Math.sin(Math.PI * (0.2 + 0.6 * t))) * (1 - 0.6 * t ** 3) * (0.7 + 0.35 * vary(index, 22));
+    return { from: [0, t], to: [side * length, Math.min(0.97, t + (0.24 + 0.12 * vary(index, 23)) * length)] };
+  });
+}
+
+/** Single needles that sweep forwards from both sides of every twig. */
+function closeNeedles(): Stroke[] {
+  const stem = { from: [0, 0], to: [0, 0.97] } as const;
+  return [stem, ...twigs()].flatMap(({ from, to }, twig) => {
+    const [dx, dy] = [to[0] - from[0], (to[1] - from[1]) * 2];
+    const long = Math.hypot(dx, dy);
+    const count = Math.round(long * 34);
+    const wood: Stroke = { from, to, width: twig === 0 ? [0.022, 0.008] : [0.01, 0.005], teeth: 1, notch: 0, light: [0.3, 0.4] };
+    return [wood, ...Array.from({ length: count }, (_, index): Stroke => {
+      const t = (index + vary(index + twig * 31, 24)) / count;
+      const side = index % 2 === 0 ? 1 : -1;
+      const reach = (0.075 + 0.04 * vary(index + twig * 17, 25)) * (1 - 0.35 * t);
+      const [x, y] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+      const [ax, ay] = [dx / long, dy / long];
+      return {
+        from: [x, y],
+        to: [x + (ax * 0.75 - ay * side) * reach, y + ((ay * 0.75 + ax * side) * reach) / 2],
+        width: [0.009, 0.004], teeth: 1, notch: 0,
+        light: [0.5, 0.75 + 0.4 * vary(index + twig * 13, 26)]
+      };
+    })];
+  });
+}
+
+/** Lumps of snow on the stem and along the twigs of a bough, with gaps between them. */
+function clumps(): Stroke[] {
+  return [{ from: [0, 0.1], to: [0, 0.9] } as const, ...twigs()].flatMap(({ from, to }, twig) =>
+    Array.from({ length: twig === 0 ? 7 : 2 }, (_, index): Stroke => {
+      const own = index + twig * 5;
+      const [a, b] = [(index + 0.35 * vary(own, 27)) / (twig === 0 ? 7 : 2), 0.16 + 0.12 * vary(own, 28)];
+      const at = (t: number): readonly [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+      const wide = (twig === 0 ? 0.1 : 0.06) * (0.5 + 0.8 * vary(own, 29));
+      return { from: at(a), to: at(Math.min(1, a + b)), width: [wide, wide], teeth: -1, notch: 0, light: [1, 1] };
+    })
+  );
+}
+
 /** Shapes whose blue channel holds snow instead of light. */
-const SNOWY: ReadonlySet<SprigShape> = new Set(['fir', 'farFir']);
+const SNOWY: ReadonlySet<SprigShape> = new Set(['fir', 'farFir', 'nearFir']);
+/** Shapes that are drawn larger, for a look from close by. */
+const FINE: Partial<Record<SprigShape, { readonly scale: number; readonly snow: () => Stroke[] }>> = { nearFir: { scale: 4, snow: clumps } };
 
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   frond: plume,
@@ -171,11 +221,12 @@ const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   sward: turf,
   plume: plumeHead,
   fir: needles,
-  farFir: needles
+  farFir: needles,
+  nearFir: closeNeedles
 };
 
 /** Coverage and brightness of a stroke at a point of the card. */
-function coverage(stroke: Stroke, x: number, y: number): readonly [number, number] {
+function coverage(stroke: Stroke, x: number, y: number, softness: number): readonly [number, number] {
   const [ax, ay] = [stroke.from[0], stroke.from[1] * 2];
   const [dx, dy] = [stroke.to[0] - ax, stroke.to[1] * 2 - ay];
   const along = Math.min(1, Math.max(0, ((x - ax) * dx + (y * 2 - ay) * dy) / (dx * dx + dy * dy)));
@@ -189,37 +240,53 @@ function coverage(stroke: Stroke, x: number, y: number): readonly [number, numbe
   const rib = stroke.teeth < 0 && distance < 0.018 ? 1.25 : 1;
   const edge = 1 - 0.25 * Math.min(1, distance / half);
   return [
-    0.5 + (half - distance) / SOFTNESS,
+    0.5 + (half - distance) / softness,
     (stroke.light[0] + (stroke.light[1] - stroke.light[0]) * along) * edge * rib
   ];
 }
 
-function draw(strokes: readonly Stroke[], snowy: boolean): THREE.DataTexture {
-  const data = new Uint8Array(WIDTH * HEIGHT * 4);
-  for (let row = 0; row < HEIGHT; row += 1) {
-    for (let column = 0; column < WIDTH; column += 1) {
-      const x = ((column + 0.5) / WIDTH) * 2 - 1;
-      const y = (row + 0.5) / HEIGHT;
-      let alpha = 0;
-      let light = 0.6;
-      for (const stroke of strokes) {
-        const [cover, shade] = coverage(stroke, x, y);
-        if (cover > alpha) {
-          alpha = cover;
-          light = shade;
+/** Coverage and light of strokes over a card; each stroke touches only the points around it. */
+function paint(strokes: readonly Stroke[], width: number, height: number): { readonly covers: Float32Array; readonly lights: Float32Array } {
+  const covers = new Float32Array(width * height);
+  const lights = new Float32Array(width * height).fill(0.6);
+  for (const stroke of strokes) {
+    const { from, to } = stroke;
+    const margin = Math.max(...stroke.width) + SOFTNESS;
+    const columns = [Math.min(from[0], to[0]) - margin, Math.max(from[0], to[0]) + margin].map((x) => ((x + 1) / 2) * width);
+    const rows = [Math.min(from[1], to[1]) - margin / 2, Math.max(from[1], to[1]) + margin / 2].map((y) => y * height);
+    for (let row = Math.max(0, Math.floor(rows[0])); row < Math.min(height, Math.ceil(rows[1])); row += 1) {
+      for (let column = Math.max(0, Math.floor(columns[0])); column < Math.min(width, Math.ceil(columns[1])); column += 1) {
+        const [cover, shade] = coverage(stroke, ((column + 0.5) / width) * 2 - 1, (row + 0.5) / height, SOFTNESS * (WIDTH / width));
+        const point = row * width + column;
+        if (cover > covers[point]) {
+          covers[point] = cover;
+          lights[point] = shade;
         }
       }
-      const offset = (row * WIDTH + column) * 4;
-      data.fill(Math.min(255, light * 200), offset, offset + 3);
-      if (snowy) {
-        const snow = snowOnBough(x, y);
-        data[offset + 2] = snow * 255;
-        alpha = Math.max(alpha, snow);
-      }
-      data[offset + 3] = Math.min(1, Math.max(0, alpha)) * 255;
     }
   }
-  const texture = new THREE.DataTexture(data, WIDTH, HEIGHT, THREE.RGBAFormat);
+  return { covers, lights };
+}
+
+function draw(strokes: readonly Stroke[], snowy: boolean, fine?: { readonly scale: number; readonly snow: () => Stroke[] }): THREE.DataTexture {
+  const [width, height] = [WIDTH * (fine?.scale ?? 1), HEIGHT * (fine?.scale ?? 1)];
+  const data = new Uint8Array(width * height * 4);
+  const { covers, lights } = paint(strokes, width, height);
+  const lying = fine && paint(fine.snow(), width, height);
+  covers.forEach((cover, point) => {
+    const offset = point * 4;
+    let alpha = cover;
+    data.fill(Math.min(255, lights[point] * 200), offset, offset + 3);
+    if (snowy) {
+      const snow = lying === undefined
+        ? snowOnBough((((point % width) + 0.5) / width) * 2 - 1, (Math.floor(point / width) + 0.5) / height)
+        : Math.min(1, Math.max(0, lying.covers[point])) * Math.min(1, 0.55 + 0.45 * lying.lights[point]);
+      data[offset + 2] = snow * 255;
+      alpha = Math.max(alpha, snow);
+    }
+    data[offset + 3] = Math.min(1, Math.max(0, alpha)) * 255;
+  });
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
@@ -238,7 +305,7 @@ export function sprigTexture(shape: SprigShape): THREE.DataTexture | undefined {
   }
   let texture = drawn.get(shape);
   if (texture === undefined) {
-    texture = draw(drawing(), SNOWY.has(shape));
+    texture = draw(drawing(), SNOWY.has(shape), FINE[shape]);
     drawn.set(shape, texture);
   }
   return texture;

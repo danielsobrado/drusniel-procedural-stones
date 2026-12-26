@@ -333,6 +333,7 @@ floor:
   treeBearing: { min: 0, max: 360, step: 1, default: 180 }
   treeArc: { min: 10, max: 360, step: 1, default: 200 }
   treeSnow: { min: 0, max: 1, step: 0.01, default: 0 }
+  front: { min: 0, max: 1, step: 0.05, default: 0 }
 
 # Snow on the ground and on the ledges, for every kind but the plain one; config/snow.yaml has the kinds.
 snow:
