@@ -389,9 +389,9 @@
           "calm": 0.3,
           "calmPeriod": 5,
           "batter": 0.25,
-          "tint": 0.46,
+          "tint": 0.36,
           "fine": {
-            "split": 2.9,
+            "split": 3.2,
             "depth": 0.6
           },
           "fault": {

@@ -135,7 +135,7 @@ void main() {
     }
   }
   float chip = caveNoise(vLocal.xy * 13.0 * size + own * 50.0) * caveNoise(vLocal.zy * 9.0 * size + own * 20.0);
-  float bevel = min(0.004 + 0.012 * sqrt(size), 0.05 * size) * (0.6 + 1.1 * chip) + far * 0.0007;
+  float bevel = min(0.004 + 0.012 * sqrt(size), 0.05 * size) * (0.6 + 1.1 * chip) + far * (0.0007 + 0.0016 * uGemBreaks[kind] * uGemClear);
   float edge = smoothstep(bevel, 0.0, near);
   // Faces of the sides are ruled across by growth; every face waves a little.
   float side = 1.0 - smoothstep(0.2, 0.5, abs(dot(vFacing, up)));
@@ -204,7 +204,7 @@ void main() {
       ? gemSheet(at, end, own, 0.0, size) + gemSheet(at, end, own, 1.0, size) * 0.8 + gemSheet(at, end, own, 2.0, size) * 0.6
       : 0.0;
     // Dark at the root and bright at the tip, with light caught in every break.
-    float climb = mix(1.0, (0.12 + 1.5 * height * height) * (0.45 + 1.9 * sheets), breaks);
+    float climb = mix(1.0, (0.05 + 2.1 * height * height) * (0.35 + 2.1 * sheets), breaks);
     vec3 ember = lit * core * climb * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
     vec3 scattered = body * faced * mix(1.0, 0.45, uGemCore[kind]) * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
@@ -231,7 +231,7 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * 1.3);
+  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * (1.3 + 3.0 * breaks * vLocal.y));
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);

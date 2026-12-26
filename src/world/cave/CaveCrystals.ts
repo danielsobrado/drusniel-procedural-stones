@@ -296,7 +296,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     // Light at the far end of the view shows how deep the cave is.
     const random = StoneRandom.fromSeed(cave.seed).fork('beacon');
     const long = CAVE_PLAN.beacon.length;
-    const shining = lampAt(cave, end.at, end.out, long, random);
+    const shining = lampAt(cave, end.at, end.out, long, random, CAVE_PLAN.beacon.strength);
     found.push(...shining);
     crowd(end.at, end.out, end.out, long * CAVE_PLAN.lamps.foot, shining[0].species, random, CAVE_PLAN.crowd.lesser);
     feet.push({ ...end, main: long * CAVE_PLAN.lamps.foot });
@@ -309,8 +309,8 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
  * lights most of it. A place just past an archway counts for more: light beyond a dark frame draws
  * people on. Lamps keep their distance, so that shade is left between them.
  */
-function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: StoneRandom): Crystal[] {
-  const { shoots, strength } = CAVE_PLAN.lamps;
+function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: StoneRandom, strength = CAVE_PLAN.lamps.strength): Crystal[] {
+  const { shoots } = CAVE_PLAN.lamps;
   const axis = unit([out[0], out[1] + (out[1] < -0.3 ? -0.5 : 0.7), out[2]]);
   const [one, two] = besides(axis);
   const species = fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.lampMix ? 1 : 0;
