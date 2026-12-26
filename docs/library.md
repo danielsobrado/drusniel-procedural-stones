@@ -652,6 +652,9 @@ closes its far end. Crystals grow in caves of ice as well.
 | `caveCrystalMix` | share of the second species |
 | `caveCoat` | small crystals that crust the walls like a geode |
 | `caveBeams` | great crystals that lie across the hall |
+| `caveCrystalGirth` | how stout the crystals are |
+| `caveRoute`, `caveArches` | how far the way swings from side to side, and the archways between its halls |
+| `caveLamps`, `caveLampMix` | clusters that light the way, and the share of them that are of the second species |
 
 `setLook` names the two species (`crystal`, `second`), their `glow`, their inner `flaws` and the drifting `motes`.
 Species: `amethyst`, `quartz`, `rose`, `citrine`, `smoky`, `selenite`, `emerald`, `ruby`, `fluorite`, `azure`, `dusk`;
@@ -663,6 +666,10 @@ const cave = generateRockScene(createRockRecipe('azure-lake'));
 view.show(cave.cave);
 view.setLook({ ...CAVE_LOOK, sky: 'deep', crystal: 'azure', second: 'amethyst', glow: 1.25, motes: 1 }, 0, 0);
 ```
+
+The way, its archways and its lamps follow rules in `config/caves.yaml` under `plan`, so every seed can be walked from end
+to end. `cave.lamps` lists the brightest spots (`at`, `species`, `power`) for hosts that light with lamps of their own,
+`cave.start` is a place to begin a walk, and the scene's `view` is a camera that looks down the longest line of halls.
 
 A ray is followed through every crystal in the shader, so they need no transparency sorting and no picture of the
 scene behind them. What a crystal shows of its surroundings is the coarse light of the cave, not other crystals.

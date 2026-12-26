@@ -59,6 +59,8 @@ export interface CaveControls {
   /** Width of the way that is kept free, or 0, and lamps along it. */
   readonly route: number;
   readonly lamps: number;
+  /** Share of the lamps that are of the second species. */
+  readonly lampMix: number;
 }
 
 /** Cross-sections from the mouth (0) to the back (1): half width and height, as shares. */

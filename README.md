@@ -28,6 +28,17 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.22 places that lay themselves out
+
+- **Caves to explore:** *Cave > Way through* lays a swinging way from hall to hall under archways, with pillars beside it and never on it. Every seed stays walkable from end to end; tests check it.
+- **Crystal lamps:** glowing clusters go where the way is darkest, or round the next corner to draw the walker on. Choose how many, and which of the two crystals carries the light.
+- **A mountainside** behind the scene: slopes, crags and gullies that rise to a summit on one side and open to a pass on the other, with trees on it. *Ground > Mountain behind*.
+- **Framed by rule:** a seed finds its own view: homes with the cliff and the mountain behind them, or the best line of sight through the halls.
+- **Finer rock for the same cost:** rock and snow are meshed more finely and then thinned where they are flat, so corners stay sharp and faces stay cheap.
+- **In every file:** the library generates all of it from a recipe, and packs and GLB files carry the mountainside, the caves and their lamps.
+
+![V0.22: Winter camp under its mountain, and a lake hall lit by crystal lamps](docs/images/v0-22-showcase.jpg)
+
 ## V0.21 rock from close by
 
 - **No stray triangles:** ledges thinner than the mesh no longer leave single dark triangles, and snow ends in soft curves.

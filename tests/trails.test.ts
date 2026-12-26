@@ -25,6 +25,7 @@ import { CoursePilot } from '../src/walk/CoursePilot';
 import { trailCourse } from '../src/walk/TrailWalk';
 import { WalkerBody, type WalkerSettings } from '../src/walk/WalkerBody';
 import type { Trail } from '../src/world/stones/trails/TrailPlan';
+import { readBlobs } from './support/readBlobs';
 
 const FRAME = 1 / 60;
 const FLOOR = 160;
@@ -102,17 +103,7 @@ const CASES: readonly Case[] = [
 
 describe('trails', () => {
   beforeAll(() => {
-    // The exporter reads its blobs the way browsers do.
-    globalThis.FileReader ??= class {
-      public result: ArrayBuffer | null = null;
-      public onloadend: (() => void) | null = null;
-      public readAsArrayBuffer(blob: Blob): void {
-        void blob.arrayBuffer().then((buffer) => {
-          this.result = buffer;
-          this.onloadend?.();
-        });
-      }
-    } as unknown as typeof FileReader;
+    readBlobs();
   });
 
   it.each(CASES)('can be walked from start to viewpoint: %o', (example) => {

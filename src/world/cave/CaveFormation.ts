@@ -80,7 +80,8 @@ export function caveControls(controls: FormationControls): CaveControls {
     arches: controls.caveArches,
     crystalGirth: controls.caveCrystalGirth,
     route: controls.caveRoute,
-    lamps: controls.caveLamps
+    lamps: controls.caveLamps,
+    lampMix: controls.caveLampMix
   };
 }
 

@@ -198,6 +198,7 @@ labels:
     caveCrystalGirth: Girth of great crystals
     caveRoute: Way through (m)
     caveLamps: Crystal lamps
+    caveLampMix: Lamps of second crystal
     moss: Moss on tops
     detail: Mesh detail
   cave:

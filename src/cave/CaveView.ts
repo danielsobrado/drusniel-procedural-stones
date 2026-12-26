@@ -499,6 +499,11 @@ export class CaveView {
     return THREE.MathUtils.clamp((x + y + z) / 4, 0.2, 1);
   }
 
+  /** Whether its walls are rock instead of ice. */
+  public get rocky(): boolean {
+    return (this.cave?.controls.rock ?? 0) > 0;
+  }
+
   public get shown(): boolean {
     return this.cave !== undefined;
   }

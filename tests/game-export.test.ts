@@ -13,21 +13,13 @@ import { walkableSurface } from '../src/export/walkableSurface';
 import { createRockRecipe } from '../src/library/presets';
 import { generateRockLevels } from '../src/library/rockScene';
 import { createRockMeshes } from '../src/library/three/rockObject';
+import { readBlobs } from './support/readBlobs';
 
 const PLAIN: OptimiseOptions = { mode: 'none', tolerances: [], lightCollision: false };
 let levels: ExportLevel[];
 
 beforeAll(() => {
-  globalThis.FileReader ??= class {
-    public result: ArrayBuffer | null = null;
-    public onloadend: (() => void) | null = null;
-    public readAsArrayBuffer(blob: Blob): void {
-      void blob.arrayBuffer().then((buffer) => {
-        this.result = buffer;
-        this.onloadend?.();
-      });
-    }
-  } as unknown as typeof FileReader;
+  readBlobs();
   const recipe = createRockRecipe('cracked-collection', { cluster: { budget: 3, radius: 4, tiers: 2 } });
   const material = new THREE.MeshStandardMaterial();
   levels = generateRockLevels(recipe, [1, 0.5]).map((scene, index) => ({ detail: 1 / (index + 1), reach: index * 10, meshes: createRockMeshes(scene, material) }));

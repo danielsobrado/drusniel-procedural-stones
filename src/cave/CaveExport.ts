@@ -82,12 +82,12 @@ function colours(kind: Kind, geometry: THREE.BufferGeometry, view: CaveView, lit
   const place = geometry.getAttribute('position');
   const facing = geometry.getAttribute('normal');
   const ice = geometry.getAttribute('ice') as THREE.BufferAttribute | undefined;
-  const { uCaveRoof, uCaveMouth, uCaveGlow, uCaveAbsorb, uCaveSnow, uCaveRock, uIceSkin, uCaveOpen } = view.uniforms;
+  const { uCaveRoof, uCaveMouth, uCaveGlow, uCaveAbsorb, uCaveSnow, uIceSkin, uCaveOpen } = view.uniforms;
   const vector = (uniform: THREE.IUniform): readonly number[] => (uniform.value as THREE.Vector3).toArray();
   const [roof, mouth, glow, absorb] = [uCaveRoof, uCaveMouth, uCaveGlow, uCaveAbsorb].map(vector);
   const read = lightReader(view.lightData);
   const shine = crystalReader(view);
-  const rock = kind === 'ice' && uCaveRock.value > 0;
+  const rock = kind === 'ice' && view.rocky;
   const usual = (roof[0] + roof[1] * 2 + roof[2]) * 0.05;
   const out = new Float32Array(place.count * 3);
   for (let vertex = 0; vertex < place.count; vertex += 1) {

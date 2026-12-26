@@ -3,17 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { applyPresetToDraft } from '../src/app/PresetDraft';
 import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
 import { recipeFromProject } from '../src/app/ProjectRecipe';
-import { CAVE_PLAN } from '../src/config/caveConfig';
+import { CAVE_LOOK, CAVE_PLAN } from '../src/config/caveConfig';
 import { LAB_CONFIG } from '../src/config/labConfig';
 import { WALK_CONFIG } from '../src/config/walkConfig';
 import { createRockRecipe, generateFormation, generateRockScene } from '../src/library/index';
 import { STONE_PRESETS } from '../src/stones/presets';
+import { exportCave } from '../src/cave/CaveExport';
+import { CaveView } from '../src/cave/CaveView';
+import { createRockMeshes } from '../src/library/three/rockObject';
 import { CollisionWorld } from '../src/walk/CollisionWorld';
 import { WalkerBody } from '../src/walk/WalkerBody';
 import { caveControls } from '../src/world/cave/CaveFormation';
 import { CaveFloor } from '../src/world/cave/CaveFloor';
 import { offWay } from '../src/world/cave/CavePlan';
 import { CaveShape } from '../src/world/cave/CaveShape';
+import { readBlobs } from './support/readBlobs';
 
 const state = createDefaultProject();
 applyPresetToDraft(state, STONE_PRESETS.find(({ id }) => id === 'azure-lake')!);
@@ -92,6 +96,26 @@ describe('a cave laid out along a way', () => {
       expect(cave!.lamps.length).toBeGreaterThan(2);
       expect(view!.distance).toBe(CAVE_PLAN.view.ahead);
     }
+  });
+
+  it('is written to a file with its walls, ground, crystals, lamps and a mesh to walk on', async () => {
+    readBlobs();
+    const scene = generateRockScene(createRockRecipe('azure-lake'), { detail: 0.3 });
+    const view = new CaveView();
+    view.show(scene.cave);
+    view.setLook({ ...CAVE_LOOK, crystal: 'azure' }, 180, 20);
+    const meshes = createRockMeshes(scene, new THREE.MeshStandardMaterial());
+    const [lamps, lit] = await Promise.all([false, true].map(async (bright) => {
+      const [file] = await exportCave([{ meshes, detail: 1, reach: 0 }], view, { name: 'cave', layout: 'together', collision: 'mesh', lit: bright });
+      const bytes = new DataView(file.data.buffer, file.data.byteOffset);
+      return JSON.parse(new TextDecoder().decode(file.data.subarray(20, 20 + bytes.getUint32(12, true)))) as { nodes: { name: string }[]; extensions?: { KHR_lights_punctual?: { lights: unknown[] } } };
+    }));
+    const names = lamps.nodes.map(({ name }) => name);
+    for (const part of ['cave_ice', 'cave_ground', 'cave_water', 'cave_crystals', 'cave-colonly']) {
+      expect(names).toContain(part);
+    }
+    expect(lamps.extensions!.KHR_lights_punctual!.lights.length).toBe(scene.cave!.lamps.length);
+    expect(lit.extensions?.KHR_lights_punctual).toBeUndefined();
   });
 
   it('comes the same from the library', () => {

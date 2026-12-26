@@ -452,6 +452,12 @@ V0.21 changed the meshes of all formations, added gullies and shoulders to `wint
 
 *Look > Display > Rock and snow mesh* now sets the density of rock and snow. For `winter-camp`, `azure-lake` and `red-basin` at 1920×1080, high quality, note frame time, triangles and the time to build for *Usual*, *Fine* and *Finest*, and save one close picture of each as `docs/performance/round-3/pictures/<preset>-<mesh>-close.jpg`. If *Fine* costs less than 1 ms more on the RTX card, it could become the usual one there.
 
-### G. Still open from round 2
+### G. V0.22
+
+- `winter-camp` has a mountainside and `azure-lake` has halls, archways and up to 14 glowing clusters. Both stay under 500,000 drawn triangles at high quality. Compare them with their own V0.21 numbers, not with round 2.
+- Rock and snow are meshed finer and then thinned in the worker. Note *Opened s*: building took about twice as long on a two-core machine without a graphics card.
+- `azure-lake`, a walk from end to end: does the frame time jump under an archway or beside a lamp?
+
+### H. Still open from round 2
 
 The other ten scenes, walks on the Intel card, and a real phone (section 11 E). The phone matters most of these.

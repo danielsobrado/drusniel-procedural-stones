@@ -311,7 +311,7 @@ function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (
       const span = long * (shoot === 0 ? 1 : random.range(0.4, 0.75));
       lamps.push({
         at: add(add(at, aside, shoot === 0 ? 0 : long * 0.08), along, -span * growth.sunk), along, length: span * (1 + growth.sunk), girth: random.range(0.8, 1.1),
-        spin: random.range(0, Math.PI * 2), own: random.next(), species: fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.crystalMix ? 1 : 0, lamp: strength
+        spin: random.range(0, Math.PI * 2), own: random.next(), species: fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.lampMix ? 1 : 0, lamp: strength
       });
     }
   }
