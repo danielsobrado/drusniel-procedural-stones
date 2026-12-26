@@ -565,8 +565,8 @@ export const STONE_COVER_COLOR = `
       // Fine snow sifts into every hollow, thick below a drift and drawn out downwards over steep rock.
       float sift = stoneNoise3(vStoneWorldPosition * vec3(5.0, 0.8, 5.0) + 3.0) * 0.6 + stoneNoise3(vStoneWorldPosition * vec3(17.0, 2.6, 17.0)) * 0.4;
       float grains = mix(0.5, stoneNoise3(vStoneWorldPosition * 34.0), crisp);
-      float settle = snowUp + (sift - 0.5) * 1.1 + snowHollow * 0.7 * crisp + stoneLedge * 0.3 + (1.0 - stoneOpen) * 0.2 + (grains - 0.5) * 0.25 + smoothstep(-0.5, 0.0, inside) * 0.2;
-      snowCap = max(snowCap, smoothstep(0.42, 1.15, settle) * smoothstep(-0.1, 0.25, snowUp) * 0.85 * uStoneSnowHabit.w);
+      float settle = snowUp + (sift - 0.5) * 1.1 + snowHollow * 0.35 * crisp + stoneLedge * 0.3 + (1.0 - stoneOpen) * 0.2 + (grains - 0.5) * 0.1 + smoothstep(-0.5, 0.0, inside) * 0.2;
+      snowCap = max(snowCap, smoothstep(0.35, 1.2, settle) * smoothstep(-0.1, 0.25, snowUp) * 0.85 * uStoneSnowHabit.w);
     }
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.
     snowShade = smoothstep(0.0, soft, inside) * (1.0 - smoothstep(soft, 0.24, inside));

@@ -290,9 +290,9 @@ export function laySnow(face: RockFace, { normal, up: raw, bluff, pixel, mantle 
       // Fine snow sifts into every hollow, thick below a drift and drawn out downwards over steep rock.
       const sift = noise(positionWorld.mul(vec3(5, 0.8, 5)).add(3)).mul(0.6).add(noise(positionWorld.mul(vec3(17, 2.6, 17))).mul(0.4));
       const grains = mix(float(0.5), noise(positionWorld.mul(34)), crisp);
-      const settle = up.add(sift.sub(0.5).mul(1.1)).add(hollow.mul(0.7).mul(crisp)).add(face.ledge.mul(0.3)).add(face.open.oneMinus().mul(0.2))
-        .add(grains.sub(0.5).mul(0.25)).add(smoothstep(-0.5, 0, inside).mul(0.2));
-      cap = max(cap, smoothstep(0.42, 1.15, settle).mul(smoothstep(-0.1, 0.25, up)).mul(0.85 * dust));
+      const settle = up.add(sift.sub(0.5).mul(1.1)).add(hollow.mul(0.35).mul(crisp)).add(face.ledge.mul(0.3)).add(face.open.oneMinus().mul(0.2))
+        .add(grains.sub(0.5).mul(0.1)).add(smoothstep(-0.5, 0, inside).mul(0.2));
+      cap = max(cap, smoothstep(0.35, 1.2, settle).mul(smoothstep(-0.1, 0.25, up)).mul(0.85 * dust));
     }
     face.height = mix(face.height, float(0), cap).add(smoothstep(soft.negate(), 0.2, inside).mul(holds).mul(crisp.mul(0.6).add(0.4)).mul(thickness));
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.

@@ -231,6 +231,11 @@ Still asked for: saturated crystal cores instead of pale striped faces, somethin
 `winter-camp`, wide: 6.5-8, 6-7.5, 5.5-7.5, then 6-7, **6.5-6**, 6.5-7.5 with the clearer mountainside and thickets in their true wide place. Won 1 of 3; V0.25 had 2 of 3.
 Still asked for: snow that banks on ledges instead of patches with hard edges, a few large calm faces between broken zones, sun on the far rock against a shaded foreground.
 
+V0.27, ours first, 0 of 3 for both scenes. `azure-lake`, upright: 6-8.5, 6-8.5, 5.5-8.5 with crystals of one full cyan, then 6.3-8.6, 5.5-8.5, 6.2-8.6 graded from root to tip.
+`winter-camp`, wide: 6.5-7.5, 6.5-7.5, 6-7 with banked snow, then 6.2-7.6, 6-8, 6.3-7.2 with fine snow, which read as speckle; it was softened afterwards and not judged again.
+All six agree on what is left. Lake: a flat dark wall behind the arch with a straight waterline, the pillar in front of the best cluster, folds with thin crumpled edges, one colour.
+Camp: blocks of one size without large calm planes, even light without a shaded foreground against a sunlit distance, plain cabins and figures.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.

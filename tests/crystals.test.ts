@@ -83,7 +83,7 @@ describe('crystal caves', () => {
   it('leaves the keys of damage saved before there were crystals or clean snow', () => {
     const project = { ...createDefaultProject(), archetype: 'red-basin' } as ReturnType<typeof createDefaultProject>;
     project.formation = { ...FORMATION_CONFIG.kinds['red-basin'].defaults };
-    expect(minedKey(project)).not.toMatch(/snowTidy|caveRock|caveCrystal/);
+    expect(minedKey(project)).not.toMatch(/snowTidy|snowBank|caveRock|caveCrystal/);
     project.formation.snowTidy = 1;
     expect(minedKey(project)).toContain('snowTidy');
   });

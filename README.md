@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.27 deep crystals and banked snow
+
+- **Deep colour in crystals:** *Light > Deep colour in crystals* grades the light inside by its strength, from a dark root through a full colour to a bright tip. Strong crystals no longer bleach. It works with every kind of crystal.
+- **Snow banked on ledges:** *Shape > Snow banked on ledges* lays snow where rock would hold it, deepest in the corner between a ledge and its wall and off upright cracks, instead of in chance patches.
+- **Fine snow on slopes:** the snow surface has a dusting that sifts into hollows, streaks down cracks and softens the rim of every drift. It works in WebGL and WebGPU.
+- **Blacker water:** the Azure crystal lake lies under less mist, so its reflections stand out.
+
+![V0.27: Azure crystal lake with deep blue crystals, and Winter camp with snow on its ledges](docs/images/v0-27-showcase.jpg)
+
 ## V0.26 sculpted caves and winter thickets
 
 - **Sculpted cave walls:** *Shape > Curtains of stone* lays folds of flowstone over broad buttresses, *Hanging stone* sets tufts of stalactites under the roof and the rims of archways, with stumps below. Both keep off the way of a walker.

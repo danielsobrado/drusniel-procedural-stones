@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { applyPresetToDraft } from '../src/app/PresetDraft';
 import { createDefaultProject, normalizeProject } from '../src/app/ProjectState';
 import { DRESSING_CONFIG } from '../src/config/dressingConfig';
-import { FORMATION_CONFIG, isFormationId } from '../src/config/formationConfig';
+import { FORMATION_CONFIG, isFormationId, MANTLES, SNOW_BANK } from '../src/config/formationConfig';
 import { sprigGeometry } from '../src/dressing/SprigGeometry';
 import { scatterTrees, type TreeSettings } from '../src/dressing/TreeScatter';
 import { duneHeight } from '../src/floor/Dunes';
 import { shoreDepth } from '../src/floor/Shore';
 import { SNOW_PRESETS } from '../src/stones/presets/snow';
 import { isSnow } from '../src/world/stones/StoneMantle';
+import type { SolidField } from '../src/world/stones/formation/DualContour';
+import { bankMantle, MantleField } from '../src/world/stones/formation/MantleField';
 import { generateFormation } from '../src/world/stones/formation/FormationMesh';
 
 const TRIANGLE_BUDGET = 200_000;
@@ -62,6 +64,24 @@ describe('snow scenes', () => {
     expect(tidy.snow).toBeGreaterThan(0);
     expect(tidy.snow).toBeLessThan(torn.snow);
     expect(tidy.rock).toBe(torn.rock);
+  });
+
+  it('banks snow in the corner of a ledge and not along an upright crack', () => {
+    // A floor below y = 0 that meets a wall beyond x = 0.
+    const shape = (x: number, y: number): number => Math.min(y, -x);
+    const rock = {
+      parts: [0], bounds: { min: [-3, -3, -3], max: [3, 3, 3] }, slack: 0.1,
+      boxOf: () => ({ min: [-3, -3, -3], max: [3, 3, 3] }), shape, surface: shape
+    } as unknown as SolidField<number>;
+    const cover = (x: number, amount: number): number => {
+      const layer = new MantleField(rock, shape, bankMantle({ ...MANTLES.snow, lumps: 0, fray: 0 }, SNOW_BANK, amount), 0.2, 3);
+      return Array.from({ length: 200 }, (_, step) => step * 0.01).filter((y) => layer.surface(x, y, 0, [0]) < 0).length;
+    };
+    expect(cover(-0.3, 1)).toBeGreaterThan(cover(-0.3, 0) * 1.2);
+    expect(cover(-2.5, 1)).toBe(cover(-2.5, 0));
+    const crack = (x: number, _y: number, z: number): number => Math.max(-x, z) * -1;
+    const upright = new MantleField({ ...rock, shape: crack, surface: crack } as unknown as SolidField<number>, crack, bankMantle(MANTLES.snow, SNOW_BANK, 1), 0.2, 3);
+    expect(upright.surface(0.02, 1, -0.02, [0])).toBeGreaterThan(crack(0.02, 1, -0.02));
   });
 });
 

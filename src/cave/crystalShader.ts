@@ -63,14 +63,15 @@ vec3 gemRich(vec3 light, vec3 low, vec3 high) {
   float power = max(light.r, max(light.g, light.b));
   vec3 deep = low / max(1e-3, max(low.r, max(low.g, low.b)));
   vec3 pale = high / max(1e-3, max(high.r, max(high.g, high.b)));
-  vec3 hue = mix(deep, pale, smoothstep(0.25, 1.7, power));
+  vec3 hue = mix(deep, pale, smoothstep(0.35, 2.4, power));
+  hue = mix(hue, vec3(1.0), 0.4 * smoothstep(2.6, 7.0, power));
   // Tone mapping turns light beyond a limit white, so it comes to rest just at that limit.
   #ifdef TONE_MAPPING
     float most = 0.95 / toneMappingExposure;
   #else
     float most = 0.95;
   #endif
-  return hue * most * (1.0 - exp(-power * (0.55 + 0.9 * smoothstep(0.0, 0.6, power)) / most));
+  return hue * most * 1.2 * power / (power + most) * (0.55 + 0.45 * smoothstep(0.0, 0.7, power));
 }
 
 /** The far wall of the cave as a crystal shows it: rough, for it is seen bent and broken. */
@@ -247,7 +248,7 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  float rise = 0.16 + 0.95 * smoothstep(0.05, 0.8, vLocal.y + (caveNoise(vWorld.xz * 3.0 + vWorld.y * 2.0) - 0.5) * 0.35);
+  float rise = 0.12 + 1.0 * smoothstep(0.05, 0.8, vLocal.y + (caveNoise(vWorld.xz * 3.0 + vWorld.y * 2.0) - 0.5) * 0.35);
   color = mix(color, gemRich(color * rise, uGemLight[kind], uGemCrown[kind]), uGemRich);
   // A lit edge is one clean line in a crystal of deep colour.
   chip = mix(chip, 0.35, uGemRich);

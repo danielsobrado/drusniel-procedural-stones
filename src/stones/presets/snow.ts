@@ -133,7 +133,7 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     stages: {
       texture: { enabled: true, params: { strength: 0.9, tint: 0.1, normalStrength: 1, size: 3.6, detail: 0.6 } },
       patina: { enabled: true, params: { stain: 0.7, iron: 0.6, streaks: 0.25, crust: 0, cavity: 1, zones: 0, grit: 0.3, cracks: 0.1, scale: 2.6 } },
-      snow: { enabled: true, params: { amount: 0.66, skirt: 0, wind: 292, thickness: 0.05, tatter: 0.35, patchSize: 3.2, cling: 0.5 } },
+      snow: { enabled: true, params: { amount: 0.66, skirt: 0, wind: 292, thickness: 0.05, tatter: 0.1, patchSize: 3.2, cling: 0.5, dust: 0.9 } },
       'moss-lichen': { enabled: false }
     }
   },
