@@ -34,7 +34,7 @@ export function torSheeting(
 
 /** Broken beds as deep as the controls ask for. */
 function benchesOf({ benches: amount }: FormationControls, { benches }: TorLayoutConfig['relief'], seed: number): BenchShape {
-  return { ...benches, depth: benches.depth * amount, fault: { ...benches.fault, step: benches.fault.step * amount }, seed };
+  return { ...benches, depth: benches.depth * amount, fine: { ...benches.fine, depth: benches.fine.depth * amount }, fault: { ...benches.fault, step: benches.fault.step * amount }, seed };
 }
 
 function resolveMass(

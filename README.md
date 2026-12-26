@@ -28,6 +28,15 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.24 near, middle and far
+
+- **Faulted cliffs:** leaning breaks part a cliff, and the beds of each part lie at an angle of their own. Blocks differ in tone, and smaller breaks run through the large ones. All of it follows *Shape > Broken ledges*.
+- **A foreground by rule:** *Ground > Trees that frame the view* sets firs at the edges of the first view and brushwood along its foot, for any scene. Near firs have boughs with single needles and clumps of snow.
+- **Lamps with a base:** crystal lamps on pillars, walls and roofs stand among smaller crystals and broken rock too.
+- **Darker caves:** less haze in the azure lake, so that rock stays dark and light stands out.
+
+![V0.24: Winter camp framed by firs under a faulted cliff, and crystal lamps in dark halls](docs/images/v0-24-showcase.jpg)
+
 ## V0.23 rock and crystals that grew there
 
 - **Broken ledges:** *Shape > Broken ledges* splits massive cliffs into tilted beds of large blocks that stand back from each other. They give real ledges, overhangs and shadows, and snow settles on them.

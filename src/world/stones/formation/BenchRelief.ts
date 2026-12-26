@@ -20,6 +20,8 @@ export interface BenchShape {
   readonly calmPeriod: number;
   /** Share of its depth by which a face leans back towards its top. */
   readonly batter: number;
+  /** Smaller breaks within the blocks: how many to one bed, and how deep. */
+  readonly fine: { readonly split: number; readonly depth: number };
   /** Greatest difference in tone between blocks. */
   readonly tint: number;
   /** Leaning faults that part the rock: mean width of a part, how far its beds turn (radians), and how far it stands back. */
@@ -98,9 +100,10 @@ function bedOf(level: number, seed: number): number {
 }
 
 /** How far rock stands back within one part, 0 to about 1. */
-function backIn(part: number, x: number, y: number, z: number, shape: BenchShape): number {
-  const { height, width, tread, joint, batter, seed } = shape;
-  const level = levelIn(part, x, y, z, shape);
+function backIn(part: number, x: number, y: number, z: number, shape: BenchShape, split = 1): number {
+  const { tread, joint, batter, seed } = shape;
+  const [height, width] = [shape.height / split, shape.width / split];
+  const level = levelIn(part, x, y, z, shape) * split;
   const bed = bedOf(level, seed);
   const [low, high] = [edgeOf(bed, seed), edgeOf(bed + 1, seed)];
   const back = (which: number, risen: number): number => setBack(which, x / width, z / width, joint / width, seed) * (1 - batter) + risen * batter;
@@ -114,11 +117,11 @@ function backIn(part: number, x: number, y: number, z: number, shape: BenchShape
 
 /** How far rock stands back at a point, in metres: level treads where a block ends, hollows where the one above leans out. */
 export function benchDepth(x: number, y: number, z: number, shape: BenchShape): number {
-  const { depth, joint, calm, calmPeriod, fault, seed } = shape;
+  const { depth, joint, calm, calmPeriod, fault, fine, seed } = shape;
   const broken = Math.min(1, Math.max(0, (fieldNoise(x / calmPeriod, y / calmPeriod, z / calmPeriod, seed & 0xffff) - calm) * 5));
   const most = depth * (0.25 + 0.75 * broken);
   const { own, other, beside } = faultAt(x, y, z, shape);
-  const standing = (part: number): number => most * backIn(part, x, y, z, shape) + fault.step * share(Math.imul(part, 0x2c1b3c6d) >>> 0);
+  const standing = (part: number): number => most * backIn(part, x, y, z, shape) + fine.depth * backIn(part, x, y, z, shape, fine.split) + fault.step * share(Math.imul(part, 0x2c1b3c6d) >>> 0);
   const here = standing(own);
   const soft = joint / fault.width;
   return beside < soft ? here + (standing(other) - here) * 0.5 * (1 - beside / soft) : here;

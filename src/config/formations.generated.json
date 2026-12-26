@@ -386,10 +386,14 @@
           "bendPeriod": 7,
           "tread": 0.18,
           "joint": 0.5,
-          "calm": 0.36,
+          "calm": 0.3,
           "calmPeriod": 5,
           "batter": 0.25,
           "tint": 0.3,
+          "fine": {
+            "split": 3.4,
+            "depth": 0.55
+          },
           "fault": {
             "width": 8.5,
             "lean": 0.28,

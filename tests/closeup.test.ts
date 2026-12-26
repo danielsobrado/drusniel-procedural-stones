@@ -63,6 +63,17 @@ describe('broken cliffs', () => {
     expect(decided(build('granite-tor', { terraces: 1 }))).toBeGreaterThan(decided(build('granite-tor', {})));
   });
 
+  it('differ in tone from block to block', () => {
+    /** Spread of tones over steep faces. */
+    const spread = (formation: Formation): number => {
+      const { normals, tones } = formation.pieces[0].mesh;
+      const steep = Array.from(tones).filter((_, vertex) => Math.abs(normals[vertex * 3 + 1]) < 0.3);
+      const mean = steep.reduce((sum, tone) => sum + tone, 0) / steep.length;
+      return Math.sqrt(steep.reduce((sum, tone) => sum + (tone - mean) ** 2, 0) / steep.length);
+    };
+    expect(spread(build('granite-tor', { benches: 1 }))).toBeGreaterThan(spread(build('granite-tor', {})));
+  });
+
   it('break into ledges that hold more snow', () => {
     /** Area of the snow that lies on the rock. */
     const snowy = (formation: Formation): number => formation.pieces.reduce((sum, { mesh: { positions, indices, mosses } }) => {
