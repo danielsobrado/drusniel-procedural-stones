@@ -551,6 +551,11 @@ export class FloorSystem {
     return 1 - shade * away * (1 - SHADE.darkest);
   }
 
+  /** How firmly tracks press a spot of the ground. */
+  public pressedAt(x: number, z: number): number {
+    return this.tracks.pressedAt(x, z);
+  }
+
   /** Metres to the nearest stone; 0 beneath one and unbounded off the field. */
   public clearanceAt(x: number, z: number): number {
     if (this.field === null) {

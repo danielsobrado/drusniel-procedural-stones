@@ -90,9 +90,9 @@
     "over": 1.3
   },
   "mesh": {
-    "cell": 1.05,
+    "cell": 0.99,
     "buried": 1.2,
-    "soft": 1,
-    "crease": 48
+    "soft": 0.55,
+    "crease": 34
   }
 }

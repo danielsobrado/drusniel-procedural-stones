@@ -850,6 +850,83 @@
         }
       ]
     },
+    "thicket": {
+      "label": "Bare thickets in snow",
+      "layers": [
+        {
+          "shape": "straw",
+          "amount": 1100,
+          "size": [
+            0.16,
+            0.5
+          ],
+          "spread": 2.5,
+          "crowd": 0.6,
+          "tint": 0,
+          "groups": 2.6,
+          "castShadow": true,
+          "colors": [
+            "#8f7647",
+            "#a78d5a",
+            "#6f5a36"
+          ]
+        },
+        {
+          "shape": "thicket",
+          "amount": 260,
+          "size": [
+            0.25,
+            1
+          ],
+          "spread": 2.5,
+          "crowd": 0.7,
+          "tint": 0,
+          "groups": 4.2,
+          "castShadow": true,
+          "colors": [
+            "#4f3d2c",
+            "#5d4937",
+            "#6d5a47"
+          ]
+        },
+        {
+          "shape": "snag",
+          "amount": 120,
+          "size": [
+            0.3,
+            1.2
+          ],
+          "spread": 2.5,
+          "crowd": 0.7,
+          "tint": 0,
+          "groups": 4.2,
+          "castShadow": true,
+          "colors": [
+            "#4a3a2c",
+            "#66503a"
+          ]
+        },
+        {
+          "shape": "block",
+          "amount": 110,
+          "size": [
+            0.12,
+            0.6
+          ],
+          "spread": 1.7,
+          "crowd": 0.8,
+          "tint": 0,
+          "foot": 1.4,
+          "sink": 0.6,
+          "castShadow": true,
+          "colors": [
+            "#6d675f",
+            "#57524c",
+            "#827a70"
+          ]
+        }
+      ]
+    },
     "winter": {
       "label": "Dead grass and scrub",
       "layers": [
@@ -950,18 +1027,26 @@
       }
     ],
     "scrub": {
-      "count": 70,
+      "shapes": [
+        "thicket",
+        "snag",
+        "scrub"
+      ],
+      "clumps": 13,
+      "around": 1.5,
+      "snow": 0.9,
+      "count": 80,
       "depth": [
         0.5,
-        0.72
+        0.74
       ],
       "out": [
-        0.1,
+        0.12,
         1
       ],
       "size": [
-        0.35,
-        1.2
+        0.3,
+        1.35
       ],
       "colors": [
         "#4f3d2c",
@@ -970,6 +1055,8 @@
       ]
     }
   },
+  "trackPress": 0.12,
+  "trackRoom": 0.5,
   "coverEdge": 0.35,
   "coverDensity": 180,
   "coverReach": 9,

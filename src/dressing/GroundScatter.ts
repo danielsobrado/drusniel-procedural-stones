@@ -36,6 +36,14 @@ export interface CoverGround {
   lightAt(x: number, z: number): number;
   /** Metres to the nearest stone, 0 beneath one. */
   clearanceAt(x: number, z: number): number;
+  /** How firmly feet and wheels have pressed a spot, 0 where nobody went; absent on ground that takes no marks. */
+  pressedAt?(x: number, z: number): number;
+}
+
+/** Whether a plant of a size would stand in a track. */
+export function inTrack(ground: CoverGround, x: number, z: number, size: number): boolean {
+  const reach = size * DRESSING_CONFIG.trackRoom;
+  return ground.pressedAt !== undefined && [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dz]) => ground.pressedAt!(x + dx, z + dz) > DRESSING_CONFIG.trackPress);
 }
 
 export interface CoverSettings {
@@ -128,6 +136,9 @@ export function* scatterCover(
       .copy(colors[Math.floor(at)])
       .lerp(colors[Math.min(colors.length - 1, Math.floor(at) + 1)], at % 1)
       .multiplyScalar((0.7 + clump * 0.6) * ground.lightAt(x, z));
+    if (inTrack(ground, x, z, size)) {
+      continue;
+    }
     list.plant(position, size, normal, 1 - foot * 0.45, direction, roll, color);
   }
   return list;

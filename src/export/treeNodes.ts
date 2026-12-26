@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
 import type { SprigShape } from '../config/dressingConfig';
 import { sprigGeometry } from '../dressing/SprigGeometry';
-import { lyingSnow, sprigTexture } from '../dressing/SprigTexture';
+import { holdsSnow, lyingSnow, sprigTexture } from '../dressing/SprigTexture';
 import { TREE } from './nodeNames';
 
 /** Shade by the stem and light at the tips of the boughs. */
@@ -12,17 +12,16 @@ const CUTOFF = 0.45;
 const ROUGHNESS = 0.92;
 
 /** A picture of boughs with their snow, as any engine reads it. */
-function picture(shape: SprigShape, snow: number): THREE.DataTexture {
+function picture(shape: SprigShape, snow: number, colors: readonly string[]): THREE.DataTexture {
   const { image } = sprigTexture(shape)!;
   const source = image.data as Uint8Array;
-  const [dark, pale] = DRESSING_CONFIG.trees.colors.map((color) => new THREE.Color(color));
-  const needles = dark.lerp(pale, 0.5).toArray();
+  const own = colors.reduce((sum, hex) => sum.add(new THREE.Color(hex)), new THREE.Color(0, 0, 0)).multiplyScalar(1 / colors.length).toArray();
   const color = new THREE.Color();
   const data = new Uint8Array(source.length);
   for (let at = 0; at < source.length; at += 4) {
-    const [light, lying] = [(source[at] / 255) * 1.28, source[at + 2] / 255];
+    const [light, lying] = [(source[at] / 255) * 1.28, holdsSnow(shape) ? source[at + 2] / 255 : 0];
     const share = lyingSnow(lying, snow);
-    color.fromArray(needles.map((value, channel) => {
+    color.fromArray(own.map((value, channel) => {
       const white = SNOW[channel] * (0.62 + 0.38 * lying);
       return value * light + (white - value * light) * share;
     })).convertLinearToSRGB();
@@ -51,14 +50,14 @@ function solid(shape: SprigShape): THREE.BufferGeometry {
   return geometry.setIndex([...indices]);
 }
 
-/** Trees of a dressed stage as nodes that share a mesh for each kind, so that an engine draws them together. */
+/** Trees and brushwood of a dressed stage as nodes that share a mesh for each kind, so that an engine draws them together. */
 export function treeNodes(cover: THREE.Object3D, base: string): THREE.Mesh[] {
-  const stands = cover.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && String(child.userData.shape).toLowerCase().endsWith('fir'));
+  const stands = cover.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.userData.standing === true);
   return stands.flatMap(({ geometry: planted, userData }) => {
     const shape = userData.shape as SprigShape;
     const geometry = solid(shape);
     const material = new THREE.MeshStandardMaterial({
-      name: shape, map: picture(shape, Number(userData.snow ?? 0)), alphaTest: CUTOFF, side: THREE.DoubleSide, vertexColors: true, roughness: ROUGHNESS, metalness: 0
+      name: shape, map: picture(shape, Number(userData.snow ?? 0), shape.toLowerCase().endsWith('fir') ? DRESSING_CONFIG.trees.colors : DRESSING_CONFIG.front.scrub.colors), alphaTest: CUTOFF, side: THREE.DoubleSide, vertexColors: true, roughness: ROUGHNESS, metalness: 0
     });
     const [roots, ups, alongs] = ['sprigRoot', 'sprigNormal', 'sprigDirection'].map((name) => planted.getAttribute(name));
     return Array.from({ length: roots.count }, (_, index) => {

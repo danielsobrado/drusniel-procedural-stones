@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { DRESSING_CONFIG } from '../config/dressingConfig';
+import type { SprigShape } from '../config/dressingConfig';
 import type { FormationView } from '../config/formationConfig';
 import { StoneRandom } from '../world/stones/StoneRandom';
-import type { CoverGround } from './GroundScatter';
+import { inTrack, type CoverGround } from './GroundScatter';
 import { SprigList } from './SprigMesh';
 
 const SEED = 7219;
@@ -33,18 +34,19 @@ function placer({ azimuth, elevation, distance, target, fov }: FormationView, as
 }
 
 /** Tall trees at the edges of a view and brushwood along its foot, so that a scene has a near, a middle and a far. */
-export function scatterFront(ground: CoverGround, { amount, view, aspect: picture = DRESSING_CONFIG.front.aspect }: FrontSettings): { readonly trees: SprigList; readonly brush: SprigList } {
+export function scatterFront(ground: CoverGround, { amount, view, aspect: picture = DRESSING_CONFIG.front.aspect }: FrontSettings): { readonly trees: SprigList; readonly brush: ReadonlyMap<SprigShape, SprigList> } {
   const { trees: rules, scrub, clear } = DRESSING_CONFIG.front;
   const aspect = Math.min(picture, DRESSING_CONFIG.front.aspect);
   const place = placer(view, aspect);
   // Upright pictures are narrow for a tree, so that it stands farther out and shows one side.
   const narrow = (1 - aspect / DRESSING_CONFIG.front.aspect) * DRESSING_CONFIG.front.narrow;
   const random = StoneRandom.fromSeed(SEED);
-  const [trees, brush] = [new SprigList(), new SprigList()];
+  const trees = new SprigList();
+  const brush = new Map(scrub.shapes.map((shape) => [shape, new SprigList()]));
   const [position, up, direction, color] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
   const plant = (list: SprigList, [x, z]: readonly [number, number], size: number, colors: readonly string[], room: number): boolean => {
     const height = ground.heightAt(x, z);
-    if (ground.clearanceAt(x, z) < room || height < (ground.shoreAt ?? -Infinity)) {
+    if (ground.clearanceAt(x, z) < room || inTrack(ground, x, z, size) || height < (ground.shoreAt ?? -Infinity)) {
       return false;
     }
     const turn = random.range(0, Math.PI * 2);
@@ -63,10 +65,19 @@ export function scatterFront(ground: CoverGround, { amount, view, aspect: pictur
       }
     }
   }
-  for (let index = 0; index < Math.round(scrub.count * amount * Math.max(0.5, aspect / DRESSING_CONFIG.front.aspect)); index += 1) {
-    const side = random.chance(0.5) ? 1 : -1;
-    const depth = random.range(...scrub.depth);
-    plant(brush, place(depth, side * random.range(...scrub.out)), random.range(...scrub.size), scrub.colors, 0.2);
+  const share = amount * Math.max(0.5, aspect / DRESSING_CONFIG.front.aspect);
+  const clumps = Math.max(1, Math.round(scrub.clumps * share));
+  const hearts = Array.from({ length: clumps }, () => ({
+    at: place(random.range(...scrub.depth), (random.chance(0.5) ? 1 : -1) * random.range(...scrub.out)), kind: random.integer(0, scrub.shapes.length - 1), rank: random.range(0.45, 1)
+  }));
+  for (let index = 0; index < Math.round(scrub.count * share); index += 1) {
+    // Each clump is mostly of one kind, tallest in its middle and ragged at its rim.
+    const { at: [x, z], kind, rank } = hearts[index % clumps];
+    const [turn, out] = [random.range(0, Math.PI * 2), random.next()];
+    const far = out * scrub.around * rank;
+    const shape = scrub.shapes[random.chance(0.75) ? kind : random.integer(0, scrub.shapes.length - 1)];
+    const size = scrub.size[0] + (scrub.size[1] - scrub.size[0]) * rank * (1 - out * 0.75) * random.range(0.6, 1);
+    plant(brush.get(shape)!, [x + Math.cos(turn) * far, z + Math.sin(turn) * far], size, scrub.colors, 0.2);
   }
   return { trees, brush };
 }

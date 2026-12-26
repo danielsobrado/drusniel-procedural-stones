@@ -45,6 +45,8 @@ export interface SprigStyle {
   readonly castShadow?: boolean;
   /** Snow lying on boughs, 0 to 1. */
   readonly snow?: number;
+  /** Part of a scene rather than ground cover, so that a model of it holds this too. */
+  readonly standing?: boolean;
   /** Floor uniforms and the share of colour taken from the ground. */
   readonly ground?: {
     readonly uniforms: Readonly<Record<string, THREE.IUniform>>;
@@ -311,6 +313,7 @@ export function createSprigMesh(list: SprigList, style: SprigStyle): THREE.Mesh 
   mesh.name = DRESSING_NAME;
   mesh.userData.shape = style.shape;
   mesh.userData.snow = style.snow;
+  mesh.userData.standing = style.standing;
   mesh.receiveShadow = true;
   if (style.castShadow) {
     mesh.castShadow = true;

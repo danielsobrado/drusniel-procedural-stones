@@ -17,7 +17,7 @@ export interface QualityTier {
   readonly pixelRatio: number;
 }
 
-export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume' | 'fir' | 'farFir' | 'nearFir';
+export type SprigShape = 'blades' | 'frond' | 'tuft' | 'fern' | 'leaf' | 'twig' | 'pebble' | 'spray' | 'straw' | 'scrub' | 'thicket' | 'snag' | 'cactus' | 'slab' | 'block' | 'sward' | 'plume' | 'fir' | 'farFir' | 'nearFir';
 
 /** Plant choice that follows the ground's surface. */
 export const GROUND_GROWTH = 'ground';
@@ -104,6 +104,10 @@ interface DressingConfig {
     readonly clear: number;
     readonly trees: readonly { readonly side: 1 | -1; readonly depth: number; readonly out: number; readonly size: number }[];
     readonly scrub: {
+      readonly shapes: readonly SprigShape[];
+      readonly clumps: number;
+      readonly around: number;
+      readonly snow: number;
       readonly count: number;
       readonly depth: readonly [number, number];
       readonly out: readonly [number, number];
@@ -111,6 +115,8 @@ interface DressingConfig {
       readonly colors: readonly string[];
     };
   };
+  readonly trackPress: number;
+  readonly trackRoom: number;
   readonly coverEdge: number;
   readonly coverDensity: number;
   readonly coverReach: number;

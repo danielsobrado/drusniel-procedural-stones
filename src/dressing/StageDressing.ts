@@ -4,6 +4,7 @@ import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
 import { scatterCover, type CoverGround } from './GroundScatter';
 import { scatterMoss } from './MossScatter';
+import { holdsSnow } from './SprigTexture';
 import { scatterFront, type FrontSettings } from './FrontScatter';
 import { scatterTrees, type TreeSettings } from './TreeScatter';
 import { bakeOcclusion } from './RockOcclusion';
@@ -168,6 +169,7 @@ export class StageDressing {
           shape: layer.shape,
           physical,
           castShadow: layer.castShadow,
+          ...(holdsSnow(layer.shape) && { snow: plan.trees?.snow ?? 0 }),
           ground: { uniforms: plan.groundUniforms, tint: layer.tint }
         }
       });
@@ -175,12 +177,14 @@ export class StageDressing {
     const { trees, front } = plan;
     if ((trees?.amount ?? 0) > 0 || (front?.amount ?? 0) > 0) {
       const { near, far } = trees === undefined ? { near: new SprigList(), far: new SprigList() } : yield* scatterTrees(ground, trees);
-      const shared = { physical, snow: trees?.snow ?? 0 };
+      const shared = { physical, snow: trees?.snow ?? 0, standing: true };
       if (front !== undefined && front.amount > 0) {
         const framing = scatterFront(ground, front);
         planted.push(
           { list: framing.trees, style: { ...shared, shape: 'nearFir', castShadow: true }, parent: this.cover },
-          { list: framing.brush, style: { shape: 'scrub', physical, castShadow: true }, parent: this.cover }
+          ...[...framing.brush].map(([shape, list]) => ({
+            list, style: { shape, physical, castShadow: true, standing: true, ...(holdsSnow(shape) && { snow: shared.snow * DRESSING_CONFIG.front.scrub.snow }) }, parent: this.cover
+          }))
         );
       }
       planted.push(

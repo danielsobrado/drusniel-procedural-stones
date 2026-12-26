@@ -12,7 +12,7 @@ describe('trees in a model', () => {
       list.plant(new THREE.Vector3(x, y, z), 8, new THREE.Vector3(0, 1, 0), 1, new THREE.Vector3(0, 0, 1), 0.5, new THREE.Color('#33433a'));
     }
     const cover = new THREE.Group();
-    cover.add(createSprigMesh(list, { shape: 'farFir', physical: true, snow: 0.5 }), createSprigMesh(new SprigList(), { shape: 'scrub', physical: true }));
+    cover.add(createSprigMesh(list, { shape: 'farFir', physical: true, snow: 0.5, standing: true }), createSprigMesh(new SprigList(), { shape: 'scrub', physical: true }));
     const nodes = treeNodes(cover, 'camp');
     expect(nodes.length).toBe(2);
     expect(nodes[0].geometry).toBe(nodes[1].geometry);

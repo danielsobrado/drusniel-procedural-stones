@@ -206,10 +206,52 @@ function clumps(): Stroke[] {
   );
 }
 
+type Twig = Pick<Stroke, 'from' | 'to'> & { readonly rank: number };
+
+/** Bare wood that forks again and again: stems from one foot, each split in two until it is as thin as a twig. */
+function forked(stems: number, ranks: number, spread: number, salt: number): Twig[] {
+  const grow = (from: readonly [number, number], turn: number, long: number, rank: number, own: number): Twig[] => {
+    const to: readonly [number, number] = [
+      Math.max(-0.96, Math.min(0.96, from[0] + Math.sin(turn) * long * 1.5)), Math.min(0.98, from[1] + Math.cos(turn) * long)
+    ];
+    const forks = rank >= ranks ? [] : [-1, 1].flatMap((side) =>
+      grow(to, turn * 0.8 + side * (0.18 + 0.4 * vary(own * 2 + side, salt)), long * (0.62 + 0.26 * vary(own, salt + 1)), rank + 1, own * 2 + (side > 0 ? 1 : 0)));
+    return [{ from, to, rank }, ...forks];
+  };
+  return Array.from({ length: stems }, (_, stem) => {
+    const share = stems === 1 ? 0 : (stem / (stems - 1)) * 2 - 1;
+    return grow([share * 0.12, 0], share * spread + (vary(stem, salt + 2) - 0.5) * 0.3, 0.2 + 0.1 * vary(stem, salt + 3), 0, 64 * (stem + 1));
+  }).flat();
+}
+
+const thicketWood = (): Twig[] => forked(6, 4, 0.95, 91);
+const snagWood = (): Twig[] => forked(2, 5, 0.28, 95);
+
+const wood = (twigs: readonly Twig[], girth: number): Stroke[] => twigs.map(({ from, to, rank }) => {
+  const wide = girth * 0.68 ** rank;
+  return { from, to, width: [wide, wide * 0.72], teeth: 1, notch: 0, light: [0.45 + rank * 0.08, 0.55 + rank * 0.1] };
+});
+
+/** Snow that lies along the upper side of twigs that lean. */
+const laden = (twigs: readonly Twig[], girth: number): Stroke[] => twigs.flatMap(({ from, to, rank }, index) => {
+  const lean = Math.abs(to[0] - from[0]) / (Math.abs(to[0] - from[0]) + 2 * Math.abs(to[1] - from[1]) + 1e-6);
+  if (rank === 0 || lean < 0.22 || vary(index, 99) > 0.72) {
+    return [];
+  }
+  const lift = girth * 0.45;
+  return [{ from: [from[0], from[1] + lift], to: [to[0], to[1] + lift], width: [girth * 0.5, girth * 0.9], teeth: -1, notch: 0, light: [1, 1] } satisfies Stroke];
+});
+
 /** Shapes whose blue channel holds snow instead of light. */
-const SNOWY: ReadonlySet<SprigShape> = new Set(['fir', 'farFir', 'nearFir']);
+const SNOWY: ReadonlySet<SprigShape> = new Set(['fir', 'farFir', 'nearFir', 'thicket', 'snag']);
+
+export const holdsSnow = (shape: SprigShape): boolean => SNOWY.has(shape);
 /** Shapes that are drawn larger, for a look from close by. */
-const FINE: Partial<Record<SprigShape, { readonly scale: number; readonly snow: () => Stroke[] }>> = { nearFir: { scale: 4, snow: clumps } };
+const FINE: Partial<Record<SprigShape, { readonly scale: number; readonly snow: () => Stroke[] }>> = {
+  nearFir: { scale: 4, snow: clumps },
+  thicket: { scale: 2, snow: () => laden(thicketWood(), 0.034) },
+  snag: { scale: 2, snow: () => laden(snagWood(), 0.04) }
+};
 
 const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
   frond: plume,
@@ -218,6 +260,8 @@ const DRAWINGS: Partial<Record<SprigShape, () => Stroke[]>> = {
     pinnate(19, 0.12, (t) => 0.95 * Math.sin(Math.PI * (0.22 + 0.76 * t)), [0.075, 0.012], 9, 0.5),
   spray: leafy,
   scrub: brush,
+  thicket: () => wood(thicketWood(), 0.03),
+  snag: () => wood(snagWood(), 0.045),
   sward: turf,
   plume: plumeHead,
   fir: needles,

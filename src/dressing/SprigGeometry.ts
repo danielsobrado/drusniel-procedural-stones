@@ -409,6 +409,8 @@ const SHAPES: Record<SprigShape, () => SprigGeometry> = {
   pebble,
   straw: () => blades(15, 0.55),
   scrub: () => crown(9, 0.3, 1.5, 0.55),
+  thicket: () => crown(9, 0.62, 1.05, 0.3, 0.75),
+  snag: () => crown(5, 0.5, 1.75, 0.2, 0.45),
   cactus,
   slab: () => flake({ sides: 7, thickness: [0.13, 0.19], top: [0.9, 0.9], ragged: 0.2, salt: 41 }),
   block: () => flake({ sides: 6, thickness: [0.22, 0.6], top: [0.4, 0.95], ragged: 0.32, salt: 71 }),

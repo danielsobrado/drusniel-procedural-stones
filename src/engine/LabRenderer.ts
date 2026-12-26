@@ -712,7 +712,8 @@ export class LabRenderer {
         heightAt: (x, z) => this.landAt(x, z),
         shoreAt: settings.water > 0 ? settings.waterLevel + SHORE_BARE : undefined,
         lightAt: (x, z) => this.floor.lightAt(x, z),
-        clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
+        clearanceAt: (x, z) => this.floor.clearanceAt(x, z),
+        pressedAt: (x, z) => this.floor.pressedAt(x, z)
       },
       groundKey: settings.key,
       growth: settings.growth,

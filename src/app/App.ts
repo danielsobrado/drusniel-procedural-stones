@@ -684,7 +684,8 @@ export class App {
       tier: this.renderer.qualityTier(surface.quality),
       sheets: this.appearance(state).sheets
     };
-    const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options]);
+    const { trails, tracks, trackBearing, trackAside, trackBend, trackSeed } = state.snow;
+    const outfit = JSON.stringify([this.floorShapeOf(floor), bare, carpet, options, trails, tracks, trackBearing, trackAside, trackBend, trackSeed]);
     if (rebuilt || outfit !== this.dressed) {
       this.dressed = outfit;
       this.renderer.dressStage(bare ? { ...floor, cover: 0, trees: 0, front: 0 } : floor, carpet, options);
