@@ -355,7 +355,8 @@
       "depth": 18,
       "fov": 62,
       "lit": 2,
-      "flank": 2
+      "flank": 2,
+      "middle": 3
     }
   }
 }

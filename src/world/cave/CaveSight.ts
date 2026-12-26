@@ -20,7 +20,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   if (plan === undefined) {
     return undefined;
   }
-  const { eye, step, ahead, clear, depth, fov, lit, flank } = CAVE_PLAN.view;
+  const { eye, step, ahead, clear, depth, fov, lit, flank, middle } = CAVE_PLAN.view;
   const strike = (x: number, y: number, z: number, dx: number, dy: number, dz: number, reach: number): number => {
     let far = 0;
     while (far < reach) {
@@ -48,12 +48,14 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         const angle = turn + share * wide * 0.8;
         return strike(x, y, z, Math.sin(angle), 0.04, Math.cos(angle), depth);
       });
+      const bearing = (at: readonly [number, number, number]): { readonly far: number; readonly angle: number } => {
+        const off = Math.atan2(at[0] - x, at[2] - z) - turn;
+        return { far: Math.hypot(at[0] - x, at[1] - y, at[2] - z), angle: off - Math.round(off / (2 * Math.PI)) * 2 * Math.PI };
+      };
       /** Distance and angle of a place that the eye sees, 0 far where it does not. */
       const sight = (at: readonly [number, number, number]): { readonly far: number; readonly angle: number } => {
         const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
-        const far = Math.hypot(dx, dy, dz);
-        const off = Math.atan2(dx, dz) - turn;
-        const angle = off - Math.round(off / (2 * Math.PI)) * 2 * Math.PI;
+        const { far, angle } = bearing(at);
         const open = far > 1.5 && Math.abs(angle) < wide && Math.abs(dy / far) < 0.55 && strike(x, y, z, dx / far, dy / far, dz / far, far) > far - 1;
         return { far: open ? far : 0, angle };
       };
@@ -71,9 +73,14 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         const ahead = dx * Math.sin(turn) + dz * Math.cos(turn);
         return ahead > 0 ? 1 - Math.hypot(dx, dy, dz) / clear : 0;
       })), 0);
+      // Nor should a pillar stand in the middle of the picture.
+      const parted = plan.pillars.reduce((most, pillar) => {
+        const { far, angle } = bearing([pillar.x, y, pillar.z]);
+        return far > depth ? most : Math.max(most, 1 - Math.abs(angle) / (wide * 0.35));
+      }, 0);
       const framed = plan.arches.some((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < 10);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * 1.6 + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + (framed ? 0.6 : 0) + shown * lit - crowded - hidden * 4;
+      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * 1.6 + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + (framed ? 0.6 : 0) + shown * lit - crowded - hidden * 4 - parted * middle;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

@@ -46,6 +46,7 @@ uniform vec3 uGemBody[2];
 uniform vec4 uGemInside[2];
 uniform float uGemEmber[2];
 uniform float uGemCore[2];
+uniform float uGemBreaks[2];
 /** What the glow turns to towards the tip. */
 uniform vec3 uGemCrown[2];
 uniform float uGemClear;
@@ -90,6 +91,20 @@ float gemCrack(vec3 a, vec3 b, float own) {
   vec3 at = mix(a, b, share);
   float torn = caveNoise(at.xy * 9.0 + own * 31.0) * 0.6 + caveNoise(at.zy * 21.0 + own * 17.0) * 0.4;
   return smoothstep(0.55, 0.72, torn);
+}
+
+/** Breaks inside: flat sheets with torn outlines, as many to a metre in a great crystal as in a small one. */
+float gemSheet(vec3 a, vec3 b, float own, float family, float metres) {
+  vec3 lay = normalize(vec3(sin(own * 37.0 + family * 2.1), 0.3 + 0.9 * sin(own * 11.0 + family * 1.7), cos(own * 53.0 + family * 2.9)));
+  float rate = 1.2 + metres * 1.5;
+  float from = dot(a, lay) * rate + own * 7.0 + family * 3.3;
+  float to = dot(b, lay) * rate + own * 7.0 + family * 3.3;
+  float sheet = max(floor(from), floor(to));
+  if (sheet == min(floor(from), floor(to))) return 0.0;
+  vec3 at = mix(a, b, clamp((sheet - from) / (to - from), 0.0, 1.0)) * metres;
+  float torn = caveNoise(at.xz * 2.6 + sheet * 5.0) * 0.45 + caveNoise(vec2(at.y * 1.9, sheet * 3.7 + (at.x + at.z) * 1.3)) * 0.55;
+  float ripple = 0.55 + 0.45 * caveNoise(at.xy * 8.0 + sheet);
+  return smoothstep(0.5, 0.53, torn) * (0.25 + 0.75 * caveHash(vec2(sheet, family + own * 9.0))) * ripple;
 }
 
 void main() {
@@ -140,6 +155,10 @@ void main() {
   // Every face has a brightness of its own, by the way it is turned.
   float turned = 0.5 + 0.5 * dot(vFacing, normalize(vec3(0.45, 0.75, 0.5) - view * 0.4));
   float faced = mix(0.28, 1.5, turned * turned);
+  float breaks = uGemBreaks[kind] * uGemClear;
+  // Growth rules the sides with fine lines, and no two faces are alike.
+  float lines = 0.72 + 0.56 * caveNoise(vec2(dot(facing.zx * vec2(1.0, -1.0), vLocal.xz) * 46.0 * size, own * 40.0 + vLocal.y * 0.8));
+  faced *= mix(1.0, (0.45 + 1.1 * caveHash(facing.xz * 5.7 + facing.y * 2.3 + own)) * mix(1.0, lines, side), breaks);
 
   vec3 ray = refract(view, n, 1.0 / inside.w);
   vec3 at = vLocal;
@@ -181,12 +200,18 @@ void main() {
     // Light gathers in a core: rays that pass the axis close by see it, those along the rim see dark glass.
     float passes = abs(at.x * way.z - at.z * way.x) / max(1e-4, length(way.xz) * length(at.xz));
     float core = mix(1.0, 0.12 + 2.5 * pow(1.0 - min(passes, 1.0), 1.6), uGemCore[kind]);
-    vec3 ember = lit * core * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
+    float sheets = breaks > 0.0 && turn < 1.5
+      ? gemSheet(at, end, own, 0.0, size) + gemSheet(at, end, own, 1.0, size) * 0.8 + gemSheet(at, end, own, 2.0, size) * 0.6
+      : 0.0;
+    // Dark at the root and bright at the tip, with light caught in every break.
+    float climb = mix(1.0, (0.12 + 1.5 * height * height) * (0.45 + 1.9 * sheets), breaks);
+    vec3 ember = lit * core * climb * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
     vec3 scattered = body * faced * mix(1.0, 0.45, uGemCore[kind]) * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
     left *= tint * (1.0 - fog);
     color += left * crack * (fall * 0.5 + glow * 0.12 + 0.08 * gemSoft(caveGems(world))) * (0.7 + 0.6 * cos(vec3(0.0, 2.1, 4.2) + dot(end, vec3(9.0, 23.0, 7.0))));
     left *= 1.0 - crack * 0.35;
+    left *= 1.0 - min(0.6, sheets * 0.5) * breaks;
     world += ray * span;
     at = end;
     if (rooted > 0.5) {
