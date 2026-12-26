@@ -43,6 +43,16 @@
     "bridge": 0.9,
     "round": 0.8
   },
+  "bank": {
+    "reach": 0.6,
+    "deeper": 1.8,
+    "holds": 0.45,
+    "floor": [
+      0.3,
+      0.65
+    ],
+    "plain": 0.9
+  },
   "tidy": {
     "detail": 0.6,
     "scrap": 1.6

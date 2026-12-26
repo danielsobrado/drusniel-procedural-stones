@@ -43,6 +43,7 @@ export class CrystalView {
     uGemBreaks: { value: [0, 0] },
     uGemCrown: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uGemClear: { value: 1 },
+    uGemRich: { value: 0 },
     uMotes: { value: 0 }
   };
 
@@ -59,7 +60,7 @@ export class CrystalView {
     }
   }
 
-  public setLook({ crystal, second, glow, flaws, motes }: Pick<CaveLook, 'crystal' | 'second' | 'glow' | 'flaws' | 'motes'>): void {
+  public setLook({ crystal, second, glow, flaws, motes, rich }: Pick<CaveLook, 'crystal' | 'second' | 'glow' | 'flaws' | 'motes' | 'rich'>): void {
     const pair = [speciesOf(crystal), speciesOf(second)];
     pair.forEach(({ absorb, body, zone, milk, veils, bend, ember, core = 0, breaks = 0, glow: colour, crown = colour }, index) => {
       this.look.uGemAbsorb.value[index].set(...absorb);
@@ -72,6 +73,7 @@ export class CrystalView {
       this.light.uGemLight.value[index].set(...colour).multiplyScalar(glow);
     });
     this.look.uGemClear.value = flaws;
+    this.look.uGemRich.value = rich;
     this.look.uMotes.value = motes;
     const habits = [pair[0].habit, pair[1].habit] as const;
     if (this.crystals.length > 0 && habits.some((habit, index) => habit !== this.habits[index])) {

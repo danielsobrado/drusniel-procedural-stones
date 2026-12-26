@@ -309,7 +309,8 @@ export const STONE_STAGE_DEFINITIONS: Record<StoneStageKind, StoneStageDefinitio
       { key: 'thickness', label: 'Thickness' },
       { key: 'tatter', label: 'Torn by wind' },
       { key: 'patchSize', label: 'Patch size (m)' },
-      { key: 'cling', label: 'Holds in cracks' }
+      { key: 'cling', label: 'Holds in cracks' },
+      { key: 'dust', label: 'Fine snow on slopes' }
     ]
   },
   paint: {

@@ -23,6 +23,23 @@ export interface MantleForm {
   readonly bridge: number;
   /** Reach over which corners of the rock are rounded off. */
   readonly round?: number;
+  /** Deeper snow in the corner of a ledge: reach, extra depth and extra hold there. */
+  readonly nook?: Omit<BankForm, 'plain'>;
+}
+
+/** Snow that wind and slides have banked against walls; `plain` is the share of its chance patches that is lost. */
+export interface BankForm {
+  readonly reach: number;
+  readonly deeper: number;
+  readonly holds: number;
+  /** Openness to the sky from which a corner begins to hold snow, and at which it holds all. */
+  readonly floor: readonly [number, number];
+  readonly plain: number;
+}
+
+/** Turn chance patches into banks in the corners of ledges, by a share. */
+export function bankMantle(form: MantleForm, { reach, deeper, holds, floor, plain }: BankForm, amount: number): MantleForm {
+  return amount === 0 ? form : { ...form, fray: form.fray * (1 - plain * amount), nook: { reach, deeper: deeper * amount, holds: holds * amount, floor } };
 }
 
 /** The same layer when deep and settled: whole, smooth and hanging over every edge. */
@@ -68,6 +85,8 @@ export class MantleField<Part> implements SolidField<Part> {
   public readonly bounds: Bounds;
   public readonly slack: number;
   public readonly proud?: number;
+  /** Greatest thickness of the layer. */
+  private readonly most: number;
 
   public constructor(
     private readonly rock: SolidField<Part>,
@@ -82,12 +101,13 @@ export class MantleField<Part> implements SolidField<Part> {
       min: [min[0] - depth, min[1] - depth, min[2] - depth],
       max: [max[0] + depth, max[1] + depth, max[2] + depth]
     };
-    this.proud = rock.proud === undefined ? undefined : rock.proud + depth * (1 + form.lumps) + (form.lip ?? 0);
-    this.slack = rock.slack + depth * (1 + form.lumps) + form.sink + form.bridge + (form.lip ?? 0);
+    this.most = depth * (1 + form.lumps) * (1 + (form.nook?.deeper ?? 0));
+    this.proud = rock.proud === undefined ? undefined : rock.proud + this.most + (form.lip ?? 0);
+    this.slack = rock.slack + this.most + form.sink + form.bridge + (form.lip ?? 0);
   }
 
   public boxOf(part: Part, margin: number): ReturnType<SolidField<Part>['boxOf']> {
-    return this.rock.boxOf(part, margin + this.depth);
+    return this.rock.boxOf(part, margin + this.most);
   }
 
   public shape(x: number, y: number, z: number, parts: readonly Part[]): number {
@@ -96,9 +116,9 @@ export class MantleField<Part> implements SolidField<Part> {
 
   public surface(x: number, y: number, z: number, parts: readonly Part[]): number {
     const { rock, form, depth, seed } = this;
-    const { roll, hold, fray, patch, lumps, lump, sink, bridge, lip = 0 } = form;
+    const { roll, hold, fray, patch, lumps, lump, sink, bridge, lip = 0, nook } = form;
     const plain = rock.shape(x, y, z, parts);
-    const most = depth * (1 + lumps) + bridge + lip;
+    const most = this.most + bridge + lip;
     // Too far out for relief to matter: no need to carve the rock here.
     if (rock.proud !== undefined && plain - rock.proud > most) {
       return plain - rock.proud + sink;
@@ -108,13 +128,15 @@ export class MantleField<Part> implements SolidField<Part> {
       return carved + sink;
     }
     const free = rock.shape(x, y + roll, z, parts);
-    if ((free - plain) / roll + fray < hold[0]) {
+    if ((free - plain) / roll + fray + (nook?.holds ?? 0) < hold[0]) {
       return carved + sink;
     }
     const open = (Math.min(free, this.around(x, y + roll, z)) - plain) / roll;
-    const amount = smoothstep(hold[0], hold[1], open + (this.noise(x / patch, y / patch, z / patch, seed) - 0.5) * 2 * fray);
+    // A corner holds snow only where a floor lies under it, not along an upright crack.
+    const corner = nook === undefined || open < nook.floor[0] ? 0 : this.nookAt(x, y, z, plain, parts, nook.reach) * smoothstep(nook.floor[0], nook.floor[1], open);
+    const amount = smoothstep(hold[0], hold[1], open + corner * (nook?.holds ?? 0) + (this.noise(x / patch, y / patch, z / patch, seed) - 0.5) * 2 * fray);
     const cushion = this.noise(x / lump, y / lump, z / lump, seed + 9);
-    const thickness = depth * (1 + (cushion - 0.5) * 2 * lumps) * amount - sink * (1 - amount);
+    const thickness = depth * (1 + (cushion - 0.5) * 2 * lumps) * (1 + corner * (nook?.deeper ?? 0)) * amount - sink * (1 - amount);
     const rim = lip === 0 ? 0 : lip * Math.max(-1, Math.min(1, thickness / (lip * LIP_RISE)));
     // Narrow cracks close under the layer, wide ones stay open.
     const base = carved - Math.min(bridge, Math.max(0, carved - plain)) * amount;
@@ -132,6 +154,16 @@ export class MantleField<Part> implements SolidField<Part> {
       mean += this.rock.shape(x + dx * round, y + dy * round, z + dz * round, parts) / CORNERS.length;
     }
     return Math.min(this.depth, Math.max(0, mean - plain));
+  }
+
+  /** How far a place lies in a corner of the rock, from 0 on flat faces and edges to 1 deep in a nook. */
+  private nookAt(x: number, y: number, z: number, plain: number, parts: readonly Part[], reach: number): number {
+    const far = reach / Math.sqrt(3);
+    let mean = 0;
+    for (const [dx, dy, dz] of CORNERS) {
+      mean += this.rock.shape(x + dx * far, y + dy * far, z + dz * far, parts) / CORNERS.length;
+    }
+    return smoothstep(0.02, 0.35, (plain - mean) / reach);
   }
 
   private noise(x: number, y: number, z: number, seed: number): number {

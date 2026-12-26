@@ -129,6 +129,7 @@ stages:
     tatter: { min: 0, max: 1, step: 0.01, default: 0 }
     patchSize: { min: 0.2, max: 4, step: 0.05, default: 1.2 }
     cling: { min: 0, max: 2, step: 0.01, default: 0.6 }
+    dust: { min: 0, max: 1, step: 0.01, default: 0 }
   paint:
     edges: { min: 0, max: 2, step: 0.01, default: 1 }
     gradient: { min: 0, max: 1, step: 0.01, default: 0.6 }
@@ -213,6 +214,7 @@ formation:
   snowPillow: { min: 0, max: 1, step: 0.01, default: 0 }
   snowSlip: { min: 0, max: 0.6, step: 0.01, default: 0 }
   snowTidy: { min: 0, max: 1, step: 0.01, default: 0 }
+  snowBank: { min: 0, max: 1, step: 0.01, default: 0 }
   terraces: { min: 0, max: 1, step: 0.01, default: 0 }
   gullies: { min: 0, max: 1, step: 0.01, default: 0 }
   benches: { min: 0, max: 1, step: 0.01, default: 0 }
@@ -446,6 +448,7 @@ cave:
   haze: { min: 0, max: 0.6, step: 0.01, default: 0 }
   fill: { min: 0, max: 1, step: 0.01, default: 0 }
   temper: { min: 0, max: 1, step: 0.01, default: 0 }
+  rich: { min: 0, max: 1, step: 0.01, default: 0 }
 
 # Trails up a formation, and who lives beside them; off until a scene asks for them.
 paths:

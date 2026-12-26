@@ -58,6 +58,7 @@ export function resolveSnow(stages: readonly StoneStage[]): StoneSnow | undefine
     tatter: snow('tatter'),
     patchSize: snow('patchSize'),
     cling: snow('cling'),
+    dust: snow('dust'),
     wind: new THREE.Vector2(Math.sin(towards), Math.cos(towards))
   };
 }

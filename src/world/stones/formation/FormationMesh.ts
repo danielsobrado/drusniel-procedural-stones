@@ -1,6 +1,7 @@
 import {
   FORMATION_CONFIG,
   MANTLES,
+  SNOW_BANK,
   SNOW_PILLOW,
   SNOW_FRINGE,
   SNOW_TIDY,
@@ -32,7 +33,7 @@ import { splitCreases, type CreasedMesh } from './CreaseNormals';
 import { meshField, softly, type FacetNet, type SolidField } from './DualContour';
 import { heightOver, type DrawnMesh } from './DrawnRock';
 import { partsOf, withFaces, withoutSplinters } from './NetParts';
-import { MantleField, settleMantle, type RockDistance } from './MantleField';
+import { MantleField, bankMantle, settleMantle, type RockDistance } from './MantleField';
 import { FRAYED, MANTLE_MARK } from '../StoneMantle';
 import { ShaftIndex } from './ShaftIndex';
 import type { TrailBody, TrailWork } from '../trails/TrailWork';
@@ -373,9 +374,9 @@ interface RockBody<Part> {
 function mantleOver<Part>(
   kind: MantleKind, { field, around, trails }: Pick<RockBody<Part>, 'field' | 'around' | 'trails'>, seed: number, controls: FormationControls
 ): { readonly solid: SolidField<Part>; readonly cell: number } {
-  const { cushion, snowpack, snowPillow, snowSlip } = controls;
+  const { cushion, snowpack, snowPillow, snowSlip, snowBank } = controls;
   const depth = kind === 'moss' ? cushion : snowpack;
-  const settled = settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0);
+  const settled = bankMantle(settleMantle(MANTLES[kind], SNOW_PILLOW, depth, kind === 'snow' ? snowPillow : 0), SNOW_BANK, kind === 'snow' ? snowBank : 0);
   const slip = kind === 'snow' ? snowSlip : 0;
   const form = { ...settled, hold: [settled.hold[0] + slip, settled.hold[1] + slip] as const };
   const settledOn = new MantleField(field, around, form, depth, seed);

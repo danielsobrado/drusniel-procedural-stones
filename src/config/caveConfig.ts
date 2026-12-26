@@ -115,6 +115,8 @@ export interface CaveLook {
   readonly fill: number;
   /** How far the light of crystals is evened out, so that rock beside them keeps its shape. */
   readonly temper: number;
+  /** How far the light within crystals goes by its strength from a deep colour to the bright one, without bleaching. */
+  readonly rich: number;
 }
 
 /** Clear ice as the Lab first shows it. */

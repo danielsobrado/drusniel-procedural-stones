@@ -634,6 +634,12 @@
         "max": 2,
         "step": 0.01,
         "default": 0.6
+      },
+      "dust": {
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+        "default": 0
       }
     },
     "paint": {
@@ -1047,6 +1053,12 @@
       "default": 0
     },
     "snowTidy": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "snowBank": {
       "min": 0,
       "max": 1,
       "step": 0.01,
@@ -2319,6 +2331,12 @@
       "default": 0
     },
     "temper": {
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    "rich": {
       "min": 0,
       "max": 1,
       "step": 0.01,

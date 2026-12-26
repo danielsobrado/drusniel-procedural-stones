@@ -1,7 +1,7 @@
 import type { Carve } from '../world/stones/carve/Carve';
 import type { StonePaletteKey } from '../world/stones/StonePalette';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
-import type { MantleForm, PillowForm } from '../world/stones/formation/MantleField';
+import type { MantleForm, BankForm, PillowForm } from '../world/stones/formation/MantleField';
 import type { BenchShape } from '../world/stones/formation/BenchRelief';
 import type { TorRelief } from '../world/stones/formation/TorField';
 import type { RockTextureKey } from './rockTextureConfig';
@@ -107,6 +107,8 @@ export interface FormationControls {
   readonly snowSlip: number;
   /** How far snow drops its loose scraps and keeps fine edges on coarse rock. */
   readonly snowTidy: number;
+  /** 0 lets patches of snow lie by chance, 1 banks it in the corners between ledges and walls. */
+  readonly snowBank: number;
   /** Tunnel in a glacier: length, width, and how far it swings sideways. */
   readonly caveLength: number;
   readonly caveWidth: number;
@@ -481,9 +483,10 @@ export interface FormationConfig {
 }
 
 const authored = data as unknown as FormationConfig;
-const { layouts, mantles, pillow, tidy, fringe, kinds: massed } = massings as unknown as {
+const { layouts, mantles, pillow, bank, tidy, fringe, kinds: massed } = massings as unknown as {
   readonly mantles: Readonly<Record<MantleKind, MantleForm>>;
   readonly pillow: PillowForm;
+  readonly bank: BankForm;
   readonly tidy: { readonly detail: number; readonly scrap: number };
   readonly fringe: { readonly reach: number; readonly share: number };
   readonly layouts: Readonly<Partial<Record<FormationId, Partial<TorLayoutConfig>>>>;
@@ -502,7 +505,7 @@ const SOLID = {
 export const CAVE_KEYS = Object.keys(SOLID) as readonly (keyof typeof SOLID)[];
 
 /** Rock is bare and evenly broken unless its kind says otherwise. */
-const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, calm: 0, bedRound: 0, bedTint: 0, terraces: 0, gullies: 0, benches: 0 } as const;
+const BARE = { cushion: 0, snowpack: 0, snowPillow: 0, snowSlip: 0, snowTidy: 0, snowBank: 0, calm: 0, bedRound: 0, bedTint: 0, terraces: 0, gullies: 0, benches: 0 } as const;
 
 const kinds = Object.fromEntries(
   Object.entries({ ...authored.kinds, ...massed }).map(([id, spec]) => [
@@ -515,6 +518,8 @@ export const FORMATION_CONFIG: FormationConfig = { ...authored, kinds };
 export const MANTLES: Readonly<Record<MantleKind, MantleForm>> = mantles;
 
 export const SNOW_PILLOW: PillowForm = pillow;
+
+export const SNOW_BANK: BankForm = bank;
 
 export const SNOW_TIDY = tidy;
 export const SNOW_FRINGE = fringe;

@@ -159,6 +159,7 @@ labels:
     snowPillow: Rounded snow
     snowSlip: Bare steep sides
     snowTidy: Clean snow edges
+    snowBank: Snow banked on ledges
     terraces: Stepped shoulders
     gullies: Gullies
     benches: Broken ledges
@@ -224,6 +225,7 @@ labels:
     haze: Mist on the ground
     fill: Soft light on dark rock
     temper: Even light beside crystals
+    rich: Deep colour in crystals
   pieces:
     seed: Arrangement
     cover: Rock face cover

@@ -85,6 +85,8 @@ export interface StoneSnow {
   readonly patchSize: number;
   /** Hold of cracks, hollows and joints. */
   readonly cling: number;
+  /** Fine snow that sifts over slopes and down cracks. */
+  readonly dust: number;
 }
 
 /** Optional layers over the palette surface; each costs nothing while absent. */
@@ -234,8 +236,8 @@ uniform float uStoneSnowSkirt;
 uniform vec2 uStoneSnowWind;
 #ifdef STONE_SNOW_TATTER
 uniform float uStoneSnowThickness;
-/** Tatter, patches per metre and cling. */
-uniform vec3 uStoneSnowHabit;
+/** Tatter, patches per metre, cling and dust. */
+uniform vec4 uStoneSnowHabit;
 #endif
 const vec3 STONE_SNOW_COLOR = vec3(0.82, 0.87, 0.92);
 #endif
@@ -559,6 +561,13 @@ export const STONE_COVER_COLOR = `
     snowCap = smoothstep(-soft, soft, inside) * lying;
     // Thin rime lets the rock show through round every patch.
     snowCap = max(snowCap, smoothstep(-0.22, 0.0, inside) * lying * (0.12 + 0.3 * smoothstep(0.45, 0.7, streaks)));
+    if (uStoneSnowHabit.w > 0.0) {
+      // Fine snow sifts into every hollow, thick below a drift and drawn out downwards over steep rock.
+      float sift = stoneNoise3(vStoneWorldPosition * vec3(5.0, 0.8, 5.0) + 3.0) * 0.6 + stoneNoise3(vStoneWorldPosition * vec3(17.0, 2.6, 17.0)) * 0.4;
+      float grains = mix(0.5, stoneNoise3(vStoneWorldPosition * 34.0), crisp);
+      float settle = snowUp + (sift - 0.5) * 1.1 + snowHollow * 0.7 * crisp + stoneLedge * 0.3 + (1.0 - stoneOpen) * 0.2 + (grains - 0.5) * 0.25 + smoothstep(-0.5, 0.0, inside) * 0.2;
+      snowCap = max(snowCap, smoothstep(0.42, 1.15, settle) * smoothstep(-0.1, 0.25, snowUp) * 0.85 * uStoneSnowHabit.w);
+    }
     // The crust stands above the rock: it shades the stone below and is bluer at its own rim.
     snowShade = smoothstep(0.0, soft, inside) * (1.0 - smoothstep(soft, 0.24, inside));
     diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.14, -soft, inside) * lying;
@@ -757,7 +766,7 @@ export function stoneLayerUniforms(layers: StoneLayers): Record<string, THREE.IU
       uStoneSnowSkirt: { value: snow.skirt },
       uStoneSnowThickness: { value: snow.thickness },
       uStoneSnowWind: { value: snow.wind },
-      uStoneSnowHabit: { value: [snow.tatter, 1 / snow.patchSize, snow.cling] }
+      uStoneSnowHabit: { value: [snow.tatter, 1 / snow.patchSize, snow.cling, snow.dust] }
     }),
     ...(ore && stoneOreUniforms(ore)),
     ...layers.snowLight,

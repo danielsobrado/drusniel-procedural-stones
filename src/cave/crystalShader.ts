@@ -50,12 +50,28 @@ uniform float uGemBreaks[2];
 /** What the glow turns to towards the tip. */
 uniform vec3 uGemCrown[2];
 uniform float uGemClear;
+uniform float uGemRich;
 
 vec3 gemLocal(vec3 d) { return vec3(dot(vRowX, d), dot(vRowY, d), dot(vRowZ, d)); }
 vec3 gemWorld(vec3 n) { return normalize(vRowX * n.x + vRowY * n.y + vRowZ * n.z); }
 
 /** Strong light saturates, so that crystals keep their colour beside each other. */
 vec3 gemSoft(vec3 light) { return light / (1.0 + 1.1 * max(light.r, max(light.g, light.b))); }
+
+/** Colour by strength: weak light is deep, strong light takes the bright colour of the species, and none bleaches. */
+vec3 gemRich(vec3 light, vec3 low, vec3 high) {
+  float power = max(light.r, max(light.g, light.b));
+  vec3 deep = low / max(1e-3, max(low.r, max(low.g, low.b)));
+  vec3 pale = high / max(1e-3, max(high.r, max(high.g, high.b)));
+  vec3 hue = mix(deep, pale, smoothstep(0.25, 1.7, power));
+  // Tone mapping turns light beyond a limit white, so it comes to rest just at that limit.
+  #ifdef TONE_MAPPING
+    float most = 0.95 / toneMappingExposure;
+  #else
+    float most = 0.95;
+  #endif
+  return hue * most * (1.0 - exp(-power * (0.55 + 0.9 * smoothstep(0.0, 0.6, power)) / most));
+}
 
 /** The far wall of the cave as a crystal shows it: rough, for it is seen bent and broken. */
 vec3 gemAround(vec3 p, vec3 d) {
@@ -142,7 +158,7 @@ void main() {
   float close = 1.0 / (1.0 + far * 0.35);
   float rule = caveNoise(vec2(vLocal.y * 70.0 * size + own * 30.0, 1.0)) - 0.5 + (caveNoise(vec2(vLocal.y * 190.0 * size, 4.0)) - 0.5) * 0.6;
   vec3 wave = vec3(caveNoise(vWorld.xy * 5.0 + own * 9.0), caveNoise(vWorld.yz * 5.0 + 3.0), caveNoise(vWorld.zx * 5.0 + 7.0)) - 0.5;
-  vec3 n = normalize(mix(vFacing, beside, edge * 0.5) + up * rule * side * 0.13 * close + wave * 0.05);
+  vec3 n = normalize(mix(vFacing, beside, edge * 0.5) + up * rule * side * 0.13 * (1.0 - 0.85 * uGemRich) * close + wave * 0.05);
   if (dot(n, view) > -0.02) n = normalize(vFacing);
 
   vec4 here = caveAt(vWorld + vFacing * 0.12);
@@ -155,7 +171,7 @@ void main() {
   // Every face has a brightness of its own, by the way it is turned.
   float turned = 0.5 + 0.5 * dot(vFacing, normalize(vec3(0.45, 0.75, 0.5) - view * 0.4));
   float faced = mix(0.28, 1.5, turned * turned);
-  float breaks = uGemBreaks[kind] * uGemClear;
+  float breaks = min(1.0, uGemBreaks[kind] * uGemClear);
   // Growth rules the sides with fine lines, and no two faces are alike.
   float lines = 0.72 + 0.56 * caveNoise(vec2(dot(facing.zx * vec2(1.0, -1.0), vLocal.xz) * 46.0 * size, own * 40.0 + vLocal.y * 0.8));
   faced *= mix(1.0, (0.45 + 1.1 * caveHash(facing.xz * 5.7 + facing.y * 2.3 + own)) * mix(1.0, lines, side), breaks);
@@ -231,7 +247,12 @@ void main() {
   }
   color += left * (gemAround(world, ray) * 0.6 + glow * uGemEmber[kind] * 0.5);
 
-  color += edge * (0.35 + 0.65 * chip) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, vLocal.y) * uGemEmber[kind] * (1.3 + 1.2 * breaks * vLocal.y));
+  float rise = 0.16 + 0.95 * smoothstep(0.05, 0.8, vLocal.y + (caveNoise(vWorld.xz * 3.0 + vWorld.y * 2.0) - 0.5) * 0.35);
+  color = mix(color, gemRich(color * rise, uGemLight[kind], uGemCrown[kind]), uGemRich);
+  // A lit edge is one clean line in a crystal of deep colour.
+  chip = mix(chip, 0.35, uGemRich);
+  float crowned = vLocal.y * mix(1.0, 0.45, uGemRich);
+  color += edge * (0.35 + 0.65 * chip) * mix(1.0, 0.6 * rise, uGemRich) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, crowned) * uGemEmber[kind] * (1.3 + 1.2 * breaks * vLocal.y));
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);
