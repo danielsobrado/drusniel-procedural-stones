@@ -28,6 +28,18 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.26 sculpted caves and winter thickets
+
+- **Sculpted cave walls:** *Shape > Curtains of stone* lays folds of flowstone over broad buttresses, *Hanging stone* sets tufts of stalactites under the roof and the rims of archways, with stumps below. Both keep off the way of a walker.
+- **First views that hold together:** the rule also looks straight through archways, asks for more depth, and leaves out crystals that would reach into the picture with their foot outside it. A rock with small crystals marks the near edge.
+- **Even light beside crystals:** *Light > Even light beside crystals* keeps rock next to a bright cluster from washing out.
+- **Winter thickets:** two new kinds of bare brushwood, drawn fork by fork and with snow on their twigs. They stand in clumps and keep out of tracks.
+- **A clearer mountainside:** deeper beds and harder edges behind the camp, under less haze.
+- **Brushwood in models:** the *Trees* switch of the export takes the brushwood in front along.
+- **Trees on your own ground:** `createRock(recipe, { trees: true })` no longer needs a picture of the ground, and plants the mountainside too.
+
+![V0.26: A crystal lake seen through a stone arch, and Winter camp with thickets in the snow](docs/images/v0-26-showcase.jpg)
+
 ## V0.25 light inside, and more in every file
 
 - **Broken crystals:** sheets that broke inside, lined faces, dark roots and bright tips. `breaks` in `config/crystals.yaml` sets it for each type; the azure one has it.

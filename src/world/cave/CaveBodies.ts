@@ -6,6 +6,9 @@ import { offWay } from './CavePlan';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
 
+/** How far the foot of a stump spreads, as a multiple of its radius. */
+const STUMP_FOOT = 3.2;
+
 /** Triangles with smooth normals. */
 export interface PlainMesh {
   readonly positions: number[];
@@ -250,6 +253,9 @@ export function hangDrips(cave: CaveShape, ground: (x: number, z: number) => num
     (plan === undefined || offWay(plan, x, y - ground(x, z), z) > 0.15) &&
     crystals.every(({ at, along, length: long }) => [0.3, 0.65, 1].every((share) =>
       Math.hypot(at[0] + along[0] * long * share - x, (at[1] + along[1] * long * share - y) * 0.5, at[2] + along[2] * long * share - z) > 0.3 + long * 0.1));
+  /** Spikes bend, so that their skin tells whether a walker has room. */
+  const passable = ({ positions }: PlainMesh): boolean => plan === undefined || positions.every((x, at) =>
+    at % 3 !== 0 || offWay(plan, x, positions[at + 1] - ground(x, positions[at + 2]), positions[at + 2]) > 0);
   const found: PlainMesh[] = [];
   const stumps: { x: number; z: number; foot: number; tip: number; radius: number }[] = [];
   for (let tuft = 0; tuft < Math.round(tufts * drips); tuft += 1) {
@@ -278,10 +284,15 @@ export function hangDrips(cave: CaveShape, ground: (x: number, z: number) => num
         continue;
       }
       const radius = girth * (0.45 + long * 0.55) * random.range(0.8, 1.25);
-      found.push(drip(x, y + radius, z, long + radius, radius, cave.seed + found.length));
+      const hanging = drip(x, y + radius, z, long + radius, radius, cave.seed + found.length);
+      if (!passable(hanging)) {
+        continue;
+      }
+      found.push(hanging);
       const foot = ground(x, z);
-      if (spike === 0 && random.chance(stump.share) && (plan === undefined || offWay(plan, x, 0.2, z) > stump.room) && clear(x, foot + 0.4, z)) {
-        stumps.push({ x, z, foot, tip: foot + long * random.range(...stump.height), radius: radius * stump.girth });
+      const room = plan === undefined ? Infinity : offWay(plan, x, 0.2, z);
+      if (spike === 0 && random.chance(stump.share) && room > stump.room && clear(x, foot + 0.4, z)) {
+        stumps.push({ x, z, foot, tip: foot + long * random.range(...stump.height), radius: Math.min(radius * stump.girth, room / STUMP_FOOT) });
       }
     }
   }

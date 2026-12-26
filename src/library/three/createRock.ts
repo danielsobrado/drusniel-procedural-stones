@@ -38,7 +38,7 @@ export interface RockOptions extends Omit<RockMaterialOptions, 'ground' | 'packe
   readonly dressing?: boolean;
   /** Plant the recipe's ground cover too. Needs `ground.map` and `dressing`. Default false. */
   readonly cover?: boolean;
-  /** Plant the recipe's trees, and those that frame its view. Needs `ground.map` and `dressing`. Default false. */
+  /** Plant the recipe's trees, and those that frame its view. Needs `dressing`. Default false. */
   readonly trees?: boolean;
   /** Geometry of the outside mesh a recipe names. */
   readonly model?: IndexedPositions;

@@ -135,6 +135,22 @@ describe('three.js rocks', () => {
     rock.dispose();
   });
 
+  it('plants trees on ground that the host draws', async () => {
+    const recipe = createRockRecipe('split-columns', { ...SMALL, ground: { trees: 1, treeArc: 360 } });
+    const rock = await createRock(recipe, { quality: 'low', trees: true, ground: { heightAt: () => 2 } });
+    await rock.ready;
+    const heights: number[] = [];
+    rock.object.traverse((child) => {
+      if (child instanceof THREE.Mesh && String(child.userData.shape).toLowerCase().endsWith('fir')) {
+        const at = child.geometry.getAttribute('sprigRoot');
+        heights.push(...Array.from({ length: at.count }, (_, index) => at.getY(index)));
+      }
+    });
+    expect(heights.length).toBeGreaterThan(5);
+    expect(heights.every((height) => Math.abs(height) < 0.8)).toBe(true);
+    rock.dispose();
+  });
+
   it('dresses a rock on a slope, then frees what it made', async () => {
     const map = new THREE.Texture();
     const rock = await createRock(createRockRecipe('moss-blanket'), {

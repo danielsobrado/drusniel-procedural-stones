@@ -356,7 +356,7 @@ function nearBank(cave: CaveShape, plan: CavePlan, ground: (x: number, z: number
     const size = radius * random.range(0.22, 0.55);
     const far = radius * random.range(0.75, 1.25);
     return rock(x + Math.cos(round) * far, Math.max(0, ground(x, z)) - size * 0.25, z + Math.sin(round) * far, size);
-  })];
+  }).filter((stone) => offWay(plan, stone.x, 0.2, stone.z) > stone.radius * 0.5)];
   const crystals = Array.from({ length: count }, (_, index): Crystal => {
     // The longest stand in the middle and lean outwards round it.
     const out = Math.sqrt((index + 0.3) / count);
