@@ -253,7 +253,7 @@ void main() {
   // A lit edge is one clean line in a crystal of deep colour.
   chip = mix(chip, 0.35, uGemRich);
   float crowned = vLocal.y * mix(1.0, 0.45, uGemRich);
-  color += edge * (0.35 + 0.65 * chip) * mix(1.0, 0.6 * rise, uGemRich) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, crowned) * uGemEmber[kind] * (1.3 + 1.2 * breaks * vLocal.y));
+  color += edge * (0.35 + 0.65 * chip) * mix(1.0, 0.24 * rise, uGemRich) * (body * fall * 0.7 + mix(glow, uGemCrown[kind] * bright, crowned) * uGemEmber[kind] * (1.3 + 1.2 * breaks * vLocal.y));
   // Lamps glint in the faces.
   vec3 back = reflect(view, n);
   vec3 lamp = normalize(uCaveLamp.xyz - vWorld);

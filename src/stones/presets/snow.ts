@@ -121,7 +121,7 @@ export const SNOW_COVER_PRESETS: readonly StonePreset[] = [
     mode: 'cluster',
     source: { pieces: ['blockWall', 'crackedCliff', 'perchedSlab', 'rustBoulder', 'roundBoulder', 'flatStone', 'wedgeStone'] },
     ambience: 'snow-gulch',
-    light: { azimuth: 70, elevation: 22, sun: 2.8, ambient: 1.9, sky: 0.7, exposure: 0.64, shade: 3.4, air: 0.24, airStart: 0.9, airGround: 0.4, airGlow: 0.9, veil: 0.1, veilStart: 1, veilGround: 0.3, rim: 0.6 },
+    light: { azimuth: 70, elevation: 22, sun: 2.8, ambient: 1.9, sky: 0.7, exposure: 0.64, shade: 3.4, air: 0.36, airStart: 0.9, airGround: 0.4, airGlow: 0.9, veil: 0.1, veilStart: 1, veilGround: 0.3, rim: 0.6 },
     view: { azimuth: 21, elevation: 1.5, distance: 34, target: [1.9, 6.1, 8], fov: 45 },
     formation: { height: 12, detail: 0.56, benches: 1, gullies: 0.8, cracks: 0.15, rubble: 2, snowpack: 0.18, snowPillow: 0.2, snowSlip: 0.04, snowTidy: 0.4, snowBank: 1, moss: 0 },
     floor: { ...DRIFTED_GROUND, relief: 0.8, berm: 0.6, bermWidth: 2, blendHeight: 0.4, windBearing: 292, drift: 1, driftReach: 3.5, cover: 1.5, coverSize: 1.4, growth: 'thicket', trees: 0.7, treeStart: 0.75, treeSize: 1.3, treeBearing: 199, treeArc: 230, treeSnow: 0.5, front: 1, massif: 24, massifStart: 10, massifBearing: 199, massifArc: 170, massifSnow: 1 },

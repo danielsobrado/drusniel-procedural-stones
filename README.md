@@ -28,6 +28,16 @@ damage is kept in projects, links, recipes and exports.
 `config/materials.yaml` holds every number. Games read the same field: see
 [materials and ore](docs/library.md#materials-and-ore) and [materials of your own](docs/library.md#materials-of-your-own).
 
+## V0.28 depth and light
+
+- **Shade of a ridge:** *Light > Shade of a ridge* lets a ridge outside the picture keep the sun off low ground, up to a height in metres. The foreground turns cold while cliffs above it stand in the sun. It is a real shadow, so it works on every scene and material.
+- **Views through archways:** the rule for the first view of a cave counts only archways that the eye sees through, prefers one behind another, and turns down pillars that hide great crystals.
+- **A far light of its own colour:** the cluster where the view ends takes the second crystal of the scene and stands as far away as it can. *Indigo glow* is a new crystal for it.
+- **Calmer cliffs:** the beds of Winter camp's cliff break into fewer, larger faces that lie at different angles.
+- **Azure crystal lake** has a new layout (seed 57).
+
+![V0.28: Azure crystal lake with a violet light in the distance, and Winter camp in the shade below a sunlit cliff](docs/images/v0-28-showcase.jpg)
+
 ## V0.27 deep crystals and banked snow
 
 - **Deep colour in crystals:** *Light > Deep colour in crystals* grades the light inside by its strength, from a dark root through a full colour to a bright tip. Strong crystals no longer bleach. It works with every kind of crystal.
