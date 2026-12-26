@@ -18,7 +18,7 @@ const EDGE_FADE_CELLS = 6;
 const TRAIL_ROOM = 0.35;
 const TRAIL_REACH = 3;
 const TRAIL_DEPTH = 0.07;
-const TRAIL_LOW = 0.4;
+const TRAIL_LOW = 1.6;
 /** Snow that fills a trail to over its edge, in metres. */
 const TRAIL_COVER = 0.17;
 

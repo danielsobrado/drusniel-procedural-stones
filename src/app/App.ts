@@ -140,6 +140,12 @@ const FLOOR_SHAPE_KEYS = new Set([
   'hills',
   'bank',
   'bankBearing',
+  'massif',
+  'massifStart',
+  'massifBearing',
+  'massifArc',
+  'massifCrags',
+  'massifSnow',
   'shade',
   'mound',
   'wear',
@@ -713,7 +719,7 @@ export class App {
   }
 
   private sceneKey(state: ProjectState, draft: boolean): string {
-    return `${geometryKey(state, this.formationDetail(state, draft))}${groundKey(state)}`;
+    return `${geometryKey(state, this.formationDetail(state, draft))}${groundKey(state)}${this.toleranceOf(state, draft)}`;
   }
 
   /** Whether everything asked for is on stage. */
@@ -777,6 +783,7 @@ export class App {
         state,
         draft,
         detail: this.formationDetail(state, draft),
+        tolerance: this.toleranceOf(state, draft),
         turn,
         pieces
       },
@@ -887,8 +894,12 @@ export class App {
         mesh.material = material;
         this.renderer.addStoneMesh(mesh, outline);
       }
+      if (current.massif !== undefined) {
+        this.renderer.massif.show(unpackGeometry(current.massif), this.stageFloor(state), state.seed);
+      }
       this.shown = { key, packet: current, sculpted: false };
     }
+    this.renderer.massif.mesh.material = material;
     this.trails = current.trails;
     if (built !== undefined || (current.cave !== undefined) !== this.renderer.cave.shown) {
       this.renderer.enterCave(current.cave, state.surface.quality);
@@ -1190,8 +1201,16 @@ export class App {
   }
 
   /** Mesh density the device can afford, and less for a draft. */
-  private formationDetail({ surface }: ProjectState, draft: boolean): number {
-    return this.meshDetail(surface) * (draft ? FORMATION_CONFIG.mesh.farDetail : 1);
+  private formationDetail(state: ProjectState, draft: boolean): number {
+    const { surface } = state;
+    const finer = this.toleranceOf(state, draft) === 0 ? 1 : DRESSING_CONFIG.thinning.finer[this.renderer.qualityLevel(surface.quality)];
+    return this.meshDetail(surface) * (draft ? FORMATION_CONFIG.mesh.farDetail : finer);
+  }
+
+  /** How far a formation's surfaces may move to save triangles. Rock that is mined needs its whole lattice. */
+  private toleranceOf({ archetype, mode, mined }: ProjectState, draft: boolean): number {
+    const thinned = !draft && mode !== 'single' && isFormationId(archetype) && mined === null && !this.mining.wanted;
+    return thinned ? DRESSING_CONFIG.thinning.tolerance : 0;
   }
 
   private meshDetail({ mesh, quality }: ProjectState['surface']): number {
@@ -1399,7 +1418,12 @@ export class App {
     } else if (this.state.state.mined !== null) {
       this.scheduleRebuild();
     } else if (this.shown !== null && this.shown.packet.draft === false && !sculpt.active) {
-      this.mining.resume();
+      // A thinned formation is built again with its whole lattice.
+      if (this.shown.key === this.sceneKey(this.state.state, false)) {
+        this.mining.resume();
+      } else {
+        this.scheduleRebuild();
+      }
     }
     this.syncChrome(this.state.state, false);
     this.showRocks();
@@ -1981,7 +2005,7 @@ export class App {
     this.inspector.setFact(SCENE_FACT, `${(radius * 2).toFixed(1)} m wide, ${height.toFixed(1)} m high`);
     const built = this.levels.ready(state);
     // The density on screen never changes the exported stones.
-    const asExported = built !== null || this.meshDetail(state.surface) === 1;
+    const asExported = built !== null || (this.meshDetail(state.surface) === 1 && this.toleranceOf(state, false) === 0);
     state.levels.forEach(({ reach }, index) => {
       const level = built?.levels[index];
       const count = level?.triangles ?? (index === 0 ? trianglesOf(this.stonesOnStage()) : undefined);

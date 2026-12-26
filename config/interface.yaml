@@ -243,6 +243,12 @@ labels:
     hills: Distant hills
     bank: Bank behind (m)
     bankBearing: Bank bearing
+    massif: Mountain behind (m)
+    massifStart: Mountain distance (m)
+    massifBearing: Mountain bearing (°)
+    massifArc: Mountain width (°)
+    massifCrags: Crags on the mountain
+    massifSnow: Snow on the mountain
     shade: Shaded surroundings
     dunes: Dune height (m)
     duneLength: Dune spacing (m)

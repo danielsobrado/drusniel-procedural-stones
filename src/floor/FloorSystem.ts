@@ -66,6 +66,14 @@ export interface FloorSettings {
   /** Height of a slope rising behind the stage, in metres, and where it stands. */
   readonly bank: number;
   readonly bankBearing: number;
+  /** Height of a mountainside behind the stage, in metres, how far off its foot is, and where it stands. */
+  readonly massif: number;
+  readonly massifStart: number;
+  readonly massifBearing: number;
+  readonly massifArc: number;
+  /** How far slabs of rock stand out of it, and how much snow lies between them. */
+  readonly massifCrags: number;
+  readonly massifSnow: number;
   /** How much darker the surroundings are than the stage. */
   readonly shade: number;
   /** Fall of the land around the stage, in metres. */

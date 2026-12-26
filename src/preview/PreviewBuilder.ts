@@ -1,4 +1,5 @@
 import type { WorkerReply, WorkerRequest } from './preview.worker';
+import { loadSimplifier } from './thinMesh';
 import { runJob, type JobKind, type JobResults, type PreviewJob } from './previewJobs';
 
 interface Task extends WorkerRequest {
@@ -58,7 +59,7 @@ export class PreviewBuilder {
     this.waiting = null;
     const { kind, job, here } = this.running;
     if (this.worker === null || here) {
-      this.runHere(kind, job);
+      void this.runHere(kind, job);
     } else {
       this.worker.postMessage({ kind, job } satisfies WorkerRequest);
     }
@@ -82,14 +83,14 @@ export class PreviewBuilder {
     this.worker?.terminate();
     this.worker = null;
     if (this.running !== null) {
-      this.runHere(this.running.kind, this.running.job);
+      void this.runHere(this.running.kind, this.running.job);
     }
   }
 
-  private runHere(kind: JobKind, job: PreviewJob): void {
+  private async runHere(kind: JobKind, job: PreviewJob): Promise<void> {
     let reply: WorkerReply;
     try {
-      reply = { result: runJob(kind, job) };
+      reply = { result: runJob(kind, job, job.tolerance ? await loadSimplifier() : undefined) };
     } catch (error) {
       reply = { error: error instanceof Error ? error.message : String(error) };
     }

@@ -291,6 +291,12 @@ floor:
   hills: { min: 0, max: 2, step: 0.01, default: 0 }
   bank: { min: 0, max: 8, step: 0.05, default: 0 }
   bankBearing: { min: 0, max: 360, step: 1, default: 205 }
+  massif: { min: 0, max: 60, step: 1, default: 0 }
+  massifStart: { min: 4, max: 60, step: 0.5, default: 20 }
+  massifBearing: { min: 0, max: 360, step: 1, default: 180 }
+  massifArc: { min: 20, max: 300, step: 1, default: 150 }
+  massifCrags: { min: 0, max: 1.6, step: 0.01, default: 1 }
+  massifSnow: { min: 0, max: 1, step: 0.01, default: 0 }
   shade: { min: 0, max: 1, step: 0.01, default: 0 }
   mound: { min: 0, max: 12, step: 0.1, default: 0 }
   wear: { min: 0, max: 1, step: 0.01, default: 0 }

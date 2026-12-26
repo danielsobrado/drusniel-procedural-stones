@@ -95,6 +95,8 @@ export function viewAtSize(view: FormationView, size: number): FormationView {
 }
 
 /** Ground whose features keep their place beside a scene of another size. */
-export function floorAtSize<T extends { readonly waterStart: number }>(floor: T, size: number): T {
-  return size === 1 ? floor : { ...floor, waterStart: floor.waterStart * size };
+export function floorAtSize<T extends { readonly waterStart: number; readonly massif: number; readonly massifStart: number }>(floor: T, size: number): T {
+  return size === 1
+    ? floor
+    : { ...floor, waterStart: floor.waterStart * size, massif: floor.massif * size, massifStart: floor.massifStart * size };
 }

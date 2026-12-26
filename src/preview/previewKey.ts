@@ -56,5 +56,6 @@ export function groundKey({ floor }: ProjectState): string {
   const drift = floor.drift > 0 && [floor.drift, floor.driftReach, floor.windBearing];
   const scoop = floor.scoop > 0 && [floor.scoop, floor.scoopWidth];
   const shore = floor.water > 0 && [floor.water, floor.waterBearing, floor.waterStart];
-  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore]);
+  const massif = floor.massif > 0 && [floor.massif, floor.massifStart, floor.massifBearing, floor.massifArc, floor.massifCrags, floor.massifSnow];
+  return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore, massif]);
 }

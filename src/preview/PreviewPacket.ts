@@ -37,6 +37,8 @@ export interface PreviewPacket {
   /** Coarse, with a finer build to follow. */
   readonly draft: boolean;
   readonly ground: GroundField;
+  /** Mountainside behind the stage. */
+  readonly massif?: PackedGeometry;
   readonly stand?: StonePreviewResult['stand'];
   readonly view?: StonePreviewResult['view'];
   /** Trails of a formation and places for homes. */

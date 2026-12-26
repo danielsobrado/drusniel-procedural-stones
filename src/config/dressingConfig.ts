@@ -48,6 +48,12 @@ interface DressingConfig {
   readonly quality: Readonly<Record<Exclude<QualityLevel, 'auto'>, QualityTier>>;
   /** Densities to choose from; one without a number follows the quality. */
   readonly meshes: Readonly<Record<string, { readonly label: string; readonly detail?: number }>>;
+  readonly thinning: {
+    readonly finer: Readonly<Record<Exclude<QualityLevel, 'auto'>, number>>;
+    readonly tolerance: number;
+    readonly far: number;
+    readonly keeps: Readonly<Record<string, number>>;
+  };
   readonly occlusion: {
     readonly reach: number;
     readonly reachLimits: readonly [number, number];

@@ -17,6 +17,15 @@ meshes:
   fine: { label: Fine, detail: 1.5 }
   finest: { label: Finest (slow), detail: 2.1 }
 
+# Formations are meshed this many times as densely as asked for, and then thinned where their surface moves by no more
+# than the tolerance in metres, so that triangles gather along edges. `far` is the tolerance of a mountainside.
+# `keeps` weighs what besides the shape must not change.
+thinning:
+  finer: { low: 1, medium: 1.2, high: 1.5 }
+  tolerance: 0.02
+  far: 0.07
+  keeps: { normal: 0.3, stoneMoss: 0.08, ice: 0.1 }
+
 occlusion:
   # Share of the scene radius a ray may travel, within these limits in metres.
   reach: 0.45

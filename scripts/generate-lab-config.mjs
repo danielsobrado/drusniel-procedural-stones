@@ -12,6 +12,7 @@ const CONFIGURATIONS = [
   { source: 'config/crystals.yaml', output: 'src/config/crystals.generated.json' },
   { source: 'config/massings.yaml', output: 'src/config/massings.generated.json' },
   { source: 'config/looks.yaml', output: 'src/config/looks.generated.json' },
+  { source: 'config/massif.yaml', output: 'src/config/massif.generated.json' },
   { source: 'config/dressing.yaml', output: 'src/config/dressing.generated.json' },
   { source: 'config/pieces.yaml', output: 'src/config/pieces.generated.json' },
   { source: 'config/materials.yaml', output: 'src/config/materials.generated.json' },

@@ -41,6 +41,7 @@ import { DRESSING_NAME } from '../dressing/SprigMesh';
 import { StageDressing } from '../dressing/StageDressing';
 import type { StoneSheeting } from '../world/stones/StoneSheeting';
 import type { StoneCarpet } from '../world/stones/StonePatinaShader';
+import { MassifView } from '../land/MassifView';
 import { SETTLEMENT_NAME, SettlementView } from './SettlementView';
 import { FrameGovernor } from './FrameGovernor';
 import { GpuTimer } from './GpuTimer';
@@ -217,6 +218,7 @@ export class LabRenderer {
   public readonly highlight = new RockHighlight(INTERFACE_CONFIG.highlight);
   /** Lights in windows and people on trails. */
   public readonly settlement = new SettlementView();
+  public readonly massif = new MassifView();
   /** Surroundings of an ice cave, and the light in its ice. */
   public readonly cave = new CaveView();
   private readonly dressing = new StageDressing();
@@ -308,7 +310,7 @@ export class LabRenderer {
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
-    this.scene.add(this.floor.mesh);
+    this.scene.add(this.floor.mesh, this.massif.mesh);
     this.scene.add(this.skyDome.mesh);
     this.scene.add(this.weather.mesh, this.powder.mesh, this.falls.mesh, this.grains.mesh);
     this.gpuTimer = new GpuTimer(
@@ -702,7 +704,7 @@ export class LabRenderer {
           settings.bank > 0
             ? { bearing: settings.bankBearing * DEGREE, share: BANK_SHARE }
             : undefined,
-        heightAt: (x, z) => this.floor.landAt(x, z),
+        heightAt: (x, z) => this.landAt(x, z),
         shoreAt: settings.water > 0 ? settings.waterLevel + SHORE_BARE : undefined,
         lightAt: (x, z) => this.floor.lightAt(x, z),
         clearanceAt: (x, z) => this.floor.clearanceAt(x, z)
@@ -842,6 +844,7 @@ export class LabRenderer {
 
   public clearStones(): void {
     this.dressing.cancel();
+    this.massif.clear();
     for (const child of [...this.stoneGroup.children]) {
       if (child instanceof THREE.Mesh) {
         this.stoneGroup.remove(child);
@@ -961,6 +964,7 @@ export class LabRenderer {
     this.controls.dispose();
     this.dressing.dispose();
     this.floor.dispose();
+    this.massif.dispose();
     this.cave.dispose();
     this.skyDome.dispose();
     this.weather.dispose();
@@ -1219,10 +1223,15 @@ export class LabRenderer {
     this.retired = this.retired.filter(({ frames }) => frames <= RETIRE_FRAMES);
   }
 
+  /** Height of the ground, of the floor or of the mountainside. */
+  private landAt(x: number, z: number): number {
+    return Math.max(this.floor.landAt(x, z), this.massif.heightAt(x, z));
+  }
+
   private keepAboveGround(): void {
     if (this.world === null && !this.cave.shown) {
       const { position } = this.camera;
-      position.y = Math.max(position.y, this.floor.landAt(position.x, position.z) + CAMERA_CLEARANCE);
+      position.y = Math.max(position.y, this.landAt(position.x, position.z) + CAMERA_CLEARANCE);
     }
   }
 

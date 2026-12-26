@@ -52,6 +52,20 @@
       "detail": 2.1
     }
   },
+  "thinning": {
+    "finer": {
+      "low": 1,
+      "medium": 1.2,
+      "high": 1.5
+    },
+    "tolerance": 0.02,
+    "far": 0.07,
+    "keeps": {
+      "normal": 0.3,
+      "stoneMoss": 0.08,
+      "ice": 0.1
+    }
+  },
   "occlusion": {
     "reach": 0.45,
     "reachLimits": [
