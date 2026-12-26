@@ -408,7 +408,8 @@
       "flank": 2,
       "middle": 2,
       "arched": 1.6,
-      "deep": 5
+      "deep": 5,
+      "trimmed": 3
     }
   }
 }
