@@ -72,7 +72,7 @@ quality:
 plan:
   # Room at either end, swing of the way as a share of the half width, difference between long and short halls, room over a walker.
   ends: 3
-  swing: 0.3
+  swing: 0.2
   uneven: 0.3
   headroom: 2.3
   # Archways: least half width as a multiple of the way, half width and height as shares of the hall, least height, thickness.
@@ -102,9 +102,10 @@ plan:
   # Lamps light the darkest stretch of the way that still has none near: places tried, how light counts, least distance between two,
   # how much more a place behind an archway is worth, light that a stretch needs, size, strength, and size of the foot beside the lamp.
   lamps: { tries: 260, spacing: 4.5, beckon: 0.9, past: [0.8, 3.2], need: 0.5, length: [0.7, 1.15], shoots: 9, strength: 5, most: 14, foot: 1.7 }
-  # A cluster that shines where the first view ends: how far beside its middle it may stand (radians, first choice first), how far the
-  # wall may be, its height over the ground, its length, and its light beside that of a plain crystal.
-  beacon: { aside: [0.3, -0.3, 0.38, -0.38, 0.22, -0.22], reach: 34, high: 0.8, length: 1.1, strength: 1.2 }
+  # A cluster that shines where the first view ends: how far beside its middle it may stand (radians; the farthest is taken), how far the
+  # wall may be, its height over the ground, its length, its light beside that of a plain crystal, and its species, so that the
+  # distance has a colour of its own.
+  beacon: { aside: [0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32], reach: 34, high: 0.8, length: 1.1, strength: 2.6, species: 1 }
   # Broken rock with small crystals at the near edge of the first view: how far off and how far aside it may lie (metres and radians, first
   # choice first), room to the way, radius of its rock and how far that stands out of the ground or the water, smaller rocks round it, and
   # how many crystals grow on it, over which share of it, how long, and of which species.
@@ -114,5 +115,6 @@ plan:
   # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
   # and how much it asks for lamps in sight and for great crystals on both sides,
   # how much a pillar in the middle counts against it, and what each archway ahead and a deep middle are worth,
-  # and how much a great crystal that the edge cuts through counts against it.
-  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 24, fov: 62, lit: 2, flank: 2, middle: 2, arched: 2.4, deep: 9, trimmed: 3 }
+  # how much a great crystal that the edge cuts through counts against it, how much more an archway behind another is worth,
+  # and how much a pillar before a great crystal counts against it.
+  view: { eye: 2, step: 0.8, ahead: 7, clear: 5.5, depth: 24, fov: 62, lit: 2, flank: 2, middle: 2, arched: 2.4, deep: 9, trimmed: 3, nested: 1.5, hides: 3 }

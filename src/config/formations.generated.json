@@ -375,8 +375,8 @@
         "gullyDepth": 1.6,
         "gullyPeriod": 4.4,
         "benches": {
-          "height": 2.8,
-          "width": 5.2,
+          "height": 3.3,
+          "width": 6.8,
           "tilt": [
             -0.24,
             0.1
@@ -386,8 +386,8 @@
           "bendPeriod": 7,
           "tread": 0.18,
           "joint": 0.5,
-          "calm": 0.3,
-          "calmPeriod": 5,
+          "calm": 0.42,
+          "calmPeriod": 6.5,
           "batter": 0.25,
           "tint": 0.36,
           "fine": {

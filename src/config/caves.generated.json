@@ -239,7 +239,7 @@
   },
   "plan": {
     "ends": 3,
-    "swing": 0.3,
+    "swing": 0.2,
     "uneven": 0.3,
     "headroom": 2.3,
     "arch": {
@@ -390,17 +390,20 @@
     },
     "beacon": {
       "aside": [
-        0.3,
-        -0.3,
-        0.38,
-        -0.38,
-        0.22,
-        -0.22
+        0.08,
+        -0.08,
+        0.16,
+        -0.16,
+        0.24,
+        -0.24,
+        0.32,
+        -0.32
       ],
       "reach": 34,
       "high": 0.8,
       "length": 1.1,
-      "strength": 1.2
+      "strength": 2.6,
+      "species": 1
     },
     "bank": {
       "away": [
@@ -442,7 +445,9 @@
       "middle": 2,
       "arched": 2.4,
       "deep": 9,
-      "trimmed": 3
+      "trimmed": 3,
+      "nested": 1.5,
+      "hides": 3
     }
   }
 }

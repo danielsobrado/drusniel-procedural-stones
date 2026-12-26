@@ -123,7 +123,7 @@ export function benchDepth(x: number, y: number, z: number, shape: BenchShape): 
   const broken = Math.min(1, Math.max(0, (fieldNoise(x / calmPeriod, y / calmPeriod, z / calmPeriod, seed & 0xffff) - calm) * 5));
   const most = depth * (0.25 + 0.75 * broken);
   // Smaller breaks run through every block and go deeper in some places.
-  const small = fine.depth * (0.75 + 0.75 * Math.min(1, Math.max(0, (fieldNoise(x / (calmPeriod * 0.8) + 9, y / (calmPeriod * 0.8), z / (calmPeriod * 0.8), (seed & 0xffff) + 5) - 0.3) * 3)));
+  const small = fine.depth * (0.4 + 1.1 * Math.min(1, Math.max(0, (fieldNoise(x / (calmPeriod * 0.8) + 9, y / (calmPeriod * 0.8), z / (calmPeriod * 0.8), (seed & 0xffff) + 5) - 0.42) * 4)));
   const { own, other, beside } = faultAt(x, y, z, shape);
   const standing = (part: number): number => most * backIn(part, x, y, z, shape) + small * backIn(part, x, y, z, shape, fine.split) + fault.step * share(Math.imul(part, 0x2c1b3c6d) >>> 0);
   const here = standing(own);

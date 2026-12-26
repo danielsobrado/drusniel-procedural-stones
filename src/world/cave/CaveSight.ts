@@ -54,7 +54,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
   if (plan === undefined) {
     return undefined;
   }
-  const { eye, step, ahead, clear, depth, fov, lit, flank, middle, arched, deep, trimmed: whole } = CAVE_PLAN.view;
+  const { eye, step, ahead, clear, depth, fov, lit, flank, middle, arched, deep, trimmed: whole, nested, hides } = CAVE_PLAN.view;
   const strike = (x: number, y: number, z: number, dx: number, dy: number, dz: number, reach: number): number => {
     let far = 0;
     while (far < reach) {
@@ -75,10 +75,10 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
     const x = plan.way(z);
     // It looks along the way, or straight through an archway to what lies behind.
     const aims = [
-      ...[-1, 1].map((way) => ({ way, z: z + way * ahead, x: plan.way(z + way * ahead) })),
-      ...plan.arches.map((arch) => ({ way: Math.sign(arch.z - z), z: arch.z, x: arch.x }))
+      ...[-1, 1].map((way) => ({ z: z + way * ahead, x: plan.way(z + way * ahead) })),
+      ...plan.arches.map((arch) => ({ z: arch.z, x: arch.x }))
     ].filter((aim) => aim.z >= plan.from && aim.z <= plan.to && Math.abs(aim.z - z) > 3 && Math.abs(aim.z - z) < depth);
-    for (const { way, z: aim, x: toward } of aims) {
+    for (const { z: aim, x: toward } of aims) {
       const y = ground(x, z) + eye;
       const turn = Math.atan2(toward - x, aim - z);
       const seen = FEELERS.map((share) => {
@@ -121,9 +121,22 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         const { far, angle } = bearing([pillar.x, y, pillar.z]);
         return far > depth ? most : Math.max(most, 1 - Math.abs(angle) / (wide * 0.2));
       }, 0);
-      const framed = Math.min(2, plan.arches.filter((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < depth).length);
+      // Archways count where the eye sees through them, and more so one behind the other.
+      const seenThrough = plan.arches.filter((arch) => {
+        const { far, angle } = sight([arch.x, y, arch.z]);
+        return far > 2.5 && far < depth && Math.abs(angle) < wide * UPRIGHT;
+      }).length;
+      const framed = seenThrough + Math.max(0, seenThrough - 1) * nested;
+      // A pillar before a great crystal takes the best of it away.
+      const veiled = roots.reduce((sum, { at, main }) => {
+        const root = bearing(at);
+        return Math.abs(root.angle) > wide || plan.pillars.every((pillar) => {
+          const { far, angle } = bearing([pillar.x, y, pillar.z]);
+          return far > root.far || Math.abs(angle - root.angle) > (pillar.radius * 2 + main * 0.4) / far;
+        }) ? sum : sum + Math.min(0.7, main / root.far);
+      }, 0);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * deep + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + framed * arched + shown * lit - crowded - hidden * 4 - parted * middle - cut * whole;
+      const worth = (seen[(FEELERS.length - 1) / 2] / depth) * deep + (Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1]) * flank + framed * arched + shown * lit - crowded - hidden * 4 - parted * middle - cut * whole - veiled * hides;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

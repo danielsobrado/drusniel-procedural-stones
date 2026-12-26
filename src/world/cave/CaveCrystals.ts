@@ -300,7 +300,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
     // Light at the far end of the view shows how deep the cave is.
     const random = StoneRandom.fromSeed(cave.seed).fork('beacon');
     const long = CAVE_PLAN.beacon.length;
-    const shining = lampAt(cave, end.at, end.out, long, random, CAVE_PLAN.beacon.strength);
+    const shining = lampAt(cave, end.at, end.out, long, random, CAVE_PLAN.beacon.strength, CAVE_PLAN.beacon.species);
     found.push(...shining);
     crowd(end.at, end.out, end.out, long * CAVE_PLAN.lamps.foot, shining[0].species, random, CAVE_PLAN.crowd.lesser);
     feet.push({ ...end, main: long * CAVE_PLAN.lamps.foot });
@@ -315,11 +315,11 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
  * lights most of it. A place just past an archway counts for more: light beyond a dark frame draws
  * people on. Lamps keep their distance, so that shade is left between them.
  */
-function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: StoneRandom, strength = CAVE_PLAN.lamps.strength): Crystal[] {
+function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: StoneRandom, strength = CAVE_PLAN.lamps.strength, kind?: 0 | 1): Crystal[] {
   const { shoots } = CAVE_PLAN.lamps;
   const axis = unit([out[0], out[1] + (out[1] < -0.3 ? -0.5 : 0.7), out[2]]);
   const [one, two] = besides(axis);
-  const species = fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.lampMix ? 1 : 0;
+  const species = kind ?? (fieldNoise(at[0], at[1], at[2], cave.seed + 317) < cave.controls.lampMix ? 1 : 0);
   return Array.from({ length: shoots }, (_, shoot): Crystal => {
     const turn = shoot * 2.4 + random.signed(0.4);
     const outer = shoot / shoots;
@@ -370,11 +370,12 @@ function nearBank(cave: CaveShape, plan: CavePlan, ground: (x: number, z: number
   return { crystals, stones };
 }
 
-/** A place low on the wall where a view ends, a little beside its middle; undefined where the way or another lamp is too close. */
+/** The farthest place low on the wall where a view ends, a little beside its middle; undefined where the way or another lamp is too close. */
 function farEnd(plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, view: FormationView, lamps: readonly CrystalRoot[]): { readonly at: Point; readonly out: Point } | undefined {
   const { aside, reach, high } = CAVE_PLAN.beacon;
   const turn = view.azimuth * (Math.PI / 180);
   const eye: Point = [view.target[0] + Math.sin(turn) * view.distance, view.target[1], view.target[2] + Math.cos(turn) * view.distance];
+  let best: { readonly at: Point; readonly out: Point; readonly far: number } | undefined;
   for (const off of aside) {
     const heading = turn + Math.PI + off;
     const hit = probe.strike(eye, [Math.sin(heading), 0, Math.cos(heading)], reach);
@@ -383,11 +384,12 @@ function farEnd(plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number)
     }
     const at = probe.strike([hit[0] - Math.sin(heading) * 0.4, ground(hit[0], hit[2]) + high, hit[2] - Math.cos(heading) * 0.4], [Math.sin(heading), 0, Math.cos(heading)], 4) ?? hit;
     const alone = lamps.every((lamp) => Math.hypot(...lamp.at.map((value, axis) => value - at[axis])) > CAVE_PLAN.lamps.spacing);
-    if (alone && offWay(plan, at[0], at[1] - ground(at[0], at[2]), at[2]) > 0.3 && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > view.distance) {
-      return { at, out: probe.outward(at, 0.35) };
+    const far = Math.hypot(at[0] - eye[0], at[2] - eye[2]);
+    if (alone && offWay(plan, at[0], at[1] - ground(at[0], at[2]), at[2]) > 0.3 && far > Math.max(view.distance, best?.far ?? 0)) {
+      best = { at, out: probe.outward(at, 0.35), far };
     }
   }
-  return undefined;
+  return best;
 }
 
 function placeLamps(cave: CaveShape, plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, crystals: readonly Crystal[]): { readonly crystals: readonly Crystal[]; readonly feet: readonly CrystalRoot[] } {
