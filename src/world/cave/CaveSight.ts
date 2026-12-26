@@ -1,6 +1,6 @@
 import type { FormationView } from '../../config/formationConfig';
 import { CAVE_PLAN } from '../../config/caveConfig';
-import type { CrystalRoot } from './CaveCrystals';
+import type { CrystalLamp, CrystalRoot } from './CaveCrystals';
 import type { CaveShape } from './CaveShape';
 
 const DEGREE = Math.PI / 180;
@@ -11,14 +11,14 @@ const RAY_STEP = 0.3;
 /**
  * The view that shows a cave best. From every step along the way it looks on in both directions and
  * counts what makes a picture: depth in the middle, great crystals on both sides of it, an archway
- * for a frame and no wall right before the eye.
+ * for a frame, lamps that light the halls ahead, and no wall right before the eye.
  */
-export function bestView(cave: CaveShape, ground: (x: number, z: number) => number, roots: readonly CrystalRoot[]): FormationView | undefined {
+export function bestView(cave: CaveShape, ground: (x: number, z: number) => number, roots: readonly CrystalRoot[], lamps: readonly CrystalLamp[]): FormationView | undefined {
   const { plan } = cave;
   if (plan === undefined) {
     return undefined;
   }
-  const { eye, step, ahead, clear, depth, fov } = CAVE_PLAN.view;
+  const { eye, step, ahead, clear, depth, fov, lit } = CAVE_PLAN.view;
   const strike = (x: number, y: number, z: number, dx: number, dy: number, dz: number, reach: number): number => {
     let far = 0;
     while (far < reach) {
@@ -31,6 +31,7 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
     return reach;
   };
   const wide = fov * DEGREE * 0.75;
+  const light = lamps.reduce((sum, { power }) => sum + power, 0) || 1;
   let best: { readonly worth: number; readonly view: FormationView } | undefined;
   for (let z = plan.from + 1; z < plan.to - 1; z += step) {
     for (const way of [-1, 1] as const) {
@@ -44,19 +45,26 @@ export function bestView(cave: CaveShape, ground: (x: number, z: number) => numb
         const angle = turn + share * wide * 0.8;
         return strike(x, y, z, Math.sin(angle), 0.04, Math.cos(angle), depth);
       });
-      const beside = [0, 0];
-      for (const { at, main } of roots) {
+      /** Distance and angle of a place that the eye sees, 0 far where it does not. */
+      const sight = (at: readonly [number, number, number]): { readonly far: number; readonly angle: number } => {
         const [dx, dy, dz] = [at[0] - x, at[1] - y, at[2] - z];
         const far = Math.hypot(dx, dy, dz);
         const off = Math.atan2(dx, dz) - turn;
         const angle = off - Math.round(off / (2 * Math.PI)) * 2 * Math.PI;
-        if (far > 1.5 && Math.abs(angle) < wide && Math.abs(dy / far) < 0.55 && strike(x, y, z, dx / far, dy / far, dz / far, far) > far - 1) {
+        const open = far > 1.5 && Math.abs(angle) < wide && Math.abs(dy / far) < 0.55 && strike(x, y, z, dx / far, dy / far, dz / far, far) > far - 1;
+        return { far: open ? far : 0, angle };
+      };
+      const beside = [0, 0];
+      for (const { at, main } of roots) {
+        const { far, angle } = sight(at);
+        if (far > 0) {
           beside[angle > 0 ? 1 : 0] += Math.min(0.7, main / far) * (Math.abs(angle) < wide * 0.2 ? 0.4 : 1);
         }
       }
+      const shown = lamps.reduce((sum, { at, power }) => sum + (sight(at).far > 0 ? power : 0), 0) / light;
       const framed = plan.arches.some((arch) => (arch.z - z) * way > 2.5 && (arch.z - z) * way < 10);
       const crowded = seen.reduce((sum, far) => sum + Math.max(0, clear - far) / clear, 0);
-      const worth = (seen[2] / depth) * 1.6 + Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1] + (framed ? 0.6 : 0) - crowded * 1.2;
+      const worth = (seen[2] / depth) * 1.6 + Math.min(beside[0], beside[1]) * 3 + beside[0] + beside[1] + (framed ? 0.6 : 0) + shown * lit - crowded * 1.2;
       if (best === undefined || worth > best.worth) {
         const back = turn / DEGREE + 180;
         best = {

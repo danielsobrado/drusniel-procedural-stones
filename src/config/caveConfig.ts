@@ -38,7 +38,7 @@ export interface CavePlanRules {
   readonly headroom: number;
   readonly arch: { readonly room: number; readonly half: Span; readonly tall: Span; readonly least: number; readonly thick: Span };
   readonly pillar: { readonly along: Span; readonly radius: Span; readonly foot: number; readonly aside: Span };
-  readonly hero: { readonly along: Span; readonly angle: Span; readonly girth: number; readonly size: number };
+  readonly heroes: readonly { readonly side: 1 | -1; readonly along: Span; readonly angle: Span; readonly rise: number; readonly size: number }[];
   readonly others: number;
   readonly lamps: {
     readonly tries: number;
@@ -51,7 +51,7 @@ export interface CavePlanRules {
     readonly strength: number;
     readonly most: number;
   };
-  readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number };
+  readonly view: { readonly eye: number; readonly step: number; readonly ahead: number; readonly clear: number; readonly depth: number; readonly fov: number; readonly lit: number };
 }
 
 interface CaveConfig {

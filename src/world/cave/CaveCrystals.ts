@@ -101,6 +101,8 @@ class CaveProbe {
 }
 
 const { growth, light } = CRYSTAL_CONFIG;
+/** Shares of its length that a crystal tries before it gives way to a walker. */
+const YIELDS = [1, 0.8, 0.64, 0.5] as const;
 
 /** Crystals on the walls, the roof and the ground of a cave, and beams across it. */
 export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => number): { readonly all: readonly Crystal[]; readonly roots: readonly CrystalRoot[] } {
@@ -113,8 +115,9 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
   const grow = (at: Point, along: Point, long: number, girth: number, kind: 0 | 1, random: StoneRandom): void => {
     // A crystal ends short of whatever it grows towards.
     const free = probe.strike(add(at, along, Math.min(0.3, long * 0.3)), along, long * 1.4);
-    const fits = free === undefined ? long : Math.min(long, Math.hypot(free[0] - at[0], free[1] - at[1], free[2] - at[2]) * 0.72);
-    if (fits > long * 0.35 && !blocks(at, along, fits)) {
+    const room = free === undefined ? long : Math.min(long, Math.hypot(free[0] - at[0], free[1] - at[1], free[2] - at[2]) * 0.72);
+    const fits = room * (YIELDS.find((share) => !blocks(at, along, room * share)) ?? 0);
+    if (fits > long * 0.35) {
       found.push({ at, along, length: fits, girth, spin: random.range(0, Math.PI * 2), own: random.next(), species: kind });
     }
   };
@@ -144,17 +147,17 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       const [x, y, z] = add(at, along, long * share);
       return offWay(plan, x, y - ground(x, z), z) < long * 0.12;
     });
-  const heroes = crystals > 0 && plan !== undefined ? plan.halls : [];
+  const heroes = crystals > 0 && plan !== undefined ? CAVE_PLAN.heroes.flatMap((rule) => plan.halls.map((hall) => ({ hall, rule }))) : [];
   const count = Math.max(heroes.length, Math.round(growth.clusters * crystals));
   for (let index = 0; index < count; index += 1) {
     const random = StoneRandom.fromSeed(cave.seed).fork(`crystals:${index}`);
     const hero = heroes[index];
     const z = hero === undefined
       ? cave.half * 0.92 - ((index + random.range(0.1, 0.9)) / count) * length * 0.95
-      : hero.from + (hero.to - hero.from) * random.range(...CAVE_PLAN.hero.along);
-    const side = hero?.side ?? ((index + (cave.seed % 2)) % 2 === 0 ? 1 : -1);
-    const hangs = hero === undefined && random.next() < crystalRoof;
-    const angle = hero !== undefined ? Math.PI / 2 - side * (Math.PI / 2 - random.range(...CAVE_PLAN.hero.angle)) : hangs ? Math.PI / 2 - side * random.range(0.15, 0.95) : Math.PI / 2 - side * (Math.PI / 2 + random.range(-0.1, 0.62));
+      : hero.hall.from + (hero.hall.to - hero.hall.from) * random.range(...hero.rule.along);
+    const side = hero !== undefined ? hero.hall.side * hero.rule.side : ((index + (cave.seed % 2)) % 2 === 0 ? 1 : -1);
+    const hangs = hero !== undefined ? hero.rule.rise < 0 : random.next() < crystalRoof;
+    const angle = hero !== undefined ? Math.PI / 2 - side * (hangs ? random.range(...hero.rule.angle) : Math.PI / 2 - random.range(...hero.rule.angle)) : hangs ? Math.PI / 2 - side * random.range(0.15, 0.95) : Math.PI / 2 - side * (Math.PI / 2 + random.range(-0.1, 0.62));
     const root = probe.surface(z, angle);
     if (root === undefined) {
       continue;
@@ -165,8 +168,8 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
       continue;
     }
     // They stand up from the ground and hang from the roof rather than stick out straight.
-    const axis = unit([out[0] * 0.7, out[1] * 0.7 + (hangs ? -1.3 : 1.35), out[2] * 0.7 + random.signed(0.3)]);
-    const rank = plan === undefined ? (index % 3 === 0 ? growth.leading : 1) : hero === undefined ? CAVE_PLAN.others : growth.leading * CAVE_PLAN.hero.size;
+    const axis = unit([out[0] * 0.7, out[1] * 0.7 + (hero?.rule.rise ?? (hangs ? -1.3 : 1.35)), out[2] * 0.7 + random.signed(0.3)]);
+    const rank = plan === undefined ? (index % 3 === 0 ? growth.leading : 1) : hero === undefined ? CAVE_PLAN.others : growth.leading * hero.rule.size;
     const main = random.range(...growth.length) * crystalSize * rank;
     grow(add(root, axis, -main * growth.sunk), axis, main * (1 + growth.sunk), random.range(0.9, 1.25) * crystalGirth, kind, random);
     const [one, two] = besides(axis);

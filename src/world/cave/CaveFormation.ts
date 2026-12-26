@@ -255,7 +255,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
     stand: { x: standX, y: new CaveFloor(cave).height(standX, standZ), z: standZ },
     radius: cave.half,
     height: own.height,
-    view: bestView(cave, (x, z) => ground.height(x, z), roots),
+    view: bestView(cave, (x, z) => ground.height(x, z), roots, crystalLamps(all)),
     cave: { controls: own, seed, light, lamps: crystalLamps(all), start: startOf(cave, ground), ...(all.length > 0 && { crystals: { all, light: bakeCrystalLight(all, light) } }) }
   };
 }

@@ -79,12 +79,17 @@ plan:
   arch: { room: 0.95, half: [0.5, 0.68], tall: [0.6, 0.82], least: 3, thick: [0.9, 1.7] }
   # Pillars: where in a hall they stand, their radius, room for their spreading foot, and distance from the way.
   pillar: { along: [0.12, 0.3], radius: [0.34, 0.5], foot: 1.5, aside: [0.3, 1.1] }
-  # The great crystal of a hall: where along it, how high up the wall as an angle, share that hangs, and size beside the usual.
-  hero: { along: [0.42, 0.6], angle: [0.12, 0.6], girth: 1, size: 1.25 }
+  # The great crystals of a hall, that frame it. side: 1 is the side its way leaves free, -1 the other; along: where in the hall;
+  # angle: how far up from the foot of the wall, or down from the top of the roof; rise: how much they point up, or down; size: beside the usual.
+  heroes:
+    - { side: 1, along: [0.42, 0.6], angle: [-0.42, -0.12], rise: 2.5, size: 1.25 }
+    - { side: -1, along: [0.62, 0.8], angle: [-0.42, -0.12], rise: 2.5, size: 0.95 }
+    - { side: 1, along: [0.2, 0.36], angle: [0.4, 0.8], rise: -1.7, size: 0.8 }
   # Clusters that only fill in.
   others: 0.6
   # Lamps light the darkest stretch of the way that still has none near: places tried, how light counts, least distance between two,
   # how much more a place behind an archway is worth, light that a stretch needs, size and strength.
   lamps: { tries: 260, spacing: 4.5, beckon: 0.9, past: [0.8, 3.2], need: 0.5, length: [0.7, 1.15], shoots: 5, strength: 5, most: 14 }
-  # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, and its field of view.
-  view: { eye: 2, step: 0.8, ahead: 7, clear: 2.4, depth: 18, fov: 62 }
+  # The view that is shown first: height of the eye, steps along the way, how far ahead it looks, its field of view,
+  # and how much it asks for lamps in sight.
+  view: { eye: 2, step: 0.8, ahead: 7, clear: 2.4, depth: 18, fov: 62, lit: 4 }
