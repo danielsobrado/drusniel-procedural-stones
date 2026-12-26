@@ -1,6 +1,6 @@
 # Gauntlet status
 
-Last update: 2026-12-25. Scores are ours vs reference, out of 10, from critics who
+Last update: 2026-12-26. Scores are ours vs reference, out of 10, from critics who
 did not know which was ours.
 
 | Piece | Preset | Reference | Rounds | State |
@@ -201,6 +201,12 @@ under the cabins; a pale faceted block at the foot of the right-hand steps; hard
 and a dark passage in mist; ribs hardly show on pillars in the dark; crystals are stubby and evenly bright.
 After a report from the owner: snow on rock no longer ends along triangles (`StoneBluff.ts`: slope of the place; `DrawnRock.ts`: layers fray out near the drawn rock).
 Still angular from close by: thin fins of rock between gullies, and rock corners that stick out of deep snow. `Fine` meshes help there.
+
+V0.22, two rounds of three critics on both scenes, 0 of 3 each time. `winter-camp` 6-8, 6-7.5, 5.5-7.5 with the cliff in shade,
+then 6.5-7.5, 5.5-7.5, 6-7.5 with the sun from the side. `azure-lake` 5-8.5 three times with many small clusters, then 5-8.5, 5.5-8.5, 5-8.5
+with great crystals that frame its halls. Largest gaps left: the central cliff is one bulging block with drawn cracks and needs
+stepped ledges, overhangs and snow lodged on them; great crystals meet the rock without a crusted base and small crystals of graded size.
+Praised: arch depth, the wet pillar, rock detail.
 
 ## Open engineering work
 
