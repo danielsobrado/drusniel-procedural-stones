@@ -45,6 +45,7 @@ uniform vec3 uGemBody[2];
 /** Share of the colour kept for the upper half, cloudiness at the root, flaws, refractive index. */
 uniform vec4 uGemInside[2];
 uniform float uGemEmber[2];
+uniform float uGemCore[2];
 /** What the glow turns to towards the tip. */
 uniform vec3 uGemCrown[2];
 uniform float uGemClear;
@@ -177,8 +178,11 @@ void main() {
     // Clouds of growth keep it from being even.
     float cloud = caveNoise(vec2(middle.y * 5.0 + own * 13.0, (middle.x + middle.z) * 9.0)) * 0.6 + caveNoise(vec2(middle.y * 13.0, (middle.x - middle.z) * 21.0 + own * 5.0)) * 0.4;
     vec3 lit = mix(glow, uGemCrown[kind] * bright, smoothstep(0.2, 0.9, height));
-    vec3 ember = lit * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
-    vec3 scattered = body * faced * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
+    // Light gathers in a core: rays that pass the axis close by see it, those along the rim see dark glass.
+    float passes = abs(at.x * way.z - at.z * way.x) / max(1e-4, length(way.xz) * length(at.xz));
+    float core = mix(1.0, 0.12 + 2.5 * pow(1.0 - min(passes, 1.0), 1.6), uGemCore[kind]);
+    vec3 ember = lit * core * uGemEmber[kind] * (0.03 + 2.1 * heart * mix(1.0, 0.1 + 1.8 * cloud, uGemClear) + 0.7 * veil + 1.4 * crack) * min(span * 1.6, 1.0) * walled * (turn < 0.5 ? faced : 1.0);
+    vec3 scattered = body * faced * mix(1.0, 0.45, uGemCore[kind]) * (fall * 0.5 + gemSoft(caveGems(world + ray * span * 0.5)) * 0.3) + ember;
     color += left * (fog * scattered + (1.0 - fog) * ember * 0.7);
     left *= tint * (1.0 - fog);
     color += left * crack * (fall * 0.5 + glow * 0.12 + 0.08 * gemSoft(caveGems(world))) * (0.7 + 0.6 * cos(vec3(0.0, 2.1, 4.2) + dot(end, vec3(9.0, 23.0, 7.0))));

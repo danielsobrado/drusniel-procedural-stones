@@ -654,6 +654,7 @@ closes its far end. Crystals grow in caves of ice as well.
 | `caveBeams` | great crystals that lie across the hall |
 | `caveCrystalGirth` | how stout the crystals are |
 | `caveRoute`, `caveArches` | how far the way swings from side to side, and the archways between its halls |
+| `caveSockets` | broken rock round the foot of great crystals |
 | `caveLamps`, `caveLampMix` | clusters that light the way, and the share of them that are of the second species |
 
 `setLook` names the two species (`crystal`, `second`), their `glow`, their inner `flaws` and the drifting `motes`.

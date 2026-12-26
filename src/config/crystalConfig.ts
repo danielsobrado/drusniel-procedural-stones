@@ -26,6 +26,8 @@ export interface CrystalSpecies {
   readonly bend: number;
   readonly glow: Colour;
   readonly ember: number;
+  /** How far that glow gathers in the middle of a crystal, 0 to 1. */
+  readonly core?: number;
   readonly crown?: Colour;
 }
 

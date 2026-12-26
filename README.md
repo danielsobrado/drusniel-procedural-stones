@@ -32,7 +32,7 @@ damage is kept in projects, links, recipes and exports.
 
 - **Broken ledges:** *Shape > Broken ledges* splits massive cliffs into tilted beds of large blocks that stand back from each other. They give real ledges, overhangs and shadows, and snow settles on them.
 - **Crystals with roots:** every great crystal of a hall stands in a crowd that grows smaller outwards, down to a crust, on broken rock.
-- **Clearer crystals:** the blue ones are deeper at the root and less milky inside.
+- **Light in the core:** the blue crystals gather their glow in the middle and darken like glass towards the rim. `core` in `config/crystals.yaml` sets it for each type.
 - **A better first view:** the rule for caves asks for lamps in sight and keeps pillars and crystals out of the lens.
 
 ![V0.23: Winter camp under broken, snowy ledges, and rooted crystals that light a lake hall](docs/images/v0-23-showcase.jpg)

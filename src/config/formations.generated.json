@@ -375,13 +375,13 @@
         "gullyDepth": 1.6,
         "gullyPeriod": 4.4,
         "benches": {
-          "height": 2.2,
-          "width": 4.6,
+          "height": 2.8,
+          "width": 5.2,
           "tilt": [
             -0.24,
             0.1
           ],
-          "depth": 2.2,
+          "depth": 2.8,
           "bend": 0.5,
           "bendPeriod": 7,
           "tread": 0.18,

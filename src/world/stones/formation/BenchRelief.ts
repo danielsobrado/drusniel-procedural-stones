@@ -48,7 +48,9 @@ function setBack(bed: number, x: number, z: number, joint: number, seed: number)
     const [cellX, cellZ] = [baseX + (corner & 1), baseZ + (corner >> 1)];
     const mixed = hash(cellX, bed, cellZ, seed);
     const away = Math.hypot(px - cellX - 0.5 - ((mixed & 1023) * UNIT - 0.5) * STRAY, pz - cellZ - 0.5 - (((mixed >>> 10) & 1023) * UNIT - 0.5) * STRAY);
-    const depth = ((mixed >>> 20) & 1023) * UNIT;
+    // Most blocks stand flush and make up large faces; a few have fallen out.
+    const share = ((mixed >>> 20) & 1023) * UNIT;
+    const depth = share * share * share;
     if (away < first) {
       [second, other, first, own] = [first, own, away, depth];
     } else if (away < second) {

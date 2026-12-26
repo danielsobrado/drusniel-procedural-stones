@@ -13,6 +13,7 @@ habits:
 #   absorb: what a metre swallows of red, green and blue; zone: share of the colour kept for the upper half
 #   milk: cloudiness at the root; veils: fine flaws inside; body: colour of the cloudy parts; bend: refractive index
 #   glow: light given off at strength 1; ember: share of that glow in the walls of the crystal itself
+#   core: how far that glow gathers in the middle, 0 where left out
 #   crown: colour that the glow inside turns to towards the tip, where it differs
 species:
   amethyst: { label: Amethyst, habit: point, absorb: [3.2, 9.5, 1.5], zone: 0.85, milk: 0.55, veils: 0.6, body: [0.78, 0.66, 0.9], bend: 1.55, glow: [0.42, 0.13, 0.95], ember: 0.13, crown: [0.56, 0.2, 1] }
@@ -24,7 +25,7 @@ species:
   emerald: { label: Emerald, habit: column, absorb: [9, 0.9, 5], zone: 0, milk: 0.35, veils: 1.2, body: [0.4, 0.85, 0.6], bend: 1.58, glow: [0.06, 0.9, 0.38], ember: 0.16 }
   ruby: { label: Ruby, habit: column, absorb: [0.7, 13, 9], zone: 0, milk: 0.3, veils: 0.9, body: [0.9, 0.3, 0.36], bend: 1.76, glow: [1, 0.05, 0.1], ember: 0.2 }
   fluorite: { label: Fluorite, habit: cube, absorb: [3.4, 0.8, 1.5], zone: 0.6, milk: 0.3, veils: 0.5, body: [0.6, 0.86, 0.8], bend: 1.43, glow: [0.15, 0.85, 0.7], ember: 0.14 }
-  azure: { label: Azure glow, habit: point, absorb: [9, 2.6, 0.7], zone: 0.4, milk: 0.05, veils: 1, body: [0.03, 0.26, 0.7], bend: 1.5, glow: [0.012, 0.4, 1], ember: 0.34, crown: [0.02, 0.7, 1] }
+  azure: { label: Azure glow, habit: point, absorb: [9, 2.6, 0.7], zone: 0.4, milk: 0.05, veils: 1, body: [0.03, 0.26, 0.7], bend: 1.5, glow: [0.012, 0.4, 1], ember: 0.36, core: 0.9, crown: [0.02, 0.7, 1] }
   dusk: { label: Dusk glow, habit: point, absorb: [0.9, 6.5, 0.7], zone: 0, milk: 0.18, veils: 1, body: [0.85, 0.5, 1], bend: 1.5, glow: [0.72, 0.06, 0.95], ember: 0.32, crown: [1, 0.14, 0.85] }
 
 # Growth in a cave; lengths in metres, counts at amount 1.
