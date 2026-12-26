@@ -74,22 +74,23 @@ describe('broken cliffs', () => {
     expect(spread(build('granite-tor', { benches: 1 }))).toBeGreaterThan(spread(build('granite-tor', {})));
   });
 
-  it('break into ledges that hold more snow', () => {
-    /** Area of the snow that lies on the rock. */
-    const snowy = (formation: Formation): number => formation.pieces.reduce((sum, { mesh: { positions, indices, mosses } }) => {
+  it('break into blocks whose tops and undersides stand out from the wall', () => {
+    /** Area of the rock halfway up that looks down, as it does under a ledge. */
+    const overhung = (formation: Formation): number => {
+      const { positions, indices } = formation.pieces[0].mesh;
+      let sum = 0;
       for (let face = 0; face < indices.length; face += 3) {
-        if (mosses[indices[face]] > -0.9) {
-          continue;
-        }
         const [a, b, c] = [0, 1, 2].map((corner) => indices[face + corner] * 3);
         const u = [0, 1, 2].map((axis) => positions[b + axis] - positions[a + axis]);
         const v = [0, 1, 2].map((axis) => positions[c + axis] - positions[a + axis]);
-        sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+        const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const area = Math.hypot(...normal);
+        const high = positions[a + 1] > formation.height * 0.25 && positions[a + 1] < formation.height * 0.85;
+        sum += high && normal[1] / (area || 1) < -0.5 ? area / 2 : 0;
       }
       return sum;
-    }, 0);
-    const deep = { snowpack: 0.25, snowPillow: 0.4 };
-    expect(snowy(build('granite-tor', { ...deep, benches: 1 }))).toBeGreaterThan(snowy(build('granite-tor', deep)));
+    };
+    expect(overhung(build('granite-tor', { benches: 1 }))).toBeGreaterThan(overhung(build('granite-tor', {})) * 1.5);
   });
 
   it('leave the damage of older rocks valid', () => {

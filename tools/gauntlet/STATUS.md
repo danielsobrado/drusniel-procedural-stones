@@ -214,6 +214,11 @@ to 6.5-8.5, 6-8.5, 6-8.5 and 6.5-8.5, 6.5-8.5, 6.4-8.6, still 0 of 3. Largest ga
 all of it, snow dust is spread like salt, the foreground is blank; clusters on the pillar and the ceiling have no crusted base, and
 blue haze flattens the rock. Praised: bedding and mass of the cliff, cave rock, water.
 
+V0.24, two rounds. `winter-camp` 6-7.5, 6.5-8, 6-7.5 with a smooth middle face, then **won 2 of 3**: 6.5-6, 7-6.5, 6.5-7.5, with breaks at every scale and firs
+in front; the critics who picked it judged the rock and called the reference the better scene overall. `azure-lake` 6.5-8.5, 6.5-8.5, 7-8.5, then 6.5-8.5 three times, 0 of 3.
+Largest gaps left: the crag stands abruptly before a softer mountain, near firs look cut out; crystals glow evenly like plastic without
+fractures inside, and the pillar blocks the middle of the lake view.
+
 ## Open engineering work
 
 - Rock packs were measured on two real cards (`docs/webgpu-performance.md`); phones never were.
