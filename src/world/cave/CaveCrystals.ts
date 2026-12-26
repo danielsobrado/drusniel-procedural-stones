@@ -291,7 +291,7 @@ export function growCrystals(cave: CaveShape, ground: (x: number, z: number) => 
   });
   const feet = [...roots, ...lamps.feet];
   const view = bestView(cave, ground, found, roots, crystalLamps(found));
-  const end = view && farEnd(plan, probe, ground, view);
+  const end = view && farEnd(plan, probe, ground, view, lamps.feet);
   if (end !== undefined) {
     // Light at the far end of the view shows how deep the cave is.
     const random = StoneRandom.fromSeed(cave.seed).fork('beacon');
@@ -328,8 +328,8 @@ function lampAt(cave: CaveShape, at: Point, out: Point, long: number, random: St
   });
 }
 
-/** A place low on the wall where a view ends, a little beside its middle; undefined where the way is too close. */
-function farEnd(plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, view: FormationView): { readonly at: Point; readonly out: Point } | undefined {
+/** A place low on the wall where a view ends, a little beside its middle; undefined where the way or another lamp is too close. */
+function farEnd(plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number) => number, view: FormationView, lamps: readonly CrystalRoot[]): { readonly at: Point; readonly out: Point } | undefined {
   const { aside, reach, high } = CAVE_PLAN.beacon;
   const turn = view.azimuth * (Math.PI / 180);
   const eye: Point = [view.target[0] + Math.sin(turn) * view.distance, view.target[1], view.target[2] + Math.cos(turn) * view.distance];
@@ -340,7 +340,8 @@ function farEnd(plan: CavePlan, probe: CaveProbe, ground: (x: number, z: number)
       continue;
     }
     const at = probe.strike([hit[0] - Math.sin(heading) * 0.4, ground(hit[0], hit[2]) + high, hit[2] - Math.cos(heading) * 0.4], [Math.sin(heading), 0, Math.cos(heading)], 4) ?? hit;
-    if (offWay(plan, at[0], at[1] - ground(at[0], at[2]), at[2]) > 0.3 && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > view.distance) {
+    const alone = lamps.every((lamp) => Math.hypot(...lamp.at.map((value, axis) => value - at[axis])) > CAVE_PLAN.lamps.spacing);
+    if (alone && offWay(plan, at[0], at[1] - ground(at[0], at[2]), at[2]) > 0.3 && Math.hypot(at[0] - eye[0], at[2] - eye[2]) > view.distance) {
       return { at, out: probe.outward(at, 0.35) };
     }
   }

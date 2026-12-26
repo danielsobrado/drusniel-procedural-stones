@@ -67,6 +67,7 @@ and optional scans. Run `npm run build:lib` in the repository, then `npm install
 | `builder` | calling thread | A shared `RockBuilder` with a worker |
 | `dressing` | `true` | Bake occlusion and grow moss fronds |
 | `cover` | `false` | Plant ferns, grass and litter around the rock; needs `ground.map` |
+| `trees` | `false` | Plant the conifers of the recipe, and those that frame its view; needs `ground.map` |
 | `model` | none | Geometry for a recipe made from an outside model |
 | `pieces` | none | Geometry of the detail pieces that a recipe with the `pieces` source names |
 
