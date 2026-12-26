@@ -6,7 +6,7 @@ import { splitCreases } from '../stones/formation/CreaseNormals';
 import { facingsOf, meshField, type SolidField } from '../stones/formation/DualContour';
 import type { Bounds } from '../stones/formation/FormationField';
 import type { Formation, FormationSolids } from '../stones/formation/FormationMesh';
-import { hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
+import { hangDrips, hangIcicles, join, raiseSpires, stoneBody, type PlainMesh } from './CaveBodies';
 import { bakeCrystalLight, crustOn, crystalLamps, growCrystals, socketStones, type Crystal, type CrystalLamp, type CrystalLight } from './CaveCrystals';
 import { CaveField } from './CaveField';
 import { CaveFloor, type CaveStone } from './CaveFloor';
@@ -76,6 +76,8 @@ export function caveControls(controls: FormationControls): CaveControls {
     beams: controls.caveBeams,
     pillarRibs: controls.cavePillarRibs,
     sockets: controls.caveSockets,
+    folds: controls.caveFolds,
+    drips: controls.caveDrips,
     arches: controls.caveArches,
     crystalGirth: controls.caveCrystalGirth,
     route: controls.caveRoute,
@@ -164,10 +166,11 @@ function meshLining(cave: CaveShape, detail: number): { readonly mesh: StoneMesh
   // Rough rock leaves chips hanging in the air.
   const mesh = splitCreases(cave.controls.arches > 0 ? withoutSplinters({ positions, ...kept }) : { positions, ...kept }, SMOOTH);
   const ice = new Float32Array((mesh.positions.length / 3) * 2);
+  const flowing = cave.controls.pillarRibs > 0 || cave.controls.folds > 0;
   for (let vertex = 0; vertex < ice.length / 2; vertex += 1) {
     const [x, y, z] = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
     ice[vertex * 2] = proudness(cave, x, y, z);
-    ice[vertex * 2 + 1] = cave.controls.pillarRibs > 0 ? FLOW * cave.controls.pillarRibs * cave.onPillar(x, y, z) : -cave.snowOnSteps(x, y, z);
+    ice[vertex * 2 + 1] = flowing ? FLOW * Math.max(cave.controls.pillarRibs * cave.onPillar(x, y, z), 0.75 * cave.folded(x, y, z)) : -cave.snowOnSteps(x, y, z);
   }
   return { mesh: dressIce(mesh, ice), cell };
 }
@@ -233,6 +236,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
   const blocks = fallenBlocks(cave);
   const light = bakeCaveLight(cave, LIGHT_PITCH);
   const { all, feet, view } = growCrystals(cave, (x, z) => ground.height(x, z));
+  const drips = hangDrips(cave, (x, z) => ground.height(x, z), all);
   const sockets = socketStones(cave, (x, z) => ground.height(x, z), feet).map((stone) => settled(chipped(stoneBody(stone.form, true, SOCKET_PARTS)), stone));
   const ribbed = FLOW * own.pillarRibs;
   if (own.rock > 0) {
@@ -248,6 +252,7 @@ export function generateCave(seed: number, controls: FormationControls): Formati
       { part: 'block', place: 1, grid: { cell: glacier.cell, floor: -glacier.cell }, mesh: glacier.mesh },
       ...(icicles.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(icicles), own.rock > 0 ? 0 : 0.75, ribbed) }] : []),
       ...(spires.length > 0 ? [{ part: 'rubble' as const, mesh: drifted(plain(join(spires), own.rock > 0 ? 0 : 0.15, ribbed), (x, y, z) => y - ground.height(x, z), own.snow) }] : []),
+      ...(drips.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(drips), 0, FLOW * 0.6) }] : []),
       ...(sockets.length > 0 ? [{ part: 'rubble' as const, mesh: crusted(plain(join(sockets), 0), all) }] : []),
       ...(blocks.length > 0 ? [{ part: 'rubble' as const, mesh: plain(join(blocks), 0.35) }] : [])
     ],

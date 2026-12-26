@@ -40,6 +40,20 @@ export interface CavePlanRules {
   readonly pillar: { readonly along: Span; readonly radius: Span; readonly foot: number; readonly aside: Span };
   readonly heroes: readonly { readonly side: 1 | -1; readonly along: Span; readonly angle: Span; readonly rise: number; readonly size: number }[];
   readonly crowd: { readonly count: number; readonly away: Span; readonly length: Span; readonly fall: number; readonly base: number; readonly lesser: number };
+  readonly folds: { readonly period: number; readonly cover: number; readonly width: number; readonly depth: number; readonly tier: number; readonly hem: number; readonly fine: number };
+  readonly drips: {
+    readonly tufts: number;
+    readonly rims: number;
+    readonly tries: number;
+    readonly length: Span;
+    readonly around: Span;
+    readonly spread: number;
+    readonly girth: number;
+    readonly open: number;
+    readonly stump: { readonly share: number; readonly height: Span; readonly girth: number; readonly room: number };
+    readonly step: number;
+    readonly sides: number;
+  };
   readonly others: number;
   readonly lamps: {
     readonly tries: number;

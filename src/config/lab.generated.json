@@ -1268,6 +1268,18 @@
       "step": 0.05,
       "default": 0
     },
+    "caveFolds": {
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0
+    },
+    "caveDrips": {
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0
+    },
     "caveArches": {
       "min": 0,
       "max": 4,

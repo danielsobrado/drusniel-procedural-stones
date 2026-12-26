@@ -328,6 +328,42 @@
       "base": 0.2,
       "lesser": 0.4
     },
+    "folds": {
+      "period": 6.5,
+      "cover": 0.56,
+      "width": 1.15,
+      "depth": 0.5,
+      "tier": 2.6,
+      "hem": 0.75,
+      "fine": 2.7
+    },
+    "drips": {
+      "tufts": 34,
+      "rims": 0.45,
+      "tries": 7,
+      "length": [
+        0.6,
+        2.6
+      ],
+      "around": [
+        5,
+        11
+      ],
+      "spread": 0.75,
+      "girth": 0.1,
+      "open": 2.4,
+      "stump": {
+        "share": 0.7,
+        "height": [
+          0.25,
+          0.6
+        ],
+        "girth": 1.7,
+        "room": 0.5
+      },
+      "step": 0.14,
+      "sides": 9
+    },
     "others": 0.6,
     "lamps": {
       "tries": 260,

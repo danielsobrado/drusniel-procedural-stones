@@ -1,3 +1,4 @@
+import { CAVE_PLAN } from '../../config/caveConfig';
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { raise } from '../raise';
 import { offWay, planCave, type Arch, type CavePlan } from './CavePlan';
@@ -51,6 +52,9 @@ export interface CaveControls {
   readonly beams: number;
   /** Ribs of flowstone on pillars, 0 to 1. */
   readonly pillarRibs: number;
+  /** Curtains of flowstone down the walls, 0 to 1, and stone that hangs from the roof with stumps under it. */
+  readonly folds: number;
+  readonly drips: number;
   /** Broken rock round the roots of great crystals. */
   readonly sockets: number;
   /** Archways across the hollow. */
@@ -533,6 +537,26 @@ export class CaveShape {
     return across * scallopDepth * ((0.36 - cups(u / (scallopSize * 1.2), v / (scallopSize * 1.5), this.seed + 41)) * 1.7 + (0.36 - cups(u / (scallopSize * 0.55), v / (scallopSize * 0.8), this.seed + 42)) * 0.6);
   }
 
+  /** Share of a place on the wall that flowstone covers: it comes down in broad curtains with broken rock between them. */
+  public folded(x: number, y: number, z: number): number {
+    const { folds } = this.controls;
+    const { period, cover } = CAVE_PLAN.folds;
+    return folds === 0 ? 0 : folds * smooth(clamp01((fieldNoise(x / period, y / (period * 2.2), z / period, this.seed + 131) - 1 + cover) * 5));
+  }
+
+  /** How far a curtain stands out: rounded folds with sharp valleys, finer ones on them, each tier widest at its hem. */
+  private curtain(x: number, y: number, z: number): number {
+    const { width, depth, tier, hem, fine } = CAVE_PLAN.folds;
+    const { seed } = this;
+    const sway = (fieldNoise(x * 0.3, y * 0.42, z * 0.3, seed + 133) - 0.5) * 1.1;
+    const [u, v] = [x / width + sway, z / width - sway * 0.6];
+    const fold = 0.3 - Math.min(0.9, cups(u, v, seed + 134));
+    const small = 0.3 - Math.min(0.9, cups(u * fine, v * fine, seed + 135));
+    const fall = y / tier + fieldNoise(x * 0.45, 3.5, z * 0.45, seed + 136) * 2.2;
+    const part = fall - Math.floor(fall);
+    return depth * (fold * 2 + small * 0.55 + hem * (1 - part) * (1 - part) - 0.1);
+  }
+
   /** Broken rock: slanting beds with overhanging lips, blocks parted by joints, and a rough face. */
   private rubbly(x: number, y: number, z: number): number {
     const { seed, controls: { scallopDepth } } = this;
@@ -549,7 +573,8 @@ export class CaveShape {
 
   private walls(x: number, y: number, z: number): number {
     if (this.controls.rock > 0) {
-      return this.rubbly(x, y, z);
+      const folded = this.folded(x, y, z);
+      return folded === 0 ? this.rubbly(x, y, z) : this.rubbly(x, y, z) * (1 - 0.85 * folded) - this.curtain(x, y, z) * folded;
     }
     if (this.controls.sculpt > 0) {
       return this.carving(x, y, z);

@@ -1,5 +1,8 @@
 import { fieldNoise } from '../stones/formation/FieldNoise';
 import { StoneRandom } from '../stones/StoneRandom';
+import { CAVE_PLAN } from '../../config/caveConfig';
+import type { Crystal } from './CaveCrystals';
+import { offWay } from './CavePlan';
 import type { CaveShape } from './CaveShape';
 import { raise } from '../raise';
 
@@ -153,9 +156,9 @@ function icicle(x: number, y: number, z: number, length: number, radius: number,
 }
 
 /** A spire that drips have built up from the ground, wide at the foot and ringed in uneven bulges. */
-export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => number): PlainMesh[] {
+export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => number, spires: CaveShape['spires'] = cave.spires): PlainMesh[] {
   const sides = 30;
-  return cave.spires.map(({ x, z, foot, tip, radius }, index) => {
+  return spires.map(({ x, z, foot, tip, radius }, index) => {
     const from = Math.min(foot, ground(x, z) - 0.25);
     const tall = tip - from;
     const rings = Math.round(tall / 0.05);
@@ -193,6 +196,96 @@ export function raiseSpires(cave: CaveShape, ground: (x: number, z: number) => n
     }
     return { positions, normals: smoothNormals(positions, indices), indices };
   });
+}
+
+/** A hanging spike of stone, lumpy where drip has set on drip, and wide where it grows out of the roof. */
+function drip(x: number, y: number, z: number, length: number, radius: number, seed: number): PlainMesh {
+  const { step, sides } = CAVE_PLAN.drips;
+  const rings = Math.max(4, Math.round(length / step));
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let ring = 0; ring <= rings; ring += 1) {
+    const share = ring / rings;
+    const low = share * length;
+    const lump = 0.82 + 0.36 * fieldNoise(x * 3, low * 2.6, z * 3, seed);
+    const wide = radius * (raise(1 - share, 0.8) * lump + 1.5 * Math.exp((-low / radius) * 0.55)) + 0.006;
+    for (let side = 0; side < sides; side += 1) {
+      const turn = (side / sides) * Math.PI * 2;
+      const fluted = 1 + (fieldNoise(Math.cos(turn) * 1.6 + x * 5, low * 0.8, Math.sin(turn) * 1.6 + z * 5, seed + 1) - 0.5) * 0.55;
+      positions.push(x + Math.cos(turn) * wide * fluted, y - low, z + Math.sin(turn) * wide * fluted);
+      if (ring < rings) {
+        const [a, b] = [ring * sides + side, ring * sides + ((side + 1) % sides)];
+        indices.push(a, b, a + sides, b, b + sides, a + sides);
+      }
+    }
+  }
+  const tip = positions.length / 3;
+  positions.push(x, y - length - 0.02, z);
+  for (let side = 0; side < sides; side += 1) {
+    indices.push(rings * sides + side, rings * sides + ((side + 1) % sides), tip);
+  }
+  return { positions, normals: smoothNormals(positions, indices), indices };
+}
+
+/**
+ * Stone that drips have built. It hangs in tufts where the roof is lowest and under the rims of archways, one long
+ * spike among shorter ones, and a stump stands under most long ones. None reaches into the way or through a crystal.
+ */
+export function hangDrips(cave: CaveShape, ground: (x: number, z: number) => number, crystals: readonly Crystal[]): PlainMesh[] {
+  const { drips } = cave.controls;
+  const { tufts, rims, tries, length, around, spread, girth, open, stump } = CAVE_PLAN.drips;
+  const { plan, half } = cave;
+  const random = StoneRandom.fromSeed(cave.seed).fork('cave-drips');
+  const roofAt = (x: number, z: number): number | undefined => {
+    let y = ground(x, z) + 0.9;
+    if (cave.ice(x, y, z) <= 0) {
+      return undefined;
+    }
+    while (y < cave.controls.height + 4 && cave.ice(x, y, z) > 0) {
+      y += 0.08;
+    }
+    return y;
+  };
+  const clear = (x: number, y: number, z: number): boolean =>
+    (plan === undefined || offWay(plan, x, y - ground(x, z), z) > 0.15) &&
+    crystals.every(({ at, along, length: long }) => [0.3, 0.65, 1].every((share) =>
+      Math.hypot(at[0] + along[0] * long * share - x, (at[1] + along[1] * long * share - y) * 0.5, at[2] + along[2] * long * share - z) > 0.3 + long * 0.1));
+  const found: PlainMesh[] = [];
+  const stumps: { x: number; z: number; foot: number; tip: number; radius: number }[] = [];
+  for (let tuft = 0; tuft < Math.round(tufts * drips); tuft += 1) {
+    const arch = plan !== undefined && plan.arches.length > 0 && random.chance(rims) ? plan.arches[random.integer(0, plan.arches.length - 1)] : undefined;
+    let best: { x: number; y: number; z: number } | undefined;
+    for (let attempt = 0; attempt < tries; attempt += 1) {
+      const z = arch === undefined ? random.range(-half + 1.5, half - 1.5) : arch.z + (random.chance(0.5) ? 1 : -1) * arch.thick * random.range(0.2, 0.6);
+      const x = arch === undefined ? cave.middle(z) + random.signed(cave.section(z)[0] * 0.92) : arch.x + random.signed(arch.half * 1.2);
+      const y = roofAt(x, z);
+      if (y !== undefined && y - ground(x, z) > open && (best === undefined || y < best.y)) {
+        best = { x, y, z };
+      }
+    }
+    if (best === undefined) {
+      continue;
+    }
+    const longest = Math.min(random.range(...length), (best.y - ground(best.x, best.z)) * 0.42);
+    const count = random.integer(...around);
+    for (let spike = 0; spike < count; spike += 1) {
+      const far = spike === 0 ? 0 : spread * Math.sqrt(random.next());
+      const turn = spike * 2.4 + random.signed(0.5);
+      const [x, z] = [best.x + Math.cos(turn) * far, best.z + Math.sin(turn) * far];
+      const y = roofAt(x, z);
+      const long = longest * (spike === 0 ? 1 : (1 - far / spread) * 0.65 + 0.12) * random.range(0.75, 1.1);
+      if (y === undefined || !clear(x, y - long, z) || !clear(x, y - long * 0.5, z)) {
+        continue;
+      }
+      const radius = girth * (0.45 + long * 0.55) * random.range(0.8, 1.25);
+      found.push(drip(x, y + radius, z, long + radius, radius, cave.seed + found.length));
+      const foot = ground(x, z);
+      if (spike === 0 && random.chance(stump.share) && (plan === undefined || offWay(plan, x, 0.2, z) > stump.room) && clear(x, foot + 0.4, z)) {
+        stumps.push({ x, z, foot, tip: foot + long * random.range(...stump.height), radius: radius * stump.girth });
+      }
+    }
+  }
+  return [...found, ...raiseSpires(cave, ground, stumps)];
 }
 
 /** Icicles along the mouth, under a hole in the roof, and here and there from the ridges of the vault. */

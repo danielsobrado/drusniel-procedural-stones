@@ -250,6 +250,8 @@ formation:
   caveBeams: { min: 0, max: 16, step: 1, default: 0 }
   cavePillarRibs: { min: 0, max: 1, step: 0.01, default: 0 }
   caveSockets: { min: 0, max: 2, step: 0.05, default: 0 }
+  caveFolds: { min: 0, max: 1, step: 0.05, default: 0 }
+  caveDrips: { min: 0, max: 2, step: 0.05, default: 0 }
   caveArches: { min: 0, max: 4, step: 1, default: 0 }
   caveCrystalGirth: { min: 0, max: 1.6, step: 0.01, default: 0 }
   caveRoute: { min: 0, max: 4, step: 0.1, default: 0 }

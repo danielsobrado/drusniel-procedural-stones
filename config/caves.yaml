@@ -89,6 +89,13 @@ plan:
   # innermost, both as shares of the great one, how quickly they grow smaller, how wide the great ones stand apart,
   # and the share that lesser clusters get.
   crowd: { count: 170, away: [0.07, 0.5], length: [0.03, 0.46], fall: 1.8, base: 0.2, lesser: 0.4 }
+  # Curtains of flowstone: size of the stretches they cover and the share of the wall, width and depth of a fold, height of a tier and
+  # how far its hem stands out, and how many small folds go into a large one.
+  folds: { period: 6.5, cover: 0.56, width: 1.15, depth: 0.5, tier: 2.6, hem: 0.75, fine: 2.7 }
+  # Stone that hangs from the roof: tufts at 1 and the share under the rims of archways, places tried for the lowest one, length of the
+  # longest spike, spikes to a tuft and how wide they spread, girth of a spike a metre long, least height of the hollow, the stumps
+  # below, and how finely a spike is divided.
+  drips: { tufts: 34, rims: 0.45, tries: 7, length: [0.6, 2.6], around: [5, 11], spread: 0.75, girth: 0.1, open: 2.4, stump: { share: 0.7, height: [0.25, 0.6], girth: 1.7, room: 0.5 }, step: 0.14, sides: 9 }
   # Clusters that only fill in.
   others: 0.6
   # Lamps light the darkest stretch of the way that still has none near: places tried, how light counts, least distance between two,
