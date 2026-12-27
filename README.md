@@ -339,7 +339,7 @@ Any rock you make in the Lab can be exported as a recipe from its menu and built
 - **Mine** mode: strike the rocks on stage with a pickaxe, hammer, drill or cutting beam until they crack, give way and fall apart under physics, against the ground and whatever stands beside them. Break the pieces again, gather what glows, and export the broken rock as named pieces. The project stays as it is.
 - **Sculpt:** grab, move vertices, inflate, carve, crack, smooth, flatten and chip, stored as a layer over the generated mesh.
 - **Looks:** realistic, stylised, hand-painted, toon, low poly and clay.
-- **Performance:** frame statistics, scene inventory and a benchmark that adds one feature at a time.
+- **Performance:** frame statistics, scene inventory and a benchmark that adds one feature at a time. See the [performance roadmap](docs/performance/roadmap.md) for priorities, measurements and acceptance tests.
 
 Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, veins, moss fronds and the looks are shader or scene effects and are not baked into the file. Autosave lives in `localStorage`; Save and Open use project files.
 
