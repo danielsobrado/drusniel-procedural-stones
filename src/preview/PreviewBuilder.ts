@@ -2,9 +2,18 @@ import type { WorkerReply, WorkerRequest } from './preview.worker';
 import { loadSimplifier } from './thinMesh';
 import { runJob, type JobKind, type JobResults, type PreviewJob } from './previewJobs';
 
+/** Times of a build in milliseconds of `performance.now()`; it waits from `asked` to `began`. */
+export interface BuildTiming {
+  readonly asked: number;
+  readonly began: number;
+  readonly ended: number;
+  readonly received: number;
+}
+
 interface Task extends WorkerRequest {
   readonly here: boolean;
-  readonly done: (result: never) => void;
+  readonly asked: number;
+  readonly done: (result: never, timing: BuildTiming) => void;
   readonly failed: (error: Error) => void;
   /** Nobody waits for it any more. */
   readonly dropped?: boolean;
@@ -38,11 +47,11 @@ export class PreviewBuilder {
   public request<Kind extends JobKind>(
     kind: Kind,
     job: PreviewJob,
-    done: (result: JobResults[Kind]) => void,
+    done: (result: JobResults[Kind], timing: BuildTiming) => void,
     failed: (error: Error) => void,
     { here = false }: { readonly here?: boolean } = {}
   ): void {
-    this.waiting = { kind, job, done, failed, here };
+    this.waiting = { kind, job, done, failed, here, asked: performance.now() };
     this.advance();
   }
 
@@ -87,13 +96,15 @@ export class PreviewBuilder {
     }
   }
 
-  private settle({ done, failed }: Task, reply: WorkerReply): void {
+  private settle({ done, failed, asked }: Task, reply: WorkerReply): void {
+    const received = performance.now();
     if ('error' in reply) {
       failed(new Error(reply.error));
       return;
     }
     try {
-      done(reply.result as never);
+      const { began, ended } = reply.timing ?? { began: performance.timeOrigin + asked, ended: performance.timeOrigin + received };
+      done(reply.result as never, { asked, began: began - performance.timeOrigin, ended: ended - performance.timeOrigin, received });
     } catch (error) {
       failed(error instanceof Error ? error : new Error(String(error)));
     }
@@ -120,8 +131,9 @@ export class PreviewBuilder {
 
   private async runHere(kind: JobKind, job: PreviewJob): Promise<void> {
     let reply: WorkerReply;
+    const began = performance.timeOrigin + performance.now();
     try {
-      reply = { result: runJob(kind, job, job.tolerance ? await loadSimplifier() : undefined) };
+      reply = { result: runJob(kind, job, job.tolerance ? await loadSimplifier() : undefined), timing: { began, ended: performance.timeOrigin + performance.now() } };
     } catch (error) {
       reply = { error: error instanceof Error ? error.message : String(error) };
     }

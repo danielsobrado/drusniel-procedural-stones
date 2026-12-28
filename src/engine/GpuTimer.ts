@@ -11,6 +11,8 @@ export class GpuTimer {
   private readonly extension: TimerExtension | null;
   private readonly pending: WebGLQuery[] = [];
   private active: WebGLQuery | null = null;
+  /** Frames without a time: thrown away by the driver, or not asked for as too many answers were due. */
+  public readonly lost = { disjoint: 0, skipped: 0 };
 
   public constructor(
     private readonly gl: WebGL2RenderingContext,
@@ -24,7 +26,11 @@ export class GpuTimer {
   }
 
   public begin(): void {
-    if (this.extension === null || this.pending.length >= MAX_PENDING) {
+    if (this.extension === null) {
+      return;
+    }
+    if (this.pending.length >= MAX_PENDING) {
+      this.lost.skipped += 1;
       return;
     }
     this.active = this.gl.createQuery();
@@ -54,6 +60,8 @@ export class GpuTimer {
     this.pending.shift();
     if (!gl.getParameter(extension.GPU_DISJOINT_EXT)) {
       this.onResult(gl.getQueryParameter(query, gl.QUERY_RESULT) / NANOSECONDS);
+    } else {
+      this.lost.disjoint += 1;
     }
     gl.deleteQuery(query);
   }

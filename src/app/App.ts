@@ -80,6 +80,7 @@ import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import type { WalkabilityReport } from '../walk/Walkability';
 import { PreviewBuilder } from '../preview/PreviewBuilder';
+import { Milestones } from '../utils/Milestones';
 import { geometryKey, groundKey, isSameScene, modelKeyOf } from '../preview/previewKey';
 import { WALK_REACH } from '../preview/previewJobs';
 import { unpackGeometry, unpackMesh, type CoursePacket, type PreviewPacket } from '../preview/PreviewPacket';
@@ -235,6 +236,7 @@ export class App {
   private shapingFormation = false;
   private stageRadius = 1;
   private readonly builder = new PreviewBuilder();
+  public readonly milestones = new Milestones();
   /** What the preview was last asked to show. */
   private wanted: ProjectState | null = null;
   /** Detail pieces are on their way. */
@@ -768,6 +770,7 @@ export class App {
     }
 
     const turn = this.renderer.stoneGroup.rotation.y;
+    const request = this.milestones.next();
     // Another scene has been asked for since, and its own build is on the way.
     const outdated = (): boolean => this.wanted !== null && !isSameScene(state, this.wanted);
     const failed = (error: Error): void => {
@@ -794,7 +797,7 @@ export class App {
     const reshade = shown?.sculpted === true && !state.sculpt.active;
     if (shown?.key === key && !reshade && state.mode !== 'walk') {
       this.builder.cancel();
-      void this.stageScene(state, null, key);
+      void this.stageScene(state, null, key, request);
       return;
     }
     this.builder.request(
@@ -807,11 +810,14 @@ export class App {
         turn,
         pieces
       },
-      (packet) => {
+      (packet, { asked: queued, began, ended, received }) => {
+        this.milestones.record(request, 'queue', draft, queued, began);
+        this.milestones.record(request, 'build', draft, began, ended);
+        this.milestones.record(request, 'delivery', draft, ended, received);
         if (outdated()) {
           return;
         }
-        void this.stageScene(state, packet, key);
+        void this.stageScene(state, packet, key, request);
         if (draft) {
           this.roughed = whole;
           if (!this.shapingFormation) {
@@ -851,14 +857,17 @@ export class App {
   /** Wait for what a look needs, so that nothing is drawn before its textures arrive. */
   private async prepareLook(
     state: ProjectState,
-    stones: readonly THREE.Mesh[]
+    stones: readonly THREE.Mesh[],
+    passed: (stage: 'images' | 'textures' | 'compile', from: number) => void = () => undefined
   ): Promise<StoneMaterial | null> {
     this.stagings += 1;
     const turn = this.stagings;
     this.staging = true;
     const images = imagesOf(state.material?.own ?? {});
     if (images.length > 0) {
+      const from = performance.now();
       await MATERIAL_IMAGES.load(images);
+      passed('images', from);
       if (turn !== this.stagings) {
         return null;
       }
@@ -867,14 +876,18 @@ export class App {
     const material = this.materialFor(state);
     // Asking for a look's textures starts loading them.
     void [...this.texturesFor(state)];
+    const fetching = performance.now();
     await Promise.all([
       MATERIAL_IMAGES.ready(),
       this.renderer.skyReady(state.surface.sky)
     ]);
+    passed('textures', fetching);
     if (turn === this.stagings && (this.shown === null || material !== this.material)) {
+      const from = performance.now();
       await this.renderer.precompile(stones, material, state.surface).catch((error: unknown) => {
         console.error('The look could not be compiled ahead of time.', error);
       });
+      passed('compile', from);
     }
     if (turn !== this.stagings) {
       if (material !== this.material) {
@@ -890,14 +903,21 @@ export class App {
   private async stageScene(
     state: ProjectState,
     packet: PreviewPacket | null,
-    key: string
+    key: string,
+    request: number
   ): Promise<void> {
     const placeholder = this.material;
+    const draft = packet?.draft === true;
+    const unpacking = performance.now();
     const built = packet?.meshes.map((mesh) => unpackMesh(mesh, placeholder));
     if (built !== undefined && state.mined !== null) {
       this.skinTone = skinOf(built.filter(({ userData }) => userData.home === undefined && userData.worn !== true));
     }
-    const material = await this.prepareLook(state, built ?? this.stonesOnStage());
+    this.milestones.record(request, 'unpack', draft, unpacking);
+    const material = await this.prepareLook(state, built ?? this.stonesOnStage(), (stage, from) =>
+      this.milestones.record(request, stage, draft, from)
+    );
+    const staging = performance.now();
     const current = packet ?? this.shown?.packet;
     if (material === null || current === undefined) {
       built?.forEach(({ geometry }) => geometry.dispose());
@@ -944,6 +964,7 @@ export class App {
       this.furnish(state, current, built !== undefined);
     }
     this.finishStaging(state);
+    this.milestones.record(request, 'stage', current.draft === true, staging);
     this.followLevels(state, current);
     if (!current.draft) {
       this.resumeMining();

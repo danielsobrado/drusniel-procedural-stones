@@ -73,6 +73,7 @@
     "preview": "vite preview",
     "test": "npm run generate:config && vitest run",
     "test:unit": "npm test",
+    "test:performance": "python -m unittest discover tools/performance",
     "verify": "npm run check:config && npm run test && npm run build:app && npm run build:lib",
     "pack:check": "npm run verify && node scripts/verify-packed-package.mjs",
     "predeploy": "npm run build:app",

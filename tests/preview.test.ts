@@ -192,6 +192,18 @@ describe('a preview worker that fails', () => {
     expect([done.mock.calls.length, worker.terminated, builder.busy]).toEqual([1, 1, false]);
   });
 
+  it('tells when a build was asked for, begun, ended and received', () => {
+    const { builder, worker } = start();
+    const done = vi.fn();
+    builder.request('preview', job(createDefaultProject()), done, () => undefined);
+    const now = performance.timeOrigin + performance.now();
+    worker.emit('message', { result: {}, timing: { began: now, ended: now + 5 } });
+    const { asked, began, ended, received } = done.mock.calls[0][1] as Record<string, number>;
+    expect(began).toBeGreaterThanOrEqual(asked);
+    expect(ended - began).toBeCloseTo(5, 1);
+    expect(received).toBeGreaterThanOrEqual(asked);
+  });
+
   it('does not build a dropped scene again', () => {
     const { builder, worker } = start();
     builder.request('preview', job(createDefaultProject()), () => undefined, () => undefined);

@@ -7,3 +7,4 @@ package-dist/
 
 *.log
 .history/
+__pycache__/

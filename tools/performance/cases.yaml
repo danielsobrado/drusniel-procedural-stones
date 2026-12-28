@@ -1,7 +1,14 @@
 # What tools/performance/lab.py measures in the running Lab.
 
 # Frames drawn before counting, frames counted, and how often the whole set of variants is gone through in turn.
-frames: { warmup: 12, counted: 40, rounds: 3 }
+# A round needs GPU times from at least this share of its frames, or the run is inconclusive.
+frames: { warmup: 12, counted: 40, rounds: 3, leastValid: 0.5 }
+# Seconds that the running loop is watched at rest and again while the camera swings to and fro by so many radians.
+loop: { seconds: 6, swing: 0.35 }
+# Cold starts of each scene, and how often a session goes back to each one.
+opening: { starts: 5, revisits: 2 }
+# Longest waits in milliseconds: for a scene to settle, for the time of one frame, and for anything else on the page.
+waits: { settleMs: 300000, queryMs: 2000, pageMs: 900000 }
 # Seconds that a walk lasts, and a frame that counts as a hitch, in milliseconds.
 walk: { seconds: 20, hitchMs: 25 }
 
