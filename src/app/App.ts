@@ -80,7 +80,7 @@ import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import type { WalkabilityReport } from '../walk/Walkability';
 import { PreviewBuilder } from '../preview/PreviewBuilder';
-import { geometryKey, groundKey, modelKeyOf } from '../preview/previewKey';
+import { geometryKey, groundKey, isSameScene, modelKeyOf } from '../preview/previewKey';
 import { WALK_REACH } from '../preview/previewJobs';
 import { unpackGeometry, unpackMesh, type CoursePacket, type PreviewPacket } from '../preview/PreviewPacket';
 import type { StonePreset } from '../stones/presets';
@@ -235,6 +235,8 @@ export class App {
   private shapingFormation = false;
   private stageRadius = 1;
   private readonly builder = new PreviewBuilder();
+  /** What the preview was last asked to show. */
+  private wanted: ProjectState | null = null;
   /** Detail pieces are on their way. */
   private fetching = false;
   private shown: ShownScene | null = null;
@@ -742,6 +744,7 @@ export class App {
   private rebuildPreview(asked: ProjectState, forceFrame: boolean): void {
     // Mining starts from the whole formation and does its damage again.
     const state = this.mining.wanted ? { ...asked, mined: null } : asked;
+    this.wanted = state;
     this.reframe ||= forceFrame;
     if (state.mode === 'field') {
       this.stageField(state);
@@ -765,10 +768,20 @@ export class App {
     }
 
     const turn = this.renderer.stoneGroup.rotation.y;
-    const failed = (error: Error): void => this.reportBuildFailure(error);
+    // Another scene has been asked for since, and its own build is on the way.
+    const outdated = (): boolean => this.wanted !== null && !isSameScene(state, this.wanted);
+    const failed = (error: Error): void => {
+      if (!outdated()) {
+        this.reportBuildFailure(error);
+      }
+    };
     if (state.mode === 'walk' && state.arena.place === 'course') {
       const job = { state: { ...state, floor: levelFloor(state.floor) }, draft: false, detail: this.formationDetail(state, false), turn: 0 };
-      this.builder.request('course', job, (course) => void this.stageCourse(state, course), failed);
+      this.builder.request('course', job, (course) => {
+        if (!outdated()) {
+          void this.stageCourse(state, course);
+        }
+      }, failed);
       return;
     }
 
@@ -795,6 +808,9 @@ export class App {
         pieces
       },
       (packet) => {
+        if (outdated()) {
+          return;
+        }
         void this.stageScene(state, packet, key);
         if (draft) {
           this.roughed = whole;

@@ -83,22 +83,20 @@ describe('a cave laid out along a way', () => {
     expect(body.feet.z).toBeLessThan(plan.from + 1);
   });
 
-  it('puts crystals and lamps beside the way, and lamps apart from each other', () => {
-    for (const seed of SEEDS.slice(0, 6)) {
-      const { floor, plan } = caveOf(seed);
-      const { cave, view } = generateFormation('crystal-cave', seed, { ...controls, detail: 0.3 });
-      const { all } = cave!.crystals!;
-      for (const { at, along, length } of all.filter((crystal) => crystal.length > 0.6)) {
-        const [x, y, z] = at.map((value, axis) => value + along[axis] * length);
-        expect(offWay(plan, x, y - floor.height(x, z), z)).toBeGreaterThan(-0.01);
-      }
-      const lamps = all.filter(({ lamp }) => lamp !== undefined);
-      const roots = lamps.filter((_, index) => index % CAVE_PLAN.lamps.shoots === 0).map(({ at }) => new THREE.Vector3(...at));
-      expect(roots.length).toBeGreaterThan(2);
-      roots.forEach((root, index) => roots.slice(index + 1).forEach((other) => expect(root.distanceTo(other)).toBeGreaterThan(CAVE_PLAN.lamps.spacing * 0.7)));
-      expect(cave!.lamps.length).toBeGreaterThan(2);
-      expect(view!.distance).toBe(CAVE_PLAN.view.ahead);
+  it.each(SEEDS.slice(0, 6))('puts crystals and lamps beside the way, and lamps apart from each other, from seed %i', (seed) => {
+    const { floor, plan } = caveOf(seed);
+    const { cave, view } = generateFormation('crystal-cave', seed, { ...controls, detail: 0.3 });
+    const { all } = cave!.crystals!;
+    for (const { at, along, length } of all.filter((crystal) => crystal.length > 0.6)) {
+      const [x, y, z] = at.map((value, axis) => value + along[axis] * length);
+      expect(offWay(plan, x, y - floor.height(x, z), z)).toBeGreaterThan(-0.01);
     }
+    const lamps = all.filter(({ lamp }) => lamp !== undefined);
+    const roots = lamps.filter((_, index) => index % CAVE_PLAN.lamps.shoots === 0).map(({ at }) => new THREE.Vector3(...at));
+    expect(roots.length).toBeGreaterThan(2);
+    roots.forEach((root, index) => roots.slice(index + 1).forEach((other) => expect(root.distanceTo(other)).toBeGreaterThan(CAVE_PLAN.lamps.spacing * 0.7)));
+    expect(cave!.lamps.length).toBeGreaterThan(2);
+    expect(view!.distance).toBe(CAVE_PLAN.view.ahead);
   });
 
   it('crowds smaller crystals round the foot of every great one', () => {

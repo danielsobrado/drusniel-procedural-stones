@@ -6,7 +6,7 @@ import { createStarterProject } from '../src/app/StarterProject';
 import { INTERFACE_CONFIG } from '../src/config/interfaceConfig';
 import { FrameGovernor, type GovernorSettings } from '../src/engine/FrameGovernor';
 import { PreviewBuilder } from '../src/preview/PreviewBuilder';
-import { geometryKey, groundKey, modelKeyOf } from '../src/preview/previewKey';
+import { geometryKey, groundKey, isSameScene, modelKeyOf } from '../src/preview/previewKey';
 import { runJob, type PreviewJob } from '../src/preview/previewJobs';
 import { unpackMesh } from '../src/preview/PreviewPacket';
 import { encodeSculpt } from '../src/sculpt/SculptCodec';
@@ -44,6 +44,19 @@ describe('preview keys', () => {
     expect(keyWith((state) => setParam(state, 'shape', 'heightScale', 1.5))).not.toBe(geometryKey(plain, 1));
     expect(keyWith((state) => { state.paletteKey = 'basalt'; })).not.toBe(geometryKey(plain, 1));
     expect(groundKey(project('meadow-boulder', (state) => { state.floor.berm = 0.3; }))).not.toBe(groundKey(plain));
+  });
+});
+
+describe('scenes', () => {
+  it('stay the same while their controls change, and differ by what is shown', () => {
+    const plain = project('meadow-boulder');
+    expect(isSameScene(plain, { ...plain, seed: plain.seed + 1, scale: plain.scale * 2 })).toBe(true);
+    expect(isSameScene(plain, project('red-basin'))).toBe(false);
+    expect(isSameScene(plain, { ...plain, modelKey: 'another' })).toBe(false);
+    expect(isSameScene(plain, { ...plain, arena: { place: 'course' } })).toBe(true);
+    const walk: ProjectState = { ...plain, mode: 'walk', arena: { place: 'scene' } };
+    expect(isSameScene(plain, walk)).toBe(false);
+    expect(isSameScene(walk, { ...walk, arena: { place: 'course' } })).toBe(false);
   });
 });
 

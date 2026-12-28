@@ -19,7 +19,7 @@ import { planFormation } from '../src/world/stones/formation/FormationLayout';
 const NEAR_BUDGET = 250000;
 const SEED = 3;
 /** Whole scenes take seconds to build on a busy machine. */
-const BUILD_TIMEOUT = 40000;
+const BUILD_TIMEOUT = 240_000;
 const FAR = FORMATION_CONFIG.mesh.farDetail;
 
 function controls(id: (typeof FORMATION_IDS)[number], changes: Partial<FormationControls> = {}): FormationControls {

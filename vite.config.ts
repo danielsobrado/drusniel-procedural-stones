@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
-    testTimeout: 90_000
+    // Whole scenes are built on every core at once, which takes several times as long as alone.
+    testTimeout: 240_000
   }
 });

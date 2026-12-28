@@ -62,6 +62,15 @@ export function groundKey({ floor }: ProjectState): string {
 }
 
 /**
+ * Whether two states show the same scene, however its controls stand. A build of the same
+ * scene is worth showing while a newer one is on its way; one of another scene is not.
+ */
+export function isSameScene(one: ProjectState, other: ProjectState): boolean {
+  return one.mode === other.mode && one.archetype === other.archetype && one.presetId === other.presetId
+    && one.modelKey === other.modelKey && (one.mode !== 'walk' || one.arena.place === other.arena.place);
+}
+
+/**
  * Identity of an exported model. The whole project counts, so that nothing a model
  * shows can be left out: every level, its look, pictures by their content, and the ground.
  */

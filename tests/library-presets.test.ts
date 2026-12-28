@@ -6,14 +6,14 @@ import {
 } from '../src/library/index';
 
 describe('public presets', () => {
-  it('generates every shipped preset', () => {
-    const presets = listStonePresets();
-    expect(presets.length).toBeGreaterThan(0);
-    for (const preset of presets) {
-      const generated = generateStoneFromAssetRecipe(createStoneRecipeFromPreset(preset.id));
-      expect(generated.mesh.metrics.vertexCount).toBeGreaterThan(0);
-      expect(Number.isFinite(generated.mesh.metrics.fingerprint)).toBe(true);
-    }
+  it('ships some', () => {
+    expect(listStonePresets().length).toBeGreaterThan(0);
+  });
+
+  it.each(listStonePresets().map(({ id }) => id))('generates %s', (id) => {
+    const generated = generateStoneFromAssetRecipe(createStoneRecipeFromPreset(id));
+    expect(generated.mesh.metrics.vertexCount).toBeGreaterThan(0);
+    expect(Number.isFinite(generated.mesh.metrics.fingerprint)).toBe(true);
   });
 
   it('returns copies instead of exposing mutable internal preset data', () => {

@@ -54,7 +54,8 @@ async function check(output, expected) {
   } catch {
     throw new Error(`${output} is missing. Run npm run generate:config.`);
   }
-  if (actual !== expected) {
+  // Git may check files out with the line endings of Windows.
+  if (actual.replaceAll('\r\n', '\n') !== expected) {
     throw new Error(`${output} is stale. Run npm run generate:config and commit the result.`);
   }
 }

@@ -10,7 +10,7 @@ import { windDepth, windReach, type WindRelief } from '../src/world/stones/forma
 const SEED = 3;
 const FAR = FORMATION_CONFIG.mesh.farDetail;
 const NEAR_BUDGET = 165000;
-const BUILD_TIMEOUT = 40000;
+const BUILD_TIMEOUT = 240_000;
 
 /** Meshes of the kinds that wind does not carve, at far detail. */
 const ESTABLISHED: Readonly<Partial<Record<FormationId, readonly number[]>>> = {
