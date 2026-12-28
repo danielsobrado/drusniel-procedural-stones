@@ -22,6 +22,8 @@
 
 ### Walks (`p95 > 16.7 ms` check)
 
+> **Correction, 28 December 2026.** These walks drew a smaller picture than their label says. The Lab's panels take part of the window, so the running loop draws 688×672 in a window of 1280×720, and 1328×1032 in one of 1920×1080. The fixed-size GPU times above do have the size they name. Round 3 records the size of the drawing buffer with every loop.
+
 - **RTX 5050 (`laptop` 1280×720, all 5 walks completed):** **None** exceeded `16.7 ms` at p95! All five walks ran cleanly between **6.7 ms and 10.0 ms p95**:
   - `powder-ridge`: p50 `6.1 ms`, p95 **`6.7 ms`**, p99 `9.3 ms`, 0 hitches, least resolution `0.84`
   - `winter-camp`: p50 `6.1 ms`, p95 **`7.1 ms`**, p99 `9.4 ms`, 0 hitches, least resolution `1.00`
@@ -158,6 +160,8 @@ Run via `node tools/performance/webgpu-round2.mjs --rounds 6 --frames 60` (`docs
 ---
 
 ## D. Two Isolated Unit Tests
+
+> **Superseded, 28 December 2026.** Neither test fails any more. The fixtures of `granite-tor` were renewed in `8b1204d` and `d5e8c20`, the setup of `tests/game-export.test.ts` has 60 seconds, and the whole suite passed at `da48d43` on this computer (1,065 of 1,065, Node `v26.15.0`). What follows is what was seen at `c8347aa`.
 
 1. **`npx vitest run tests/desert.test.ts`** (Node `v26.15.0`, V8 `14.6.202.34-node.58`, Windows x64; Node 22 not installed on this computer):
    - Result: **50 passed, 1 failed** (`124.86 s` total).

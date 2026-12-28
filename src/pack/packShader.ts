@@ -2,7 +2,7 @@ import type { StoneMaterial } from '../world/stones/StoneGrowthShader';
 import { fromShare } from './packFormat';
 
 /** Attributes that a pack keeps in fewer numbers than the stone shader reads. */
-const KEPT = /attribute (?:float|vec3) (?:stoneWet|stoneWeathering|stoneBedding|stoneMoss|stoneLichen|stoneGrowthSeed|stoneGrowthPosition|stoneMossColor|stoneLichenColor|stoneOcclusion|stoneEdge);\n/g;
+const KEPT = /attribute (?:float|vec2|vec3) (?:stoneWet|stoneWeathering|stoneBedding|stoneMoss|stoneLichen|stoneGrowthSeed|stoneGrowthPosition|stoneMossColor|stoneLichenColor|stoneOcclusion|stoneEdge);\n/g;
 
 /** Two axes of the body as the camera sees them. Meshes of a pack are scaled, which the usual normal matrix undoes. */
 const TURN = `flat varying vec3 vStoneRight;
@@ -19,10 +19,11 @@ attribute vec4 stoneGrowth;
 attribute vec3 stoneMossTint;
 attribute vec3 stoneLichenTint;
 attribute vec3 stoneOrigin;
+attribute float stoneBluff;
 #define stoneWeathering stoneSurface.x
 #define stoneWet stoneSurface.y
 #define stoneLichen stoneSurface.z
-#define stoneEdge stoneSurface.w
+#define stoneEdge vec2(stoneSurface.w, stoneBluff)
 #define stoneMoss ${fromShare('moss', 'stoneCover.x')}
 #define stoneBedding ${fromShare('bedding', 'stoneCover.y')}
 #define stoneGrowthPosition ${fromShare('growth', 'stoneGrowth.xyz')}

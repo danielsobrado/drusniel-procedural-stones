@@ -125,8 +125,9 @@ varying vec3 vStoneTextureNormal;
 uniform float uStoneSnowAmount;
 uniform float uStoneSnowThickness;
 #endif
+/** Wear of the edges, and how far the slope is steeper than the normal tells: together, as a program has room for 16 attributes. */
+attribute vec2 stoneEdge;
 #ifdef STONE_PAINT
-attribute float stoneEdge;
 varying float vStoneEdge;
 #endif
 `;
@@ -138,7 +139,7 @@ transformed.y += smoothstep(0.45, 0.9, objectNormal.y) *
   uStoneSnowAmount * uStoneSnowThickness;
 #endif
 #ifdef STONE_PAINT
-vStoneEdge = stoneEdge;
+vStoneEdge = stoneEdge.x;
 #endif
 `;
 

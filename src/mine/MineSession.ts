@@ -1,3 +1,4 @@
+import { veinKind } from '../library/three/StoneGeometryAdapter';
 import * as THREE from 'three';
 import type { ProjectState } from '../app/ProjectState';
 import { INTERFACE_CONFIG } from '../config/interfaceConfig';
@@ -140,7 +141,7 @@ export class MineSession {
     const tier = renderer.qualityTier(surface.quality);
     const level = (['low', 'medium', 'high'] as const).find((key) => DRESSING_CONFIG.quality[key] === tier) ?? 'high';
     const stones = this.host.stones();
-    const isOre = (stone: THREE.Mesh): boolean => (stone.geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
+    const isOre = (stone: THREE.Mesh): boolean => veinKind(stone.geometry) === 3;
     const source = this.host.formation?.();
     const all = [...stones, ...this.host.standing()];
     const carrier = this.host.carrier?.();

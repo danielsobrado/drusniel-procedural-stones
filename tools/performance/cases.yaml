@@ -7,6 +7,8 @@ frames: { warmup: 12, counted: 40, rounds: 3, leastValid: 0.5 }
 loop: { seconds: 6, swing: 0.35 }
 # Cold starts of each scene, and how often a session goes back to each one.
 opening: { starts: 5, revisits: 2 }
+# A run is inconclusive when the processor gets this many times slower than at its best during the run.
+busiest: 1.5
 # Longest waits in milliseconds: for a scene to settle, for the time of one frame, and for anything else on the page.
 waits: { settleMs: 300000, queryMs: 2000, pageMs: 900000 }
 # Seconds that a walk lasts, and a frame that counts as a hitch, in milliseconds.

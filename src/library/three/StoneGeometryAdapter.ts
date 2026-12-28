@@ -35,6 +35,26 @@ export function veinAttribute({ origin, solid }: Pick<PartMaterial, 'origin' | '
   return new THREE.BufferAttribute(Float32Array.from({ length: vertexCount * 4 }, (_, at) => place[at % 4]), 4);
 }
 
+/** What the body of a geometry is in the vein field: 2 for rock, 3 for solid ore; nothing when it has no place there. */
+export function veinKind(geometry: THREE.BufferGeometry): number | undefined {
+  const vein = geometry.getAttribute('vein') as THREE.BufferAttribute | undefined;
+  return vein && Math.floor(vein.getW(0));
+}
+
+/** Tell the shader which faces are fresh. It reads that beside the kind of the body; see `StoneOreShader`. */
+export function markFresh(geometry: THREE.BufferGeometry, fresh: Float32Array): void {
+  geometry.setAttribute('fresh', new THREE.BufferAttribute(fresh, 1));
+  const place = geometry.getAttribute('vein') as THREE.BufferAttribute | undefined;
+  const values = new Float32Array(fresh.length * 4);
+  for (let vertex = 0; vertex < fresh.length; vertex += 1) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      values[vertex * 4 + axis] = place?.getComponent(vertex, axis) ?? 0;
+    }
+    values[vertex * 4 + 3] = Math.floor(place?.getW(vertex) ?? 1) + Math.min(1, Math.max(0, fresh[vertex])) * 0.5;
+  }
+  geometry.setAttribute('vein', new THREE.BufferAttribute(values, 4));
+}
+
 /** Map a mesh and its surface data onto the geometry attributes the stone material reads. */
 export function createStoneAssetGeometry(asset: {
   readonly mesh: StoneMeshData;
@@ -48,12 +68,12 @@ export function createStoneAssetGeometry(asset: {
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(surface.colors, 3));
-  geometry.setAttribute('stoneEdge', new THREE.BufferAttribute(mesh.wears, 1));
+  const bluff = measureBluff(mesh.positions, mesh.normals, mesh.indices);
+  geometry.setAttribute('stoneEdge', new THREE.BufferAttribute(Float32Array.from({ length: bluff.length * 2 }, (_, at) => (at % 2 === 0 ? mesh.wears : bluff)[at >> 1]), 2));
   geometry.setAttribute('stoneWet', new THREE.BufferAttribute(surface.wetness, 1));
   geometry.setAttribute('stoneBedding', new THREE.BufferAttribute(surface.bedding, 1));
   geometry.setAttribute('stoneWeathering', new THREE.BufferAttribute(surface.weathering, 1));
   geometry.setAttribute('stoneMoss', new THREE.BufferAttribute(surface.moss, 1));
-  geometry.setAttribute('stoneBluff', new THREE.BufferAttribute(measureBluff(mesh.positions, mesh.normals, mesh.indices), 1));
   geometry.setAttribute('stoneLichen', new THREE.BufferAttribute(surface.lichen, 1));
   geometry.setAttribute('stoneGrowthSeed', new THREE.BufferAttribute(surface.growthSeed, 1));
   geometry.setAttribute(
@@ -65,14 +85,14 @@ export function createStoneAssetGeometry(asset: {
   if (mesh.ice !== undefined) {
     geometry.setAttribute('ice', new THREE.BufferAttribute(mesh.ice, 2));
   }
-  if (asset.fresh !== undefined) {
-    geometry.setAttribute('fresh', new THREE.BufferAttribute(asset.fresh, 1));
-  }
   if (asset.occlusion !== undefined) {
     geometry.setAttribute('stoneOcclusion', new THREE.BufferAttribute(asset.occlusion, 1));
   }
   if (material !== undefined) {
     geometry.setAttribute('vein', veinAttribute(material, mesh.positions.length / 3));
+  }
+  if (asset.fresh !== undefined) {
+    markFresh(geometry, asset.fresh);
   }
   return finalizeGeometry(geometry, mesh.indices);
 }

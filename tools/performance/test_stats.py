@@ -1,6 +1,6 @@
 """python -m unittest discover tools/performance"""
 import unittest
-from stats import compare, conclusive, nearest_rank, summarise, summarise_loop
+from stats import busy, compare, conclusive, nearest_rank, summarise, summarise_loop
 
 
 def rounds(*gpu, lost=()):
@@ -44,6 +44,11 @@ class Statistics(unittest.TestCase):
         self.assertEqual([found['frames'], found['hitches'], found['interval']['p95'], found['shadowRenders'], found['scale']['least']], [3, 1, 30, 2, 0.5])
         self.assertEqual([found['gpu']['p95'], found['gpuSamples'], found['buffers']], [None, 0, ['100x50', '50x25']])
         self.assertIsNone(summarise_loop({'columns': columns, 'frames': []}, 25))
+
+    def test_a_busy_processor_is_told_from_the_best_of_the_run(self):
+        calm, slow = {'before': 100, 'after': 140}, {'before': 110, 'after': 160}
+        self.assertEqual(busy([calm, slow], 1.5), [(slow, 100)])
+        self.assertEqual(busy([], 1.5), [])
 
     def test_a_change_must_exceed_the_spread(self):
         run = lambda gpu, spread: {'gpu': gpu, 'spread': spread}

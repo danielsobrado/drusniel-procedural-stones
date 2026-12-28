@@ -44,9 +44,12 @@ function broken(): MineLedger {
 describe('rock from the stage', () => {
   it('looks the same once it is a solid', () => {
     const again = stageGeometry(made.solid, made.look);
-    for (const name of ['position', 'normal', 'color', 'stoneMoss', 'stoneWet', 'stoneLichen', 'stoneEdge', 'stoneWeathering', 'stoneGrowthPosition', 'stoneGrowthSeed', 'stoneBedding', 'stoneMossColor', 'stoneOcclusion']) {
+    for (const name of ['position', 'normal', 'color', 'stoneMoss', 'stoneWet', 'stoneLichen', 'stoneWeathering', 'stoneGrowthPosition', 'stoneGrowthSeed', 'stoneBedding', 'stoneMossColor', 'stoneOcclusion']) {
       expect(Array.from(again.getAttribute(name).array), name).toEqual(Array.from(stage.geometry.getAttribute(name).array));
     }
+    const wear = ({ geometry }: { readonly geometry: THREE.BufferGeometry }): number[] =>
+      Array.from({ length: geometry.getAttribute('stoneEdge').count }, (_, vertex) => geometry.getAttribute('stoneEdge').getX(vertex));
+    expect(wear({ geometry: again })).toEqual(wear(stage));
   });
 
   it('scales with its mesh', () => {

@@ -64,3 +64,9 @@ def compare(before, after):
     change, noise = after['gpu'] - before['gpu'], max(before['spread'], after['spread'])
     verdict = 'within the spread' if abs(change) <= noise else 'faster' if change < 0 else 'slower'
     return {'change': change, 'share': change / before['gpu'], 'noise': noise, 'verdict': verdict}
+
+
+def busy(speeds, most):
+    """Browsers whose fixed piece of work took over `most` times as long as at its best in the run, each with that best."""
+    usual = min((one[at] for one in speeds for at in ('before', 'after')), default=0)
+    return [(one, usual) for one in speeds if max(one['before'], one['after']) > most * usual]

@@ -17,10 +17,11 @@ export interface StoneOre {
 }
 
 export const STONE_ORE_VERTEX_COMMON = `
-/** Place of the rock in the vein field, and what the body is: 2 rock, 3 ore through and through. Geometry without it reads 1, no ore. */
+/**
+ * Place of the rock in the vein field, and what the body is: 2 rock, 3 ore through and through. Geometry without it reads 1, no ore.
+ * Half of how fresh the face is, from 0 on the weathered skin to 1, is added to that, as a program has room for 16 attributes.
+ */
 attribute vec4 vein;
-/** 0 on the weathered skin, 1 on a fresh face. */
-attribute float fresh;
 varying vec4 vOrePoint;
 varying vec3 vOreEye;
 varying vec3 vOreNormal;
@@ -30,10 +31,10 @@ varying float vOreFresh;
 export const STONE_ORE_VERTEX = `
 {
   float oreScale = length(modelMatrix[0].xyz);
-  vOrePoint = vec4(position * oreScale + vein.xyz, vein.w - 1.0);
+  vOrePoint = vec4(position * oreScale + vein.xyz, floor(vein.w) - 1.0);
   vOreEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz * oreScale - position * oreScale;
   vOreNormal = objectNormal;
-  vOreFresh = fresh;
+  vOreFresh = fract(vein.w) * 2.0;
 }
 `;
 

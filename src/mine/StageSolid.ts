@@ -1,3 +1,4 @@
+import { markFresh } from '../library/three/StoneGeometryAdapter';
 import * as THREE from 'three';
 import { MINING_CONFIG, miningLook } from '../config/miningConfig';
 import type { CrackField } from '../mining/crackField';
@@ -30,7 +31,10 @@ function stream(geometry: THREE.BufferGeometry, name: string, size: number, scal
   if (found === undefined) {
     return new Float32Array(count * size);
   }
-  return Float32Array.from(found.array, (value) => value * scale);
+  // An attribute may carry more than is asked for.
+  return found.itemSize === size
+    ? Float32Array.from(found.array, (value) => value * scale)
+    : Float32Array.from({ length: count * size }, (_, at) => found.getComponent(Math.floor(at / size), at % size) * scale);
 }
 
 /**
@@ -88,6 +92,10 @@ export function solidFromStage(stone: THREE.Mesh, material: string, seed: number
       return attribute === undefined ? [] : [[name, Array.from({ length: attribute.itemSize }, (_, axis) => attribute.getComponent(0, axis))]];
     })
   );
+  if (constants.vein !== undefined) {
+    // How fresh the first vertex is, which is told beside the kind, is its own.
+    constants.vein[3] = Math.floor(constants.vein[3]);
+  }
   const baked = geometry.getAttribute('stoneOcclusion') as THREE.BufferAttribute | undefined;
   return {
     solid: { mesh, material, seed, generation: 0, ...(baked && { occlusion: Float32Array.from(baked.array) }) },
@@ -229,7 +237,6 @@ export function stageGeometry(
   set('stoneMoss', moss, 1);
   set('stoneLichen', lichen, 1);
   set('stoneGrowthPosition', mesh.scanGains ?? new Float32Array(count * 3), 3);
-  set('fresh', fresh, 1);
   if (mesh.ice !== undefined || solid.material === ICE) {
     set('ice', mesh.ice ?? Float32Array.from({ length: count * 2 }, (_, at) => (at % 2 === 0 ? 0 : fresh[at >> 1])), 2);
   }
@@ -237,6 +244,7 @@ export function stageGeometry(
   for (const [name, values] of Object.entries(look.constants)) {
     set(name, Float32Array.from({ length: count * values.length }, (_, at) => values[at % values.length]), values.length);
   }
+  markFresh(geometry, fresh);
   if (cracks !== undefined) {
     set('crack', Float32Array.from({ length: count * 2 }, (_, at) => (at % 2 === 0 ? cracks.distance : cracks.arrival)[at >> 1]), 2);
   }

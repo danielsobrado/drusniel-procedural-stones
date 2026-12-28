@@ -1,3 +1,4 @@
+import { veinKind } from '../library/three/StoneGeometryAdapter';
 import * as THREE from 'three';
 import type { CliffMine, RockBuilder } from '../library/three/RockBuilder';
 import type { Obstacle } from '../mining/BreakAnimator';
@@ -32,7 +33,7 @@ const FAR = 1;
 /** Ends the names of obstacles that mining has made. */
 export const CUT = ':cut';
 
-const isGrown = ({ geometry }: THREE.Mesh): boolean => (geometry.getAttribute('vein') as THREE.BufferAttribute | undefined)?.getW(0) === 3;
+const isGrown = ({ geometry }: THREE.Mesh): boolean => veinKind(geometry) === 3;
 
 /** A formation on stage that chunks are taken out of. The stage's own geometry stays whole and is put back in the end. */
 export class CliffFace {

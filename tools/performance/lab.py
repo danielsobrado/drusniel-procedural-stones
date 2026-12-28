@@ -18,7 +18,7 @@ Four things are measured, and never mixed:
 import argparse, base64, hashlib, json, pathlib, platform, shutil, subprocess, sys, time
 import yaml
 from playwright.sync_api import Error, sync_playwright
-from stats import compare, conclusive, median, summarise, summarise_loop, valid
+from stats import busy, compare, conclusive, median, summarise, summarise_loop, valid
 
 HERE = pathlib.Path(__file__).parent
 OUT = HERE.parent.parent / 'docs' / 'performance'
@@ -39,6 +39,15 @@ def machine():
     return {
         'os': platform.platform(), 'cpu': platform.processor(), 'power': next((word for word in power.split() if word.count('-') == 4), None),
         'nvidia': said('nvidia-smi', '--query-gpu=name,driver_version', '--format=csv,noheader') or None}
+
+def speed():
+    """Milliseconds that a fixed piece of work takes; it grows when something else keeps the processor busy."""
+    took = []
+    for _ in range(3):
+        started = time.perf_counter()
+        sum(value * value for value in range(1_500_000))
+        took.append((time.perf_counter() - started) * 1000)
+    return round(median(took), 1)
 
 def save(path, picture):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -146,10 +155,11 @@ def main():
     results = {
         'label': given.label, 'commit': said('git', 'rev-parse', '--short', 'HEAD'), 'dirty': said('git', 'status', '--porcelain', '--', '../../src', '../../config', '.') != '', 'when': time.strftime('%Y-%m-%d'),
         'machine': machine(), 'card': '', 'browser': '', 'headless': given.headless, 'flags': given.arg, 'settings': {key: cases[key] for key in ('frames', 'walk', 'loop', 'opening', 'waits')},
-        'scenes': {}, 'loops': [], 'walks': [], 'opens': [], 'problems': []}
+        'scenes': {}, 'loops': [], 'walks': [], 'opens': [], 'speeds': [], 'problems': []}
 
     with sync_playwright() as playwright:
         def lab(scene, view, act):
+            before = speed()
             size = cases['views'][view]
             browser = playwright.chromium.launch(channel=given.channel or None, headless=given.headless, args=['--ignore-gpu-blocklist', '--disable-gpu-shader-disk-cache', *given.arg])
             try:
@@ -171,6 +181,7 @@ def main():
                 print(scene, view, 'failed:', str(error)[:200], flush=True)
             finally:
                 browser.close()
+                results['speeds'].append({'scene': scene, 'before': before, 'after': speed()})
             report(folder, results)
 
         def opened(page, scene, start, ready=None):
@@ -229,6 +240,8 @@ def main():
                         opened(page, scene, 'again' if scene in seen else 'first in a session', None)
                         seen.add(scene)
             lab(' and '.join(given.revisits), given.views[0], act)
+    for one, usual in busy(results['speeds'], cases['busiest']):
+        results['problems'].append((one['scene'], f'The processor was busy with something else: a fixed piece of work took {one["before"]} ms before and {one["after"]} ms after, and {usual} ms at best'))
     asked = len(given.views) * len(given.qualities)
     for scene in given.scenes:
         if len(results['scenes'].get(scene, [])) < asked:
