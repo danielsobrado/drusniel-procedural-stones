@@ -24,6 +24,7 @@ export async function buildPack(state: ProjectState, choice: ExportChoice, name:
     const reply = await new Promise<PackReply>((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<PackReply>) => resolve(data);
       worker.onerror = ({ message }) => reject(new Error(message || 'The pack could not be baked.'));
+      worker.onmessageerror = () => reject(new Error('The baked pack could not be read.'));
       worker.postMessage(request);
     });
     if ('error' in reply) {

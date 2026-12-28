@@ -60,3 +60,11 @@ export function groundKey({ floor }: ProjectState): string {
   const shore = floor.water > 0 && [floor.water, floor.waterBearing, floor.waterStart];
   return JSON.stringify([floor.relief, floor.berm, floor.bermWidth, floor.apronWidth, drift, scoop, shore]);
 }
+
+/**
+ * Identity of an exported model. The whole project counts, so that nothing a model
+ * shows can be left out: every level, its look, pictures by their content, and the ground.
+ */
+export function modelKeyOf(state: ProjectState, choice: unknown): string {
+  return JSON.stringify([state, choice]);
+}

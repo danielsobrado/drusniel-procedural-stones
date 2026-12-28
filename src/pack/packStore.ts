@@ -36,6 +36,7 @@ function bakeIn(worker: Worker, recipe: unknown, options: PackOptions): Promise<
     const settle = (finish: () => void): void => {
       worker.removeEventListener('message', answered);
       worker.removeEventListener('error', failed);
+      worker.removeEventListener('messageerror', unreadable);
       finish();
     };
     const answered = ({ data }: MessageEvent<PackReply>): void => {
@@ -44,9 +45,15 @@ function bakeIn(worker: Worker, recipe: unknown, options: PackOptions): Promise<
       }
     };
     const failed = ({ message }: ErrorEvent): void => settle(() => reject(new Error(message || 'The pack worker failed.')));
+    const unreadable = (): void => settle(() => reject(new Error('The answer of the pack worker could not be read.')));
     worker.addEventListener('message', answered);
     worker.addEventListener('error', failed);
-    worker.postMessage({ id, recipe, options } satisfies PackRequest);
+    worker.addEventListener('messageerror', unreadable);
+    try {
+      worker.postMessage({ id, recipe, options } satisfies PackRequest);
+    } catch (error) {
+      settle(() => reject(error instanceof Error ? error : new Error(String(error))));
+    }
   });
 }
 

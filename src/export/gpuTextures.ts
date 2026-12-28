@@ -30,12 +30,21 @@ function pack(job: Omit<KtxJob, 'id'>): Promise<Uint8Array<ArrayBuffer>> {
         }
       }
     }, { signal });
-    packing.addEventListener('error', () => {
+    const failed = (): void => {
       listeners.abort();
-      worker = null;
+      if (worker === packing) {
+        worker = null;
+      }
       reject(new Error('GPU textures could not be made on this device. Choose another texture format.'));
-    }, { signal });
-    packing.postMessage({ ...job, id } satisfies KtxJob);
+    };
+    packing.addEventListener('error', failed, { signal });
+    packing.addEventListener('messageerror', failed, { signal });
+    try {
+      packing.postMessage({ ...job, id } satisfies KtxJob);
+    } catch (error) {
+      listeners.abort();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
   });
 }
 

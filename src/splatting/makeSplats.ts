@@ -122,7 +122,16 @@ function runWorker(request: SplatRequest, moved: Transferable[], signal: AbortSi
       done();
       reject(new Error(message || 'The splats could not be made.'));
     });
-    worker.postMessage(request, moved);
+    worker.addEventListener('messageerror', () => {
+      done();
+      reject(new Error('The finished splats could not be read.'));
+    });
+    try {
+      worker.postMessage(request, moved);
+    } catch (error) {
+      done();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
   });
 }
 

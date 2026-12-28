@@ -86,6 +86,29 @@ describe('rock packs', () => {
     expect((await requestRockPack(recipe, { store: broken })).length).toBe(data.length);
   });
 
+  it('leaves no listeners on a worker that fails, and can ask it again', async () => {
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    const emit = (type: string, event: unknown): void => [...(listeners.get(type) ?? [])].forEach((listener) => listener(event));
+    let act: (id: number) => void = () => { throw new Error('could not be cloned'); };
+    const worker = {
+      addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, (listeners.get(type) ?? new Set()).add(listener)),
+      removeEventListener: (type: string, listener: (event: unknown) => void) => listeners.get(type)?.delete(listener),
+      postMessage: ({ id }: { id: number }) => act(id)
+    } as unknown as Worker;
+    const left = (): number => [...listeners.values()].reduce((sum, { size }) => sum + size, 0);
+    await expect(requestRockPack(recipe, { worker })).rejects.toThrow('could not be cloned');
+    expect(left()).toBe(0);
+    act = () => emit('messageerror', {});
+    await expect(requestRockPack(recipe, { worker })).rejects.toThrow('could not be read');
+    expect(left()).toBe(0);
+    act = () => emit('error', { message: 'crashed' });
+    await expect(requestRockPack(recipe, { worker })).rejects.toThrow('crashed');
+    expect(left()).toBe(0);
+    act = (id) => emit('message', { data: { id, pack: data } });
+    expect(await requestRockPack(recipe, { worker })).toBe(data);
+    expect(left()).toBe(0);
+  });
+
   it('refuses other files, and rocks it cannot hold', async () => {
     await expect(loadRockPack(new Uint8Array(64))).rejects.toThrow();
     await expect(bakeRockPack(createRockRecipe('blue-tunnel'))).rejects.toThrow('cannot be packed');

@@ -6,6 +6,8 @@ interface Task extends WorkerRequest {
   readonly here: boolean;
   readonly done: (result: never) => void;
   readonly failed: (error: Error) => void;
+  /** Nobody waits for it any more. */
+  readonly dropped?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export class PreviewBuilder {
       this.worker = new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' });
       this.worker.addEventListener('message', ({ data }: MessageEvent<WorkerReply>) => this.finish(data));
       this.worker.addEventListener('error', () => this.abandonWorker());
+      this.worker.addEventListener('messageerror', () => this.abandonWorker());
     } catch {
       this.worker = null;
     }
@@ -47,7 +50,7 @@ export class PreviewBuilder {
   public cancel(): void {
     this.waiting = null;
     if (this.running !== null) {
-      this.running = { ...this.running, done: () => undefined, failed: () => undefined };
+      this.running = { ...this.running, done: () => undefined, failed: () => undefined, dropped: true };
     }
   }
 
@@ -61,30 +64,58 @@ export class PreviewBuilder {
     if (this.worker === null || here) {
       void this.runHere(kind, job);
     } else {
-      this.worker.postMessage({ kind, job } satisfies WorkerRequest);
+      try {
+        this.worker.postMessage({ kind, job } satisfies WorkerRequest);
+      } catch {
+        // What cannot be sent can still be built here.
+        this.running = { ...this.running, here: true };
+        void this.runHere(kind, job);
+      }
     }
   }
 
   private finish(reply: WorkerReply): void {
     const task = this.running;
     this.running = null;
-    if (task !== null) {
-      if ('error' in reply) {
-        task.failed(new Error(reply.error));
-      } else {
-        task.done(reply.result as never);
+    try {
+      if (task !== null) {
+        this.settle(task, reply);
       }
+    } finally {
+      // Whatever a listener does, the next request gets its turn.
+      this.advance();
     }
-    this.advance();
+  }
+
+  private settle({ done, failed }: Task, reply: WorkerReply): void {
+    if ('error' in reply) {
+      failed(new Error(reply.error));
+      return;
+    }
+    try {
+      done(reply.result as never);
+    } catch (error) {
+      failed(error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   /** Browsers and hosts that refuse workers still get a preview, on this thread. */
   private abandonWorker(): void {
-    this.worker?.terminate();
-    this.worker = null;
-    if (this.running !== null) {
-      void this.runHere(this.running.kind, this.running.job);
+    if (this.worker === null) {
+      return;
     }
+    this.worker.terminate();
+    this.worker = null;
+    if (this.running === null || this.running.here) {
+      return;
+    }
+    if (this.running.dropped) {
+      this.running = null;
+      this.advance();
+      return;
+    }
+    this.running = { ...this.running, here: true };
+    void this.runHere(this.running.kind, this.running.job);
   }
 
   private async runHere(kind: JobKind, job: PreviewJob): Promise<void> {

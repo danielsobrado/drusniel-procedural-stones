@@ -26,6 +26,10 @@ export function loadMeshTools(): Promise<MeshTools> {
     await Promise.all([encoder.ready, simplifier.ready]);
     return { encoder, simplifier };
   });
+  // A later try starts again.
+  loading.catch(() => {
+    loading = null;
+  });
   return loading;
 }
 

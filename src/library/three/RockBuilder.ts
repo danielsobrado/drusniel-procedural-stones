@@ -122,7 +122,12 @@ export class RockBuilder {
         return;
       }
       this.jobs.set(request.id, { request, finish, reject });
-      this.worker.postMessage(request);
+      try {
+        this.worker.postMessage(request);
+      } catch (error) {
+        this.jobs.delete(request.id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 

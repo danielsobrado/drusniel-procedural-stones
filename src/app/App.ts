@@ -1,4 +1,4 @@
-import { LevelStore, type BuiltLevels } from '../preview/LevelStore';
+import { LevelsSuperseded, LevelStore, type BuiltLevels } from '../preview/LevelStore';
 import { LevelView, type LevelChoice, type ShownLevel } from '../engine/LevelView';
 import { LevelBar } from '../ui/LevelBar';
 import { ExportDialog, type ExportChoice } from '../ui/ExportDialog';
@@ -80,7 +80,7 @@ import { createOutlineMaterial, OUTLINE_NAME } from '../engine/OutlineMaterial';
 import { isPhysicalStyle } from '../world/stones/StoneLayerShader';
 import type { WalkabilityReport } from '../walk/Walkability';
 import { PreviewBuilder } from '../preview/PreviewBuilder';
-import { geometryKey, groundKey } from '../preview/previewKey';
+import { geometryKey, groundKey, modelKeyOf } from '../preview/previewKey';
 import { WALK_REACH } from '../preview/previewJobs';
 import { unpackGeometry, unpackMesh, type CoursePacket, type PreviewPacket } from '../preview/PreviewPacket';
 import type { StonePreset } from '../stones/presets';
@@ -222,6 +222,8 @@ export class App {
   private readonly presetMenu: PresetMenu;
   private readonly carving: CarveSession;
   private readonly levels = new LevelStore();
+  /** Trial meshes of a fit, which must not take the levels on stage away. */
+  private readonly trials = new LevelStore();
   private readonly levelView: LevelView;
   private readonly levelBar: LevelBar;
   private readonly exportDialog: ExportDialog;
@@ -841,6 +843,9 @@ export class App {
     const images = imagesOf(state.material?.own ?? {});
     if (images.length > 0) {
       await MATERIAL_IMAGES.load(images);
+      if (turn !== this.stagings) {
+        return null;
+      }
       this.tellMissing(MATERIAL_IMAGES.missing(images));
     }
     const material = this.materialFor(state);
@@ -850,7 +855,7 @@ export class App {
       MATERIAL_IMAGES.ready(),
       this.renderer.skyReady(state.surface.sky)
     ]);
-    if (this.shown === null || material !== this.material) {
+    if (turn === this.stagings && (this.shown === null || material !== this.material)) {
       await this.renderer.precompile(stones, material, state.surface).catch((error: unknown) => {
         console.error('The look could not be compiled ahead of time.', error);
       });
@@ -2053,6 +2058,9 @@ export class App {
         }
       })
       .catch((error: unknown) => {
+        if (error instanceof LevelsSuperseded) {
+          return;
+        }
         console.error(error);
         this.leaveLevels();
         this.shell.toast('The levels could not be built.', 'error');
@@ -2097,7 +2105,7 @@ export class App {
     this.shell.setBusy(true);
     try {
       for (let attempt = 0; attempt < FIT_ATTEMPTS; attempt += 1) {
-        const { levels } = await this.levels.build({ ...state, levels: [{ detail, reach: 0 }] });
+        const { levels } = await this.trials.build({ ...state, levels: [{ detail, reach: 0 }] });
         const ratio = Math.sqrt(target / levels[0].triangles);
         if (Math.abs(ratio - 1) < FIT_TOLERANCE) {
           break;
@@ -2110,7 +2118,12 @@ export class App {
           detail: snapToRange((level.detail * detail) / present, range)
         }));
       });
+      this.trials.clear();
     } catch (error) {
+      // A newer fit has taken over.
+      if (error instanceof LevelsSuperseded) {
+        return;
+      }
       console.error(error);
       this.shell.toast('The mesh could not be fitted.', 'error');
     } finally {
@@ -2131,8 +2144,12 @@ export class App {
         this.renderer.cave.shown
       );
     } catch (error) {
-      console.error(error);
       this.exportDialog.close();
+      if (error instanceof LevelsSuperseded) {
+        this.shell.toast('The scene changed while it was being prepared. Export it again.', 'error');
+        return;
+      }
+      console.error(error);
       this.shell.toast('The levels could not be built.', 'error');
     }
   }
@@ -2150,6 +2167,14 @@ export class App {
           }
         },
         (error: unknown) => {
+          // Of a model that is no longer asked for, nothing needs to be said.
+          if (this.model?.made !== wanted) {
+            return;
+          }
+          this.model = null;
+          if (error instanceof LevelsSuperseded) {
+            return;
+          }
           console.error(error);
           this.shell.toast(error instanceof Error ? error.message : 'The model could not be measured.', 'error');
         }
@@ -2160,11 +2185,15 @@ export class App {
   /** The model of a choice; what was measured is what gets saved. */
   private modelFor(choice: ExportChoice): Promise<Model> {
     const { state } = this.state;
-    const key = JSON.stringify([this.sceneKey(state, false), state.surface, state.floor, state.stages, state.walk.maxSlope, choice]);
+    const key = modelKeyOf(state, choice);
     if (this.model?.key !== key) {
       const { cave, floor } = this.renderer;
-      const made = choice.pack ? buildPack(state, choice, this.exportName(state)) : this.levels.build(state).then(({ levels, size }) =>
-        buildModel(
+      const made = choice.pack ? buildPack(state, choice, this.exportName(state)) : this.levels.build(state).then(({ levels, size }) => {
+        // Ground, trees and trails are taken from the stage, which must still hold the same scene.
+        if (modelKeyOf(this.state.state, choice) !== key) {
+          throw new LevelsSuperseded();
+        }
+        return buildModel(
           {
             levels, size, name: this.exportName(state), radius: this.shown?.packet.bounds.radius ?? 1, maxSlope: state.walk.maxSlope,
             cave: cave.shown ? cave : undefined, ground: (reach) => floor.exportMesh(reach),
@@ -2172,8 +2201,8 @@ export class App {
             trees: () => treeNodes(this.renderer.plants, this.exportName(state)), ...this.exportSkin(state)
           },
           choice
-        )
-      );
+        );
+      });
       this.model = { key, made };
     }
     return this.model.made;
@@ -2183,8 +2212,9 @@ export class App {
     const { state } = this.state;
     window.clearTimeout(this.measuring);
     this.exportDialog.setWorking(true);
+    const wanted = this.modelFor(choice);
     try {
-      const { files } = await this.modelFor(choice);
+      const { files } = await wanted;
       if (files.length === 1) {
         downloadBlob(new Blob([files[0].data], { type: GLB_TYPE }), files[0].name);
       } else {
@@ -2196,10 +2226,16 @@ export class App {
       this.exportDialog.close();
       this.shell.toast(choice.pack ? 'Rock pack exported.' : 'Model exported. Growth shading is baked as vertex colour.');
     } catch (error) {
-      console.error(error);
-      this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');
+      if (error instanceof LevelsSuperseded) {
+        this.shell.toast('The scene changed before the model was ready. Export it again.', 'error');
+      } else {
+        console.error(error);
+        this.shell.toast(error instanceof Error ? error.message : 'GLB export failed.', 'error');
+      }
     } finally {
-      this.model = null;
+      if (this.model?.made === wanted) {
+        this.model = null;
+      }
       this.exportDialog.setWorking(false);
     }
   }

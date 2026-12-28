@@ -6,7 +6,7 @@ import { createStarterProject } from '../src/app/StarterProject';
 import { INTERFACE_CONFIG } from '../src/config/interfaceConfig';
 import { FrameGovernor, type GovernorSettings } from '../src/engine/FrameGovernor';
 import { PreviewBuilder } from '../src/preview/PreviewBuilder';
-import { geometryKey, groundKey } from '../src/preview/previewKey';
+import { geometryKey, groundKey, modelKeyOf } from '../src/preview/previewKey';
 import { runJob, type PreviewJob } from '../src/preview/previewJobs';
 import { unpackMesh } from '../src/preview/PreviewPacket';
 import { encodeSculpt } from '../src/sculpt/SculptCodec';
@@ -44,6 +44,22 @@ describe('preview keys', () => {
     expect(keyWith((state) => setParam(state, 'shape', 'heightScale', 1.5))).not.toBe(geometryKey(plain, 1));
     expect(keyWith((state) => { state.paletteKey = 'basalt'; })).not.toBe(geometryKey(plain, 1));
     expect(groundKey(project('meadow-boulder', (state) => { state.floor.berm = 0.3; }))).not.toBe(groundKey(plain));
+  });
+});
+
+describe('model keys', () => {
+  const plain = project('meadow-boulder');
+  const choice = { levels: [0, 1], simplify: '0' };
+  const changed = (change: (state: ProjectState) => void): string => modelKeyOf(project('meadow-boulder', change), choice);
+
+  it('change with any level, texture, look or choice', () => {
+    const key = modelKeyOf(plain, choice);
+    expect(modelKeyOf(project('meadow-boulder'), choice)).toBe(key);
+    expect(changed((state) => { state.levels[1] = { ...state.levels[1], detail: state.levels[1].detail * 0.9 }; })).not.toBe(key);
+    expect(changed((state) => { state.levels[1] = { ...state.levels[1], reach: state.levels[1].reach + 1 }; })).not.toBe(key);
+    expect(modelKeyOf({ ...plain, textureKey: 'another' as ProjectState['textureKey'] }, choice)).not.toBe(key);
+    expect(changed((state) => { state.floor.berm += 0.1; })).not.toBe(key);
+    expect(modelKeyOf(plain, { ...choice, levels: [0] })).not.toBe(key);
   });
 });
 
@@ -96,6 +112,91 @@ describe('preview jobs', () => {
       sent.shift()?.({ data: { result: {} } });
     }
     expect(done).toEqual(['first', 'third']);
+    expect(builder.busy).toBe(false);
+  });
+});
+
+describe('a preview worker that fails', () => {
+  type Listener = (event: { data?: unknown }) => void;
+  class FakeWorker {
+    public static latest: FakeWorker;
+    public readonly sent: unknown[] = [];
+    public refuse = false;
+    public terminated = 0;
+    private readonly listeners = new Map<string, Listener>();
+
+    public constructor() {
+      FakeWorker.latest = this;
+    }
+
+    public addEventListener(type: string, listener: Listener): void {
+      this.listeners.set(type, listener);
+    }
+
+    public postMessage(message: unknown): void {
+      if (this.refuse) {
+        throw new Error('could not be cloned');
+      }
+      this.sent.push(message);
+    }
+
+    public terminate(): void {
+      this.terminated += 1;
+    }
+
+    public emit(type: string, data?: unknown): void {
+      this.listeners.get(type)?.({ data });
+    }
+  }
+  const start = (): { builder: PreviewBuilder; worker: FakeWorker } => {
+    vi.stubGlobal('Worker', FakeWorker);
+    const builder = new PreviewBuilder();
+    vi.unstubAllGlobals();
+    return { builder, worker: FakeWorker.latest };
+  };
+  const ask = (builder: PreviewBuilder): Promise<unknown> =>
+    new Promise((resolve, reject) => builder.request('preview', job(project('meadow-boulder')), resolve, reject));
+
+  it('builds here what cannot be sent, and keeps the worker for the next request', async () => {
+    const { builder, worker } = start();
+    worker.refuse = true;
+    expect(await ask(builder)).toHaveProperty('meshes');
+    expect(builder.busy).toBe(false);
+    worker.refuse = false;
+    const next = ask(builder);
+    expect(worker.sent).toHaveLength(1);
+    worker.emit('message', { result: 'sent' });
+    expect(await next).toBe('sent');
+  });
+
+  it.each(['error', 'messageerror'])('builds once on this thread after %s', async (type) => {
+    const { builder, worker } = start();
+    const done = vi.fn();
+    const result = ask(builder).then(done);
+    worker.emit(type);
+    worker.emit(type);
+    await result;
+    expect([done.mock.calls.length, worker.terminated, builder.busy]).toEqual([1, 1, false]);
+  });
+
+  it('does not build a dropped scene again', () => {
+    const { builder, worker } = start();
+    builder.request('preview', job(createDefaultProject()), () => undefined, () => undefined);
+    builder.cancel();
+    worker.emit('error');
+    expect(builder.busy).toBe(false);
+  });
+
+  it('gives the waiting request its turn when a listener throws', () => {
+    const { builder, worker } = start();
+    const failed = vi.fn();
+    const later = vi.fn();
+    builder.request('preview', job(createDefaultProject()), () => { throw new Error('unpack'); }, failed);
+    builder.request('preview', job(createDefaultProject()), later, () => undefined);
+    worker.emit('message', { result: {} });
+    worker.emit('message', { result: {} });
+    expect(failed).toHaveBeenCalledOnce();
+    expect(later).toHaveBeenCalledOnce();
     expect(builder.busy).toBe(false);
   });
 });

@@ -11,6 +11,10 @@ export function loadSimplifier(): Promise<Simplifier> {
     await simplifier.ready;
     return simplifier;
   });
+  // A later try starts again.
+  loading.catch(() => {
+    loading = null;
+  });
   return loading;
 }
 
