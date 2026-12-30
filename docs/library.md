@@ -718,7 +718,7 @@ Return textures that repeat, with `SRGBColorSpace` for `-color` maps and `NoColo
 `-arm` packs occlusion, roughness and height. If any of a scan's three maps is undefined, the made
 surface is used.
 
-The code is MIT. It includes parts of three-mesh-bvh, also MIT; see
+The code is CC BY-NC-ND 4.0. It includes parts of three-mesh-bvh, which is MIT; see
 `package-dist/THIRD_PARTY_LICENSES.txt`.
 
 ## Disposal

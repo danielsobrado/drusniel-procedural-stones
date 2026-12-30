@@ -372,4 +372,4 @@ Export GLB keeps vertex colours and bakes the scanned texture. Drawn cracks, vei
 
 ## Licences
 
-The library is MIT. The Lab and its assets are covered separately: see [LICENSE-LAB.md](LICENSE-LAB.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The library is CC BY-NC-ND 4.0. The Lab and its assets are covered separately: see [LICENSE-LAB.md](LICENSE-LAB.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

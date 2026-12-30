@@ -17,7 +17,7 @@ here are based on CC0 1.0 Universal scans, which require no attribution.
 `granite`, `bedded-limestone`, `bedded-sandstone`, `slate-cliff`,
 `umbral-basalt` and `ice` are baked from the recipes of
 [drusniel-procedural-textures](https://github.com/danielsobrado/drusniel-procedural-textures)
-(Apache-2.0).
+(CC BY-NC-ND 4.0).
 
 ## Grounds
 
@@ -25,7 +25,7 @@ here are based on CC0 1.0 Universal scans, which require no attribution.
 
 - `gravel`, `river-pebbles`, `soil`, `mud`, `sand`, `leaf-litter`,
   `needle-litter`, `snow`, `moss`: baked from drusniel-procedural-textures
-  (Apache-2.0).
+  (CC BY-NC-ND 4.0).
 - `mossy-cobbles`, `old-cobbles`, `monastery-flags`, `slate-flags`, `dry-earth`:
   CC0 scans from [Poly Haven](https://polyhaven.com), copied from
   drusniel-world-builder. Height and occlusion were derived from their normals.

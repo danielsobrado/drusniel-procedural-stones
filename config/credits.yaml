@@ -54,7 +54,7 @@ scans:
 # No attribution required, listed with thanks.
 others:
   - { label: Rock and ground scans, by: Poly Haven and ambientCG, licence: CC0 }
-  - { label: Baked rock and ground surfaces, by: drusniel-procedural-textures, licence: Apache-2.0 }
+  - { label: Baked rock and ground surfaces, by: drusniel-procedural-textures, licence: CC BY-NC-ND 4.0 }
   - { label: Skies, by: Poly Haven, licence: CC0 }
   - { label: Walking knight, by: Kay Lousberg (KayKit Adventurers), licence: CC0 }
   - { label: three.js and three-mesh-bvh, by: their contributors, licence: MIT }
