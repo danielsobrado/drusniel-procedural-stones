@@ -26,6 +26,8 @@ export interface PackRequestOptions extends PackOptions {
   readonly store?: PackStore;
   /** A worker running `@drusniel/procedural-stone/pack-worker`; without one, the calling thread bakes. */
   readonly worker?: Worker;
+  /** Stops the waiting. A bake that has begun runs to its end, and what it gives is still stored. */
+  readonly signal?: AbortSignal;
 }
 
 let count = 0;
@@ -57,15 +59,32 @@ function bakeIn(worker: Worker, recipe: unknown, options: PackOptions): Promise<
   });
 }
 
+/** The promise's answer, or the signal's reason as soon as it is given. */
+function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) {
+    return promise;
+  }
+  return new Promise((resolve, reject) => {
+    const stop = (): void => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
 /** The pack of a recipe: from the store when it is there, or else baked and stored. */
-export async function requestRockPack(recipe: unknown, { store, worker, ...options }: PackRequestOptions = {}): Promise<Uint8Array> {
+export async function requestRockPack(recipe: unknown, { store, worker, signal, ...options }: PackRequestOptions = {}): Promise<Uint8Array> {
+  signal?.throwIfAborted();
   const key = await rockPackKey(recipe, options);
   // A store that fails must not keep a rock from being drawn.
   const kept = await store?.get(key).catch(() => undefined);
+  signal?.throwIfAborted();
   if (kept !== undefined) {
     return kept;
   }
-  const pack = worker === undefined ? await bakeRockPack(recipe, options) : await bakeIn(worker, recipe, options);
-  await store?.put(key, pack).catch(() => undefined);
-  return pack;
+  const baking = async (): Promise<Uint8Array> => {
+    const pack = worker === undefined ? await bakeRockPack(recipe, options) : await bakeIn(worker, recipe, options);
+    await store?.put(key, pack).catch(() => undefined);
+    return pack;
+  };
+  return unlessAborted(baking(), signal);
 }

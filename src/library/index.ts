@@ -78,6 +78,8 @@ export {
 } from '../world/stones/formation/FormationMesh';
 export { FRACTURED_ROCK_IDS, type FracturedRockId } from '../config/fracturedRockConfig';
 export type { RockTextureKey } from '../config/rockTextureConfig';
+/** Changes when the code or the configuration that generates rocks does, and not with every release. For the keys of a cache. */
+export { GENERATOR_VERSION } from './generatorVersion';
 export { decodePiece, type PieceGeometry, type PieceSet } from '../world/stones/pieces/PieceGeometry';
 export type { PathSettings } from '../settlement/PathSettings';
 export type { HomeLight, HomePlan } from '../settlement/homes';

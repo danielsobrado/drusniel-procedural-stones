@@ -68,3 +68,6 @@ for (const { source, output } of CONFIGURATIONS) {
     await writeFile(resolve(repositoryRoot, output), expected, 'utf8');
   }
 }
+
+// Last, for it covers the files written above.
+await import('./generate-version.mjs');

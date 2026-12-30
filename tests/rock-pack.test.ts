@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PACK_CONFIG } from '../src/config/packConfig';
 import { measureGlb } from '../src/export/measureGlb';
-import { generateRockLevels, normalizeRockRecipe } from '../src/library';
+import { GENERATOR_VERSION, generateRockLevels, normalizeRockRecipe } from '../src/library';
 import { createRockRecipe } from '../src/library/presets';
 import { createPackedRock, createRockMaterial, loadRockPack, RockField, type RockPack } from '../src/library/three';
 import { createRockNodeMaterial } from '../src/library/webgpu';
@@ -18,6 +18,10 @@ beforeAll(async () => {
   pack = await loadRockPack(data);
 });
 
+afterEach(() => {
+  vi.doUnmock('../src/config/generatorVersion.generated');
+});
+
 const memoryStore = (): PackStore & { readonly kept: Map<string, Uint8Array> } => {
   const kept = new Map<string, Uint8Array>();
   return { kept, get: async (key) => kept.get(key), put: async (key, pack) => void kept.set(key, pack) };
@@ -30,6 +34,14 @@ describe('rock packs', () => {
     expect(await rockPackKey({ ...recipe, seed: recipe.seed + 1 })).not.toBe(await rockPackKey(recipe));
     expect(await rockPackKey(recipe, { simplify: 0.04 })).not.toBe(await rockPackKey(recipe));
     expect(await rockPackKey(recipe, PACK_CONFIG.defaults)).toBe(await rockPackKey(recipe));
+  });
+
+  it('gives another key once the generators have changed', async () => {
+    expect(GENERATOR_VERSION).toMatch(/^[0-9a-f]{16}$/);
+    vi.resetModules();
+    vi.doMock('../src/config/generatorVersion.generated', () => ({ GENERATOR_VERSION: 'another' }));
+    const changed = await import('../src/pack/packKey');
+    expect(await changed.rockPackKey(recipe)).not.toBe(await rockPackKey(recipe));
   });
 
   it('bakes the same bytes each time', async () => {
@@ -107,6 +119,27 @@ describe('rock packs', () => {
     act = (id) => emit('message', { data: { id, pack: data } });
     expect(await requestRockPack(recipe, { worker })).toBe(data);
     expect(left()).toBe(0);
+  });
+
+  it('stops waiting when it is told to, and still stores what was being baked', async () => {
+    const store = memoryStore();
+    let answer = (): void => undefined;
+    const listeners = new Map<string, (event: unknown) => void>();
+    const worker = {
+      addEventListener: (type: string, listener: (event: unknown) => void) => listeners.set(type, listener),
+      removeEventListener: (type: string) => listeners.delete(type),
+      postMessage: ({ id }: { id: number }) => { answer = () => listeners.get('message')?.({ data: { id, pack: data } }); }
+    } as unknown as Worker;
+    await expect(requestRockPack(recipe, { store, worker, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(listeners.size).toBe(0);
+    const control = new AbortController();
+    const asked = requestRockPack(recipe, { store, worker, signal: control.signal });
+    await vi.waitFor(() => expect(listeners.size).toBe(3));
+    control.abort();
+    await expect(asked).rejects.toMatchObject({ name: 'AbortError' });
+    answer();
+    await vi.waitFor(() => expect(store.kept.size).toBe(1));
+    expect(await requestRockPack(recipe, { store, signal: new AbortController().signal })).toBe(data);
   });
 
   it('refuses other files, and rocks it cannot hold', async () => {

@@ -37,7 +37,14 @@ const bytes = await requestRockPack(recipe, { worker, store: browserPackStore() 
 ```
 
 A `PackStore` has `get(key)` and `put(key, data)`, so a cache of your own fits in as well. `rockPackKey(recipe, options)` gives the key without
-baking. Outside meshes and detail pieces are handed to `bakeRockPack` separately and are not part of the key.
+baking; it changes with the recipe, the options and `GENERATOR_VERSION`, which names the code that generates and bakes. Outside meshes and detail pieces are handed to `bakeRockPack` separately and are not part of the key.
+
+A `signal` stops the waiting: the request rejects with its reason, an `AbortError` unless you give another. A bake that has begun
+cannot be stopped; it runs to its end and its pack is still stored.
+
+`browserPackStore()` never deletes anything. After an update of this library that changes `GENERATOR_VERSION`, every pack is baked again under a new key and the old ones stay in the
+browser until you call `caches.delete(name)`, with the name you gave the store. Put `GENERATOR_VERSION` in that name to know which ones are old, or use a
+`PackStore` with a limit of its own.
 
 ## Draw with WebGLRenderer
 
@@ -82,7 +89,7 @@ A host with a material of its own finds the attributes `color` (alpha is occlusi
 ## In drusniel-world-builder
 
 - `pack.levels[n].parts` are ordinary geometries with a matrix, so they go into its own batches and `HLOD`; use `error` for the screen-space choice.
-- Use `pack.info.key` as the source part of a derived-data cache key; it changes with the recipe, the options and the pack version.
+- Use `pack.info.key` as the source part of a derived-data cache key; it changes with the recipe, the options, the generators and the pack version.
 - `pack.collision` can stand in for the generated collision proxy.
 - Hand in KTX2 scans with `NamedTextures`, by the paths that `UrlTextures` would ask for, such as `textures/rocks/basalt-color.webp`.
 - Its three.js version, 0.187, is newer than the 0.185 this is tested with.

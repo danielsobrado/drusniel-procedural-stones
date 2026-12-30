@@ -1,3 +1,4 @@
+import { GENERATOR_VERSION } from '../config/generatorVersion.generated';
 import { PACK_CONFIG } from '../config/packConfig';
 import { normalizeRockRecipe } from '../library/RockRecipe';
 
@@ -25,9 +26,9 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** Name for everything a pack comes from, to look it up by before it is baked. */
+/** Name for everything a pack comes from, the code that bakes it included, to look it up by before it is baked. */
 export async function rockPackKey(recipe: unknown, options: PackOptions = {}): Promise<string> {
-  const text = canonical([PACK_CONFIG.version, normalizeRockRecipe(recipe), { ...PACK_CONFIG.defaults, ...options }]);
+  const text = canonical([PACK_CONFIG.version, GENERATOR_VERSION, normalizeRockRecipe(recipe), { ...PACK_CONFIG.defaults, ...options }]);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest).subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
