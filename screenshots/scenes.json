@@ -1,0 +1,17 @@
+{
+  "azure-lake": { "shows": "A crystal cave with a lake", "shot": {"preset": "azure-lake"} },
+  "amethyst-hollow": { "shows": "A hall of amethyst", "shot": {"preset": "amethyst-hollow"} },
+  "giant-beams": { "shows": "Great beams of selenite", "shot": {"preset": "giant-beams"} },
+  "blue-tunnel": { "shows": "A tunnel melted through a glacier", "shot": {"preset": "blue-tunnel"} },
+  "pillared-ice-hall": { "shows": "An ice hall with pillars", "shot": {"preset": "pillared-ice-hall"} },
+  "snowy-ice-hall": { "shows": "An ice hall where snow has blown in", "shot": {"preset": "snowy-ice-hall"} },
+  "high-country": { "shows": "Alpine rock under snow", "shot": {"preset": "high-country"} },
+  "winter-camp": { "shows": "A camp in the snow", "shot": {"preset": "winter-camp"} },
+  "glacier-field": { "shows": "A field of glacier ice", "shot": {"preset": "glacier-field"} },
+  "red-basin": { "shows": "Banded desert sandstone", "shot": {"preset": "red-basin"} },
+  "wind-arches": { "shows": "Arches cut by the wind", "shot": {"preset": "wind-arches"} },
+  "moss-terrace": { "shows": "Mossy highland terraces", "shot": {"preset": "moss-terrace"} },
+  "hero-cliff": { "shows": "A great cliff", "shot": {"preset": "hero-cliff"} },
+  "basalt-columns": { "shows": "Columns of basalt", "shot": {"preset": "basalt-columns"} },
+  "mountain-hamlet": { "shows": "Homes beside a mountain trail", "shot": {"preset": "mountain-hamlet"} }
+}

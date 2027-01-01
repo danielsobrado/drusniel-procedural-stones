@@ -108,8 +108,7 @@ async function runInterleavedWebGPU(rounds: number, frames: number, warmup: numb
 
   const renderer = new WebGPURenderer({
     antialias: true,
-    powerPreference: 'high-performance',
-    trackTimestamp: true
+    powerPreference: 'high-performance'
   });
   await renderer.init();
   renderer.info.autoReset = false;
@@ -190,7 +189,6 @@ async function runInterleavedWebGPU(rounds: number, frames: number, warmup: numb
         for (let i = 0; i < warmup; i++) {
           renderer.info.reset();
           renderer.render(scene, camera);
-          if (hasTimestamp) await renderer.resolveTimestampsAsync('render');
           await syncGPU();
         }
         const gpus: number[] = [];
@@ -199,12 +197,13 @@ async function runInterleavedWebGPU(rounds: number, frames: number, warmup: numb
         let calls = 0;
         for (let i = 0; i < frames; i++) {
           renderer.info.reset();
+          const timer = hasTimestamp ? renderer.backend.beginTimer() : null;
           const t0 = performance.now();
           renderer.render(scene, camera);
           const tCpu = performance.now();
           tris = renderer.info.render.triangles;
           calls = renderer.info.render.drawCalls;
-          const g = hasTimestamp ? ((await renderer.resolveTimestampsAsync('render')) ?? 0) : 0;
+          const g = timer ? ((await renderer.backend.endTimer(timer))?.delta ?? 0) : 0;
           await syncGPU();
           gpus.push(g);
           cpus.push(tCpu - t0);
@@ -466,7 +465,7 @@ async function runSingleColdCompile(presetId: string, api: 'webgl2' | 'webgpu') 
   } else {
     const rawAdapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     const card = rawAdapter?.info ? `${rawAdapter.info.vendor} (${rawAdapter.info.architecture})` : 'unknown';
-    const renderer = new WebGPURenderer({ antialias: true, powerPreference: 'high-performance', trackTimestamp: true });
+    const renderer = new WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
     await renderer.init();
     renderer.setPixelRatio(1);
     renderer.setSize(1280, 720, false);

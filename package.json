@@ -63,6 +63,7 @@
     "./worker": "./package-dist/worker.js"
   },
   "scripts": {
+    "screenshots": "node scripts/screenshots.mjs",
     "generate:config": "node scripts/generate-lab-config.mjs",
     "check:config": "node scripts/generate-lab-config.mjs --check",
     "dev": "npm run generate:config && vite",
@@ -94,12 +95,12 @@
   "devDependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@sparkjsdev/spark": "^2.4.0",
-    "@types/three": "0.185.4",
+    "@types/three": "0.188.0",
     "gh-pages": "^6.3.0",
     "ktx2-encoder": "^0.6.0",
     "meshoptimizer": "^1.3.0",
     "sharp": "^0.35.6",
-    "three": "0.185.1",
+    "three": "0.188.0",
     "three-mesh-bvh": "^0.10.1",
     "typescript": "7.0.2",
     "vite": "8.2.1",
