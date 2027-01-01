@@ -199,6 +199,37 @@
       ],
       "ember": 0.05
     },
+    "glacier": {
+      "label": "Glacier ice",
+      "habit": "point",
+      "absorb": [
+        5,
+        1.25,
+        0.34
+      ],
+      "zone": 0.15,
+      "milk": 0.35,
+      "veils": 0.9,
+      "body": [
+        0.46,
+        0.76,
+        0.92
+      ],
+      "bend": 1.42,
+      "glow": [
+        0.03,
+        0.4,
+        1
+      ],
+      "ember": 0.16,
+      "core": 0.5,
+      "breaks": 0.55,
+      "crown": [
+        0.3,
+        0.85,
+        1
+      ]
+    },
     "emerald": {
       "label": "Emerald",
       "habit": "column",

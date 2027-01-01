@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CRYSTAL_CONFIG, USUAL_CRYSTAL, type CrystalSpecies } from '../config/crystalConfig';
 import type { CaveLook } from '../config/caveConfig';
 import type { Crystal } from '../world/cave/CaveCrystals';
-import { crystalForms, MOST_FACES, type CrystalForm } from '../world/crystal/CrystalForm';
+import { crystalParts } from '../library/crystals';
+import { MOST_FACES, type CrystalForm } from '../world/crystal/CrystalForm';
 import { CRYSTAL_FRAGMENT, CRYSTAL_VERTEX, MOTE_FRAGMENT, MOTE_VERTEX } from './crystalShader';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -141,15 +142,9 @@ export class CrystalView {
       mesh.dispose();
     }
     this.habits.forEach((name, species) => {
-      const forms = crystalForms(CRYSTAL_CONFIG.habits[name]);
-      forms.forEach((form, index) => {
-        const own = this.crystals.filter((one) => one.species === species && Math.min(forms.length - 1, Math.floor(one.own * forms.length)) === index)
-          .sort((a, b) => b.length - a.length);
-        if (own.length === 0) {
-          return;
-        }
+      crystalParts(this.crystals.filter((one) => one.species === species), name).forEach(({ form, crystals: own, forms }) => {
         const geometry = geometryOf(form);
-        geometry.setAttribute('crystal', new THREE.InstancedBufferAttribute(Float32Array.from(own.flatMap((one) => [species, (one.own * forms.length) % 1, one.length, one.lamp ?? 0])), 4));
+        geometry.setAttribute('crystal', new THREE.InstancedBufferAttribute(Float32Array.from(own.flatMap((one) => [species, (one.own * forms) % 1, one.length, one.lamp ?? 0])), 4));
         const faces = Array.from({ length: MOST_FACES }, (_, face) => (form.planes[face] === undefined ? NO_FACE : new THREE.Vector4(...form.planes[face])));
         const material = new THREE.ShaderMaterial({
           defines: this.defines, vertexShader: CRYSTAL_VERTEX, fragmentShader: CRYSTAL_FRAGMENT, uniforms: { ...this.light, ...this.look, uFaces: { value: faces } }

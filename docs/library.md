@@ -661,7 +661,8 @@ closes its far end. Crystals grow in caves of ice as well.
 | `caveLamps`, `caveLampMix` | clusters that light the way, and the share of them that are of the second species |
 
 `setLook` names the two species (`crystal`, `second`), their `glow`, their inner `flaws` and the drifting `motes`.
-Species: `amethyst`, `quartz`, `rose`, `citrine`, `smoky`, `selenite`, `emerald`, `ruby`, `fluorite`, `azure`, `dusk`;
+Species: `amethyst`, `quartz`, `rose`, `citrine`, `smoky`, `selenite`, `emerald`, `glacier`, `ruby`, `fluorite`,
+`azure`, `indigo`, `dusk`;
 `config/crystals.yaml` holds how each is shaped, how it swallows light and what it gives off.
 Presets: `azure-lake`, `amethyst-hollow`, `giant-beams`, `dusk-warren`.
 
@@ -677,6 +678,30 @@ to end. `cave.lamps` lists the brightest spots (`at`, `species`, `power`) for ho
 
 A ray is followed through every crystal in the shader, so they need no transparency sorting and no picture of the
 scene behind them. What a crystal shows of its surroundings is the coarse light of the cave, not other crystals.
+
+### Crystals in a place of your own
+
+Clusters grow on any surface that a distance field describes, and have a material for `WebGPURenderer`. The host keeps
+its own light: it says what falls on a face and what lies in a direction.
+
+```ts
+import { crystalParts, crystalSpecies, growCluster, SurfaceProbe } from '@drusniel/procedural-stone';
+import { createCrystalGeometry, createCrystalNodeMaterial } from '@drusniel/procedural-stone/webgpu';
+
+// Metres to the surface: positive in the open, negative in the solid.
+const probe = new SurfaceProbe((x, y, z) => grid.sample(x, y, z));
+const crystals = growCluster(probe, { at: [4, 0.2, -3], out: [0, 1, 0], main: 1.6 }, { seed: 7, crowd: 1 });
+
+for (const part of crystalParts(crystals, crystalSpecies('glacier').habit)) {
+  const material = createCrystalNodeMaterial(part, { species: 'glacier', light: { fall: (normal) => …, around: (direction) => … } });
+  scene.add(new THREE.Mesh(createCrystalGeometry(part), material));
+}
+```
+
+Put the clusters of a whole place in one `crystalParts`: it makes one draw for each form of the habit, seven at most.
+The geometry uses three vertex buffers; attributes of your own, such as light baked for each crystal, go on it as
+instanced attributes in the order of `part.crystals`. `bounces` (1 to 3) is how often a ray turns back inside, and sets
+the cost. `growCluster` takes a last argument that says where a crystal would stand in somebody's way.
 
 ## Workers
 

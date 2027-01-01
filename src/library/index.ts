@@ -91,3 +91,16 @@ export type { StoneStage, StoneStageKind } from '../stones/StoneStages';
 export type { StoneSurfaceData } from '../stones/StoneSurface';
 export { STONE_STYLES, type StoneStyle } from '../world/stones/StoneStyle';
 export type { CaveScene } from '../world/cave/CaveFormation';
+export {
+  CRYSTAL_SPECIES_IDS,
+  crystalParts,
+  crystalSpecies,
+  growCluster,
+  SurfaceProbe,
+  type ClusterOptions,
+  type ClusterSite,
+  type Crystal,
+  type CrystalForm,
+  type CrystalPart,
+  type CrystalSpecies
+} from './crystals';
