@@ -14,6 +14,7 @@ const entrypoints = [
   resolve(declarationsRoot, 'splats/index.d.ts'),
   resolve(declarationsRoot, 'library/three/index.d.ts'),
   resolve(declarationsRoot, 'library/webgpu/index.d.ts'),
+  resolve(declarationsRoot, 'library/webgpu/mining/index.d.ts'),
   resolve(declarationsRoot, 'pack/index.d.ts')
 ];
 const specifierPattern = /(?:from\s+|import\s*\()(['"])([^'"]+)\1/g;
