@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
-import { Color, MeshStandardNodeMaterial, Vector4 } from 'three/webgpu';
+import { Color, Vector4, type MeshStandardNodeMaterial } from 'three/webgpu';
 import {
   attribute, cameraPosition, clamp, float, fwidth, length, mix, normalGeometry, normalize, normalViewGeometry, normalWorldGeometry, positionGeometry,
-  positionView, positionWorld, property, uniform, varying, vec3
+  positionView, positionWorld, uniform, varying, vec3
 } from 'three/tsl';
 import { LAB_CONFIG } from '../../config/labConfig';
 import { LOOKS_CONFIG } from '../../config/looksConfig';
@@ -15,6 +15,7 @@ import { rockSurface } from '../three/rockMaterial';
 import { coverOre, layOre } from './oreLayer';
 import type { Float, RockFace, RockSite, Vec3 } from './rockFace';
 import { groundColor, layDust, layGround, layGrowth, layIce, layJoints, layPaint, layPatina, layScan, laySnow, layVeins, layWater, type GroundUniforms } from './rockLayers';
+import { RockStandardMaterial } from './RockStandardMaterial';
 import { leanByHeight, turnBetween } from './stoneNodes';
 
 export interface RockNodeMaterialOptions {
@@ -28,21 +29,6 @@ export interface RockNodeMaterialOptions {
 function unshare(span: keyof typeof PACK_CONFIG.spans, share: Float): Float {
   const [from, to] = PACK_CONFIG.spans[span];
   return share.mul(to - from).add(from);
-}
-
-/** What the standard material keeps its reflections in, by name; three's own types leave one of them out. */
-const REFLECTIONS = [property('color', 'SpecularColor'), property('color', 'SpecularColorBlended'), property('float', 'SpecularF90')] as const;
-
-/** Dry stone barely mirrors the sky, and moss not at all; water, ice and ore do. */
-class RockNodeMaterial extends MeshStandardNodeMaterial {
-  public matte: Float = float(1);
-
-  public override setupSpecular(): void {
-    super.setupSpecular();
-    for (const reflection of REFLECTIONS) {
-      reflection.assign(reflection.mul(this.matte));
-    }
-  }
 }
 
 /**
@@ -136,7 +122,7 @@ export function createRockNodeMaterial(recipe: unknown, { textures, ground }: Ro
   if (snow) laySnow(face, site, snow);
   if (ore) coverOre(face);
 
-  const material = new RockNodeMaterial();
+  const material = new RockStandardMaterial();
   material.name = 'rock-pack';
   material.flatShading = look === 'lowpoly';
   const wet = site.wet;

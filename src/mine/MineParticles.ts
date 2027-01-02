@@ -21,82 +21,6 @@ const STONE_SLIDE = 0.35;
 const CHIP_BOUNCE = 0.28;
 const CHIP_REST = 0.35;
 
-const PUFF_VERTEX = `
-attribute vec4 puffPlace;
-attribute vec4 puffLook;
-attribute vec3 puffColor;
-varying vec2 vUv;
-varying vec4 vLook;
-varying vec3 vColor;
-varying vec3 vSide;
-void main() {
-  vUv = position.xy;
-  vLook = puffLook;
-  vColor = puffColor;
-  float c = cos(puffLook.y);
-  float s = sin(puffLook.y);
-  vec2 turned = vec2(c * position.x - s * position.y, s * position.x + c * position.y);
-  vSide = vec3(turned, 0.0);
-  vec4 eye = viewMatrix * vec4(puffPlace.xyz, 1.0);
-  eye.xy += turned * puffPlace.w;
-  gl_Position = projectionMatrix * eye;
-}`;
-
-const PUFF_FRAGMENT = `
-uniform vec3 uSunView;
-uniform vec3 uSunLight;
-uniform vec3 uSkyLight;
-varying vec2 vUv;
-varying vec4 vLook;
-varying vec3 vColor;
-varying vec3 vSide;
-float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float noise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-void main() {
-  float away = length(vUv);
-  vec2 p = vUv * 1.7 + vLook.z * 40.0;
-  float cloud = noise(p + vLook.w * 0.4) * 0.5 + noise(p * 2.3 - vLook.w * 0.3) * 0.3 + noise(p * 5.1) * 0.2;
-  // The rim frays as the puff thins out.
-  float body = smoothstep(1.0, 0.15, away + (cloud - 0.5) * 0.9);
-  float alpha = body * smoothstep(0.12, 0.62, cloud + body * 0.35) * vLook.x;
-  if (alpha < 0.004) discard;
-  vec3 facing = normalize(vec3(vSide.xy + (cloud - 0.5) * 0.7, sqrt(max(0.0, 1.0 - away * away)) + 0.25));
-  float lit = clamp(dot(facing, uSunView) * 0.5 + 0.5, 0.0, 1.0);
-  gl_FragColor = vec4(vColor * (uSkyLight * (0.65 + 0.35 * cloud) + uSunLight * lit * lit), alpha);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
-const SPARK_VERTEX = `
-attribute vec4 sparkHead;
-attribute vec3 sparkTail;
-varying vec2 vUv;
-varying float vHeat;
-void main() {
-  vUv = position.xy;
-  vHeat = sparkHead.w;
-  vec4 head = viewMatrix * vec4(sparkHead.xyz, 1.0);
-  vec4 tail = viewMatrix * vec4(sparkTail, 1.0);
-  vec2 along = head.xy - tail.xy;
-  float reach = length(along);
-  vec2 way = reach > 0.0001 ? along / reach : vec2(1.0, 0.0);
-  float wide = 0.0011 * max(1.0, -head.z * 0.55);
-  vec4 eye = mix(tail, head, position.x * 0.5 + 0.5);
-  eye.xy += vec2(-way.y, way.x) * position.y * wide + way * position.x * wide;
-  gl_Position = projectionMatrix * eye;
-}`;
-
-const SPARK_FRAGMENT = `
-varying vec2 vUv;
-varying float vHeat;
-void main() {
-  float glow = (1.0 - vUv.y * vUv.y) * (0.25 + 0.75 * (vUv.x * 0.5 + 0.5));
-  gl_FragColor = vec4(mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.85, 0.55), vHeat) * glow * min(1.0, vHeat * 2.5) * 2.2, 1.0);
-}`;
-
 interface Flying {
   life: number;
   span: number;
@@ -194,6 +118,14 @@ interface Stone {
   wait: number;
 }
 
+/** How dust and sparks are drawn, which each renderer does in its own way. */
+export interface ParticleLooks {
+  readonly puff: THREE.Material;
+  readonly spark: THREE.Material;
+  /** Light on the dust: the way to the sun as the camera sees it, and what sun and sky give. */
+  readonly light: { readonly sunView: THREE.Vector3; readonly sun: THREE.Color; readonly sky: THREE.Color };
+}
+
 export interface Spray {
   readonly at: THREE.Vector3;
   /** Way that most of it flies. */
@@ -209,34 +141,22 @@ export class MineParticles {
   private readonly puffs: Pool<Puff>;
   private readonly chips: Pool<Chip>;
   private readonly sparks: Pool<Flying>;
-  private readonly puffMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly puffMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>;
   private readonly chipMesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly sparkMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly sparkMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>;
   private readonly stones: Stone[];
   private readonly stoneMeshes: readonly THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[];
   private nextStone = 0;
   private readonly sun = new THREE.Vector3(0, 1, 0);
-  private readonly scratch = { matrix: new THREE.Matrix4(), size: new THREE.Vector3(), turn: new THREE.Quaternion(), color: new THREE.Color(), way: new THREE.Vector3() };
+  private readonly scratch = { matrix: new THREE.Matrix4(), size: new THREE.Vector3(), turn: new THREE.Quaternion(), color: new THREE.Color(), way: new THREE.Vector3(), eye: new THREE.Vector3() };
 
-  public constructor({ chips, puffs, sparks, stones }: MiningBudget, private readonly heightAt: (x: number, z: number) => number) {
+  public constructor({ chips, puffs, sparks, stones }: MiningBudget, private readonly heightAt: (x: number, z: number) => number, private readonly looks: ParticleLooks) {
     const flying = (): Flying => ({ life: 0, span: 1, at: new THREE.Vector3(), speed: new THREE.Vector3() });
     this.puffs = new Pool<Puff>(puffs, () => ({ ...flying(), size: 0, grow: 0, alpha: 0, turn: 0, whirl: 0, look: 0, color: [1, 1, 1] }));
     this.chips = new Pool<Chip>(chips, () => ({ ...flying(), size: 0, rest: false, turn: new THREE.Quaternion(), axis: new THREE.Vector3(), whirl: 0, color: [1, 1, 1] }));
     this.sparks = new Pool<Flying>(sparks, flying);
-    this.puffMesh = new THREE.Mesh(
-      quads(puffs, { puffPlace: 4, puffLook: 4, puffColor: 3 }),
-      new THREE.ShaderMaterial({
-        vertexShader: PUFF_VERTEX,
-        fragmentShader: PUFF_FRAGMENT,
-        transparent: true,
-        depthWrite: false,
-        uniforms: { uSunView: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() } }
-      })
-    );
-    this.sparkMesh = new THREE.Mesh(
-      quads(sparks, { sparkHead: 4, sparkTail: 3 }),
-      new THREE.ShaderMaterial({ vertexShader: SPARK_VERTEX, fragmentShader: SPARK_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
-    );
+    this.puffMesh = new THREE.Mesh(quads(puffs, { puffPlace: 4, puffLook: 4, puffColor: 3 }), looks.puff);
+    this.sparkMesh = new THREE.Mesh(quads(sparks, { sparkHead: 4, sparkTail: 3 }), looks.spark);
     this.chipMesh = new THREE.InstancedMesh(chipGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), chips);
     this.chipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.chipMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(chips * 3).fill(1), 3);
@@ -268,16 +188,23 @@ export class MineParticles {
 
   /** Light the dust by the sun and sky of the scene. */
   public light(scene: THREE.Scene): void {
-    const { uSunLight, uSkyLight } = this.puffMesh.material.uniforms;
-    const sky = (uSkyLight.value as THREE.Color).setScalar(scene.environment === null ? 0 : scene.environmentIntensity * 0.42);
+    const { sun, sky } = this.looks.light;
+    sky.setScalar(scene.environment === null ? 0 : scene.environmentIntensity * 0.42);
     for (const light of scene.children) {
       if (light instanceof THREE.DirectionalLight) {
         this.sun.copy(light.position).sub(light.target.position).normalize();
-        (uSunLight.value as THREE.Color).copy(light.color).multiplyScalar(light.intensity / Math.PI);
+        sun.copy(light.color).multiplyScalar(light.intensity / Math.PI);
       } else if (light instanceof THREE.HemisphereLight) {
         sky.add(this.scratch.color.copy(light.color).lerp(light.groundColor, 0.4).multiplyScalar(light.intensity / Math.PI));
       }
     }
+  }
+
+  /** Light the dust by hand: the way to the sun in the world, and the light of sun and sky. */
+  public lightBy(toSun: THREE.Vector3, sun: THREE.Color, sky: THREE.Color): void {
+    this.sun.copy(toSun).normalize();
+    this.looks.light.sun.copy(sun);
+    this.looks.light.sky.copy(sky);
   }
 
   private send(speed: THREE.Vector3, { out, speed: fast, spread }: Spray): void {
@@ -404,7 +331,7 @@ export class MineParticles {
   }
 
   private advanceDust(elapsed: number, camera: THREE.Camera): void {
-    const { geometry, material } = this.puffMesh;
+    const { geometry } = this.puffMesh;
     const [place, look, color] = ['puffPlace', 'puffLook', 'puffColor'].map((name) => geometry.getAttribute(name) as THREE.InstancedBufferAttribute);
     const drag = DUST_DRAG ** elapsed;
     const shown: Puff[] = [];
@@ -423,7 +350,7 @@ export class MineParticles {
       }
     }
     // Far puffs first, as they are seen through the near ones.
-    const eye = camera.position;
+    const eye = this.group.worldToLocal(this.scratch.eye.setFromMatrixPosition(camera.matrixWorld));
     shown.sort((a, b) => b.at.distanceToSquared(eye) - a.at.distanceToSquared(eye));
     shown.forEach((puff, index) => {
       const age = 1 - puff.life / puff.span;
@@ -436,7 +363,7 @@ export class MineParticles {
     for (const attribute of [place, look, color]) {
       attribute.needsUpdate = shown.length > 0;
     }
-    (material.uniforms.uSunView.value as THREE.Vector3).copy(this.sun).transformDirection(camera.matrixWorldInverse);
+    this.looks.light.sunView.copy(this.sun).transformDirection(camera.matrixWorldInverse);
   }
 
   private advanceChips(elapsed: number): void {

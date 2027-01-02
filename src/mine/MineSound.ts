@@ -36,11 +36,15 @@ export class MineSound {
   private context: AudioContext | null = null;
   private master!: GainNode;
   private room!: GainNode;
+  private last!: AudioNode;
   private noise!: AudioBuffer;
   private steady: Steady | null = null;
   private volume = MINING_CONFIG.sound.volume.default;
   private muted = false;
   private voices = 0;
+
+  /** `output` joins the sounds to the host's own, in its context; without it they go straight to the speakers. */
+  public constructor(private readonly output?: AudioNode) {}
 
   /** Browsers allow sound only from a tap or a key, so this is called from one. */
   public wake(): void {
@@ -48,7 +52,7 @@ export class MineSound {
       return;
     }
     if (this.context === null) {
-      this.context = new AudioContext();
+      this.context = (this.output?.context as AudioContext | undefined) ?? new AudioContext();
       this.build(this.context);
     }
     if (this.context.state === 'suspended') {
@@ -86,7 +90,8 @@ export class MineSound {
     span.gain.value = 1 / LOUDEST;
     const round = context.createWaveShaper();
     round.curve = Float32Array.from({ length: 2049 }, (_, at) => Math.tanh((at / 1024 - 1) * LOUDEST) * 0.98);
-    this.master.connect(makeup).connect(squeeze).connect(span).connect(round).connect(context.destination);
+    this.master.connect(makeup).connect(squeeze).connect(span).connect(round).connect(this.output ?? context.destination);
+    this.last = round;
     this.noise = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let at = 0; at < samples.length; at += 1) {
@@ -359,7 +364,11 @@ export class MineSound {
 
   public dispose(): void {
     this.stop();
-    void this.context?.close();
+    if (this.output === undefined) {
+      void this.context?.close();
+    } else if (this.context !== null) {
+      this.last.disconnect();
+    }
     this.context = null;
   }
 }

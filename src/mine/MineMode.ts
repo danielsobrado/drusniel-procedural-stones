@@ -19,6 +19,7 @@ import type { BrokenRock } from './MineExport';
 import { counted, MineLedger, pieceKey, type Worth } from './MineLedger';
 import { MineMaterial } from './MineMaterial';
 import { MineParticles, type Spray } from './MineParticles';
+import { createParticleLooks } from './particleShaders';
 import { isCliffSized, measureRock } from './mineObstacle';
 import type { MineSettings } from './MineSettings';
 import type { MineSound } from './MineSound';
@@ -242,7 +243,7 @@ export class MineMode {
     this.group.name = 'mining';
     this.group.matrixAutoUpdate = false;
     stage.stones.forEach((source, index) => this.survey(source, String(index)));
-    this.particles = new MineParticles(stage.budget, (x, z) => stage.heightAt(x, z));
+    this.particles = new MineParticles(stage.budget, (x, z) => stage.heightAt(x, z), createParticleLooks());
     this.particles.light(stage.scene);
     this.tool.choose(settings.tool);
     stage.scene.add(this.group, this.particles.group, this.tool.group);

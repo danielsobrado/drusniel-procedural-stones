@@ -18,6 +18,7 @@ Procedural Stone Lab
         +-- ./presets    the Lab's presets as recipes
         +-- ./collision  merged triangles, places to stand
         +-- ./mining     blows, cracks and solid pieces of broken rock
+        +-- ./mining/webgpu   mining on a stage of the host: cracks, ore, broken faces, dust, sound, tools
         +-- ./splats     splat files, and splats of a surface
         +-- ./three      objects, materials, levels of detail, moss
         +-- ./worker     geometry off the main thread
@@ -430,6 +431,34 @@ A break takes from 50 to a few hundred milliseconds. Ask for it at the first blo
 const { shards, cracks } = await builder.break(solid, damage); // a RockBuilder, see below
 const result = strikeRock(solid, damage, strike, shards);
 ```
+
+### Mining the rocks of a host
+
+Rock that this library did not make breaks as well, and `./mining/webgpu` draws it under `WebGPURenderer`:
+
+```ts
+import { normalizeMaterial, solidFromMesh, veinOrigin } from '@drusniel/procedural-stone/mining';
+import { createMinedGeometry, createMinedNodeMaterial, MinedState } from '@drusniel/procedural-stone/mining/webgpu';
+
+// Metres, y up, closed, or open only at the foot. Welded vertices, or the pieces get hard edges on their skin.
+const solid = solidFromMesh({ positions, normals, indices, colors }, { material: 'copper', seed });
+const settings = normalizeMaterial({ key: 'copper', amount: 0.6 });
+const material = createMinedNodeMaterial({ material: settings, skin: ({ point, color }) => ({ color: mySkin(point, color) }) });
+
+const rock = new Mesh(createMinedGeometry({ ...solid, ...cracks }, { cracks }), material); // cracks of a RockBuilder
+rock.userData.mined = new MinedState(veinOrigin(settings, seed, [{ positions, scale: 1 }]));
+rock.userData.mined.setCracks(cracks.reach, breadth);
+rock.userData.mined.mark(pointOfTheBlow, 0.1);
+```
+
+- One material serves all rocks of a kind. What differs between them is the `MinedState` in `userData.mined`, which the pieces share.
+- `overlay: true` draws only ore, cracks and bruises, see-through elsewhere, over a rock that the host goes on drawing itself.
+- `colors` are linear and travel with the skin on to the pieces; broken faces take their look from `config/materials.yaml`.
+- A piece is drawn at its place in the whole rock: put `shard.origin` off in its matrix, `pose * translate(-origin)`.
+- `MineParticles` with `createParticleNodeLooks()` gives dust, chips, sparks and small stones, `MineSound` the sounds (into a node of
+  your own audio graph, if you pass one), `ToolSwing` the swing of a tool and `createToolModel` its model. `MINING_CONFIG` and
+  `miningLook` say how much of each a blow is worth.
+- Drawn patterns of materials and images of their own are left to the WebGL renderer.
 
 ### Making the pieces fall
 

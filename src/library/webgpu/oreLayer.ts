@@ -9,7 +9,7 @@ import { lumaOf } from './rockLayers';
 import type { Float, RockFace, RockSite, Vec3 } from './rockFace';
 import { oreCells, stoneHashNode as hash, stoneNoiseNode as noise, stoneRollsNode, whereShown } from './stoneNodes';
 
-interface OreFace {
+export interface OreFace {
   color: Vec3;
   tilt: Vec3;
   height: Float;
@@ -29,12 +29,12 @@ const CORNERS = Array.from({ length: 8 }, (_, corner) => [corner & 1, (corner >>
 const three = (from: Vec3, frequency: number, shifts: readonly [number, number, number]): Vec3 =>
   vec3(noise(from.mul(frequency).add(shifts[0])), noise(from.mul(frequency).add(shifts[1])), noise(from.mul(frequency).add(shifts[2])));
 
-/** The field of src/mining/VeinField.ts at the weathered skin; change both together. */
-function skinDepth(point: Vec3, { spacing, wander, amount, exposure, richness, sheets, web, nodules, normal, across }: VeinShape): Float {
+/** The field of src/mining/VeinField.ts; change both together. `inner` is 0 on the weathered skin and 1 inside. */
+export function oreDepth(point: Vec3, inner: number, { spacing, wander, amount, exposure, richness, sheets, web, nodules, normal, across }: VeinShape): Float {
   const p = point.div(spacing).toVar();
   const q = p.add(three(p, 0.9, [3.1, 17.7, 41.3]).sub(0.5).mul(wander)).toVar();
   const rich = smoothstep(0.78 - 0.66 * amount, 1.06 - 0.66 * amount, noise(p.mul(0.55).add(23)));
-  const width = rich.mul(noise(p.mul(2.1).add(57)).mul(1.3).add(0.35)).mul(exposure).toVar();
+  const width = rich.mul(noise(p.mul(2.1).add(57)).mul(1.3).add(0.35)).mul(exposure + (1 - exposure) * inner).toVar();
   const reach = FAR * spacing;
   const flat = (unit: VeinShape['normal'], half: number): Float =>
     width.mul(half).sub(PINCH).sub(abs(fract(dot(q, vec3(...unit))).sub(0.5)).mul(spacing));
@@ -60,7 +60,7 @@ function skinDepth(point: Vec3, { spacing, wander, amount, exposure, richness, s
 }
 
 /** A face of the ore, by its habit. */
-function oreFace({ point, pixel }: OrePlace, local: Vec3, { habit, grain, mix: [second, dark], rough, clear, sparkle, fresh }: MaterialLook): OreFace {
+export function oreFace({ point, pixel }: OrePlace, local: Vec3, { habit, grain, mix: [second, dark], rough, clear, sparkle, fresh }: MaterialLook): OreFace {
   const colors = fresh.map((hex) => {
     const { r, g, b } = new Color(hex);
     return vec3(r, g, b);
@@ -133,7 +133,7 @@ function oreFace({ point, pixel }: OrePlace, local: Vec3, { habit, grain, mix: [
 }
 
 /** Colour from inside a clear body: planes and flaws that shift behind the face as the eye moves. */
-function inside({ point, eye, pixel }: OrePlace, local: Vec3, surface: Vec3, { grain, clear, fresh }: MaterialLook): Vec3 {
+export function oreInside({ point, eye, pixel }: OrePlace, local: Vec3, surface: Vec3, { grain, clear, fresh }: MaterialLook): Vec3 {
   const [body, bright, deep] = fresh.map((hex) => {
     const { r, g, b } = new Color(hex);
     return vec3(r, g, b);
@@ -157,8 +157,11 @@ function inside({ point, eye, pixel }: OrePlace, local: Vec3, surface: Vec3, { g
   return mix(surface, color, clear * 0.85);
 }
 
-/** Ore where veins come out of the rock, or a rock that is one material through and through. */
-export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { look, host, vein, tarnish }: StoneOre): void {
+/**
+ * Ore where veins come out of the rock, or a rock that is one material through and through.
+ * Gives the share of the face that it has changed, for hosts that lay the ore over a rock of their own.
+ */
+export function layOre(face: RockFace, { local }: Pick<RockSite, 'local'>, place: OrePlace, { look, host, vein, tarnish }: StoneOre): Float {
   const { point, kind, pixel } = place;
   const { cover, coat, stain, skin, metal, clear, glow } = look;
   const skinTone = new Color(skin);
@@ -168,10 +171,11 @@ export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { l
   // Homes and other bodies without a place in the field stay as they are.
   const bears = step(0.5, kind).toVar();
   let share: Float;
+  let changed: Float = float(0);
   if (host !== undefined && vein !== undefined) {
     // Weather eats into the edge of a vein unevenly, and carries its colour out into the rock.
     const eaten = noise(point.mul(11).add(3)).mul(0.6).add(noise(point.mul(27).add(8)).mul(0.4)).sub(0.5);
-    const depth = skinDepth(point, vein).add(ragged.sub(0.5).mul(0.014)).add(eaten.mul(vein.spacing * 0.045)).toVar();
+    const depth = oreDepth(point, 0, vein).add(ragged.sub(0.5).mul(0.014)).add(eaten.mul(vein.spacing * 0.045)).toVar();
     const soft = max(float(EDGE), pixel.mul(0.75)).toVar();
     share = max(smoothstep(soft.negate(), soft, depth), solid).mul(bears).toVar();
     const runs = noise(point.mul(vec3(9, 1.1, 9)).add(13)).mul(0.6).add(noise(point.mul(5).add(29)).mul(0.4)).toVar();
@@ -180,6 +184,7 @@ export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { l
     const rim = smoothstep(soft.negate().sub(0.02), float(-0.002), depth).mul(share.oneMinus()).mul(bears).toVar();
     face.color = face.color.mul(rim.mul(0.5).oneMinus()).toVar();
     face.height = face.height.sub(rim.mul(0.004));
+    changed = max(halo.mul(0.8), rim.mul(0.5));
   } else {
     const bare = noise(point.mul(1.7).add(3)).mul(0.55).add(noise(point.mul(6.3).add(7)).mul(0.3)).add(ragged.mul(0.15));
     share = max(coat > 0.001 ? smoothstep(0.98 - coat, 1.08 - coat, bare.add(0.06)) : float(0), solid).mul(bears).toVar();
@@ -187,7 +192,7 @@ export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { l
   const reach = Math.min(1, cover * tarnish);
   const dressed = (): readonly [Vec3, Vec3, Vec3] => {
     const ore = oreFace(place, local, look);
-    const surface = clear > 0 ? inside(place, local, ore.color, look) : ore.color;
+    const surface = clear > 0 ? oreInside(place, local, ore.color, look) : ore.color;
     const sheltered = face.open.oneMinus().mul(0.5).add(float(0.5).sub(face.relief).mul(0.35));
     const dull = noise(point.mul(5.7).add(61)).mul(0.45).add(noise(point.mul(19).add(5)).mul(0.3)).add(ragged.mul(0.25)).add(sheltered);
     const tarnished = (reach > 0.001 ? smoothstep(0.86 - 0.8 * reach, 1.04 - 0.8 * reach, dull.add(0.12)) : float(0)).toVar();
@@ -210,6 +215,7 @@ export function layOre(face: RockFace, { local }: RockSite, place: OrePlace, { l
   face.metal = share.mul(clean).mul(metal);
   face.shine = max(face.shine, share.mul(tarnished.mul(0.85).oneMinus()));
   face.glow = face.glow.add(color.mul(share).mul(tarnished.mul(0.8).oneMinus()).mul(mix(float(0.3), float(1.1), lumaOf(color))).mul(glow));
+  return max(changed, share);
 }
 
 /** Nothing of the ore shows through moss, dust or snow. */
