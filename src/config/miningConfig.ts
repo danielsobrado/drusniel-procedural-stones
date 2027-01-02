@@ -48,12 +48,33 @@ export interface MiningBudget {
   readonly sparks: number;
 }
 
-type MiningConfig = Omit<typeof data, 'looks' | 'tools' | 'budget' | 'pickup'> & {
+type Numbers<Key extends string> = Readonly<Record<Key, number>>;
+type Bar = Numbers<'min' | 'max' | 'step' | 'default'>;
+
+/** config/mining.yaml, which explains it. Written out because declarations of the library cannot name generated files. */
+interface MiningConfig {
+  readonly closeness: number;
+  readonly largest: Numbers<'size' | 'triangles'>;
+  readonly obstacles: Readonly<Record<'scanned' | 'packed' | 'large', string>>;
+  readonly usual: string;
+  readonly guess: readonly { readonly name: string; readonly material: string }[];
   readonly looks: Readonly<Record<string, MiningLook>>;
+  readonly kin: number;
   readonly tools: Readonly<Record<string, ToolFeel>>;
+  readonly swing: Numbers<'stay' | 'handle' | 'rest' | 'draw' | 'return' | 'chipSpeed'>;
+  readonly hold: number;
+  readonly cracks: Numbers<'width' | 'lead' | 'hairlines' | 'grit' | 'depth' | 'left'>;
+  readonly spalls: Numbers<'from' | 'most' | 'share' | 'near'>;
+  readonly break: Numbers<'kick' | 'stop' | 'chips' | 'dust' | 'puff' | 'hang' | 'skirt'> & { readonly stones: Numbers<'count' | 'least' | 'largest' | 'speed' | 'budget'> };
+  readonly cliff: Numbers<'kin' | 'shade'> & { readonly crack: Numbers<'time' | 'free'>; readonly falls: Numbers<'wait' | 'next' | 'dust' | 'hang' | 'largest'> };
+  readonly knocks: Numbers<'loudest' | 'chips' | 'dust' | 'heard'>;
+  readonly ground: Numbers<'reach' | 'least' | 'cells'>;
+  readonly trunks: Numbers<'height' | 'radius'>;
+  readonly pickup: Numbers<'pulse' | 'pull' | 'drag' | 'spread'> & { readonly glow: Rgb };
   readonly budget: Readonly<Record<Exclude<QualityLevel, 'auto'>, MiningBudget>>;
-  readonly pickup: Omit<typeof data.pickup, 'glow'> & { readonly glow: Rgb };
-};
+  readonly sound: Numbers<'room' | 'voices'> & { readonly volume: Bar };
+  readonly controls: Readonly<Record<'slow' | 'explode' | 'seed', Bar & { readonly label: string }>>;
+}
 
 export const MINING_CONFIG = data as unknown as MiningConfig;
 
